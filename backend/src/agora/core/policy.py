@@ -1,0 +1,274 @@
+"""Pure role/phase action policy (spec §8.4, §14.3/§14.4, §12 — T3.1).
+
+A pure function of ``(role, phase, action)``: no database, no clock, no
+actor identity. The controller (T3.4) supplies the frozen run role and the
+current run phase and applies the decision at commit time; the remaining
+§8.4 checks (epoch/phase-generation freshness, ownership, reference
+visibility, expected versions, resource availability) are state-dependent
+and stay in the controller.
+
+Denials are machine-readable stable codes with fixed messages that MUST NOT
+leak hidden record contents (§8.4) — the policy never reads records, so a
+denied ID cannot round-trip into an error message.
+
+Spec notes honored here:
+- §14.4 "Moderator" is the ``chair`` protocol role (6-agent debate adds the
+  moderator; 5-agent debate frames via the operator).
+- §14.4 "Claim owner" (resolution request) is role-gated to investigators
+  (the only claim owners); the ownership itself is verified at commit time.
+- §14.4 "Assigned investigators/reviewers" (research tools in CROSS_EXAM /
+  FOLLOWUP) is role-gated here; assignment binding is a commit-time check.
+- §14.5: publication is system-controlled — PUBLISH has no agent actions.
+- "Operator commands are separately authenticated" — the operator role
+  never acts through the model action schema.
+"""
+
+from __future__ import annotations
+
+import enum
+from dataclasses import dataclass
+
+from agora.core.actions import Action, ActionBatch
+
+ALL_TOOLS = frozenset({"web_search", "fetch_url", "library_search", "read_passages"})
+LIBRARY_ONLY = frozenset({"library_search", "read_passages"})
+
+
+class Phase(enum.StrEnum):
+    """§14.1 state machine. Pause/step/thermal hold are execution controls,
+    NOT research phases (§14.1) — they are ``Room.status``, never a ``Phase``."""
+
+    FRAMING = "FRAMING"
+    INDEPENDENT = "INDEPENDENT"
+    PUBLISH = "PUBLISH"
+    CROSS_EXAM = "CROSS_EXAM"
+    FOLLOWUP = "FOLLOWUP"
+    SYNTHESIS = "SYNTHESIS"
+    DONE = "DONE"
+    AWAITING_OPERATOR = "AWAITING_OPERATOR"
+
+
+class Role(enum.StrEnum):
+    """Frozen run role (§14.2). Mirrors ``db.models.ProtocolRole``; core must
+    not import db, so the controller maps across the boundary."""
+
+    chair = "chair"
+    investigator = "investigator"
+    critic = "critic"
+    auditor = "auditor"
+    synthesizer = "synthesizer"
+    operator = "operator"
+
+
+#: Phases where NO agent acts — system-controlled or terminal (§14.3/§14.5).
+SYSTEM_PHASES: frozenset[Phase] = frozenset({Phase.PUBLISH, Phase.DONE, Phase.AWAITING_OPERATOR})
+
+#: Phases where an activated role may act (§14.4 "Activated role" row).
+AGENT_PHASES: frozenset[Phase] = frozenset(
+    {Phase.FRAMING, Phase.INDEPENDENT, Phase.CROSS_EXAM, Phase.FOLLOWUP, Phase.SYNTHESIS}
+)
+
+
+class Denial(enum.StrEnum):
+    """Stable machine-readable denial codes (§8.4)."""
+
+    #: Operator acts via separately-authenticated commands, never the action schema.
+    operator_not_agent = "operator_not_agent"
+    #: System-only phase (PUBLISH/DONE/AWAITING_OPERATOR): no agent actions.
+    system_phase = "system_phase"
+    #: The action family is never allowed in this phase (allowed set empty).
+    phase_forbidden = "phase_forbidden"
+    #: The phase allows the family, but not for this role.
+    role_forbidden = "role_forbidden"
+    #: tool_request names a tool outside the role/phase authorization set.
+    tool_not_authorized = "tool_not_authorized"
+
+
+@dataclass(frozen=True, slots=True)
+class PolicyDecision:
+    """Pure outcome for one (role, phase, action) check."""
+
+    allowed: bool
+    reason: Denial | None = None
+
+    @property
+    def message(self) -> str:
+        if self.allowed:
+            return "allowed"
+        # Fixed strings only — no IDs, no record contents (§8.4).
+        assert self.reason is not None
+        return _DENIAL_MESSAGES[self.reason]
+
+
+_DENIAL_MESSAGES: dict[Denial, str] = {
+    Denial.operator_not_agent: "operator commands are separately authenticated, not model actions",
+    Denial.system_phase: "no agent actions are valid in this phase",
+    Denial.phase_forbidden: "this action family is not valid in the current phase",
+    Denial.role_forbidden: "the frozen run role is not permitted this action in the current phase",
+    Denial.tool_not_authorized: "the requested tool is not authorized for this role and phase",
+}
+
+
+def _deny(reason: Denial) -> PolicyDecision:
+    return PolicyDecision(allowed=False, reason=reason)
+
+
+ALLOWED: PolicyDecision = PolicyDecision(allowed=True)
+
+
+# --- §14.4 permission matrix (action family -> phase -> roles) ------------------
+
+
+def _table(mapping: dict[Phase, frozenset[Role]]) -> dict[Phase, frozenset[Role]]:
+    return mapping
+
+
+FRAME_SUBMISSION: dict[Phase, frozenset[Role]] = _table({Phase.FRAMING: frozenset({Role.chair})})
+
+#: Generic posts. INDEPENDENT posts are private until §14.5 publication
+#: (visibility is system-controlled, not an action field).
+GENERIC_POSTS: dict[Phase, frozenset[Role]] = _table(
+    {
+        Phase.FRAMING: frozenset({Role.chair}),
+        Phase.INDEPENDENT: frozenset({Role.investigator}),
+        Phase.CROSS_EXAM: frozenset({Role.investigator, Role.critic, Role.auditor}),
+        Phase.FOLLOWUP: frozenset({Role.investigator, Role.critic, Role.auditor}),
+    }
+)
+
+CLAIM_PROPOSAL: dict[Phase, frozenset[Role]] = _table(
+    {
+        Phase.INDEPENDENT: frozenset({Role.investigator}),
+        Phase.FOLLOWUP: frozenset({Role.investigator}),
+    }
+)
+
+#: Own revision/withdrawal (ownership verified at commit time).
+OWN_REVISION: dict[Phase, frozenset[Role]] = _table(
+    {
+        Phase.INDEPENDENT: frozenset({Role.investigator}),
+        Phase.CROSS_EXAM: frozenset({Role.investigator}),
+        Phase.FOLLOWUP: frozenset({Role.investigator}),
+    }
+)
+
+CHALLENGE: dict[Phase, frozenset[Role]] = _table(
+    {
+        Phase.CROSS_EXAM: frozenset({Role.investigator, Role.critic, Role.auditor}),
+        Phase.FOLLOWUP: frozenset({Role.critic, Role.auditor}),
+    }
+)
+
+#: Auditor-only objection disposition (assess) — NOT available to owners.
+ASSESS: dict[Phase, frozenset[Role]] = _table(
+    {
+        Phase.CROSS_EXAM: frozenset({Role.auditor}),
+        Phase.FOLLOWUP: frozenset({Role.auditor}),
+    }
+)
+
+#: Resolution request — claim owner (investigators are the only claim owners);
+#: ownership verified at commit time.
+RESOLUTION_REQUEST: dict[Phase, frozenset[Role]] = _table(
+    {
+        Phase.CROSS_EXAM: frozenset({Role.investigator}),
+        Phase.FOLLOWUP: frozenset({Role.investigator}),
+    }
+)
+
+SUBMIT_SYNTHESIS: dict[Phase, frozenset[Role]] = _table({Phase.SYNTHESIS: frozenset({Role.synthesizer})})
+
+_FAMILY_TABLES: dict[str, dict[Phase, frozenset[Role]]] = {
+    "submit_frame": FRAME_SUBMISSION,
+    "publish_post": GENERIC_POSTS,
+    "propose_claim": CLAIM_PROPOSAL,
+    "revise_claim": OWN_REVISION,
+    "withdraw_claim": OWN_REVISION,
+    "challenge_claim": CHALLENGE,
+    "assess": ASSESS,
+    "request_objection_resolution": RESOLUTION_REQUEST,
+    "submit_synthesis": SUBMIT_SYNTHESIS,
+}
+
+
+def authorized_tools(role: Role, phase: Phase) -> frozenset[str]:
+    """§12 + §14.4 "Research tools" row. Defaults: investigator/critic/auditor
+    -> all four tools; chair and synthesizer -> library/read only. Phase
+    restrictions narrow those defaults; system phases authorize nothing."""
+    if phase in SYSTEM_PHASES:
+        return frozenset()
+    match phase:
+        case Phase.FRAMING:
+            return LIBRARY_ONLY if role is Role.chair else frozenset()
+        case Phase.INDEPENDENT:
+            return ALL_TOOLS if role is Role.investigator else frozenset()
+        case Phase.CROSS_EXAM | Phase.FOLLOWUP:
+            if role in (Role.investigator, Role.critic, Role.auditor):
+                return ALL_TOOLS
+            return frozenset()
+        case Phase.SYNTHESIS:
+            return LIBRARY_ONLY if role is Role.synthesizer else frozenset()
+        case _:  # pragma: no cover - exhaustive by construction
+            return frozenset()
+
+
+def check_action(role: Role, phase: Phase, action: Action) -> PolicyDecision:
+    """Pure §8.4 role/phase gate for one action (no state)."""
+    if role is Role.operator:
+        return _deny(Denial.operator_not_agent)
+    if phase in SYSTEM_PHASES:
+        return _deny(Denial.system_phase)
+    if action.type in ("write_note", "yield"):
+        # §14.4 "Activated role": any activated role in an agent phase.
+        return ALLOWED
+    if action.type == "tool_request":
+        if action.tool not in authorized_tools(role, phase):
+            return _deny(Denial.tool_not_authorized)
+        return ALLOWED
+    family = _FAMILY_TABLES[action.type]
+    allowed_roles = family.get(phase, frozenset())
+    if not allowed_roles:
+        return _deny(Denial.phase_forbidden)
+    if role not in allowed_roles:
+        return _deny(Denial.role_forbidden)
+    return ALLOWED
+
+
+def parse_batch(raw: object) -> tuple[ActionBatch | None, str | None]:
+    """§8.3 structural parse: the ENTIRE batch must parse before any action
+    executes. Returns ``(batch, None)`` or ``(None, "structural_rejection")``
+    — on structural failure no per-action decision is produced (T-ACT-1: an
+    invalid batch has no research effects)."""
+    from pydantic import ValidationError
+
+    try:
+        return ActionBatch.model_validate(raw), None
+    except ValidationError:
+        return None, "structural_rejection"
+
+
+@dataclass(frozen=True, slots=True)
+class BatchVerdict:
+    """T-ACT-1 contract: structural failure -> rejected, NO per-action
+    decisions (no effects). Structural success -> one decision per action,
+    evaluated sequentially; a later semantic rejection does not roll back
+    earlier accepted actions (they are independent decisions)."""
+
+    structural: bool
+    decisions: tuple[PolicyDecision, ...]
+    reason: str | None = None
+
+    @property
+    def accepted_count(self) -> int:
+        return sum(1 for d in self.decisions if d.allowed)
+
+
+def decide_batch(role: Role, phase: Phase, raw: object) -> BatchVerdict:
+    """T-ACT-1: parse-then-evaluate, all-or-nothing at the structural layer."""
+    batch, err = parse_batch(raw)
+    if batch is None:
+        return BatchVerdict(structural=False, decisions=(), reason=err)
+    return BatchVerdict(
+        structural=True,
+        decisions=tuple(check_action(role, phase, a) for a in batch.actions),
+    )
