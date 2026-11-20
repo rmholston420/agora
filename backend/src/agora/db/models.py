@@ -13,6 +13,7 @@ Conventions (§6.1):
 from __future__ import annotations
 
 import enum
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import (
@@ -376,8 +377,8 @@ class Run(Base):
     budget: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     spent: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     reserved: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
-    started_at: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    ended_at: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     research_deadline: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
     hard_deadline: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
     stop_reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
@@ -749,8 +750,8 @@ class Activation(Base):
         SAEnum(ActivationState, name="activation_state"), nullable=False, default=ActivationState.queued
     )
     decision_counter: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    started_at: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    ended_at: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
@@ -832,8 +833,8 @@ class ToolCall(Base):
     outcome: Mapped[ToolOutcome] = mapped_column(
         SAEnum(ToolOutcome, name="tool_outcome"), nullable=False, default=ToolOutcome.ok
     )
-    started_at: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    ended_at: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -929,9 +930,9 @@ class Outbox(Base):
         SAEnum(OutboxState, name="outbox_state"), nullable=False, default=OutboxState.pending
     )
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    next_attempt_at: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     lease_owner: Mapped[str | None] = mapped_column(String(128), nullable=True)
-    lease_expires_at: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

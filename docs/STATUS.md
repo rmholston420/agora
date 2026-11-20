@@ -15,7 +15,7 @@ Rules: task IDs and actual results (including failures) are recorded here. Unrun
 | T1.1 ORM and migrations | T0.2, T0.3, T0.5 | hermes | PASSED (2026-11-20) | main | 37 tables, §6.5 constraints/indexes, metadata-driven initial rev (FK cycles), 33/33 schema tests, disposable-DB downgrade/upgrade | — | — |
 | T1.2 IDs and contracts | T0.3 | hermes | PASSED | 131/131 | 131 passed (74 contracts) | — | see handoff |
 | T1.3 Transactional mutation service | T1.1, T1.2 | hermes | PASSED | 138/138 | 138 passed (7 T1.3) | — | see handoff |
-| T1.4 Durable outbox | T1.3 | hermes | PLANNED | — | NOT RUN | — | — |
+| T1.4 Durable outbox | T1.3 | hermes | PASSED | 143/143 | 143 passed (5 T1.4) | — | see handoff |
 | T1.5 Visibility grants and version constraints | T1.3 | hermes | PLANNED | — | NOT RUN | — | — |
 | **P1 gate** | T1.1–T1.5 | operator | PLANNED | — | atomic, auditable, replay-safe effects | — | pending |
 | T2.1 Authentication/session | T0.3, T0.6 | hermes | PLANNED | — | NOT RUN | — | — |
