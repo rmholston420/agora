@@ -1,0 +1,72 @@
+[project]
+name = "agora"
+version = "0.1.0"
+description = "Agora: local multi-agent research and debate platform (spec docs/spec/AGORA_SPEC.md)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+    "sqlalchemy[asyncio]>=2.0.30",
+    "asyncpg>=0.29",
+    "alembic>=1.13",
+    "dbos>=0.12",
+    "pydantic-ai-slim>=0.2",
+    "openai>=1.40",
+    "opentelemetry-sdk>=1.25",
+    "opentelemetry-exporter-otlp>=1.25",
+    "httpx>=0.27",
+    "python-multipart>=0.0.9",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.2",
+    "pytest-asyncio>=0.23",
+    "pytest-cov>=5.0",
+    "ruff>=0.5",
+    "mypy>=1.10",
+    "types-requests",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/agora"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "unit: fast in-process tests (default selection)",
+    "integration: require compose PostgreSQL on 127.0.0.1:5435",
+    "api: HTTP-level tests against a live fake-mode app",
+    "live_model: require explicit operator authorization + AGORA_LIVE=1 (excluded from ordinary checks)",
+    "live_net: require public network + explicit authorization (excluded)",
+    "fault: real-process crash/recovery suite (make test-fault only)",
+    "security: SEC-invariant tests (SEC-1..SEC-13)",
+]
+addopts = "-m 'not live_model and not live_net and not fault'"
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = ["migrations", "uv.lock"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "W"]
+
+[tool.mypy]
+python_version = "3.12"
+packages = ["agora"]
+mypy_path = "src"
+strict = true
+ignore_missing_imports = true
+enable_error_code = ["no-untyped-def"]
+
+[tool.coverage.run]
+source = ["agora"]

@@ -10,7 +10,7 @@ FRONTEND_DIR := frontend
 check: check-backend check-frontend
 
 check-backend:
-	cd $(BACKEND_DIR) && uv run ruff check . && uv run ruff format --check . && uv run pyright && uv run pytest
+	cd $(BACKEND_DIR) && uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
 
 test-backend:
 	cd $(BACKEND_DIR) && uv run pytest -m "not live_model and not live_net and not fault"

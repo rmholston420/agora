@@ -7,7 +7,7 @@ Rules: task IDs and actual results (including failures) are recorded here. Unrun
 |---|---|---|---|---|---|---|---|
 | T0.1 Scaffold and instructions | — | hermes | DONE | main a6a480e | check-instructions PASS; loading verified (handoff) | — | — |
 | T0.2 Compose dependencies | T0.1 | hermes | PLANNED | — | NOT RUN | — | — |
-| T0.3 Backend toolchain | T0.1 | hermes | PLANNED | — | NOT RUN | — | — |
+| T0.3 Backend toolchain | T0.1 | hermes | PASSED (2026-11-20) | main | uv project, FastAPI app factory, settings safety gate, UUIDv7, 16 tests; make check-backend green |
 | T0.4 Frontend toolchain | T0.1 | hermes | PLANNED | — | NOT RUN | — | — |
 | T0.5 Installed integration compatibility | T0.3 | hermes | PLANNED | — | NOT RUN | — | — |
 | T0.6 Offline guard and live preflight | T0.3, T0.4 | hermes | PLANNED | — | NOT RUN | — | — |

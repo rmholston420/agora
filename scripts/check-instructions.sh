@@ -15,7 +15,8 @@ done
 
 # 2) No forbidden alternative instruction files (tracked OR ignored/untracked).
 for pat in '.hermes.md' 'HERMES.md' 'AGENTS.override.md' 'CLAUDE.md' '.cursorrules' '.cursor/rules'; do
-  hits=$(find . -path ./node_modules -prune -o -name "$(basename "$pat")" -print 2>/dev/null \
+  hits=$(find . -path ./.git -prune -o -name .venv -prune -o -name node_modules -prune \
+         -o -name "$(basename "$pat")" -print 2>/dev/null \
          | grep -v '^./\.git/' || true)
   if [[ -n "$hits" ]]; then err "forbidden instruction file found: $hits"; else ok "absent: $pat"; fi
 done
@@ -50,13 +51,10 @@ for t in T0.1 T0.2 T0.3 T0.4 T0.5 T0.6 T1.1 T1.2 T1.3 T1.4 T1.5 \
   grep -q "^| $t " docs/STATUS.md && ok "status: $t" || err "STATUS.md missing task row: $t"
 done
 
-# 8) No credentials committed (static placeholders, env var refs, and dev-only
-#    example DB passwords are excluded).
-cred_hits=$(grep -rniE '(api[_-]?key|secret|password|token)[[:space:]]*[=:][[:space:]]*["'\'']?[A-Za-z0-9._-]{16,}' \
-     --include='*.md' --include='*.py' --include='*.ts' --include='*.tsx' --include='*.yaml' --include='*.yml' --include='*.json' --include='*.sh' \
-     . 2>/dev/null \
-     | grep -v '^./.git/' \
-     | grep -vE '(=EMPTY|="EMPTY"|: EMPTY|agora@|AGORA_MODEL_ID|=\$\{|=\$\(|secrets\.|secrets\.py|getenv|environ|os\.environ|secrets\.token|secrets\.SystemRandom|token_urlsafe|token_hex|token_bytes)' \
+# 8) No credentials committed (scan git-TRACKED files only; static placeholders,
+#    env var refs, and dev-only example DB passwords are excluded).
+cred_hits=$(git ls-files -z 2>/dev/null | xargs -0 grep -niE '(api[_-]?key|secret|password|token)[[:space:]]*[=:][[:space:]]*["'\'']?[A-Za-z0-9._-]{16,}' 2>/dev/null \
+     | grep -vE '(=EMPTY|="EMPTY"|: EMPTY|agora@|AGORA_MODEL_ID|=\$\{|=\$\(|secrets\.|getenv|environ|token_urlsafe|token_hex|token_bytes)' \
      || true)
 if [[ -n "$cred_hits" ]]; then echo "$cred_hits"; err "possible committed credential (review above)"; else ok "no obvious committed credentials"; fi
 
