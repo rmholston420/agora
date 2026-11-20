@@ -1,4 +1,531 @@
-"""Event types and payloads (spec §5, T1.2).
+"""Typed event contracts (spec §7.4/§7.5, T1.2).
 
-Stable: event `type` strings are wire-visible; never rename or reuse.
+Every event type in the §7.5 catalog has exactly one typed payload model in
+`EVENT_PAYLOAD_MODELS`. Event type strings are wire-visible: never rename or
+reuse. Events carry bounded metadata and references — never full documents or
+transcripts (§7.4).
 """
+
+from __future__ import annotations
+
+import enum
+from datetime import datetime
+from typing import Annotated, Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+SCHEMA_VERSION = 1
+
+UUID7_PATTERN = r"^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+Uuid7 = Annotated[str, Field(min_length=36, max_length=36, pattern=UUID7_PATTERN)]
+
+BoundedText = Annotated[str, Field(min_length=1, max_length=1000)]
+
+
+class ActorType(enum.StrEnum):
+    """actor_type values for the §7.4 envelope."""
+
+    system = "system"
+    agent = "agent"
+    operator = "operator"
+
+
+class _Payload(BaseModel):
+    """Base for all event payloads: unknown fields are rejected (forbid)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+# --- Room / run -------------------------------------------------------------
+
+
+class RoomCreatedPayload(_Payload):
+    title: Annotated[str, Field(min_length=1, max_length=256)]
+    mode: str = Field(min_length=1, max_length=32)
+
+
+class RunStartedPayload(_Payload):
+    run_id: Uuid7
+    phase: BoundedText
+    phase_generation: int = Field(ge=1)
+    round: int = Field(ge=0)
+    agent_count: int = Field(ge=1)
+
+
+class RunPhaseChangedPayload(_Payload):
+    run_id: Uuid7
+    phase: BoundedText
+    phase_generation: int = Field(ge=1)
+    round: int = Field(ge=0)
+
+
+class RunPausedPayload(_Payload):
+    run_id: Uuid7
+    reason: BoundedText | None = None
+
+
+class RunResumedPayload(_Payload):
+    run_id: Uuid7
+
+
+class RunStepRequestedPayload(_Payload):
+    run_id: Uuid7
+    reason: BoundedText | None = None
+
+
+class RunStepFinishedPayload(_Payload):
+    run_id: Uuid7
+    outcome: str = Field(pattern="^(ok|rejected|failed)$")
+
+
+class RunCompletedPayload(_Payload):
+    run_id: Uuid7
+    stop_reason: BoundedText
+
+
+class RunFailedPayload(_Payload):
+    run_id: Uuid7
+    stop_reason: BoundedText
+    error: BoundedText | None = None
+
+
+class RunAwaitingOperatorPayload(_Payload):
+    run_id: Uuid7
+    reason: BoundedText
+
+
+# --- Budget -----------------------------------------------------------------
+
+
+class BudgetReservedPayload(_Payload):
+    run_id: Uuid7
+    operation: BoundedText
+    quantities: dict[str, float]
+
+
+class BudgetSettledPayload(_Payload):
+    run_id: Uuid7
+    operation: BoundedText
+    actual: dict[str, float]
+    uncertain: bool
+
+
+class BudgetWarningPayload(_Payload):
+    run_id: Uuid7
+    resource: BoundedText
+    used_ratio: float = Field(ge=0.0, le=1.0)
+
+
+class BudgetExhaustedPayload(_Payload):
+    run_id: Uuid7
+    resource: BoundedText
+
+
+# --- Activation ---------------------------------------------------------------
+
+
+class ActivationQueuedPayload(_Payload):
+    activation_id: Uuid7
+    agent_id: Uuid7
+    reason: BoundedText
+
+
+class ActivationStartedPayload(_Payload):
+    activation_id: Uuid7
+    agent_id: Uuid7
+    epoch: int = Field(ge=0)
+
+
+class ActivationContextBuiltPayload(_Payload):
+    activation_id: Uuid7
+    decision_number: int = Field(ge=0)
+    content_hash: str = Field(min_length=64, max_length=64)
+    token_estimate: int | None = Field(default=None, ge=0)
+
+
+class ActivationCompletedPayload(_Payload):
+    activation_id: Uuid7
+    decision_counter: int = Field(ge=0)
+
+
+class ActivationFailedPayload(_Payload):
+    activation_id: Uuid7
+    error: BoundedText
+
+
+class ActivationCancelledPayload(_Payload):
+    activation_id: Uuid7
+    reason: BoundedText
+
+
+class ActivationRejectedEpochPayload(_Payload):
+    activation_id: Uuid7
+    epoch: int = Field(ge=0)
+
+
+# --- Model --------------------------------------------------------------------
+
+
+class ModelRequestedPayload(_Payload):
+    request_id: str = Field(min_length=1, max_length=64)
+    logical_key: BoundedText
+    attempt: int = Field(ge=1)
+    profile_version_id: Uuid7 | None = None
+
+
+class ModelRespondedPayload(_Payload):
+    request_id: str = Field(min_length=1, max_length=64)
+    logical_key: BoundedText
+    outcome: str = Field(min_length=1, max_length=32)
+    usage: dict[str, float] | None = None
+    finish_reason: BoundedText | None = None
+
+
+class ModelOutputInvalidPayload(_Payload):
+    request_id: str = Field(min_length=1, max_length=64)
+    logical_key: BoundedText
+    machine_reason: BoundedText
+
+
+class ModelInterruptedPayload(_Payload):
+    request_id: str = Field(min_length=1, max_length=64)
+    logical_key: BoundedText
+    reason: BoundedText
+
+
+# --- Action / tool --------------------------------------------------------------
+
+
+class ActionAcceptedPayload(_Payload):
+    activation_id: Uuid7
+    decision_number: int = Field(ge=0)
+    action_key: BoundedText
+
+
+class ActionRejectedPayload(_Payload):
+    activation_id: Uuid7
+    decision_number: int = Field(ge=0)
+    action_key: BoundedText
+    machine_reason: BoundedText
+
+
+class ToolRequestedPayload(_Payload):
+    logical_key: BoundedText
+    attempt: int = Field(ge=1)
+    tool_name: BoundedText
+
+
+class ToolDeniedPayload(_Payload):
+    logical_key: BoundedText
+    tool_name: BoundedText
+    machine_reason: BoundedText
+
+
+class ToolCompletedPayload(_Payload):
+    logical_key: BoundedText
+    tool_name: BoundedText
+    refs: dict[str, Any] | None = None
+
+
+class ToolFailedPayload(_Payload):
+    logical_key: BoundedText
+    tool_name: BoundedText
+    machine_reason: BoundedText
+
+
+# --- Discussion -----------------------------------------------------------------
+
+
+class ThreadCreatedPayload(_Payload):
+    thread_id: Uuid7
+    title: Annotated[str, Field(min_length=1, max_length=256)]
+    creator: BoundedText
+
+
+class PostCreatedPayload(_Payload):
+    post_id: Uuid7
+    thread_id: Uuid7 | None = None
+    author: BoundedText
+    kind: str = Field(min_length=1, max_length=32)
+    reply_target: Uuid7 | None = None
+
+
+class PostPublishedPayload(_Payload):
+    post_id: Uuid7
+    room_seq: int = Field(ge=1)
+
+
+# --- Evidence ---------------------------------------------------------------------
+
+
+class SourceFetchedPayload(_Payload):
+    source_id: Uuid7
+    source_version_id: Uuid7
+    fetch_status: BoundedText
+    passage_count: int = Field(ge=0)
+
+
+class SourceAccessGrantedPayload(_Payload):
+    grant_id: Uuid7
+    source_version_id: Uuid7
+    scope: str = Field(pattern="^(room|run|shared)$")
+    owner_agent_id: Uuid7 | None = None
+
+
+class PassagesIndexedPayload(_Payload):
+    source_version_id: Uuid7
+    ordinal_start: int = Field(ge=0)
+    ordinal_end: int = Field(ge=0)
+
+
+class ClaimProposedPayload(_Payload):
+    claim_id: Uuid7
+    version: BoundedText
+    author: BoundedText
+    confidence: str = Field(pattern="^(low|medium|high)$")
+
+
+class ClaimRevisedPayload(_Payload):
+    claim_id: Uuid7
+    previous_version: BoundedText
+    version: BoundedText
+
+
+class ClaimWithdrawnPayload(_Payload):
+    claim_id: Uuid7
+    version: BoundedText
+    rationale: BoundedText
+
+
+class ClaimStatusChangedPayload(_Payload):
+    claim_id: Uuid7
+    version: BoundedText
+    previous_status: BoundedText
+    status: BoundedText
+
+
+class EvidenceLinkedPayload(_Payload):
+    link_id: Uuid7
+    claim_id: Uuid7
+    claim_version: BoundedText
+    passage_id: Uuid7
+    relation: str = Field(pattern="^(supports|challenges|context)$")
+
+
+class EvidenceVerifiedPayload(_Payload):
+    link_id: Uuid7
+    verification_mode: BoundedText
+    verified: bool
+
+
+class ObjectionRaisedPayload(_Payload):
+    objection_id: Uuid7
+    target_claim_id: Uuid7
+    target_claim_version: BoundedText
+    typed_issue: str = Field(min_length=1, max_length=64)
+
+
+class ObjectionResolutionRequestedPayload(_Payload):
+    objection_id: Uuid7
+    proposed_disposition: str = Field(pattern="^(accepted|rejected)$")
+    rationale: BoundedText
+
+
+class ObjectionResolvedPayload(_Payload):
+    objection_id: Uuid7
+    disposition: str = Field(pattern="^(accepted|rejected)$")
+
+
+class AssessmentRecordedPayload(_Payload):
+    assessment_id: Uuid7
+    target_type: BoundedText
+    target_id: Uuid7
+    target_version: BoundedText | None = None
+    verdict: BoundedText
+
+
+# --- Memory ---------------------------------------------------------------------------
+
+
+class NoteWrittenPayload(_Payload):
+    note_id: Uuid7
+    owner_agent_id: Uuid7
+    room_id: Uuid7 | None = None
+
+
+# --- Operator ---------------------------------------------------------------------------
+
+
+class OperatorMessagePayload(_Payload):
+    message: Annotated[str, Field(min_length=1, max_length=4000)]
+    scope: str = Field(pattern="^(room|run)$")
+
+
+class OperatorEvidenceInjectedPayload(_Payload):
+    source_version_id: Uuid7
+    grant_id: Uuid7
+
+
+class OperatorAgentReassignedPayload(_Payload):
+    agent_id: Uuid7
+    previous_role: BoundedText
+    new_role: BoundedText
+
+
+class OperatorModelChangedPayload(_Payload):
+    agent_id: Uuid7 | None = None
+    previous_profile_version: Uuid7 | None = None
+    new_profile_version: Uuid7 | None = None
+
+
+# --- Synthesis ------------------------------------------------------------------------------
+
+
+class SynthesisCompletedPayload(_Payload):
+    artifact_id: Uuid7
+    state: str = Field(pattern="^(complete|partial)$")
+    referenced_seq: int = Field(ge=1)
+    finding_count: int = Field(ge=0, le=30)
+
+
+class SynthesisPartialCreatedPayload(_Payload):
+    artifact_id: Uuid7
+    referenced_seq: int = Field(ge=1)
+    reasons: list[Annotated[str, Field(max_length=200)]] = Field(min_length=1, max_length=10)
+
+
+# --- System ------------------------------------------------------------------------------------
+
+
+class SystemThermalHoldPayload(_Payload):
+    reason: BoundedText
+
+
+class SystemThermalResumedPayload(_Payload):
+    reason: BoundedText | None = None
+
+
+class SystemSchedulingHeldPayload(_Payload):
+    reason: BoundedText
+
+
+class SystemSchedulingReleasedPayload(_Payload):
+    reason: BoundedText | None = None
+
+
+# --- Event envelope (§7.4) ------------------------------------------------------------------------
+
+
+class EventEnvelope(BaseModel):
+    """Typed envelope for the §7.4 event format (one per catalog entry).
+
+    `payload` is `dict[str, Any]` at the envelope level so that a single
+    model can carry any catalog event; typed validation of `payload` happens
+    at write time via `validate_event_type_payload` using the model below.
+    """
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    id: Uuid7
+    room_id: Uuid7
+    room_seq: int = Field(ge=1)
+    run_id: Uuid7 | None = None
+    activation_id: Uuid7 | None = None
+    actor_type: ActorType
+    actor_id: BoundedText
+    event_type: str = Field(min_length=1, max_length=64)
+    schema_version: int = Field(default=SCHEMA_VERSION, ge=1)
+    causation_id: str | None = Field(default=None, min_length=1, max_length=64)
+    correlation_id: str | None = Field(default=None, min_length=1, max_length=64)
+    payload: dict[str, Any]
+    created_at: datetime
+
+
+# --- Catalog (§7.5) -----------------------------------------------------------------------------
+# Every required event type maps to exactly one payload model.
+
+EVENT_PAYLOAD_MODELS: dict[str, type[_Payload]] = {
+    # Room / run
+    "room.created": RoomCreatedPayload,
+    "run.started": RunStartedPayload,
+    "run.phase_changed": RunPhaseChangedPayload,
+    "run.paused": RunPausedPayload,
+    "run.resumed": RunResumedPayload,
+    "run.step_requested": RunStepRequestedPayload,
+    "run.step_finished": RunStepFinishedPayload,
+    "run.completed": RunCompletedPayload,
+    "run.failed": RunFailedPayload,
+    "run.awaiting_operator": RunAwaitingOperatorPayload,
+    # Budget
+    "budget.reserved": BudgetReservedPayload,
+    "budget.settled": BudgetSettledPayload,
+    "budget.warning": BudgetWarningPayload,
+    "budget.exhausted": BudgetExhaustedPayload,
+    # Activation
+    "activation.queued": ActivationQueuedPayload,
+    "activation.started": ActivationStartedPayload,
+    "activation.context_built": ActivationContextBuiltPayload,
+    "activation.completed": ActivationCompletedPayload,
+    "activation.failed": ActivationFailedPayload,
+    "activation.cancelled": ActivationCancelledPayload,
+    "activation.rejected_epoch": ActivationRejectedEpochPayload,
+    # Model
+    "model.requested": ModelRequestedPayload,
+    "model.responded": ModelRespondedPayload,
+    "model.output_invalid": ModelOutputInvalidPayload,
+    "model.interrupted": ModelInterruptedPayload,
+    # Action / tool
+    "action.accepted": ActionAcceptedPayload,
+    "action.rejected": ActionRejectedPayload,
+    "tool.requested": ToolRequestedPayload,
+    "tool.denied": ToolDeniedPayload,
+    "tool.completed": ToolCompletedPayload,
+    "tool.failed": ToolFailedPayload,
+    # Discussion
+    "thread.created": ThreadCreatedPayload,
+    "post.created": PostCreatedPayload,
+    "post.published": PostPublishedPayload,
+    # Evidence
+    "source.fetched": SourceFetchedPayload,
+    "source.access_granted": SourceAccessGrantedPayload,
+    "passages.indexed": PassagesIndexedPayload,
+    "claim.proposed": ClaimProposedPayload,
+    "claim.revised": ClaimRevisedPayload,
+    "claim.withdrawn": ClaimWithdrawnPayload,
+    "claim.status_changed": ClaimStatusChangedPayload,
+    "evidence.linked": EvidenceLinkedPayload,
+    "evidence.verified": EvidenceVerifiedPayload,
+    "objection.raised": ObjectionRaisedPayload,
+    "objection.resolution_requested": ObjectionResolutionRequestedPayload,
+    "objection.resolved": ObjectionResolvedPayload,
+    "assessment.recorded": AssessmentRecordedPayload,
+    # Memory
+    "note.written": NoteWrittenPayload,
+    # Operator
+    "operator.message": OperatorMessagePayload,
+    "operator.evidence_injected": OperatorEvidenceInjectedPayload,
+    "operator.agent_reassigned": OperatorAgentReassignedPayload,
+    "operator.model_changed": OperatorModelChangedPayload,
+    # Synthesis
+    "synthesis.completed": SynthesisCompletedPayload,
+    "synthesis.partial_created": SynthesisPartialCreatedPayload,
+    # System
+    "system.thermal_hold": SystemThermalHoldPayload,
+    "system.thermal_resumed": SystemThermalResumedPayload,
+    "system.scheduling_held": SystemSchedulingHeldPayload,
+    "system.scheduling_released": SystemSchedulingReleasedPayload,
+}
+
+
+def required_event_types() -> frozenset[str]:
+    """The full §7.5 catalog (used by property tests)."""
+    return frozenset(EVENT_PAYLOAD_MODELS)
+
+
+def validate_event_type_payload(event_type: str, payload: dict[str, Any]) -> BaseModel:
+    """Validate a raw payload dict against its catalog model. Raises on
+    unknown event type or unknown/missing fields (payloads are extra-forbid)."""
+    model = EVENT_PAYLOAD_MODELS.get(event_type)
+    if model is None:
+        raise ValueError(f"unknown event type: {event_type!r}")
+    return model.model_validate(payload)
