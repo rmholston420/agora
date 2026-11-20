@@ -9,7 +9,7 @@ Rules: task IDs and actual results (including failures) are recorded here. Unrun
 | T0.2 Compose dependencies | T0.1 | hermes | PLANNED | — | NOT RUN | — | — |
 | T0.3 Backend toolchain | T0.1 | hermes | PASSED (2026-11-20) | main | uv project, FastAPI app factory, settings safety gate, UUIDv7, 16 tests; make check-backend green |
 | T0.4 Frontend toolchain | T0.1 | hermes | PASSED (2026-11-20) | main | strict Vite/React/TS, TanStack Query+zustand, SEC-5 sanitized renderer (13 tests), prod build |
-| T0.5 Installed integration compatibility | T0.3 | hermes | PLANNED | — | NOT RUN | — | — |
+| T0.5 Installed integration compatibility | T0.3 | hermes | PASSED (2026-11-20) | main | ADR-0001: real DBOS 3.6.0 / Pydantic AI 2.71.0 signatures, 3 spot-checks |
 | T0.6 Offline guard and live preflight | T0.3, T0.4 | hermes | PLANNED | — | NOT RUN | — | — |
 | **P0 gate** | T0.1–T0.6 | operator | PLANNED | — | `make check` green, fake-only reproducible | — | pending |
 | T1.1 ORM and migrations | T0.2, T0.3, T0.5 | hermes | PLANNED | — | NOT RUN | — | — |
