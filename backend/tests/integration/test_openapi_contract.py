@@ -1,0 +1,187 @@
+"""T2.2 OpenAPI contract test (spec §16.2).
+
+The spec defines the full endpoint table. T2.2 ships the P2 scope (session,
+profiles, agents, rooms, runs, health). The remaining rows are deferred to
+later tasks (T2.3 stream/SSE, T2.4 commands, T3+ threads/claims/activations,
+T5+ passages/sources, T7+ telemetry/gpu, T7.x capability runtime).
+
+This test pins the contract:
+  1. every implemented path+method is in the §16.2 table (no off-table routes
+     except the documented unauthenticated ops endpoints /api/version and docs);
+  2. every §16.2 row is either implemented now (P2 scope) or listed as
+     deferred with its owning task — so nothing in the table is silently
+     dropped;
+  3. the P2-scope rows are all present.
+"""
+
+from __future__ import annotations
+
+import pytest
+from fastapi.testclient import TestClient
+
+from agora.main import create_app
+from agora.settings import AgoraSettings
+
+pytestmark = [pytest.mark.integration]
+
+TOKEN = "op-" + "k3t9m2p7q1w4e8r5t2y6u0i3o5p9a2s4d6g8h0j2"
+
+
+def _settings() -> AgoraSettings:
+    return AgoraSettings(
+        _env_file=None,
+        AGORA_ENV="dev",
+        AGORA_API_HOST="127.0.0.1",
+        AGORA_MODEL_FAKE=True,
+        AGORA_MODEL_BASE_URL="http://127.0.0.1:9/v1",
+        AGORA_OPERATOR_TOKEN=TOKEN,
+        AGORA_DATABASE_URL="postgresql+asyncpg://agora:agora@127.0.0.1:5435/agora",
+        AGORA_ALLOWED_HOSTS="127.0.0.1:8400",
+        AGORA_ALLOWED_ORIGINS="http://127.0.0.1:8400",
+    )  # type: ignore[arg-type]
+
+
+# (method, path) pairs from spec §16.2 — the full contract.
+SPEC_TABLE: set[tuple[str, str]] = {
+    ("POST", "/api/session"),
+    ("GET", "/api/session"),
+    ("DELETE", "/api/session"),
+    ("GET", "/api/model-profiles"),
+    ("POST", "/api/model-profiles"),
+    ("GET", "/api/model-profiles/{id}"),
+    ("PATCH", "/api/model-profiles/{id}"),
+    ("POST", "/api/model-profiles/{id}/capability-test"),
+    ("GET", "/api/capability-reports/{id}"),
+    ("GET", "/api/agents"),
+    ("POST", "/api/agents"),
+    ("GET", "/api/agents/{id}"),
+    ("PATCH", "/api/agents/{id}"),
+    ("GET", "/api/rooms"),
+    ("POST", "/api/rooms"),
+    ("GET", "/api/rooms/{id}"),
+    ("POST", "/api/rooms/{id}/members"),
+    ("DELETE", "/api/rooms/{id}/members"),
+    ("POST", "/api/rooms/{id}/frame"),
+    ("POST", "/api/rooms/{id}/runs"),
+    ("GET", "/api/runs/{id}"),
+    ("GET", "/api/runs/{id}/summary"),
+    ("GET", "/api/runs/{id}/synthesis"),
+    # --- deferred rows (owning task in comment) ---
+    ("GET", "/api/rooms/{id}/threads"),  # T3.x
+    ("GET", "/api/threads/{id}/posts"),  # T3.x
+    ("GET", "/api/rooms/{id}/claims"),  # T3.x
+    ("GET", "/api/claims/{id}"),  # T3.x
+    ("GET", "/api/passages/{id}"),  # T5.x
+    ("GET", "/api/sources/{id}"),  # T5.x
+    ("GET", "/api/activations"),  # T3.x
+    ("GET", "/api/activations/{id}"),  # T3.x
+    ("GET", "/api/rooms/{id}/events"),  # T2.3
+    ("GET", "/api/rooms/{id}/stream"),  # T2.3
+    ("POST", "/api/rooms/{id}/commands/{command}"),  # T2.4
+    ("GET", "/api/commands/{id}"),  # T2.4
+    ("POST", "/api/global/kill"),  # T3.6
+    ("GET", "/api/global/state"),  # T3.6
+    ("POST", "/api/global/clear-hold"),  # T3.6
+    ("GET", "/api/telemetry/gpu"),  # T7.2
+    ("GET", "/api/health/live"),  # T2.1 (done)
+    ("GET", "/api/health"),  # T2.1 (done)
+}
+
+# P2 scope: what T2.2 implements today.
+P2_SCOPE: set[tuple[str, str]] = {
+    ("POST", "/api/session"),
+    ("GET", "/api/session"),
+    ("DELETE", "/api/session"),
+    ("GET", "/api/model-profiles"),
+    ("POST", "/api/model-profiles"),
+    ("GET", "/api/model-profiles/{id}"),
+    ("PATCH", "/api/model-profiles/{id}"),
+    ("POST", "/api/model-profiles/{id}/capability-test"),
+    ("GET", "/api/capability-reports/{id}"),
+    ("GET", "/api/agents"),
+    ("POST", "/api/agents"),
+    ("GET", "/api/agents/{id}"),
+    ("PATCH", "/api/agents/{id}"),
+    ("GET", "/api/rooms"),
+    ("POST", "/api/rooms"),
+    ("GET", "/api/rooms/{id}"),
+    ("POST", "/api/rooms/{id}/members"),
+    ("DELETE", "/api/rooms/{id}/members"),
+    ("POST", "/api/rooms/{id}/frame"),
+    ("POST", "/api/rooms/{id}/runs"),
+    ("GET", "/api/runs/{id}"),
+    ("GET", "/api/runs/{id}/summary"),
+    ("GET", "/api/runs/{id}/synthesis"),
+    ("GET", "/api/health/live"),
+    ("GET", "/api/health"),
+}
+
+# Unauthenticated ops endpoints that are not in the §16.2 table but are
+# documented as minimal ops routes (§16.1 notes /api/version, docs).
+ALLOWED_EXTRA: set[tuple[str, str]] = {
+    ("GET", "/api/version"),
+}
+
+
+def _normalize(path: str) -> str:
+    """Collapse concrete param names to {id} so the spec's generic {id}
+    matches the implementation's descriptive names ({room_id} etc.)."""
+    import re
+
+    return re.sub(r"\{[^}]+\}", "{id}", path)
+
+
+@pytest.fixture(scope="module")
+def client():
+    app = create_app(_settings())
+    with TestClient(app, headers={"Host": "127.0.0.1:8400", "Authorization": f"Bearer {TOKEN}"}) as c:
+        yield c
+
+
+def test_p2_scope_all_implemented(client: TestClient) -> None:
+    spec = client.get("/api/openapi.json").json()
+    implemented: set[tuple[str, str]] = set()
+    for path, ops in spec["paths"].items():
+        for method in ops:
+            if method in ("get", "post", "patch", "delete", "put"):
+                implemented.add((method.upper(), _normalize(path)))
+
+    missing = P2_SCOPE - implemented
+    assert not missing, f"P2 scope routes missing from OpenAPI: {sorted(missing)}"
+
+
+def test_no_off_table_routes(client: TestClient) -> None:
+    spec = client.get("/api/openapi.json").json()
+    implemented: set[tuple[str, str]] = set()
+    for path, ops in spec["paths"].items():
+        for method in ops:
+            if method in ("get", "post", "patch", "delete", "put"):
+                implemented.add((method.upper(), _normalize(path)))
+
+    off_table = implemented - SPEC_TABLE - ALLOWED_EXTRA
+    assert not off_table, f"Implemented routes not in the §16.2 table: {sorted(off_table)}"
+
+
+def test_every_spec_row_accounted_for(client: TestClient) -> None:
+    """Every §16.2 row is either implemented (P2) or a known deferred row."""
+    spec = client.get("/api/openapi.json").json()
+    implemented: set[tuple[str, str]] = set()
+    for path, ops in spec["paths"].items():
+        for method in ops:
+            if method in ("get", "post", "patch", "delete", "put"):
+                implemented.add((method.upper(), _normalize(path)))
+
+    # The table minus the P2 scope is the deferred set — all must be present
+    # in the table (trivially) and NOT yet implemented (guards against an
+    # accidental early implementation that the P2 scope list doesn't cover).
+    deferred = SPEC_TABLE - P2_SCOPE - ALLOWED_EXTRA
+    early = implemented & deferred
+    assert not early, f"Deferred §16.2 rows unexpectedly implemented: {sorted(early)}"
+
+
+def test_openapi_export_reachable(client: TestClient) -> None:
+    r = client.get("/api/openapi.json")
+    assert r.status_code == 200
+    spec = r.json()
+    assert "paths" in spec
+    assert spec["openapi"].startswith("3.")

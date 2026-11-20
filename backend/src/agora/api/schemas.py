@@ -1,0 +1,198 @@
+"""T2.2 wire schemas (spec §16.2 endpoint contract).
+
+Request/response models for model profiles, agents, rooms, and runs.
+Enum values are constrained to the DB enums (T1.1) so the OpenAPI export
+carries the exact wire vocabulary.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from agora.db.models import OutputMode, ProtocolRole, RoomMode, RoomStatus, RunState
+
+# §14.2 labels: `auditor` and `critic` are distinct roles (ADR-0003).
+_ROLE_ALIASES: dict[str, ProtocolRole] = {
+    "chair": ProtocolRole.chair,
+    "moderator": ProtocolRole.chair,
+    "investigator": ProtocolRole.investigator,
+    "critic": ProtocolRole.critic,
+    "auditor": ProtocolRole.auditor,
+    "synthesizer": ProtocolRole.synthesizer,
+    "operator": ProtocolRole.operator,
+}
+
+
+def normalize_role(raw: str) -> ProtocolRole:
+    try:
+        return _ROLE_ALIASES[raw.lower()]
+    except KeyError as exc:
+        raise ValueError(f"unknown protocol role: {raw!r}") from exc
+
+
+# --- model profiles ---------------------------------------------------------------
+
+
+class ModelProfileCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1, max_length=128)
+    endpoint: str = Field(min_length=1, max_length=512)
+    model_id: str = Field(min_length=1, max_length=512)
+    temperature: float = Field(default=1.0, ge=0.0, le=2.0)
+    top_p: float = Field(default=1.0, ge=0.0, le=1.0)
+    input_limit: int = Field(gt=0, le=2_000_000)
+    output_limit: int = Field(gt=0, le=200_000)
+    output_mode: OutputMode = OutputMode.chat
+
+
+class ModelProfilePatch(BaseModel):
+    """PATCH creates a NEW immutable configuration version (§16.2)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    endpoint: str | None = Field(default=None, min_length=1, max_length=512)
+    model_id: str | None = Field(default=None, min_length=1, max_length=512)
+    temperature: float | None = Field(default=None, ge=0.0, le=2.0)
+    top_p: float | None = Field(default=None, ge=0.0, le=1.0)
+    input_limit: int | None = Field(default=None, gt=0, le=2_000_000)
+    output_limit: int | None = Field(default=None, gt=0, le=200_000)
+    output_mode: OutputMode | None = None
+    expected_version: str = Field(min_length=1, max_length=64)
+
+
+class ModelProfileOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+    enabled: bool
+    current_version: str | None
+    current_version_id: str | None = None
+    current_config: dict[str, Any] | None = None
+
+
+# --- agents ------------------------------------------------------------------------
+
+
+class AgentCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    handle: str = Field(pattern=r"^[a-z0-9][a-z0-9\-_]{1,63}$")
+    display_name: str = Field(min_length=1, max_length=128)
+    default_role: str = Field(min_length=1, max_length=32)
+    instructions: str | None = Field(default=None, min_length=1)
+    profile_version_id: str | None = None
+    tool_permissions: dict[str, Any] = Field(default_factory=dict)
+
+    @property
+    def role(self) -> ProtocolRole:
+        return normalize_role(self.default_role)
+
+
+class AgentPatch(BaseModel):
+    """PATCH creates a NEW immutable instruction version (§16.2)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    expected_version: str | None = None
+    display_name: str | None = Field(default=None, min_length=1, max_length=128)
+    instructions: str | None = Field(default=None, min_length=1)
+    profile_version_id: str | None = None
+    tool_permissions: dict[str, Any] | None = None
+    enabled: bool | None = None
+
+
+class AgentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    handle: str
+    display_name: str
+    default_role: ProtocolRole
+    enabled: bool
+    current_instruction_version: str | None
+    instruction_sha256: str | None = None
+    profile_version_id: str | None
+    tool_permissions: dict[str, Any]
+
+
+# --- rooms --------------------------------------------------------------------------
+
+
+class RoomMemberIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    agent_id: str
+    role: str = Field(min_length=1, max_length=32)
+    #: Stances are assigned ONLY when the operator explicitly supplies them
+    #: (§14.2); optional here and rejected for non-investigator debate stances.
+    stance: str | None = Field(default=None, min_length=1, max_length=64)
+
+
+class RoomCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=256)
+    topic: str | None = Field(default=None, max_length=20000)
+    mode: RoomMode
+    members: list[RoomMemberIn] = Field(min_length=1)
+
+
+class RoomMemberOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    agent_id: str
+    protocol_role: ProtocolRole
+    initial_stance: str | None
+    handle: str | None = None
+
+
+class RoomDetail(BaseModel):
+    """Consistent room detail (T2.3 extends with `snapshot_seq` — the value
+    present here is `last_seq`, the authoritative room-local sequence)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    title: str
+    topic: str | None
+    mode: RoomMode
+    status: RoomStatus
+    control_epoch: int
+    last_seq: int
+    active_run_id: str | None
+    members: list[RoomMemberOut] = []
+    frame: dict[str, Any] | None = None
+    frame_by: str | None = None
+
+
+# --- runs -----------------------------------------------------------------------------
+
+
+class RunStart(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    budget: dict[str, Any] = Field(default_factory=dict)
+    phase_caps: dict[str, int] = Field(default_factory=dict)
+
+
+class RunOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    room_id: str
+    state: RunState
+    phase: str
+    round: int
+    config_snapshot: dict[str, Any]
+    budget: dict[str, Any]
+    spent: dict[str, Any]
+    reserved: dict[str, Any]
+    started_at: datetime | None
+    stop_reason: str | None
+    members: list[dict[str, Any]] = []

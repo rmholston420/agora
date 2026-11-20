@@ -1,0 +1,632 @@
+"""Rooms / membership / frame / runs (spec §16.2, §14.2; T2.2).
+
+- GET/POST `/api/rooms` — list/create (creation runs the §14.2 composition
+  gate; unsupported compositions are rejected with `validation_error` +
+  `details.issues`, never silently trimmed).
+- GET `/api/rooms/{id}` — consistent detail (members, frame, `last_seq`;
+  T2.3 adds the snapshot reader contract).
+- POST/DELETE `/api/rooms/{id}/members` — idle-room membership changes
+  (re-validated against §14.2 after the change).
+- POST `/api/rooms/{id}/frame` — operator structured framing (Post kind
+  `framing`; the run does not start — start is an explicit intent).
+- POST `/api/rooms/{id}/runs` — start a VALIDATED run: frozen config
+  snapshot (members/roles/profiles/instructions + budget + phase caps),
+  `run.started` event, room -> running. Runtime execution is pending (T3.x);
+  the run is `active`/`FRAMING`-ready state, not a live executor.
+- GET `/api/runs/{id}` — state, phase, budget, assignments (frozen members).
+- GET `/api/runs/{id}/summary`, `/api/runs/{id}/synthesis` — 503 until the
+  runtime produces resources/failures/synthesis artifacts.
+
+All writes flow through the §7.1 MutationService (stable keys, receipts,
+events, room seq).
+"""
+
+from __future__ import annotations
+
+from typing import Any, cast
+
+from fastapi import APIRouter, Request
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from agora.api import common
+from agora.api.schemas import (
+    RoomCreate,
+    RoomDetail,
+    RoomMemberIn,
+    RoomMemberOut,
+    RunOut,
+    RunStart,
+    normalize_role,
+)
+from agora.core.errors import DomainError, ErrorCode
+from agora.core.errors import not_found as _not_found
+from agora.core.ids import new_id
+from agora.db.models import (
+    Agent,
+    Post,
+    PostKind,
+    Room,
+    RoomMember,
+    RoomStatus,
+    Run,
+    RunMember,
+    RunState,
+    Visibility,
+)
+from agora.db.session import session_scope
+from agora.services.composition import MemberSpec, framing_actor, validate_composition
+from agora.services.mutations import MutationRequest, MutationService
+
+router = APIRouter(tags=["rooms"])
+
+SYSTEM_STATE_ID = "00000000-0000-7000-8000-000000000000"
+
+
+def _mutation_service(request: Request) -> MutationService:
+    return cast(MutationService, request.app.state.mutation_service)
+
+
+# --- rooms -------------------------------------------------------------------------
+
+
+@router.get("/api/rooms", response_model=list[dict[str, Any]])
+async def list_rooms(request: Request) -> Any:
+    async with session_scope(request.app.state.session_factory) as session:
+        rows = (await session.execute(select(Room).order_by(Room.id))).scalars().all()
+        out = []
+        for r in rows:
+            members = (
+                (await session.execute(select(RoomMember).where(RoomMember.room_id == r.id))).scalars().all()
+            )
+            out.append(
+                {
+                    "id": r.id,
+                    "title": r.title,
+                    "topic": r.topic,
+                    "mode": r.mode.value,
+                    "status": r.status.value,
+                    "control_epoch": r.control_epoch,
+                    "last_seq": r.last_seq,
+                    "active_run_id": r.active_run_id,
+                    "member_count": len(members),
+                }
+            )
+        return out
+
+
+async def _load_members(session: AsyncSession, room_id: str) -> list[RoomMember]:
+    rows = (
+        (
+            await session.execute(
+                select(RoomMember).where(RoomMember.room_id == room_id).order_by(RoomMember.created_at)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return list(rows)
+
+
+async def _members_specs(session: AsyncSession, room_id: str) -> list[MemberSpec]:
+    rows = await _load_members(session, room_id)
+    agent_ids = [m.agent_id for m in rows]
+    agents: dict[str, Agent] = {}
+    if agent_ids:
+        agents = {
+            a.id: a
+            for a in (await session.execute(select(Agent).where(Agent.id.in_(agent_ids)))).scalars().all()
+        }
+    specs = []
+    for m in rows:
+        agent = agents.get(m.agent_id)
+        if agent is None:
+            raise not_found("room member agent")
+        specs.append(MemberSpec(agent_id=m.agent_id, role=m.protocol_role, stance=m.initial_stance))
+    return specs
+
+
+def not_found(entity: str) -> DomainError:
+    return _not_found(entity)
+
+
+def room_not_in_state(reason: str) -> DomainError:
+    return DomainError(ErrorCode.room_not_in_state, reason)
+
+
+def validation_error(message: str, *, details: dict[str, Any] | None = None) -> DomainError:
+    return DomainError(ErrorCode.validation_error, message, details=details)
+
+
+@router.post("/api/rooms", status_code=201, response_model=dict[str, Any])
+async def create_room(body: RoomCreate, request: Request) -> Any:
+    key = common.require_idempotency_key(request)
+    req_hash = common.canonical_json_hash(body.model_dump(mode="json"))
+    existing = await common.guard_idempotent(
+        request.app.state.session_factory,
+        command_kind="room.create",
+        idempotency_key=key,
+        request_hash=req_hash,
+    )
+    replay = common.resolve_idempotency(existing, req_hash)
+    if replay is not None:
+        return replay
+
+    # §14.2: validate BEFORE touching the DB (cheap, stable issues list).
+    try:
+        specs = [
+            MemberSpec(agent_id=m.agent_id, role=normalize_role(m.role), stance=m.stance)
+            for m in body.members
+        ]
+    except ValueError as exc:
+        raise common.validation_http(str(exc)) from exc
+    issues = validate_composition(body.mode, specs)
+    if issues:
+        raise common.validation_http(
+            f"invalid {body.mode.value} composition", {"issues": issues, "mode": body.mode.value}
+        )
+
+    svc = _mutation_service(request)
+    # Effect key: one per idempotency key. The room ID is pre-generated so the
+    # effect takes the real room lock and emits `room.created` at room_seq 1.
+    room_id = new_id()
+
+    async def apply(session: AsyncSession) -> None:
+        agents_ok = (
+            (await session.execute(select(Agent.id).where(Agent.id.in_([s.agent_id for s in specs]))))
+            .scalars()
+            .all()
+        )
+        if len(agents_ok) != len({s.agent_id for s in specs}):
+            raise validation_error("one or more members do not reference a known agent")
+        room = Room(
+            id=room_id, title=body.title, topic=body.topic, mode=body.mode, status=RoomStatus.idle, last_seq=0
+        )
+        session.add(room)
+        await session.flush()
+        for sp in specs:
+            session.add(
+                RoomMember(
+                    room_id=room.id, agent_id=sp.agent_id, protocol_role=sp.role, initial_stance=sp.stance
+                )
+            )
+        await session.flush()
+        original = {
+            "id": room_id,
+            "title": body.title,
+            "mode": body.mode.value,
+            "status": "idle",
+            "last_seq": 1,
+            "member_count": len(specs),
+        }
+        await common.store_command_receipt(
+            session,
+            effect_key=common.command_effect_key("room.create", key),
+            idempotency_key=key,
+            request_hash=req_hash,
+            command_kind="room.create",
+            original_response={"status_code": 201, "body": original},
+        )
+
+    result = await svc.execute(
+        MutationRequest(
+            room_id=room_id,
+            effect_key=common.command_effect_key("room.create", key),
+            input={"create": body.model_dump(mode="json")},
+            actor_type="operator",
+            actor_id="operator",
+            event_type="room.created",
+            payload={"room_id": room_id, "title": body.title, "mode": body.mode.value},
+            apply=apply,
+        )
+    )
+    if isinstance(result, DomainError):
+        raise result
+    return {
+        "id": room_id,
+        "title": body.title,
+        "mode": body.mode.value,
+        "status": "idle",
+        "last_seq": 1,
+        "member_count": len(specs),
+    }
+
+
+@router.get("/api/rooms/{room_id}", response_model=RoomDetail)
+async def get_room(room_id: str, request: Request) -> Any:
+    async with session_scope(request.app.state.session_factory) as session:
+        r = (await session.execute(select(Room).where(Room.id == room_id))).scalar_one_or_none()
+        if r is None:
+            raise not_found("room")
+        members = await _load_members(session, room_id)
+        agent_ids = [m.agent_id for m in members]
+        agents: dict[str, Agent] = {}
+        if agent_ids:
+            agents = {
+                a.id: a
+                for a in (await session.execute(select(Agent).where(Agent.id.in_(agent_ids)))).scalars().all()
+            }
+        member_out = []
+        for m in members:
+            a = agents.get(m.agent_id)
+            member_out.append(
+                RoomMemberOut(
+                    id=m.id,
+                    agent_id=m.agent_id,
+                    protocol_role=m.protocol_role,
+                    initial_stance=m.initial_stance,
+                    handle=a.handle if a else None,
+                )
+            )
+        frame = None
+        frame_by = None
+        fp = (
+            (
+                await session.execute(
+                    select(Post)
+                    .where(Post.room_id == room_id, Post.kind == PostKind.framing)
+                    .order_by(Post.created_at.desc())
+                    .limit(1)
+                )
+            )
+            .scalars()
+            .first()
+        )
+        if fp is not None:
+            frame = {"body": fp.body, "post_id": fp.id, "created_at": fp.created_at}
+            frame_by = fp.author
+        return RoomDetail(
+            id=r.id,
+            title=r.title,
+            topic=r.topic,
+            mode=r.mode,
+            status=r.status,
+            control_epoch=r.control_epoch,
+            last_seq=r.last_seq,
+            active_run_id=r.active_run_id,
+            members=member_out,
+            frame=frame,
+            frame_by=frame_by,
+        )
+
+
+# --- membership (idle rooms only) ---------------------------------------------------
+
+
+@router.post("/api/rooms/{room_id}/members", status_code=201, response_model=dict[str, Any])
+async def add_member(room_id: str, body: RoomMemberIn, request: Request) -> Any:
+    key = common.require_idempotency_key(request)
+    req_hash = common.canonical_json_hash({"add": body.model_dump(mode="json"), "room": room_id})
+    existing = await common.guard_idempotent(
+        request.app.state.session_factory,
+        command_kind="room.member.add",
+        idempotency_key=key,
+        request_hash=req_hash,
+    )
+    replay = common.resolve_idempotency(existing, req_hash)
+    if replay is not None:
+        return replay
+    try:
+        role = normalize_role(body.role)
+    except ValueError as exc:
+        raise common.validation_http(str(exc)) from exc
+    svc = _mutation_service(request)
+    effect_key = f"cmd:operator:room.member.add:{room_id}:{body.agent_id}:{key}"
+
+    async def apply(session: AsyncSession) -> None:
+        room = (await session.execute(select(Room).where(Room.id == room_id).with_for_update())).scalar_one()
+        if room.status is not RoomStatus.idle:
+            raise room_not_in_state("membership changes require an idle room")
+        agent = (await session.execute(select(Agent).where(Agent.id == body.agent_id))).scalar_one_or_none()
+        if agent is None:
+            raise not_found("agent")
+        clash = (
+            await session.execute(
+                select(RoomMember).where(RoomMember.room_id == room_id, RoomMember.agent_id == body.agent_id)
+            )
+        ).scalar_one_or_none()
+        if clash is not None:
+            raise validation_error("member is already in the room", details={"agent_id": body.agent_id})
+        session.add(
+            RoomMember(
+                room_id=room_id, agent_id=body.agent_id, protocol_role=role, initial_stance=body.stance
+            )
+        )
+        await session.flush()
+        specs = await _members_specs(session, room_id)
+        issues = validate_composition(room.mode, specs)
+        if issues:
+            raise validation_error(
+                f"membership change would leave an invalid {room.mode.value} composition",
+                details={"issues": issues},
+            )
+
+    result = await svc.execute(
+        MutationRequest(
+            room_id=room_id,
+            effect_key=effect_key,
+            input={"add": body.model_dump(mode="json")},
+            actor_type="operator",
+            actor_id="operator",
+            event_type="room.member_added",
+            payload={"room_id": room_id, "agent_id": body.agent_id, "role": role.value},
+            apply=apply,
+        )
+    )
+    if isinstance(result, DomainError):
+        raise result
+    return {"room_id": room_id, "agent_id": body.agent_id, "role": role.value}
+
+
+@router.delete("/api/rooms/{room_id}/members", status_code=200, response_model=dict[str, Any])
+async def remove_member(room_id: str, request: Request, agent_id: str) -> Any:
+    key = common.require_idempotency_key(request)
+    req_hash = common.canonical_json_hash({"remove": agent_id, "room": room_id})
+    existing = await common.guard_idempotent(
+        request.app.state.session_factory,
+        command_kind="room.member.remove",
+        idempotency_key=key,
+        request_hash=req_hash,
+    )
+    replay = common.resolve_idempotency(existing, req_hash)
+    if replay is not None:
+        return replay
+    svc = _mutation_service(request)
+    effect_key = f"cmd:operator:room.member.remove:{room_id}:{agent_id}:{key}"
+
+    async def apply(session: AsyncSession) -> None:
+        room = (await session.execute(select(Room).where(Room.id == room_id).with_for_update())).scalar_one()
+        if room.status is not RoomStatus.idle:
+            raise room_not_in_state("membership changes require an idle room")
+        member = (
+            await session.execute(
+                select(RoomMember).where(RoomMember.room_id == room_id, RoomMember.agent_id == agent_id)
+            )
+        ).scalar_one_or_none()
+        if member is None:
+            raise not_found("room member")
+        await session.delete(member)
+        await session.flush()
+        specs = await _members_specs(session, room_id)
+        issues = validate_composition(room.mode, specs)
+        if issues:
+            raise validation_error(
+                f"membership change would leave an invalid {room.mode.value} composition",
+                details={"issues": issues},
+            )
+
+    result = await svc.execute(
+        MutationRequest(
+            room_id=room_id,
+            effect_key=effect_key,
+            input={"remove": agent_id},
+            actor_type="operator",
+            actor_id="operator",
+            event_type="room.member_removed",
+            payload={"room_id": room_id, "agent_id": agent_id},
+            apply=apply,
+        )
+    )
+    if isinstance(result, DomainError):
+        raise result
+    return {"room_id": room_id, "agent_id": agent_id, "removed": True}
+
+
+# --- operator frame ------------------------------------------------------------------
+
+
+@router.post("/api/rooms/{room_id}/frame", status_code=201, response_model=dict[str, Any])
+async def submit_frame(room_id: str, request: Request) -> Any:
+    key = common.require_idempotency_key(request)
+    raw = await request.json()
+    frame = raw.get("frame")
+    if not isinstance(frame, dict) or not frame.get("objective", "").strip():
+        raise common.validation_http(
+            "frame must be an object with a non-empty 'objective'",
+            {"allowed": ["objective", "scope", "deliverable", "constraints"]},
+        )
+    allowed = {"objective", "scope", "deliverable", "constraints"}
+    bad = set(frame) - allowed
+    if bad:
+        raise common.validation_http("frame contains unknown fields", {"unknown": sorted(bad)})
+    req_hash = common.canonical_json_hash(frame)
+    existing = await common.guard_idempotent(
+        request.app.state.session_factory,
+        command_kind="room.frame",
+        idempotency_key=key,
+        request_hash=req_hash,
+    )
+    replay = common.resolve_idempotency(existing, req_hash)
+    if replay is not None:
+        return replay
+    svc = _mutation_service(request)
+    effect_key = f"cmd:operator:room.frame:{room_id}:{key}"
+    post_id: dict[str, str] = {}
+
+    async def apply(session: AsyncSession) -> None:
+        room = (await session.execute(select(Room).where(Room.id == room_id).with_for_update())).scalar_one()
+        if room.status is not RoomStatus.idle:
+            raise room_not_in_state("framing requires an idle room")
+        post = Post(
+            room_id=room_id,
+            author="operator",
+            kind=PostKind.framing,
+            body=" ".join(str(v) for v in frame.values()),
+            visibility=Visibility.room,
+        )
+        session.add(post)
+        await session.flush()
+        post_id["id"] = post.id
+
+    result = await svc.execute(
+        MutationRequest(
+            room_id=room_id,
+            effect_key=effect_key,
+            input={"frame": frame},
+            actor_type="operator",
+            actor_id="operator",
+            event_type="post.created",
+            payload={"room_id": room_id, "kind": "framing", "frame": frame},
+            apply=apply,
+        )
+    )
+    if isinstance(result, DomainError):
+        raise result
+    return {"room_id": room_id, "frame_post_id": post_id["id"], "frame": frame}
+
+
+# --- runs ------------------------------------------------------------------------------
+
+
+def _default_phase_caps() -> dict[str, int]:
+    # §14.3 defaults (activations per unit).
+    return {"framing": 2, "independent": 3, "cross_exam": 2, "followup": 2, "synthesis": 2}
+
+
+@router.post("/api/rooms/{room_id}/runs", status_code=202, response_model=dict[str, Any])
+async def start_run(room_id: str, body: RunStart, request: Request) -> Any:
+    key = common.require_idempotency_key(request)
+    req_hash = common.canonical_json_hash(body.model_dump(mode="json"))
+    existing = await common.guard_idempotent(
+        request.app.state.session_factory,
+        command_kind="room.run.start",
+        idempotency_key=key,
+        request_hash=req_hash,
+    )
+    replay = common.resolve_idempotency(existing, req_hash)
+    if replay is not None:
+        return replay
+    svc = _mutation_service(request)
+    effect_key = f"cmd:operator:room.run.start:{room_id}:{key}"
+    run_id: dict[str, str] = {}
+
+    async def apply(session: AsyncSession) -> None:
+        room = (await session.execute(select(Room).where(Room.id == room_id).with_for_update())).scalar_one()
+        if room.status is not RoomStatus.idle:
+            raise room_not_in_state("a run can only start in an idle room")
+        # Re-validate composition at start (§14.2: fail run validation, not silently).
+        specs = await _members_specs(session, room_id)
+        issues = validate_composition(room.mode, specs)
+        if issues:
+            raise validation_error(
+                f"invalid {room.mode.value} composition for run start",
+                details={"issues": issues},
+            )
+        framing_actor_name = framing_actor(room.mode, specs)
+        members = []
+        for s in specs:
+            agent = (await session.execute(select(Agent).where(Agent.id == s.agent_id))).scalar_one()
+            members.append(
+                {
+                    "agent_id": s.agent_id,
+                    "handle": agent.handle,
+                    "role": s.role.value,
+                    "stance": s.stance,
+                    "profile_version_id": agent.current_profile_version,
+                    "instruction_version_id": agent.current_instruction_version,
+                }
+            )
+        run = Run(
+            room_id=room_id,
+            state=RunState.active,
+            phase="FRAMING",
+            config_snapshot={
+                "mode": room.mode.value,
+                "framing_actor": framing_actor_name,
+                "members": members,
+                "budget": body.budget,
+                "phase_caps": {**_default_phase_caps(), **body.phase_caps},
+                "composition_issues": [],
+            },
+            budget=body.budget,
+        )
+        session.add(run)
+        await session.flush()
+        run_id["id"] = run.id
+        for m in members:
+            role = next(s.role for s in specs if s.agent_id == m["agent_id"])
+            session.add(
+                RunMember(
+                    run_id=run.id,
+                    agent_id=m["agent_id"],
+                    frozen_role=role,
+                    instruction_version_id=m["instruction_version_id"],
+                    profile_version_id=m["profile_version_id"],
+                    tool_permissions={},
+                    stance=m["stance"],
+                )
+            )
+        room.status = RoomStatus.running
+        room.active_run_id = run.id
+        await session.flush()
+
+    result = await svc.execute(
+        MutationRequest(
+            room_id=room_id,
+            effect_key=effect_key,
+            input={"start": body.model_dump(mode="json")},
+            actor_type="operator",
+            actor_id="operator",
+            event_type="run.started",
+            payload={"room_id": room_id, "phase": "FRAMING"},
+            apply=apply,
+        )
+    )
+    if isinstance(result, DomainError):
+        raise result
+    # Async acceptance: the run intent is durable; runtime execution lands in T3.x.
+    return {"run_id": run_id["id"], "state": "active", "phase": "FRAMING", "accepted": True}
+
+
+@router.get("/api/runs/{run_id}", response_model=RunOut)
+async def get_run(run_id: str, request: Request) -> Any:
+    async with session_scope(request.app.state.session_factory) as session:
+        run = (await session.execute(select(Run).where(Run.id == run_id))).scalar_one_or_none()
+        if run is None:
+            raise not_found("run")
+        members = (await session.execute(select(RunMember).where(RunMember.run_id == run_id))).scalars().all()
+        agent_ids = [m.agent_id for m in members]
+        agents: dict[str, Agent] = {}
+        if agent_ids:
+            agents = {
+                a.id: a
+                for a in (await session.execute(select(Agent).where(Agent.id.in_(agent_ids)))).scalars().all()
+            }
+        member_rows = []
+        for m in members:
+            a = agents.get(m.agent_id)
+            member_rows.append(
+                {
+                    "agent_id": m.agent_id,
+                    "handle": a.handle if a else None,
+                    "frozen_role": m.frozen_role.value,
+                    "stance": m.stance,
+                    "profile_version_id": m.profile_version_id,
+                    "instruction_version_id": m.instruction_version_id,
+                }
+            )
+        return RunOut(
+            id=run.id,
+            room_id=run.room_id,
+            state=run.state,
+            phase=run.phase,
+            round=run.round,
+            config_snapshot=run.config_snapshot,
+            budget=run.budget,
+            spent=run.spent,
+            reserved=run.reserved,
+            started_at=run.started_at,
+            stop_reason=run.stop_reason,
+            members=member_rows,
+        )
+
+
+@router.get("/api/runs/{run_id}/summary")
+async def run_summary(run_id: str, request: Request) -> Any:
+    # Resources/failures/GPU/outcome require the runtime (T3.x+) to exist.
+    raise common.unavailable_http("run summary (pending T3.x runtime)")
+
+
+@router.get("/api/runs/{run_id}/synthesis")
+async def run_synthesis(run_id: str, request: Request) -> Any:
+    raise common.unavailable_http("run synthesis (pending T6.4 runtime)")

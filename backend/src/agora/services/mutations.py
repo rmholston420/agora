@@ -121,6 +121,10 @@ class MutationRequest:
     activation_id: str | None = None
     #: Extra row locks taken in canonical target position (step 1).
     target_locks: tuple[tuple[str, str], ...] = field(default_factory=tuple)
+    #: Config-scoped effect (T2.2): no room row lock, no room_seq event, no
+    #: epoch/phase default validation — receipt + idempotency semantics still
+    #: apply (config CRUD is not room-local protocol history).
+    config_scope: bool = False
     #: Outbox intents (step 8); dedup key defaults to the effect key.
     outbox: tuple[dict[str, Any], ...] = ()
     #: ``causation_id``/``correlation_id`` for the envelope.
@@ -135,7 +139,7 @@ class MutationResult:
     effect_key: str
     room_id: str
     room_seq: int
-    primary_event_id: str
+    primary_event_id: str | None
     result: dict[str, Any] | None
     replayed: bool
 
@@ -191,8 +195,16 @@ class MutationService:
         None when the effect may proceed. Authorization contexts (ownership,
         visibility, permissions, availability) are supplied by the API layer
         in later phases; the epoch/phase gate lives here because it reads the
-        locked rows."""
-        room = (await session.execute(select(Room).where(Room.id == req.room_id))).scalar_one()
+        locked rows. Config-scoped effects (T2.2 config CRUD) have no
+        room/activation to validate — they return None immediately."""
+        if req.config_scope:
+            return None
+        room = (await session.execute(select(Room).where(Room.id == req.room_id))).scalar_one_or_none()
+        if room is None:
+            # Room-creation effect: the row does not exist yet (this mutation
+            # creates it), so there is no control_epoch / activation to validate
+            # against. Proceed (INV-6 / phase gates apply to existing rooms).
+            return None
         if req.activation_id is not None:
             activation = (
                 await session.execute(select(Activation).where(Activation.id == req.activation_id))
@@ -217,10 +229,11 @@ class MutationService:
         input_hash = stable_input_hash(req.input)
         async with self._session_factory() as session:
             try:
-                # 1. locks (canonical order)
-                await self._lock_canonical(
-                    session, req.room_id, req.run_id, req.activation_id, req.target_locks
-                )
+                # 1. locks (canonical order); config-scoped effects take none.
+                if not req.config_scope:
+                    await self._lock_canonical(
+                        session, req.room_id, req.run_id, req.activation_id, req.target_locks
+                    )
                 # 2. receipt check
                 receipt = (
                     await session.execute(
@@ -233,7 +246,16 @@ class MutationService:
                         # Conflict: roll back (nothing was written) and report.
                         await session.rollback()
                         return idempotency_conflict(req.effect_key)
-                    assert receipt.primary_event_id is not None
+                    if receipt.primary_event_id is None:
+                        # Config-scoped replay (T2.2): no room-local event.
+                        return MutationResult(
+                            effect_key=req.effect_key,
+                            room_id=req.room_id,
+                            room_seq=0,
+                            primary_event_id=None,
+                            result=receipt.result,
+                            replayed=True,
+                        )
                     replayed_seq = (
                         await session.execute(
                             select(Event.room_seq).where(Event.id == receipt.primary_event_id)
@@ -255,30 +277,35 @@ class MutationService:
                 # 5. domain changes
                 if req.apply is not None:
                     await req.apply(session)
-                # 6. sequence allocation + primary event (under the room lock)
-                room = (await session.execute(select(Room).where(Room.id == req.room_id))).scalar_one()
-                room.last_seq += 1
-                seq = room.last_seq
-                event = Event(
-                    room_id=req.room_id,
-                    room_seq=seq,
-                    run_id=req.run_id,
-                    activation_id=req.activation_id,
-                    actor_type=req.actor_type,
-                    actor_id=req.actor_id,
-                    event_type=req.event_type,
-                    schema_version=1,
-                    causation_id=req.causation_id,
-                    correlation_id=req.correlation_id,
-                    payload=req.payload,
-                )
-                session.add(event)
-                await session.flush()
+                # 6. sequence allocation + primary event (under the room lock).
+                #    Config-scoped effects have no room sequence (T2.2): the
+                #    receipt is the audit trail, not a room-local event.
+                event = None
+                seq = 0
+                if not req.config_scope:
+                    room = (await session.execute(select(Room).where(Room.id == req.room_id))).scalar_one()
+                    room.last_seq += 1
+                    seq = room.last_seq
+                    event = Event(
+                        room_id=req.room_id,
+                        room_seq=seq,
+                        run_id=req.run_id,
+                        activation_id=req.activation_id,
+                        actor_type=req.actor_type,
+                        actor_id=req.actor_id,
+                        event_type=req.event_type,
+                        schema_version=1,
+                        causation_id=req.causation_id,
+                        correlation_id=req.correlation_id,
+                        payload=req.payload,
+                    )
+                    session.add(event)
+                    await session.flush()
                 # 7. receipt (original result, keyed by stable effect key)
                 receipt_row = EffectReceipt(
                     effect_key=req.effect_key,
                     input_hash=input_hash,
-                    primary_event_id=event.id,
+                    primary_event_id=event.id if event is not None else None,
                     result=req.payload,
                 )
                 session.add(receipt_row)
@@ -291,24 +318,26 @@ class MutationService:
                             deduplication_key=intent.get("deduplication_key", f"{req.effect_key}#{i}"),
                         )
                     )
-                # 9. notification hint (transactional; lost hints are fine)
-                await session.execute(
-                    text("SELECT pg_notify(:channel, :message)"),
-                    {
-                        "channel": "agora.room",
-                        "message": json.dumps(
-                            {"room_id": req.room_id, "room_seq": seq, "event_id": event.id},
-                            separators=(",", ":"),
-                        ),
-                    },
-                )
+                # 9. notification hint (transactional; lost hints are fine).
+                #    Config-scoped effects are not room-local protocol history.
+                if event is not None:
+                    await session.execute(
+                        text("SELECT pg_notify(:channel, :message)"),
+                        {
+                            "channel": "agora.room",
+                            "message": json.dumps(
+                                {"room_id": req.room_id, "room_seq": seq, "event_id": event.id},
+                                separators=(",", ":"),
+                            ),
+                        },
+                    )
                 # 10. commit
                 await session.commit()
                 return MutationResult(
                     effect_key=req.effect_key,
                     room_id=req.room_id,
                     room_seq=seq,
-                    primary_event_id=event.id,
+                    primary_event_id=event.id if event is not None else None,
                     result=req.payload,
                     replayed=False,
                 )

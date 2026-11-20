@@ -24,6 +24,10 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from agora import __version__
+from agora.api.agents import router as agents_router
+from agora.api.model_profiles import capability_reports_router
+from agora.api.model_profiles import router as model_profiles_router
+from agora.api.rooms import router as rooms_router
 from agora.auth import (
     AuthService,
     allowed_hosts_from,
@@ -37,6 +41,8 @@ from agora.auth import (
     request_session_token,
     unauthorized_response,
 )
+from agora.db.session import make_engine, make_session_factory
+from agora.services.mutations import MutationService
 from agora.settings import AgoraSettings, HealthStatus, UnsafeSettingsError, load_settings
 
 logger = logging.getLogger("agora.api")
@@ -102,6 +108,22 @@ def create_app(settings: AgoraSettings | None = None) -> FastAPI:
     app.state.allowed_hosts = allowed_hosts
     app.state.allowed_origins = allowed_origins
     app.state.dev_autologin = dev_autologin
+
+    # DB engine + session factory + mutation service (§7.1: the ONLY write path).
+    engine = make_engine(settings)
+    session_factory = make_session_factory(engine)
+    app.state.engine = engine
+    app.state.session_factory = session_factory
+    app.state.mutation_service = MutationService(session_factory)
+
+    # Domain errors -> stable machine error bodies (§8.4, §16.2).
+    from agora.api import common as _api_common
+    from agora.core.errors import DomainError
+
+    async def _domain_error_handler(_req: Request, exc: DomainError) -> JSONResponse:
+        return _api_common.domain_error_response(exc)
+
+    app.add_exception_handler(DomainError, _domain_error_handler)  # type: ignore[arg-type]
     _app_lifecycle["started"] = time.time()
 
     # --- global guards: host validation, then auth, then CSRF -------------------
@@ -131,7 +153,7 @@ def create_app(settings: AgoraSettings | None = None) -> FastAPI:
         """Minimal version info — unauthenticated."""
         return {"name": "agora", "version": __version__}
 
-    @app.get("/health", response_model=HealthStatus)
+    @app.get("/api/health", response_model=HealthStatus)
     async def health() -> HealthStatus:
         """Authenticated readiness + dependency state (§16.2). Never calls the
         model endpoint in fake mode (T0.3); the auth guard runs above."""
@@ -176,6 +198,12 @@ def create_app(settings: AgoraSettings | None = None) -> FastAPI:
         """Inspect the browser session (auth guard above; cookie or bearer)."""
         valid = auth.session_valid(request_session_token(request))
         return {"session": valid, "authenticated": True}
+
+    # T2.2 routers (config/rooms/runs; all under the auth+CSRF middleware).
+    app.include_router(model_profiles_router)
+    app.include_router(capability_reports_router)
+    app.include_router(agents_router)
+    app.include_router(rooms_router)
 
     @app.delete("/api/session")
     async def logout(request: Request) -> JSONResponse:

@@ -40,15 +40,15 @@ def _bearer(client: TestClient) -> dict[str, str]:
 
 
 def test_bearer_grants_access(client: TestClient) -> None:
-    assert client.get("/health", headers=_bearer(client)).status_code == 200
+    assert client.get("/api/health", headers=_bearer(client)).status_code == 200
 
 
 def test_no_credentials_gets_401(client: TestClient) -> None:
-    assert client.get("/health").status_code == 401
+    assert client.get("/api/health").status_code == 401
 
 
 def test_wrong_bearer_gets_401(client: TestClient) -> None:
-    r = client.get("/health", headers={"Authorization": "***"})
+    r = client.get("/api/health", headers={"Authorization": "***"})
     assert r.status_code == 401
 
 
@@ -66,7 +66,7 @@ def test_session_create_with_bearer_sets_httponly_strict_cookie(client: TestClie
 def test_cookie_session_authenticates(client: TestClient) -> None:
     client.post("/api/session", headers=_bearer(client))
     # TestClient keeps cookies across requests (cookie jar).
-    assert client.get("/health").status_code == 200
+    assert client.get("/api/health").status_code == 200
     assert client.get("/api/session").json() == {"session": True, "authenticated": True}
 
 
@@ -76,12 +76,12 @@ def test_logout_invalidates_session_server_side(client: TestClient) -> None:
     r = client.post("/api/session", headers=_bearer(client))
     cookie_value = r.cookies.get("agora_session")
     assert cookie_value is not None
-    assert client.get("/health", headers={"Cookie": f"agora_session={cookie_value}"}).status_code == 200
+    assert client.get("/api/health", headers={"Cookie": f"agora_session={cookie_value}"}).status_code == 200
     r = client.delete("/api/session", headers={"Origin": DEV_ORIGIN})
     assert r.status_code == 200
     assert r.json()["invalidated"] is True
     # The same cookie value is now dead server-side.
-    assert client.get("/health", headers={"Cookie": f"agora_session={cookie_value}"}).status_code == 401
+    assert client.get("/api/health", headers={"Cookie": f"agora_session={cookie_value}"}).status_code == 401
 
 
 def test_logout_second_time_reports_not_invalidated(client: TestClient) -> None:
@@ -102,14 +102,14 @@ def test_cookie_logout_without_origin_is_rejected(client: TestClient) -> None:
     assert r.status_code == 403
     assert r.json()["code"] == "csrf_rejected"
     # Session still alive (the rejected request did nothing).
-    assert client.get("/health").status_code == 200
+    assert client.get("/api/health").status_code == 200
 
 
 def test_cookie_logout_with_evil_origin_is_rejected(client: TestClient) -> None:
     client.post("/api/session", headers=_bearer(client))
     r = client.delete("/api/session", headers={"Origin": "http://evil.example"})
     assert r.status_code == 403
-    assert client.get("/health").status_code == 200
+    assert client.get("/api/health").status_code == 200
 
 
 def test_bearer_logout_exempt_from_origin() -> None:

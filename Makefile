@@ -5,7 +5,7 @@ BACKEND_DIR := backend
 FRONTEND_DIR := frontend
 
 .PHONY: check check-backend check-frontend test-backend test-fault e2e \
-        migrate dev-api dev-worker dev-web verify-spec help
+        migrate seed dev-api dev-worker dev-web verify-spec help
 
 check: check-backend check-frontend
 
@@ -26,6 +26,9 @@ check-frontend:
 
 migrate:
 	cd $(BACKEND_DIR) && uv run alembic upgrade head
+
+seed:
+	cd $(BACKEND_DIR) && uv run python ../scripts/seed-dev.py
 
 dev-api:
 	cd $(BACKEND_DIR) && uv run uvicorn agora.main:app --host 127.0.0.1 --port 8400

@@ -36,12 +36,12 @@ def test_version_endpoint_unauthenticated(client: TestClient) -> None:
 
 
 def test_detailed_health_requires_auth(client: TestClient) -> None:
-    assert client.get("/health").status_code == 401
+    assert client.get("/api/health").status_code == 401
 
 
 def test_health_ok_in_fake_mode_without_model_endpoint(client: TestClient) -> None:
     token = client.app.state.auth.operator_token
-    r = client.get("/health", headers={"Authorization": f"Bearer {token}"})
+    r = client.get("/api/health", headers={"Authorization": f"Bearer {token}"})
     assert r.status_code == 200
     body = r.json()
     assert body["status"] == "ok"

@@ -1,0 +1,559 @@
+"""T2.2 acceptance (spec §16.2, §14.2, §7.1): API integration suite.
+
+Run against the compose PostgreSQL on 127.0.0.1:5435 (integration marker).
+
+Acceptance exercised here:
+  - configuration CRUD: model profiles (immutable versions, 409 drift),
+    agents (immutable instruction versions, sha256 pin)
+  - rooms/membership/frame: §14.2 composition gate, idempotency
+    (duplicate -> original; changed body -> 409; missing key -> 422)
+  - run validation/start intent: frozen config snapshot, room -> running
+  - reads: consistent room detail, run state/phase/budget/assignments
+  - stable machine error bodies {code, message, details?}
+  - invalid compositions/modes rejected (the core §14.2 guarantee)
+"""
+
+from __future__ import annotations
+
+import uuid
+
+import pytest
+from fastapi.testclient import TestClient
+from httpx import Response
+
+from agora.main import create_app
+from agora.settings import AgoraSettings
+
+pytestmark = [pytest.mark.integration]
+
+HOST = "127.0.0.1:8400"
+TOKEN = "op-" + "k3t9m2p7q1w4e8r5t2y6u0i3o5p9a2s4d6g8h0j2"
+
+
+def runid() -> str:
+    return uuid.uuid4().hex[:10]
+
+
+def _settings() -> AgoraSettings:
+    return AgoraSettings(
+        _env_file=None,
+        AGORA_ENV="dev",
+        AGORA_API_HOST="127.0.0.1",
+        AGORA_MODEL_FAKE=True,
+        AGORA_MODEL_BASE_URL="http://127.0.0.1:9/v1",
+        AGORA_OPERATOR_TOKEN=TOKEN,
+        AGORA_DATABASE_URL="postgresql+asyncpg://agora:agora@127.0.0.1:5435/agora",
+        AGORA_ALLOWED_HOSTS="127.0.0.1:8400",
+        AGORA_ALLOWED_ORIGINS="http://127.0.0.1:8400",
+    )  # type: ignore[arg-type]
+
+
+@pytest.fixture(scope="module")
+def client():
+    app = create_app(_settings())
+    with TestClient(app, headers={"Host": HOST, "Authorization": f"Bearer {TOKEN}"}) as c:
+        yield c
+
+
+# --- helpers ---------------------------------------------------------------------
+
+
+def mk_profile(client: TestClient, name: str | None = None) -> dict:
+    key = f"t22-{runid()}"
+    r = client.post(
+        "/api/model-profiles",
+        headers={"Idempotency-Key": key},
+        json={
+            "name": name or f"prof-{runid()}",
+            "endpoint": "http://127.0.0.1:8090/v1",
+            "model_id": "qwen3.8-27b-code",
+            "temperature": 0.4,
+            "top_p": 0.9,
+            "input_limit": 120_000,
+            "output_limit": 8_000,
+            "output_mode": "chat",
+        },
+    )
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def mk_agent(
+    client: TestClient,
+    handle: str,
+    role: str,
+    profile_version_id: str | None = None,
+    instructions: str = "You are a research agent. Inspect primary evidence.",
+) -> dict:
+    key = f"t22-{runid()}"
+    r = client.post(
+        "/api/agents",
+        headers={"Idempotency-Key": key},
+        json={
+            "handle": handle,
+            "display_name": handle,
+            "default_role": role,
+            "instructions": instructions,
+            "profile_version_id": profile_version_id,
+            "tool_permissions": {"search": True, "read": True},
+        },
+    )
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def research_agents(client: TestClient) -> list[dict]:
+    """A valid 3-agent research team: investigator, auditor, synthesizer."""
+    prof = mk_profile(client)
+    vid = prof["current_version_id"]
+    return [
+        mk_agent(client, f"inv-{runid()}", "investigator", vid),
+        mk_agent(client, f"aud-{runid()}", "auditor", vid),
+        mk_agent(client, f"syn-{runid()}", "synthesizer", vid),
+    ]
+
+
+def research_members(agents: list[dict]) -> list[dict]:
+    roles = ["investigator", "auditor", "synthesizer"]
+    return [{"agent_id": a["id"], "role": roles[i]} for i, a in enumerate(agents)]
+
+
+# --- model profiles ---------------------------------------------------------------
+
+
+def test_profile_create_list_get(client: TestClient) -> None:
+    created = mk_profile(client)
+    listing = client.get("/api/model-profiles").json()
+    assert any(p["id"] == created["id"] for p in listing)
+    got = client.get(f"/api/model-profiles/{created['id']}").json()
+    assert got["name"] == created["name"]
+    assert got["current_version"] == "1"
+    assert got["current_config"]["model_id"] == "qwen3.8-27b-code"
+    assert got["current_config"]["endpoint"] == "http://127.0.0.1:8090/v1"
+
+
+def test_profile_patch_creates_new_immutable_version(client: TestClient) -> None:
+    created = mk_profile(client)
+    key = f"t22-{runid()}"
+    r = client.patch(
+        f"/api/model-profiles/{created['id']}",
+        headers={"Idempotency-Key": key},
+        json={"temperature": 0.7, "expected_version": "1"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["current_version"] == "2"
+    # Version 1 is immutable and still exists; only current_version moved.
+    got = client.get(f"/api/model-profiles/{created['id']}").json()
+    assert got["current_config"]["version"] == "2"
+    assert got["current_config"]["temperature"] == 0.7
+    # The old temperature is gone from the CURRENT config (new version).
+    assert got["current_config"]["model_id"] == "qwen3.8-27b-code"
+
+
+def test_profile_patch_version_drift_is_409(client: TestClient) -> None:
+    created = mk_profile(client)
+    key = f"t22-{runid()}"
+    r = client.patch(
+        f"/api/model-profiles/{created['id']}",
+        headers={"Idempotency-Key": key},
+        json={"temperature": 0.7, "expected_version": "999"},
+    )
+    assert r.status_code == 409, r.text
+    assert r.json()["code"] == "version_conflict"
+
+
+def test_profile_patch_no_change_is_422(client: TestClient) -> None:
+    created = mk_profile(client)
+    key = f"t22-{runid()}"
+    r = client.patch(
+        f"/api/model-profiles/{created['id']}",
+        headers={"Idempotency-Key": key},
+        json={"expected_version": "1"},
+    )
+    assert r.status_code == 422, r.text
+    assert r.json()["code"] == "validation_error"
+
+
+def test_profile_capability_test_is_503_pending(client: TestClient) -> None:
+    created = mk_profile(client)
+    r = client.post(f"/api/model-profiles/{created['id']}/capability-test")
+    assert r.status_code == 503, r.text
+    assert r.json()["code"] == "resource_unavailable"
+
+
+# --- agents -----------------------------------------------------------------------
+
+
+def test_agent_create_list_get(client: TestClient) -> None:
+    prof = mk_profile(client)
+    handle = f"ag-{runid()}"
+    created = mk_agent(client, handle, "investigator", prof["current_version_id"])
+    listing = client.get("/api/agents").json()
+    assert any(a["id"] == created["id"] for a in listing)
+    got = client.get(f"/api/agents/{created['id']}").json()
+    assert got["handle"] == handle
+    assert got["current_instruction_version"] == "1"
+    assert len(got["instruction_sha256"]) == 64  # sha256 hex
+    assert got["tool_permissions"] == {"search": True, "read": True}
+
+
+def test_agent_patch_creates_new_instruction_version(client: TestClient) -> None:
+    prof = mk_profile(client)
+    a = mk_agent(client, f"ag-{runid()}", "investigator", prof["current_version_id"], instructions="v1 text")
+    key = f"t22-{runid()}"
+    r = client.patch(
+        f"/api/agents/{a['id']}",
+        headers={"Idempotency-Key": key},
+        json={"instructions": "v2 text", "expected_version": "1"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["current_instruction_version"] == "2"
+    got = client.get(f"/api/agents/{a['id']}").json()
+    assert got["instruction_sha256"] != a["instruction_sha256"]
+    # Immutable v1 still referenced by nothing new; sha256 of v2 present.
+    assert len(got["instruction_sha256"]) == 64
+
+
+def test_agent_patch_version_drift_is_409(client: TestClient) -> None:
+    a = mk_agent(client, f"ag-{runid()}", "investigator")
+    key = f"t22-{runid()}"
+    r = client.patch(
+        f"/api/agents/{a['id']}",
+        headers={"Idempotency-Key": key},
+        json={"instructions": "changed", "expected_version": "42"},
+    )
+    assert r.status_code == 409, r.text
+    assert r.json()["code"] == "version_conflict"
+
+
+def test_agent_duplicate_handle_is_422(client: TestClient) -> None:
+    handle = f"dup-{runid()}"
+    mk_agent(client, handle, "investigator")
+    r = client.post(
+        "/api/agents",
+        headers={"Idempotency-Key": f"t22-{runid()}"},
+        json={
+            "handle": handle,
+            "display_name": handle,
+            "default_role": "investigator",
+            "instructions": "x",
+            "profile_version_id": None,
+            "tool_permissions": {},
+        },
+    )
+    assert r.status_code == 422, r.text
+    assert r.json()["code"] == "validation_error"
+
+
+# --- rooms: §14.2 composition gate -------------------------------------------------
+
+
+def _create_room(client: TestClient, mode: str, members: list[dict], title: str | None = None) -> Response:
+    return client.post(
+        "/api/rooms",
+        headers={"Idempotency-Key": f"t22-{runid()}"},
+        json={"title": title or f"room-{runid()}", "mode": mode, "members": members},
+    )
+
+
+def test_valid_research_room_3_agents(client: TestClient) -> None:
+    agents = research_agents(client)
+    r = _create_room(client, "research", research_members(agents))
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["status"] == "idle"
+    assert body["last_seq"] == 1  # room.created at seq 1
+    assert body["member_count"] == 3
+    # Consistent detail reflects members + roles.
+    detail = client.get(f"/api/rooms/{body['id']}").json()
+    assert detail["mode"] == "research"
+    assert {m["protocol_role"] for m in detail["members"]} == {
+        "investigator",
+        "auditor",
+        "synthesizer",
+    }
+
+
+def test_invalid_composition_missing_auditor_rejected(client: TestClient) -> None:
+    agents = research_agents(client)
+    # Two investigators + synthesizer, no auditor -> invalid.
+    members = [
+        {"agent_id": agents[0]["id"], "role": "investigator"},
+        {"agent_id": agents[1]["id"], "role": "investigator"},
+        {"agent_id": agents[2]["id"], "role": "synthesizer"},
+    ]
+    r = _create_room(client, "research", members)
+    assert r.status_code == 422, r.text
+    body = r.json()
+    assert body["code"] == "validation_error"
+    assert any("auditor" in i for i in body["details"]["issues"])
+    # Room must NOT have been created.
+    listing = client.get("/api/rooms").json()
+    assert not any(x["title"] == (body.get("details") or {}).get("title") for x in listing)
+
+
+def test_invalid_composition_missing_synthesizer_rejected(client: TestClient) -> None:
+    agents = research_agents(client)
+    members = [
+        {"agent_id": agents[0]["id"], "role": "investigator"},
+        {"agent_id": agents[1]["id"], "role": "auditor"},
+        {"agent_id": agents[2]["id"], "role": "auditor"},  # 2 auditors, no synth
+    ]
+    r = _create_room(client, "research", members)
+    assert r.status_code == 422, r.text
+    issues = r.json()["details"]["issues"]
+    assert any("synthesizer" in i for i in issues)
+    assert any("auditor" in i for i in issues)  # exactly-one violated
+
+
+def test_debate_requires_full_role_set(client: TestClient) -> None:
+    # debate needs 2 inv + critic + auditor + synth = 5 distinct agents.
+    prof = mk_profile(client)
+    roles = ["investigator", "investigator", "critic", "auditor", "synthesizer"]
+    agents = [mk_agent(client, f"db-{runid()}", roles[i], prof["current_version_id"]) for i in range(5)]
+    # Provide only 3 of the 5 -> rejected.
+    members = [{"agent_id": agents[i]["id"], "role": roles[i]} for i in range(3)]
+    r = _create_room(client, "debate", members)
+    assert r.status_code == 422, r.text
+    issues = r.json()["details"]["issues"]
+    assert any("debate requires" in i for i in issues)
+
+
+def test_valid_debate_room_5_agents(client: TestClient) -> None:
+    prof = mk_profile(client)
+    roles = ["investigator", "investigator", "critic", "auditor", "synthesizer"]
+    agents = [mk_agent(client, f"dv-{runid()}", roles[i], prof["current_version_id"]) for i in range(5)]
+    members = [
+        {
+            "agent_id": agents[i]["id"],
+            "role": roles[i],
+            **({"stance": "affirm"} if roles[i] == "investigator" and i == 0 else {}),
+        }
+        for i in range(5)
+    ]
+    r = _create_room(client, "debate", members)
+    assert r.status_code == 201, r.text
+    assert r.json()["member_count"] == 5
+
+
+def test_independent_mode_is_rejected(client: TestClient) -> None:
+    agents = research_agents(client)
+    r = _create_room(client, "independent", research_members(agents))
+    assert r.status_code == 422, r.text
+    body = r.json()
+    assert body["code"] == "validation_error"
+    assert any("independent" in i for i in body["details"]["issues"])
+
+
+def test_unknown_role_rejected(client: TestClient) -> None:
+    agents = research_agents(client)
+    members = [
+        {"agent_id": agents[0]["id"], "role": "investigator"},
+        {"agent_id": agents[1]["id"], "role": "auditor"},
+        {"agent_id": agents[2]["id"], "role": "necromancer"},  # unknown
+    ]
+    r = _create_room(client, "research", members)
+    assert r.status_code == 422, r.text
+
+
+def test_member_not_a_known_agent_rejected(client: TestClient) -> None:
+    agents = research_agents(client)
+    members = research_members(agents)
+    members[0] = {"agent_id": "00000000-0000-7000-8000-00000000dead", "role": "investigator"}
+    r = _create_room(client, "research", members)
+    assert r.status_code == 422, r.text
+
+
+# --- idempotency -------------------------------------------------------------------
+
+
+def test_duplicate_room_create_returns_original(client: TestClient) -> None:
+    agents = research_agents(client)
+    key = f"t22-{runid()}"
+    body = {"title": f"idem-{runid()}", "mode": "research", "members": research_members(agents)}
+    r1 = client.post("/api/rooms", headers={"Idempotency-Key": key}, json=body)
+    assert r1.status_code == 201, r1.text
+    r2 = client.post("/api/rooms", headers={"Idempotency-Key": key}, json=body)
+    assert r2.status_code == 201, r2.text
+    assert r2.json() == r1.json()  # original response replayed
+    # Exactly ONE room created.
+    listing = [x for x in client.get("/api/rooms").json() if x["title"] == body["title"]]
+    assert len(listing) == 1
+
+
+def test_room_create_changed_body_same_key_is_409(client: TestClient) -> None:
+    agents = research_agents(client)
+    key = f"t22-{runid()}"
+    b1 = {"title": f"cf-{runid()}", "mode": "research", "members": research_members(agents)}
+    r1 = client.post("/api/rooms", headers={"Idempotency-Key": key}, json=b1)
+    assert r1.status_code == 201, r1.text
+    b2 = dict(b1, title=b1["title"] + "-changed")
+    r2 = client.post("/api/rooms", headers={"Idempotency-Key": key}, json=b2)
+    assert r2.status_code == 409, r2.text
+    assert r2.json()["code"] == "idempotency_conflict"
+
+
+def test_missing_idempotency_key_is_422(client: TestClient) -> None:
+    agents = research_agents(client)
+    r = client.post(
+        "/api/rooms", json={"title": "no-key", "mode": "research", "members": research_members(agents)}
+    )
+    assert r.status_code == 422, r.text
+    assert r.json()["code"] == "validation_error"
+
+
+# --- membership + frame --------------------------------------------------------------
+
+
+def test_membership_change_requires_idle_room(client: TestClient) -> None:
+    agents = research_agents(client)
+    room = _create_room(client, "research", research_members(agents)).json()
+    prof = mk_profile(client)
+    extra = mk_agent(client, f"ex-{runid()}", "investigator", prof["current_version_id"])
+    # Add a 4th member (valid research: 4 members = 2 inv + aud + synth).
+    key = f"t22-{runid()}"
+    r = client.post(
+        f"/api/rooms/{room['id']}/members",
+        headers={"Idempotency-Key": key},
+        json={"agent_id": extra["id"], "role": "investigator"},
+    )
+    assert r.status_code == 201, r.text
+    # Now the room has 4 members; a second identical add (same agent) -> 422.
+    r2 = client.post(
+        f"/api/rooms/{room['id']}/members",
+        headers={"Idempotency-Key": f"t22-{runid()}"},
+        json={"agent_id": extra["id"], "role": "investigator"},
+    )
+    assert r2.status_code == 422, r2.text
+    assert r2.json()["code"] == "validation_error"
+
+
+def test_membership_change_breaking_composition_rejected(client: TestClient) -> None:
+    agents = research_agents(client)
+    room = _create_room(client, "research", research_members(agents)).json()
+    # Removing the synthesizer leaves an invalid composition -> 422.
+    key = f"t22-{runid()}"
+    syn = [m for m in research_members(agents) if m["role"] == "synthesizer"][0]
+    r = client.request(
+        "DELETE",
+        f"/api/rooms/{room['id']}/members?agent_id={syn['agent_id']}",
+        headers={"Idempotency-Key": key},
+    )
+    assert r.status_code == 422, r.text
+    assert r.json()["code"] == "validation_error"
+    issues = r.json()["details"]["issues"]
+    assert any("synthesizer" in i for i in issues)
+
+
+def test_frame_requires_idle_room_and_objective(client: TestClient) -> None:
+    agents = research_agents(client)
+    room = _create_room(client, "research", research_members(agents)).json()
+    # Missing objective -> 422.
+    r = client.post(
+        f"/api/rooms/{room['id']}/frame",
+        headers={"Idempotency-Key": f"t22-{runid()}"},
+        json={"frame": {"scope": "no objective"}},
+    )
+    assert r.status_code == 422, r.text
+    # Valid frame -> 201 + frame visible in detail.
+    r2 = client.post(
+        f"/api/rooms/{room['id']}/frame",
+        headers={"Idempotency-Key": f"t22-{runid()}"},
+        json={"frame": {"objective": "Assess whether X holds", "scope": "primary sources"}},
+    )
+    assert r2.status_code == 201, r2.text
+    detail = client.get(f"/api/rooms/{room['id']}").json()
+    assert detail["frame"] is not None
+    assert detail["frame"]["post_id"] == r2.json()["frame_post_id"]
+    assert detail["frame_by"] == "operator"
+
+
+# --- run start ----------------------------------------------------------------------
+
+
+def test_run_start_freezes_config_and_marks_running(client: TestClient) -> None:
+    agents = research_agents(client)
+    room = _create_room(client, "research", research_members(agents)).json()
+    client.post(
+        f"/api/rooms/{room['id']}/frame",
+        headers={"Idempotency-Key": f"t22-{runid()}"},
+        json={"frame": {"objective": "Does X hold?"}},
+    )
+    r = client.post(
+        f"/api/rooms/{room['id']}/runs",
+        headers={"Idempotency-Key": f"t22-{runid()}"},
+        json={"budget": {"max_tokens": 50_000}, "phase_caps": {"independent": 4}},
+    )
+    assert r.status_code == 202, r.text
+    body = r.json()
+    assert body["accepted"] is True
+    assert body["state"] == "active"
+    assert body["phase"] == "FRAMING"
+    run_id = body["run_id"]
+    # Room is now running; active_run_id points at the run.
+    detail = client.get(f"/api/rooms/{room['id']}").json()
+    assert detail["status"] == "running"
+    assert detail["active_run_id"] == run_id
+    # Run read: frozen members with role + profile/instruction version pins.
+    run = client.get(f"/api/runs/{run_id}").json()
+    assert run["state"] == "active"
+    assert run["phase"] == "FRAMING"
+    assert run["room_id"] == room["id"]
+    assert len(run["members"]) == 3
+    roles = {m["frozen_role"] for m in run["members"]}
+    assert roles == {"investigator", "auditor", "synthesizer"}
+    # All members carry the frozen profile version from creation.
+    assert all(m["profile_version_id"] for m in run["members"])
+    # phase_caps merged with defaults.
+    assert run["config_snapshot"]["phase_caps"]["independent"] == 4
+    assert run["config_snapshot"]["phase_caps"]["framing"] == 2  # default preserved
+    # Budget frozen in the snapshot.
+    assert run["config_snapshot"]["budget"] == {"max_tokens": 50_000}
+
+
+def test_second_run_blocked_while_active(client: TestClient) -> None:
+    agents = research_agents(client)
+    room = _create_room(client, "research", research_members(agents)).json()
+    client.post(
+        f"/api/rooms/{room['id']}/frame",
+        headers={"Idempotency-Key": f"t22-{runid()}"},
+        json={"frame": {"objective": "Does X hold?"}},
+    )
+    r1 = client.post(
+        f"/api/rooms/{room['id']}/runs",
+        headers={"Idempotency-Key": f"t22-{runid()}"},
+        json={"budget": {}, "phase_caps": {}},
+    )
+    assert r1.status_code == 202, r1.text
+    # Second start: room no longer idle -> rejected.
+    r2 = client.post(
+        f"/api/rooms/{room['id']}/runs",
+        headers={"Idempotency-Key": f"t22-{runid()}"},
+        json={"budget": {}, "phase_caps": {}},
+    )
+    assert r2.status_code == 409, r2.text
+    assert r2.json()["code"] == "room_not_in_state"
+
+
+def test_run_summary_and_synthesis_pending_503(client: TestClient) -> None:
+    agents = research_agents(client)
+    room = _create_room(client, "research", research_members(agents)).json()
+    r = client.post(
+        f"/api/rooms/{room['id']}/runs",
+        headers={"Idempotency-Key": f"t22-{runid()}"},
+        json={"budget": {}, "phase_caps": {}},
+    )
+    assert r.status_code == 202, r.text
+    run_id = r.json()["run_id"]
+    s = client.get(f"/api/runs/{run_id}/summary")
+    assert s.status_code == 503 and s.json()["code"] == "resource_unavailable"
+    y = client.get(f"/api/runs/{run_id}/synthesis")
+    assert y.status_code == 503 and y.json()["code"] == "resource_unavailable"
+
+
+def test_unknown_run_is_404_stable_body(client: TestClient) -> None:
+    r = client.get("/api/runs/00000000-0000-7000-8000-00000000dead")
+    assert r.status_code == 404
+    body = r.json()
+    assert body["code"] == "not_found"
+    assert "dead" not in body["message"]  # no ID leak

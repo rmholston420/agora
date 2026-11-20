@@ -75,6 +75,8 @@ class ProtocolRole(enum.StrEnum):
     chair = "chair"
     investigator = "investigator"
     critic = "critic"
+    #: §14.2/§14.4 distinct role: assesses claims, disposes objections (ADR-0003).
+    auditor = "auditor"
     synthesizer = "synthesizer"
     operator = "operator"
 

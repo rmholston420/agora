@@ -1,0 +1,104 @@
+"""Room/run composition validation (spec §14.2, ADR-0003; T2.2).
+
+"Unsupported compositions fail room/run validation rather than silently
+omitting review" (§14.2). The validator returns a stable, machine-readable
+list of issues (wire: `details.issues`) — an empty list means the composition
+is valid.
+
+Role vocabulary (ADR-0003): `auditor` and `critic` are distinct roles.
+
+| Mode        | Valid compositions (member counts)                        |
+|-------------|-----------------------------------------------------------|
+| research    | 3: inv, aud, syn · 4: 2 inv, aud, syn · 5: 3 inv, aud, syn |
+|             | 6: 4 inv, aud, syn  (investigators 1-4, exactly 1 auditor,  |
+|             | exactly 1 synthesizer, no critic, no chair)                |
+| debate      | 5: 2 inv, critic, aud, syn · 6: + chair (moderator)        |
+| independent | NOT a valid room mode (§14 has no such composition)        |
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from agora.db.models import ProtocolRole, RoomMode
+
+
+@dataclass(frozen=True)
+class MemberSpec:
+    agent_id: str
+    role: ProtocolRole
+    stance: str | None = None
+
+
+def _counts(members: list[MemberSpec]) -> dict[ProtocolRole, int]:
+    out: dict[ProtocolRole, int] = {}
+    for m in members:
+        out[m.role] = out.get(m.role, 0) + 1
+    return out
+
+
+def validate_composition(mode: RoomMode, members: list[MemberSpec]) -> list[str]:
+    """Return stable issue strings; empty list = valid composition (§14.2)."""
+    if mode is RoomMode.independent:
+        return ["mode 'independent' is not a valid room composition (§14.2)"]
+
+    if not members:
+        return ["room has no members"]
+
+    counts = _counts(members)
+    issues: list[str] = []
+    total = len(members)
+
+    if mode is RoomMode.research:
+        if not 3 <= total <= 6:
+            issues.append(f"research requires 3-6 members (got {total})")
+        if counts.get(ProtocolRole.investigator, 0) < 1:
+            issues.append("research requires at least one investigator")
+        if counts.get(ProtocolRole.investigator, 0) > 4:
+            issues.append("research supports at most 4 investigators (6 members)")
+        if counts.get(ProtocolRole.auditor, 0) != 1:
+            issues.append("research requires exactly one auditor (review role)")
+        if counts.get(ProtocolRole.synthesizer, 0) != 1:
+            issues.append("research requires exactly one synthesizer")
+        if counts.get(ProtocolRole.critic, 0) > 0:
+            issues.append("research has no critic role (critic is debate-only)")
+        if counts.get(ProtocolRole.chair, 0) > 0:
+            issues.append("research has no moderator role (framing is the operator's)")
+    else:  # debate
+        if not 5 <= total <= 6:
+            issues.append(f"debate requires 5-6 members (got {total})")
+        if counts.get(ProtocolRole.investigator, 0) != 2:
+            issues.append("debate requires exactly two investigators")
+        if counts.get(ProtocolRole.critic, 0) != 1:
+            issues.append("debate requires exactly one critic")
+        if counts.get(ProtocolRole.auditor, 0) != 1:
+            issues.append("debate requires exactly one auditor")
+        if counts.get(ProtocolRole.synthesizer, 0) != 1:
+            issues.append("debate requires exactly one synthesizer")
+        if counts.get(ProtocolRole.chair, 0) > 1:
+            issues.append("debate supports at most one moderator")
+
+    # Duplicate agents in a single room membership.
+    seen: set[str] = set()
+    for m in members:
+        if m.agent_id in seen:
+            issues.append(f"agent {m.agent_id} is listed twice")
+        seen.add(m.agent_id)
+
+    # Stances are assigned only when explicitly supplied (and are debate-
+    # oriented); research investigators carry no stance by default.
+    for m in members:
+        if m.stance is not None and m.role is not ProtocolRole.investigator:
+            issues.append(f"stance may only be assigned to investigators (got {m.role.value})")
+
+    return issues
+
+
+def framing_actor(mode: RoomMode, members: list[MemberSpec]) -> str:
+    """§14.2 Framing column: research -> 'operator'; debate -> 'moderator'
+    when a chair is present, else 'operator'."""
+    if mode is RoomMode.research:
+        return "operator"
+    if any(m.role is ProtocolRole.chair for m in members):
+        return "moderator"
+    return "operator"
