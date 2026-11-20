@@ -1,0 +1,390 @@
+"""Transactional mutation service (spec §7.1/§7.2/§7.3, T1.3).
+
+All domain effects flow through :class:`MutationService.execute`. There is NO
+other write path: repositories must not expose bypasses (§7.1).
+
+Transaction algorithm (§7.1, in order):
+  1. Acquire required locks in canonical order (§7.3).
+  2. Read an existing effect receipt, if any.
+  3. On replay: same input hash -> return the original result; changed input
+     -> ``idempotency_conflict`` (nothing is written).
+  4. Validate the caller-provided authorization context (actor, ownership,
+     visibility, activation, epoch, phase generation, permissions, resource
+     availability). The default check validates activation epoch/phase
+     generation against the locked room row.
+  5. Apply logical domain changes (caller-supplied apply step).
+  6. Increment the locked room's ``last_seq`` and insert the primary event.
+     (The room row lock serializes allocation; a PostgreSQL sequence MUST NOT
+     supply gap-free ``room_seq`` — §7.1.)
+  7. Store the effect receipt (+ action/command outcome when applicable).
+  8. Insert required outbox intents (deduped by stable key).
+  9. Issue a small notification hint (PG NOTIFY: a hint, never authoritative).
+  10. Commit atomically.
+
+Lock order (§7.3): system_state -> room -> run -> activation -> budget
+reservation -> target rows. Only needed locks are taken, never in reverse
+order; multiple rooms/targets lock in stable ID order. Transactions are kept
+short; no application row lock is held across HTTP calls.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from agora.core.errors import (
+    DomainError,
+    epoch_mismatch,
+    idempotency_conflict,
+    phase_mismatch,
+)
+from agora.db.models import (
+    Activation,
+    ActivationState,
+    EffectReceipt,
+    Event,
+    Outbox,
+    Room,
+    Run,
+)
+
+#: ``system_state`` singleton row id (matches the T1.1 model default).
+SYSTEM_STATE_ID = "00000000-0000-7000-8000-000000000000"
+
+#: §7.3 canonical lock order (documentation + enforcement order).
+LOCK_ORDER = ("system_state", "room", "run", "activation", "budget_reservation", "targets")
+
+
+# --- §7.2 stable keys -----------------------------------------------------------
+
+
+def activation_start_key(activation_id: str) -> str:
+    """``act:<activation_id>:start``."""
+    return f"act:{activation_id}:start"
+
+
+def activation_context_key(activation_id: str, decision_number: int) -> str:
+    """``act:<activation_id>:decision:<n>:context``."""
+    return f"act:{activation_id}:decision:{decision_number}:context"
+
+
+def activation_action_key(activation_id: str, decision_number: int, action_index: int) -> str:
+    """``act:<activation_id>:decision:<n>:action:<m>``."""
+    return f"act:{activation_id}:decision:{decision_number}:action:{action_index}"
+
+
+def activation_finish_key(activation_id: str) -> str:
+    """``act:<activation_id>:finish``."""
+    return f"act:{activation_id}:finish"
+
+
+def phase_transition_key(run_id: str, phase: str, generation: int) -> str:
+    """``run:<run_id>:phase:<generation>:transition``."""
+    return f"run:{run_id}:phase:{generation}:transition"
+
+
+def command_key(authenticated_scope: str, idempotency_key: str) -> str:
+    """``command:<authenticated_scope>:<idempotency_key>``."""
+    return f"command:{authenticated_scope}:{idempotency_key}"
+
+
+def stable_input_hash(payload: Any) -> str:
+    """Deterministic SHA-256 over canonical JSON (sorted keys, compact)."""
+    canon = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(canon.encode("utf-8")).hexdigest()
+
+
+# --- Mutation request / result ---------------------------------------------------
+
+
+@dataclass
+class MutationRequest:
+    """One logical effect. ``apply`` performs the domain changes (step 5)."""
+
+    room_id: str
+    effect_key: str
+    input: Any
+    actor_type: str
+    actor_id: str
+    event_type: str
+    payload: dict[str, Any]
+    #: Domain-change step (step 5). Runs after validation, before event insert.
+    apply: Callable[[AsyncSession], Awaitable[None]] | None = None
+    #: run/activation scoping for the event envelope + validation.
+    run_id: str | None = None
+    activation_id: str | None = None
+    #: Extra row locks taken in canonical target position (step 1).
+    target_locks: tuple[tuple[str, str], ...] = field(default_factory=tuple)
+    #: Outbox intents (step 8); dedup key defaults to the effect key.
+    outbox: tuple[dict[str, Any], ...] = ()
+    #: ``causation_id``/``correlation_id`` for the envelope.
+    causation_id: str | None = None
+    correlation_id: str | None = None
+
+
+@dataclass(frozen=True)
+class MutationResult:
+    """Outcome of a logical effect (original result on replay)."""
+
+    effect_key: str
+    room_id: str
+    room_seq: int
+    primary_event_id: str
+    result: dict[str, Any] | None
+    replayed: bool
+
+
+# --- Service ---------------------------------------------------------------------
+
+
+class MutationService:
+    """§7.1 transactional mutation service. One per process; DB-bound."""
+
+    def __init__(self, session_factory: Callable[[], AsyncSession]) -> None:
+        self._session_factory = session_factory
+
+    # --- locking helpers (§7.3) -------------------------------------------------
+
+    async def _lock_row(self, session: AsyncSession, table: str, row_id: str) -> None:
+        await session.execute(
+            text(f"SELECT id FROM {table} WHERE id = :id FOR UPDATE"),  # noqa: S608 — canonical table names
+            {"id": row_id},
+        )
+
+    async def _lock_canonical(
+        self,
+        session: AsyncSession,
+        room_id: str,
+        run_id: str | None,
+        activation_id: str | None,
+        target_locks: tuple[tuple[str, str], ...],
+    ) -> None:
+        """§7.3: system_state -> room -> run -> activation -> targets.
+
+        Only needed locks; targets in stable (table, id) order. The room lock
+        is the sequencing lock for the whole transaction.
+        """
+        await self._lock_row(session, "system_state", SYSTEM_STATE_ID)
+        await self._lock_row(session, "rooms", room_id)
+        if run_id is not None:
+            await self._lock_row(session, "runs", run_id)
+        if activation_id is not None:
+            await self._lock_row(session, "activations", activation_id)
+        for table, row_id in sorted(target_locks):
+            await self._lock_row(session, table, row_id)
+
+    # --- validation (step 4) ------------------------------------------------------
+
+    async def _validate_defaults(
+        self,
+        session: AsyncSession,
+        req: MutationRequest,
+    ) -> DomainError | None:
+        """Default server-side validation: activation epoch / phase generation
+        against the locked room row. Returns the rejection (INV-6 / phase) or
+        None when the effect may proceed. Authorization contexts (ownership,
+        visibility, permissions, availability) are supplied by the API layer
+        in later phases; the epoch/phase gate lives here because it reads the
+        locked rows."""
+        room = (await session.execute(select(Room).where(Room.id == req.room_id))).scalar_one()
+        if req.activation_id is not None:
+            activation = (
+                await session.execute(select(Activation).where(Activation.id == req.activation_id))
+            ).scalar_one()
+            if activation.epoch != room.control_epoch:
+                return epoch_mismatch(expected=room.control_epoch, actual=activation.epoch)
+            if req.run_id is not None:
+                run = (await session.execute(select(Run).where(Run.id == req.run_id))).scalar_one()
+                if activation.phase_generation != run.phase_generation:
+                    return phase_mismatch(
+                        expected=str(run.phase_generation),
+                        actual=str(activation.phase_generation),
+                    )
+        return None
+
+    # --- execution (steps 1-10) ---------------------------------------------------
+
+    async def execute(self, req: MutationRequest) -> MutationResult | DomainError:
+        """Run one logical effect atomically. Returns the result on success or
+        replay, or a ``DomainError`` (idempotency_conflict / epoch / phase) —
+        the transaction is fully rolled back on any error."""
+        input_hash = stable_input_hash(req.input)
+        async with self._session_factory() as session:
+            try:
+                # 1. locks (canonical order)
+                await self._lock_canonical(
+                    session, req.room_id, req.run_id, req.activation_id, req.target_locks
+                )
+                # 2. receipt check
+                receipt = (
+                    await session.execute(
+                        select(EffectReceipt).where(EffectReceipt.effect_key == req.effect_key)
+                    )
+                ).scalar_one_or_none()
+                # 3. replay semantics
+                if receipt is not None:
+                    if receipt.input_hash != input_hash:
+                        # Conflict: roll back (nothing was written) and report.
+                        await session.rollback()
+                        return idempotency_conflict(req.effect_key)
+                    assert receipt.primary_event_id is not None
+                    replayed_seq = (
+                        await session.execute(
+                            select(Event.room_seq).where(Event.id == receipt.primary_event_id)
+                        )
+                    ).scalar_one()
+                    return MutationResult(
+                        effect_key=req.effect_key,
+                        room_id=req.room_id,
+                        room_seq=replayed_seq,
+                        primary_event_id=receipt.primary_event_id,
+                        result=receipt.result,
+                        replayed=True,
+                    )
+                # 4. validation (epoch/phase against locked rows)
+                rejection = await self._validate_defaults(session, req)
+                if rejection is not None:
+                    await session.rollback()
+                    return rejection
+                # 5. domain changes
+                if req.apply is not None:
+                    await req.apply(session)
+                # 6. sequence allocation + primary event (under the room lock)
+                room = (await session.execute(select(Room).where(Room.id == req.room_id))).scalar_one()
+                room.last_seq += 1
+                seq = room.last_seq
+                event = Event(
+                    room_id=req.room_id,
+                    room_seq=seq,
+                    run_id=req.run_id,
+                    activation_id=req.activation_id,
+                    actor_type=req.actor_type,
+                    actor_id=req.actor_id,
+                    event_type=req.event_type,
+                    schema_version=1,
+                    causation_id=req.causation_id,
+                    correlation_id=req.correlation_id,
+                    payload=req.payload,
+                )
+                session.add(event)
+                await session.flush()
+                # 7. receipt (original result, keyed by stable effect key)
+                receipt_row = EffectReceipt(
+                    effect_key=req.effect_key,
+                    input_hash=input_hash,
+                    primary_event_id=event.id,
+                    result=req.payload,
+                )
+                session.add(receipt_row)
+                # 8. outbox intents (deduped by stable key)
+                for i, intent in enumerate(req.outbox):
+                    session.add(
+                        Outbox(
+                            kind=intent["kind"],
+                            payload=intent["payload"],
+                            deduplication_key=intent.get("deduplication_key", f"{req.effect_key}#{i}"),
+                        )
+                    )
+                # 9. notification hint (transactional; lost hints are fine)
+                await session.execute(
+                    text("SELECT pg_notify(:channel, :message)"),
+                    {
+                        "channel": "agora.room",
+                        "message": json.dumps(
+                            {"room_id": req.room_id, "room_seq": seq, "event_id": event.id},
+                            separators=(",", ":"),
+                        ),
+                    },
+                )
+                # 10. commit
+                await session.commit()
+                return MutationResult(
+                    effect_key=req.effect_key,
+                    room_id=req.room_id,
+                    room_seq=seq,
+                    primary_event_id=event.id,
+                    result=req.payload,
+                    replayed=False,
+                )
+            except BaseException:
+                await session.rollback()
+                raise
+
+    # --- restricted finalization (§7.6, T-EPOCH-2) --------------------------------
+
+    async def finalize_rejected_activation(
+        self,
+        *,
+        room_id: str,
+        activation_id: str,
+        error: str | None = None,
+    ) -> MutationResult:
+        """Restricted SYSTEM transaction (spec §7.6): finalize a stale-epoch
+        activation — state transition + accounting event ONLY. This path can
+        reference the activation's old epoch; it MUST NOT publish findings,
+        attach research evidence, revise conclusions, or authorize stale
+        research work. Server-authored, so the INV-6 epoch gate does not apply
+        to this accounting write (it is the documented §7.6 exception)."""
+        key = activation_finish_key(activation_id)
+        async with self._session_factory() as session:
+            try:
+                await self._lock_canonical(session, room_id, None, activation_id, ())
+                activation = (
+                    await session.execute(select(Activation).where(Activation.id == activation_id))
+                ).scalar_one()
+                if activation.state not in (ActivationState.queued, ActivationState.running):
+                    await session.rollback()
+                    raise ValueError(f"activation {activation_id} already finalized")
+                room = (await session.execute(select(Room).where(Room.id == room_id))).scalar_one()
+                activation.state = ActivationState.rejected_epoch
+                activation.error = error
+                room.last_seq += 1
+                seq = room.last_seq
+                event = Event(
+                    room_id=room_id,
+                    room_seq=seq,
+                    activation_id=activation_id,
+                    actor_type="system",
+                    actor_id="protocol-coordinator",
+                    event_type="activation.rejected_epoch",
+                    schema_version=1,
+                    payload={"activation_id": activation_id, "epoch": activation.epoch},
+                )
+                session.add(event)
+                await session.flush()
+                session.add(
+                    EffectReceipt(
+                        effect_key=key,
+                        input_hash=stable_input_hash({"activation": activation_id, "finalize": True}),
+                        primary_event_id=event.id,
+                        result={"activation_id": activation_id, "state": "rejected_epoch"},
+                    )
+                )
+                await session.execute(
+                    text("SELECT pg_notify(:channel, :message)"),
+                    {
+                        "channel": "agora.room",
+                        "message": json.dumps(
+                            {"room_id": room_id, "room_seq": seq, "event_id": event.id},
+                            separators=(",", ":"),
+                        ),
+                    },
+                )
+                await session.commit()
+                return MutationResult(
+                    effect_key=key,
+                    room_id=room_id,
+                    room_seq=seq,
+                    primary_event_id=event.id,
+                    result={"activation_id": activation_id, "state": "rejected_epoch"},
+                    replayed=False,
+                )
+            except BaseException:
+                await session.rollback()
+                raise

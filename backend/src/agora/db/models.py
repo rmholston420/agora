@@ -36,6 +36,8 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from agora.core.ids import new_id
+
 
 class Base(DeclarativeBase):
     """Declarative base for all Agora tables."""
@@ -216,7 +218,10 @@ class OutboxState(enum.StrEnum):
 
 
 def _uuid() -> Mapped[str]:
-    return mapped_column(UUID(as_uuid=False), nullable=False, primary_key=True)
+    # Python-side UUIDv7 default (T1.3): inserts that do not supply an id get
+    # a time-ordered id generated client-side. Explicit ids (seeding, tests,
+    # cross-reference) are always honored.
+    return mapped_column(UUID(as_uuid=False), nullable=False, primary_key=True, default=new_id)
 
 
 # ---------------------------------------------------------------------------
