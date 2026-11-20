@@ -23,9 +23,13 @@ events, room seq).
 
 from __future__ import annotations
 
+import asyncio
+import json
+from collections.abc import AsyncIterator
 from typing import Any, cast
 
 from fastapi import APIRouter, Request
+from fastapi.responses import StreamingResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -44,6 +48,7 @@ from agora.core.errors import not_found as _not_found
 from agora.core.ids import new_id
 from agora.db.models import (
     Agent,
+    Event,
     Post,
     PostKind,
     Room,
@@ -283,6 +288,7 @@ async def get_room(room_id: str, request: Request) -> Any:
             status=r.status,
             control_epoch=r.control_epoch,
             last_seq=r.last_seq,
+            snapshot_seq=r.last_seq,
             active_run_id=r.active_run_id,
             members=member_out,
             frame=frame,
@@ -630,3 +636,186 @@ async def run_summary(run_id: str, request: Request) -> Any:
 @router.get("/api/runs/{run_id}/synthesis")
 async def run_synthesis(run_id: str, request: Request) -> Any:
     raise common.unavailable_http("run synthesis (pending T6.4 runtime)")
+
+
+# --- T2.3: snapshot reads, event replay, SSE stream (spec §16.3) -----------------
+
+STREAM_PAGE = 50  # bounded replay page size (pagination default, §16.2)
+STREAM_HEARTBEAT_S = 15.0  # spec §16.3 step 7: heartbeat every 15s
+
+
+def _event_out(e: Any) -> dict[str, Any]:
+    """Wire shape of one event (§16.3: `room_seq` + `event_type` carry the
+    client's dedup/order state; the rest is the authoritative envelope)."""
+    created = e.created_at
+    return {
+        "id": e.id,
+        "room_seq": e.room_seq,
+        "event_type": e.event_type,
+        "actor_type": e.actor_type,
+        "actor_id": e.actor_id,
+        "run_id": e.run_id,
+        "activation_id": e.activation_id,
+        "schema_version": e.schema_version,
+        "causation_id": e.causation_id,
+        "correlation_id": e.correlation_id,
+        "payload": e.payload,
+        "created_at": created.isoformat() if hasattr(created, "isoformat") else str(created),
+    }
+
+
+def _sse_frame(seq: int, event_type: str, data: dict[str, Any]) -> str:
+    """One SSE frame: `id` = last-event ID (room-local seq), `event` = the
+    named event type, `data` = the envelope (§16.3 wire format)."""
+    return f"id: {seq}\nevent: {event_type}\ndata: {json.dumps(data, separators=(',', ':'))}\n\n"
+
+
+def _resolve_stream_cursor(request: Request, room_id: str, last_seq: int) -> int:
+    """Spec §16.3 step 2-3: `Last-Event-ID` takes precedence over `after_seq`;
+    default is the current sequence (live-only). Malformed, negative, or
+    future cursors are rejected explicitly (422)."""
+    last_event_id = request.headers.get("Last-Event-ID")
+    raw = last_event_id if last_event_id is not None else request.query_params.get("after_seq")
+    if raw is None or raw == "":
+        return last_seq  # live-only default (step 2)
+    try:
+        cursor = int(str(raw))
+    except ValueError:
+        raise common.validation_http("malformed stream cursor", details={"cursor": str(raw)}) from None
+    if cursor < 0:
+        raise common.validation_http("negative stream cursor", details={"cursor": cursor})
+    if cursor > last_seq:
+        raise common.validation_http(
+            "stream cursor is in the future", details={"cursor": cursor, "last_seq": last_seq}
+        )
+    return cursor
+
+
+@router.get("/api/rooms/{room_id}/events")
+async def room_events(room_id: str, request: Request, after_seq: int = 0, limit: int = 50) -> Any:
+    """Bounded event replay (§16.3 step 4 / §16.2). Pagination defaults to
+    50, maximum 500; `next_after_seq` is the opaque continuation cursor."""
+    if after_seq < 0:
+        raise common.validation_http("negative after_seq")
+    if limit < 1:
+        raise common.validation_http("limit must be >= 1")
+    limit = min(limit, 500)
+    async with session_scope(request.app.state.session_factory) as session:
+        r = (await session.execute(select(Room).where(Room.id == room_id))).scalar_one_or_none()
+        if r is None:
+            raise not_found("room")
+        rows = (
+            (
+                await session.execute(
+                    select(Event)
+                    .where(Event.room_id == room_id, Event.room_seq > after_seq)
+                    .order_by(Event.room_seq)
+                    .limit(limit + 1)
+                )
+            )
+            .scalars()
+            .all()
+        )
+    has_more = len(rows) > limit
+    rows = rows[:limit]
+    return {
+        "room_id": room_id,
+        "events": [_event_out(e) for e in rows],
+        "next_after_seq": rows[-1].room_seq if rows else after_seq,
+        "has_more": has_more,
+    }
+
+
+@router.get("/api/rooms/{room_id}/stream")
+async def room_stream(room_id: str, request: Request) -> Any:
+    """SSE room stream implementing the §16.3 server algorithm:
+    1. register the room subscription before catch-up begins;
+    2. cursor: Last-Event-ID > after_seq > current sequence (live-only);
+    3. reject malformed/negative/future cursors;
+    4. replay ordered events in bounded pages;
+    5. on notification, re-query after the last sent sequence (never trust
+       notification ordering);
+    6. poll periodically (the 15s heartbeat tick re-queries the table);
+    7. heartbeat every 15s; buffering disabled via X-Accel-Buffering;
+    8. bounded queues — a queue-overflow hint ends the stream;
+    9. unregister on disconnect (finally block).
+    """
+    factory = request.app.state.session_factory
+    broadcaster = request.app.state.broadcaster
+    async with session_scope(factory) as session:
+        r = (await session.execute(select(Room).where(Room.id == room_id))).scalar_one_or_none()
+        if r is None:
+            raise not_found("room")
+        last_seq = r.last_seq
+    cursor = _resolve_stream_cursor(request, room_id, last_seq)
+
+    async def generate() -> AsyncIterator[str]:
+        sub = await broadcaster.register(room_id)  # step 1: subscribe first
+        queue = sub.q
+        cur = cursor  # local cursor; `cursor` is the resolved starting seq
+        try:
+            # step 4: bounded ordered catch-up pages.
+            while True:
+                rows = await _replay_page(factory, room_id, cur, STREAM_PAGE)
+                if not rows:
+                    break
+                for e in rows:
+                    yield _sse_frame(e.room_seq, e.event_type, _event_out(e))
+                cur = rows[-1].room_seq
+                if len(rows) < STREAM_PAGE:
+                    break
+            # live loop: hint-driven (step 5) + heartbeat poll (steps 6-7).
+            while True:
+                # step 8: a full-queue overflow ends the stream (cursor recovery).
+                if sub.drop:
+                    return
+                try:
+                    msg = await asyncio.wait_for(queue.get(), timeout=STREAM_HEARTBEAT_S)
+                except TimeoutError:
+                    # step 7 heartbeat + step 6 authoritative poll re-query.
+                    yield ": heartbeat\n\n"
+                    rows = await _replay_page(factory, room_id, cur, STREAM_PAGE)
+                    for e in rows:
+                        yield _sse_frame(e.room_seq, e.event_type, _event_out(e))
+                    if rows:
+                        cur = rows[-1].room_seq
+                    continue
+                # step 5: hint consumed -> re-query after the last sent seq
+                # (never trust notification ordering).
+                if msg == "__disconnect__":
+                    return
+                rows = await _replay_page(factory, room_id, cur, STREAM_PAGE)
+                for e in rows:
+                    yield _sse_frame(e.room_seq, e.event_type, _event_out(e))
+                if rows:
+                    cur = rows[-1].room_seq
+        finally:
+            await broadcaster.unregister(room_id, sub)  # step 9
+
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+            "Connection": "keep-alive",
+        },
+    )
+
+
+async def _replay_page(factory: Any, room_id: str, after_seq: int, limit: int) -> list[Any]:
+    """One authoritative ordered page from the event table (T-SSE replay)."""
+    async with session_scope(factory) as session:
+        rows = (
+            (
+                await session.execute(
+                    select(Event)
+                    .where(Event.room_id == room_id, Event.room_seq > after_seq)
+                    .order_by(Event.room_seq)
+                    .limit(limit)
+                )
+            )
+            .scalars()
+            .all()
+        )
+    return list(rows)

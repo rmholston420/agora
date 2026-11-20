@@ -43,6 +43,7 @@ from agora.auth import (
 )
 from agora.db.session import make_engine, make_session_factory
 from agora.services.mutations import MutationService
+from agora.services.streaming import RoomBroadcaster
 from agora.settings import AgoraSettings, HealthStatus, UnsafeSettingsError, load_settings
 
 logger = logging.getLogger("agora.api")
@@ -115,6 +116,8 @@ def create_app(settings: AgoraSettings | None = None) -> FastAPI:
     app.state.engine = engine
     app.state.session_factory = session_factory
     app.state.mutation_service = MutationService(session_factory)
+    broadcaster = RoomBroadcaster(session_factory, settings)
+    app.state.broadcaster = broadcaster
 
     # Domain errors -> stable machine error bodies (§8.4, §16.2).
     from agora.api import common as _api_common
@@ -124,7 +127,19 @@ def create_app(settings: AgoraSettings | None = None) -> FastAPI:
         return _api_common.domain_error_response(exc)
 
     app.add_exception_handler(DomainError, _domain_error_handler)  # type: ignore[arg-type]
-    _app_lifecycle["started"] = time.time()
+
+    from contextlib import asynccontextmanager
+
+    @asynccontextmanager
+    async def _lifespan(_app: FastAPI) -> Any:
+        _app_lifecycle["started"] = time.time()
+        await broadcaster.start()
+        try:
+            yield
+        finally:
+            await broadcaster.stop()
+
+    app.router.lifespan_context = _lifespan
 
     # --- global guards: host validation, then auth, then CSRF -------------------
     app.middleware("http")(make_host_middleware(allowed_hosts))

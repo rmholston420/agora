@@ -153,8 +153,12 @@ class RoomMemberOut(BaseModel):
 
 
 class RoomDetail(BaseModel):
-    """Consistent room detail (T2.3 extends with `snapshot_seq` — the value
-    present here is `last_seq`, the authoritative room-local sequence)."""
+    """Consistent room detail (T2.3).
+
+    ``snapshot_seq`` is the authoritative room-local sequence of the
+    consistent view the rest of this payload was read at — the client
+    fetches the snapshot, then streams ``after_seq=snapshot_seq`` (§16.3).
+    """
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -165,6 +169,7 @@ class RoomDetail(BaseModel):
     status: RoomStatus
     control_epoch: int
     last_seq: int
+    snapshot_seq: int
     active_run_id: str | None
     members: list[RoomMemberOut] = []
     frame: dict[str, Any] | None = None
