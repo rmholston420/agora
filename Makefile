@@ -19,10 +19,10 @@ test-fault:
 	cd $(BACKEND_DIR) && uv run pytest -m fault
 
 e2e:
-	cd e2e && pnpm test --run
+	cd e2e && pnpm test
 
 check-frontend:
-	cd $(FRONTEND_DIR) && pnpm lint && pnpm typecheck && pnpm test --run && pnpm build
+	cd $(FRONTEND_DIR) && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 
 migrate:
 	cd $(BACKEND_DIR) && uv run alembic upgrade head
