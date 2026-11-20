@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.pyright/
+.venv/
+uv.lock.bak
+
+# Frontend
+node_modules/
+dist/
+coverage/
+.vite/
+
+# Local environment (generated tokens/keys never committed)
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Evidence and runtime artifacts
+build/evidence/
+*.log
+data/
+frontend/dist/
+
+# Test and scratch
+.cst-data/
+/tmp/
+playwright-report/
+test-results/

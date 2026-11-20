@@ -1,0 +1,64 @@
+# Agora Build Status
+
+Authoritative build contract: `docs/spec/AGORA_SPEC.md`.
+Rules: task IDs and actual results (including failures) are recorded here. Unrun tests are `NOT RUN`, not passed. Phase gates require operator sign-off.
+
+| Task | Depends | Owner | State | Branch/Commit | Acceptance evidence | Blocker | Phase approval |
+|---|---|---|---|---|---|---|---|
+| T0.1 Scaffold and instructions | — | hermes | IN_PROGRESS | task/T0.1-scaffold | instruction scan + loading verification | — | — |
+| T0.2 Compose dependencies | T0.1 | hermes | PLANNED | — | NOT RUN | — | — |
+| T0.3 Backend toolchain | T0.1 | hermes | PLANNED | — | NOT RUN | — | — |
+| T0.4 Frontend toolchain | T0.1 | hermes | PLANNED | — | NOT RUN | — | — |
+| T0.5 Installed integration compatibility | T0.3 | hermes | PLANNED | — | NOT RUN | — | — |
+| T0.6 Offline guard and live preflight | T0.3, T0.4 | hermes | PLANNED | — | NOT RUN | — | — |
+| **P0 gate** | T0.1–T0.6 | operator | PLANNED | — | `make check` green, fake-only reproducible | — | pending |
+| T1.1 ORM and migrations | T0.2, T0.3, T0.5 | hermes | PLANNED | — | NOT RUN | — | — |
+| T1.2 IDs and contracts | T0.3 | hermes | PLANNED | — | NOT RUN | — | — |
+| T1.3 Transactional mutation service | T1.1, T1.2 | hermes | PLANNED | — | NOT RUN | — | — |
+| T1.4 Durable outbox | T1.3 | hermes | PLANNED | — | NOT RUN | — | — |
+| T1.5 Visibility grants and version constraints | T1.3 | hermes | PLANNED | — | NOT RUN | — | — |
+| **P1 gate** | T1.1–T1.5 | operator | PLANNED | — | atomic, auditable, replay-safe effects | — | pending |
+| T2.1 Authentication/session | T0.3, T0.6 | hermes | PLANNED | — | NOT RUN | — | — |
+| T2.2 CRUD and run acceptance | T1.3, T1.5, T2.1 | hermes | PLANNED | — | NOT RUN | — | — |
+| T2.3 Snapshot and SSE | T2.2 | hermes | PLANNED | — | NOT RUN | — | — |
+| T2.4 Commands and receipts | T2.3, T1.4 | hermes | PLANNED | — | NOT RUN | — | — |
+| **P2 gate** | T2.1–T2.4 | operator | PLANNED | — | authenticated observation/control, no live inference | — | pending |
+| T3.1 Actions and permissions | T1.2 | hermes | PLANNED | — | NOT RUN | — | — |
+| T3.2 Gateways and attempts | T3.1, T1.3, T0.5, T0.6 | hermes | PLANNED | — | NOT RUN | — | — |
+| T3.3 Context builder | T1.5, T3.1 | hermes | PLANNED | — | NOT RUN | — | — |
+| T3.4 Controller | T3.1, T3.3, T1.3 | hermes | PLANNED | — | NOT RUN | — | — |
+| T3.5 Workflows and worker | T3.2, T3.4, T0.5 | hermes | PLANNED | — | NOT RUN | — | — |
+| T3.6 Scheduler, dispatcher, cancellation | T3.5, T2.4, T1.4 | hermes | PLANNED | — | NOT RUN | — | — |
+| T3.7 Protocol coordinator | T3.6 | hermes | PLANNED | — | NOT RUN | — | — |
+| T3.8 Crash harness | T3.7 | hermes | PLANNED | — | NOT RUN | — | — |
+| **P3 gate** | T3.1–T3.8 | operator | PLANNED | — | fake protocol completes; no duplicate effects; pause fences late writes | — | pending |
+| T4.1 Typed client and stream hook | T2.3, T0.4 | hermes | PLANNED | — | NOT RUN | — | — |
+| T4.2 Rooms/wizard/agents | T4.1, T3.7 | hermes | PLANNED | — | NOT RUN | — | — |
+| T4.3 Forum | T4.1 | hermes | PLANNED | — | NOT RUN | — | — |
+| T4.4 Activity and inspector | T4.1, T3.3 | hermes | PLANNED | — | NOT RUN | — | — |
+| T4.5 Controls and global state | T2.4, T3.6, T4.1 | hermes | PLANNED | — | NOT RUN | — | — |
+| T4.6 Integrated fake E2E | T4.2–T4.5 | hermes | PLANNED | — | NOT RUN | — | — |
+| T5.1 Hardened transport | T0.3, T0.6 | hermes | PLANNED | — | NOT RUN | — | — |
+| T5.2 Extraction and passages | T5.1, T1.5 | hermes | PLANNED | — | NOT RUN | — | — |
+| T5.3 Search providers | T5.1 | hermes | PLANNED | — | NOT RUN | — | — |
+| T5.4 Library tools | T5.2 | hermes | PLANNED | — | NOT RUN | — | — |
+| T5.5 Registry and durable tools | T5.2–T5.4, T3.5 | hermes | PLANNED | — | NOT RUN | — | — |
+| T5.6 Citations, ledger, injection | T5.5, T4.1 | hermes | PLANNED | — | NOT RUN | — | — |
+| T6.1 Publication and exhaustive policy | T5.6, T3.7 | hermes | PLANNED | — | NOT RUN | — | — |
+| T6.2 Review/follow-up rounds | T6.1 | hermes | PLANNED | — | NOT RUN | — | — |
+| T6.3 Complete budgets and deadlines | T6.2 | hermes | PLANNED | — | NOT RUN | — | — |
+| T6.4 Synthesis and notebook | T6.3 | hermes | PLANNED | — | NOT RUN | — | — |
+| **P6 gate — Functional MVP** | T6.1–T6.4 | operator | PLANNED | — | 9× §1.2 checks + check/test-fault/e2e | — | pending |
+| T7.1 Capability suite | T3.2, T6.4 | hermes | PLANNED | — | NOT RUN | — | — |
+| T7.2 GPU sampler and guard | T1.1, T4.1, T3.2 | hermes | PLANNED | — | NOT RUN | — | — |
+| T7.3 Tracing | T3.5 | hermes | PLANNED | — | NOT RUN | — | — |
+| T7.4 Live soaks | T7.1–T7.3, P6 | hermes | PLANNED | — | NOT RUN | — | — |
+| **P7 gate — Live operational acceptance** | T7.1–T7.4 | operator | PLANNED | — | capability + soaks + recovery reports | — | pending |
+| T8.1 Evaluation harness | P7 | hermes | PLANNED | — | NOT RUN | — | — |
+| T8.2 Packaged app and restore | P7 | hermes | PLANNED | — | NOT RUN | — | — |
+
+## Decisions
+- 2026-11-20: Operator approved direct Hermes implementation (no OpenHands dispatch); podman + compose for dependencies; continuous pacing through P6 with per-gate reports (pause on blockers or at P6 gate); P7 live model = qwen3.8-27b-code @ :8090.
+
+## Notes
+- P0–P6 run in fake mode; no live inference before P7 preconditions (routing, authorization, monitoring, capability) are met.
