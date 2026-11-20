@@ -270,5 +270,5 @@ def test_make_migrate_idempotent() -> None:
     """`make migrate` (alembic upgrade head) succeeds when already at head."""
     _alembic("upgrade", "head")
     cur = _alembic("current")
-    assert "2f6b8c9d4a10" in cur
+    assert "b7c9d2e4f6a8" in cur
     assert "head" in cur

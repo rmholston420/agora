@@ -110,6 +110,10 @@ def permission_denied(reason: str) -> DomainError:
     return DomainError(ErrorCode.permission_denied, "permission denied", details={"reason": reason})
 
 
+def ownership_denied(entity: str) -> DomainError:
+    return DomainError(ErrorCode.ownership_denied, f"not the owner of this {entity}")
+
+
 def epoch_mismatch(expected: int, actual: int) -> DomainError:
     details = {"expected": expected, "actual": actual}
     return DomainError(ErrorCode.epoch_mismatch, "control epoch mismatch", details=details)

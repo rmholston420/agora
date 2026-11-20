@@ -575,7 +575,8 @@ class Assessment(Base):
     __tablename__ = "assessments"
     __table_args__ = (
         CheckConstraint(
-            "target_type IN ('claim', 'evidence', 'synthesis')", name="ck_assessment_target_type"
+            "target_type IN ('claim', 'evidence', 'synthesis', 'objection')",
+            name="ck_assessment_target_type",
         ),
     )
     id: Mapped[str] = _uuid()
