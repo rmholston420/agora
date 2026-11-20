@@ -118,3 +118,9 @@ def epoch_mismatch(expected: int, actual: int) -> DomainError:
 def phase_mismatch(expected: str, actual: str) -> DomainError:
     details = {"expected": expected, "actual": actual}
     return DomainError(ErrorCode.phase_mismatch, "phase mismatch", details=details)
+
+
+def model_error(message: str, *, details: dict[str, Any] | None = None) -> DomainError:
+    """Model gateway failure (spec §10.6/§10.7): invalid budget exhausted,
+    timeout, HTTP error, or cancelled attempt."""
+    return DomainError(ErrorCode.model_error, message, details=details)

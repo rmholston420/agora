@@ -1,0 +1,81 @@
+"""Attempt recording into ``model_calls`` (spec §6.2/§10.6, T3.2).
+
+The recorder is the ONLY accounting point: every physical attempt is
+persisted (request accounting) with its outcome and reported usage
+before the logical decision continues. ``model_calls.request_id`` is
+unique per physical dispatch; ``(logical_key, attempt)`` is the stable
+identity used by recovery (T3.5) to dedupe replays.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from agora.db.models import ModelCall, ModelOutcome
+
+
+def logical_key_for(activation_id: str, decision_number: int, repair_number: int = 0) -> str:
+    """Stable logical key for one model decision/repair (recovery-dedup)."""
+    if repair_number:
+        return f"act:{activation_id}:d{decision_number}:r{repair_number}"
+    return f"act:{activation_id}:d{decision_number}"
+
+
+def make_db_recorder(
+    session_factory: Callable[[], AsyncSession],
+    *,
+    profile_version_id: str | None = None,
+    context_bundle_id: str | None = None,
+) -> Callable[..., Awaitable[None]]:
+    """Build the recorder for :class:`~agora.llm.gateway.AttemptRunner`.
+
+    Each call opens a short session, upserts by ``(logical_key, attempt)``
+    (a recovery replay must not double-count), and commits.
+    """
+
+    async def record(
+        *,
+        logical_key: str,
+        attempt: int,
+        profile_model: str,
+        outcome: ModelOutcome,
+        usage: dict[str, Any] | None = None,
+        finish_reason: str | None = None,
+        raw_response: str | None = None,
+        elapsed_ms: int = 0,
+    ) -> None:
+        async with session_factory() as session:
+            existing = (
+                await session.execute(
+                    select(ModelCall).where(
+                        ModelCall.logical_key == logical_key, ModelCall.attempt == attempt
+                    )
+                )
+            ).scalar_one_or_none()
+            if existing is not None:
+                # Recovery replay: refresh outcome/usage, do not duplicate.
+                existing.outcome = outcome
+                existing.usage = usage
+                existing.finish_reason = finish_reason
+                existing.raw_response = raw_response
+            else:
+                session.add(
+                    ModelCall(
+                        logical_key=logical_key,
+                        attempt=attempt,
+                        request_id=f"req-{logical_key.replace(':', '-')}-a{attempt}",
+                        profile_version_id=profile_version_id,
+                        context_bundle_id=context_bundle_id,
+                        outcome=outcome,
+                        usage=usage,
+                        finish_reason=finish_reason,
+                        raw_response=raw_response,
+                    )
+                )
+            await session.commit()
+
+    return record
