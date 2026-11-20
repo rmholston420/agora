@@ -1,0 +1,2 @@
+Alembic migrations for the Agora schema. `make migrate` runs `alembic upgrade head`.
+Never downgrade the operator's real database; use a disposable database for downgrade tests (T1.1).
