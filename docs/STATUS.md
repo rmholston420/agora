@@ -6,12 +6,12 @@ Rules: task IDs and actual results (including failures) are recorded here. Unrun
 | Task | Depends | Owner | State | Branch/Commit | Acceptance evidence | Blocker | Phase approval |
 |---|---|---|---|---|---|---|---|
 | T0.1 Scaffold and instructions | — | hermes | DONE | main a6a480e | check-instructions PASS; loading verified (handoff) | — | — |
-| T0.2 Compose dependencies | T0.1 | hermes | PLANNED | — | NOT RUN | — | — |
-| T0.3 Backend toolchain | T0.1 | hermes | PASSED (2026-11-20) | main | uv project, FastAPI app factory, settings safety gate, UUIDv7, 16 tests; make check-backend green |
-| T0.4 Frontend toolchain | T0.1 | hermes | PASSED (2026-11-20) | main | strict Vite/React/TS, TanStack Query+zustand, SEC-5 sanitized renderer (13 tests), prod build |
-| T0.5 Installed integration compatibility | T0.3 | hermes | PASSED (2026-11-20) | main | ADR-0001: real DBOS 3.6.0 / Pydantic AI 2.71.0 signatures, 3 spot-checks |
-| T0.6 Offline guard and live preflight | T0.3, T0.4 | hermes | PLANNED | — | NOT RUN | — | — |
-| **P0 gate** | T0.1–T0.6 | operator | PLANNED | — | `make check` green, fake-only reproducible | — | pending |
+| T0.2 Compose dependencies | T0.1 | hermes | PASSED (2026-11-20) | main b2a15c5 | Postgres 16+vector :5435, Phoenix :6006, optional SearXNG :8889; persistence verified; ADR-0002 | — | — |
+| T0.3 Backend toolchain | T0.1 | hermes | PASSED (2026-11-20) | main | uv project, FastAPI app factory, settings safety gate, UUIDv7, 16 tests; make check-backend green | — | — |
+| T0.4 Frontend toolchain | T0.1 | hermes | PASSED (2026-11-20) | main 42ad537 | strict Vite 8/React/TS (pnpm 12, vitest 5), TanStack Query+zustand, SEC-5 sanitized renderer (13 tests), prod build | — | — |
+| T0.5 Installed integration compatibility | T0.3 | hermes | PASSED (2026-11-20) | main 7229a99 | ADR-0001: real DBOS 3.6.0 / Pydantic AI 2.71.0 signatures, 3 spot-checks | — | — |
+| T0.6 Offline guard and live preflight | T0.3, T0.4 | hermes | PASSED (2026-11-20) | main | 23/23: :8090+web denied, :5435 permitted, live tests gated on AGORA_LIVE+operator token | — | — |
+| **P0 gate** | T0.1–T0.6 | operator | PASSED (2026-11-20) | main | `make check` exit 0 (instructions 8/8, backend ruff+mypy+23 tests, frontend lint+tsc+13 tests+build) | — | signed off (continuous-pacing directive) |
 | T1.1 ORM and migrations | T0.2, T0.3, T0.5 | hermes | PLANNED | — | NOT RUN | — | — |
 | T1.2 IDs and contracts | T0.3 | hermes | PLANNED | — | NOT RUN | — | — |
 | T1.3 Transactional mutation service | T1.1, T1.2 | hermes | PLANNED | — | NOT RUN | — | — |
