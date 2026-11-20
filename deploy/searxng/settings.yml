@@ -1,0 +1,10 @@
+# Agora SearXNG settings — internal, single-operator, loopback-only.
+use_default_settings: true
+server:
+  secret_key: "agora-dev-searxng-not-a-secret" # dev-only; override in deployment
+  limiter: false
+  image_proxy: false
+search:
+  formats:
+    - html
+    - json

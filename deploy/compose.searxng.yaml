@@ -1,0 +1,17 @@
+services:
+  searxng:
+    image: docker.io/searxng/searxng:latest@sha256:469fa5394f2826486dadbd3a5121ed6c6b55f35a51b49774e22ca79a73ac189a
+    container_name: agora-searxng
+    profiles: ["searxng"]
+    environment:
+      SEARXNG_BASE_URL: http://searxng:8080/
+    ports:
+      - "127.0.0.1:8889:8080" # optional loopback debug port (§2.5)
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/', timeout=5)\" || exit 1"]
+      interval: 10s
+      timeout: 8s
+      retries: 30
+    networks: [agora-net]

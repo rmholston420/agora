@@ -5,7 +5,7 @@ Rules: task IDs and actual results (including failures) are recorded here. Unrun
 
 | Task | Depends | Owner | State | Branch/Commit | Acceptance evidence | Blocker | Phase approval |
 |---|---|---|---|---|---|---|---|
-| T0.1 Scaffold and instructions | — | hermes | IN_PROGRESS | task/T0.1-scaffold | instruction scan + loading verification | — | — |
+| T0.1 Scaffold and instructions | — | hermes | DONE | main a6a480e | check-instructions PASS; loading verified (handoff) | — | — |
 | T0.2 Compose dependencies | T0.1 | hermes | PLANNED | — | NOT RUN | — | — |
 | T0.3 Backend toolchain | T0.1 | hermes | PLANNED | — | NOT RUN | — | — |
 | T0.4 Frontend toolchain | T0.1 | hermes | PLANNED | — | NOT RUN | — | — |

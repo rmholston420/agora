@@ -1,0 +1,52 @@
+# Agora development dependencies (spec §2.5, §20.3).
+# Loopback-only published ports (SEC-1). Volumes persist across dev-down (T0.2 acceptance).
+# Images pinned to resolved registry digests (resolved 2026-11-20, recorded in
+# docs/handoffs/T0.2.md). pgvector is allowed at bootstrap per spec §2.1; embeddings/
+# vector ranking remain disabled until an approved extension.
+
+name: agora-dev
+
+services:
+  postgres:
+    image: docker.io/pgvector/pgvector:pg16@sha256:018b4a92e634c3a5715f613dd43497e3d8028ae051be7ba6fd127bcffb0e7957
+    container_name: agora-postgres
+    environment:
+      POSTGRES_USER: agora
+      POSTGRES_PASSWORD: ${AGORA_PG_PASSWORD:-agora} # dev-only example credential (§20.1); packaged deployment generates secrets
+      POSTGRES_DB: agora
+    ports:
+      - "127.0.0.1:5435:5432" # host 5435 -> container 5432 (§2.5, amended by ADR-0002: 5433+5434 are Hindsight memory services on this host)
+    volumes:
+      - agora-pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agora -d agora && pg_isready -U agora -d agora_dbos"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    # Research fetches must not be able to use the DB path (SEC-4/SEC-13): no extra
+    # published ports, internal network membership only.
+    networks: [agora-net]
+
+  phoenix:
+    image: docker.io/arizephoenix/phoenix:latest@sha256:856dc32dffeeb34f6540b99fe83bdf429158e159b7f8318b313861a6a9a73945
+    container_name: agora-phoenix
+    ports:
+      - "127.0.0.1:6006:6006" # UI + OTLP HTTP (§2.5)
+      - "127.0.0.1:4317:4317" # OTLP gRPC (optional when HTTP is used)
+    volumes:
+      - agora-phoenix:/phoenix
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:6006/', timeout=5)\" || exit 1"]
+      interval: 10s
+      timeout: 8s
+      retries: 30
+    networks: [agora-net]
+
+volumes:
+  agora-pgdata:
+  agora-phoenix:
+
+networks:
+  agora-net:
+    internal: true # no egress for dependency containers (SEC-13 defense-in-depth)
