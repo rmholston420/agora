@@ -33,9 +33,10 @@ import hashlib
 import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agora.core.errors import (
@@ -57,10 +58,17 @@ from agora.db.models import (
     RoomStatus,
     Run,
     SystemState,
+    WakeItem,
+    WakeState,
 )
 
 #: ``system_state`` singleton row id (matches the T1.1 model default).
 SYSTEM_STATE_ID = "00000000-0000-7000-8000-000000000000"
+
+
+def _utcnow() -> datetime:
+    return datetime.now(UTC)
+
 
 #: §7.3 canonical lock order (documentation + enforcement order).
 LOCK_ORDER = ("system_state", "room", "run", "activation", "budget_reservation", "targets")
@@ -424,6 +432,229 @@ class MutationService:
                 raise
 
     # --- global kill / hold (spec 15.5, T-KILL-1) ------------------------------------
+
+    # --- activation lifecycle (T3.5, spec §9.1) ------------------------------------
+    #
+    # Each lifecycle transition is ONE logical effect with a stable key
+    # (T3.4/T1.3 scheme), so a DBOS replay re-executes them as dedup no-ops:
+    # the original event/result is returned, nothing is doubled.
+
+    async def start_activation(self, *, room_id: str, activation_id: str) -> MutationResult:
+        """queued -> running + ``activation.started`` (idempotent)."""
+        key = activation_start_key(activation_id)
+        async with self._session_factory() as session:
+            try:
+                await self._lock_canonical(session, room_id, None, activation_id, ())
+                activation = (
+                    await session.execute(select(Activation).where(Activation.id == activation_id))
+                ).scalar_one()
+                if activation.state != ActivationState.queued:
+                    await session.rollback()
+                    raise ValueError(f"activation {activation_id} is not queued (state={activation.state})")
+                activation.state = ActivationState.running
+                activation.started_at = _utcnow()
+                room = (await session.execute(select(Room).where(Room.id == room_id))).scalar_one()
+                room.last_seq += 1
+                seq = room.last_seq
+                event = Event(
+                    room_id=room_id,
+                    room_seq=seq,
+                    run_id=activation.run_id,
+                    activation_id=activation_id,
+                    actor_type="system",
+                    actor_id="worker",
+                    event_type="activation.started",
+                    schema_version=1,
+                    payload={
+                        "activation_id": activation_id,
+                        "agent_id": activation.agent_id,
+                        "epoch": activation.epoch,
+                    },
+                )
+                session.add(event)
+                await session.flush()
+                session.add(
+                    EffectReceipt(
+                        effect_key=key,
+                        input_hash=stable_input_hash({"activation": activation_id, "start": True}),
+                        primary_event_id=event.id,
+                        result={"activation_id": activation_id, "state": "running"},
+                    )
+                )
+                await session.execute(
+                    text("SELECT pg_notify(:channel, :message)"),
+                    {
+                        "channel": "agora.room",
+                        "message": json.dumps(
+                            {"room_id": room_id, "room_seq": seq, "event_id": event.id}, separators=(",", ":")
+                        ),
+                    },
+                )
+                await session.commit()
+                return MutationResult(
+                    effect_key=key,
+                    room_id=room_id,
+                    room_seq=seq,
+                    primary_event_id=event.id,
+                    result={"activation_id": activation_id, "state": "running"},
+                    replayed=False,
+                )
+            except BaseException:
+                await session.rollback()
+                raise
+
+    async def record_context_built(
+        self,
+        *,
+        room_id: str,
+        activation_id: str,
+        decision_number: int,
+        content_hash: str,
+        token_estimate: int | None,
+    ) -> MutationResult:
+        """``activation.context_built`` audit event (idempotent, no state change)."""
+        key = activation_context_key(activation_id, decision_number)
+        payload = {
+            "activation_id": activation_id,
+            "decision_number": decision_number,
+            "content_hash": content_hash,
+            "token_estimate": token_estimate,
+        }
+        async with self._session_factory() as session:
+            try:
+                await self._lock_canonical(session, room_id, None, activation_id, ())
+                room = (await session.execute(select(Room).where(Room.id == room_id))).scalar_one()
+                room.last_seq += 1
+                seq = room.last_seq
+                event = Event(
+                    room_id=room_id,
+                    room_seq=seq,
+                    activation_id=activation_id,
+                    actor_type="system",
+                    actor_id="worker",
+                    event_type="activation.context_built",
+                    schema_version=1,
+                    payload=payload,
+                )
+                session.add(event)
+                await session.flush()
+                session.add(
+                    EffectReceipt(
+                        effect_key=key,
+                        input_hash=stable_input_hash(payload),
+                        primary_event_id=event.id,
+                        result=payload,
+                    )
+                )
+                await session.execute(
+                    text("SELECT pg_notify(:channel, :message)"),
+                    {
+                        "channel": "agora.room",
+                        "message": json.dumps(
+                            {"room_id": room_id, "room_seq": seq, "event_id": event.id}, separators=(",", ":")
+                        ),
+                    },
+                )
+                await session.commit()
+                return MutationResult(
+                    effect_key=key,
+                    room_id=room_id,
+                    room_seq=seq,
+                    primary_event_id=event.id,
+                    result=payload,
+                    replayed=False,
+                )
+            except BaseException:
+                await session.rollback()
+                raise
+
+    async def finalize_activation(
+        self,
+        *,
+        room_id: str,
+        activation_id: str,
+        state: ActivationState,
+        error: str | None = None,
+        decision_counter: int,
+    ) -> MutationResult:
+        """running -> completed/failed + terminal event (idempotent).
+
+        Consumes the activation's claimed wake items (spec §9.1: "finalize
+        activation and wake items"). A replay returns the original result.
+        """
+        key = activation_finish_key(activation_id)
+        if state not in (ActivationState.completed, ActivationState.failed):
+            raise ValueError(f"finalize_activation state must be terminal, got {state}")
+        event_type = "activation.completed" if state is ActivationState.completed else "activation.failed"
+        payload: dict[str, Any] = {"activation_id": activation_id, "decision_counter": decision_counter}
+        if error is not None:
+            payload["error"] = error
+        async with self._session_factory() as session:
+            try:
+                await self._lock_canonical(session, room_id, None, activation_id, ())
+                activation = (
+                    await session.execute(select(Activation).where(Activation.id == activation_id))
+                ).scalar_one()
+                if activation.state not in (ActivationState.queued, ActivationState.running):
+                    await session.rollback()
+                    raise ValueError(f"activation {activation_id} already finalized")
+                activation.state = state
+                activation.error = error
+                activation.decision_counter = max(activation.decision_counter, decision_counter)
+                activation.ended_at = _utcnow()
+                # Consume this activation's claimed wake items.
+                wake_ids = list(activation.wake_ids or [])
+                if wake_ids:
+                    await session.execute(
+                        update(WakeItem)
+                        .where(WakeItem.id.in_(wake_ids), WakeItem.state == WakeState.claimed)
+                        .values(state=WakeState.consumed)
+                    )
+                room = (await session.execute(select(Room).where(Room.id == room_id))).scalar_one()
+                room.last_seq += 1
+                seq = room.last_seq
+                event = Event(
+                    room_id=room_id,
+                    room_seq=seq,
+                    run_id=activation.run_id,
+                    activation_id=activation_id,
+                    actor_type="system",
+                    actor_id="worker",
+                    event_type=event_type,
+                    schema_version=1,
+                    payload=payload,
+                )
+                session.add(event)
+                await session.flush()
+                session.add(
+                    EffectReceipt(
+                        effect_key=key,
+                        input_hash=stable_input_hash(payload),
+                        primary_event_id=event.id,
+                        result=payload,
+                    )
+                )
+                await session.execute(
+                    text("SELECT pg_notify(:channel, :message)"),
+                    {
+                        "channel": "agora.room",
+                        "message": json.dumps(
+                            {"room_id": room_id, "room_seq": seq, "event_id": event.id}, separators=(",", ":")
+                        ),
+                    },
+                )
+                await session.commit()
+                return MutationResult(
+                    effect_key=key,
+                    room_id=room_id,
+                    room_seq=seq,
+                    primary_event_id=event.id,
+                    result=payload,
+                    replayed=False,
+                )
+            except BaseException:
+                await session.rollback()
+                raise
 
     async def apply_global_kill(self, *, idempotency_key: str, request_hash: str) -> int:
         """15.5: persist a global scheduling hold + kill generation FIRST, then

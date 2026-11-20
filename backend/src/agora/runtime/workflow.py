@@ -1,0 +1,427 @@
+"""T3.5 — durable activation workflow (spec §9).
+
+One DBOS workflow per activation, ID ``act:<activation_id>``. The body is a
+deterministic sequence of durable steps:
+
+    start_activation
+      -> for decision in 1..MAX_DECISIONS (bounded, no busy-loop, §9.1):
+           build_context  (visibility-filtered load + exact bundle persist)
+           run_model      (bounded AttemptRunner dispatch + ModelResponse)
+           commit_batch   (ActionController.execute_batch)
+      -> finalize_activation
+
+Recovery semantics (spec §9.3/§9.5):
+
+* A crash mid-step means the step body re-executes on recovery (its DBOS
+  checkpoint was not written). Each step is therefore side-effect-safe:
+  - ``build_context``: pure render + upsert keyed by
+    (activation, decision, repair) — re-run is a no-op.
+  - ``run_model``: first reads the persisted ``ModelResponse`` — a completed
+    parsed decision is REUSED after replay, even if its DBOS step checkpoint
+    was not yet written (§9.3). A fresh physical dispatch gets a new
+    request ID recorded on ``model_calls`` (§9.5: a recovered request
+    receives a new physical request ID).
+  - ``commit_batch``: the controller's effects dedup through the T1.3
+    mutation service (effect_key + stable_input_hash) — re-committing an
+    identical action is a no-op; a CHANGED action for the same effect key
+    raises ``idempotency_conflict`` (handled, reported, not a crash).
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from dbos import DBOS
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from agora.core.actions import ToolRequest
+from agora.core.context import build_context_bundle
+from agora.core.errors import DomainError, ErrorCode
+from agora.core.ids import new_id
+from agora.core.policy import Role, parse_batch
+from agora.db.models import (
+    Activation,
+    ActivationState,
+    ContextBundle,
+    ModelResponse,
+    Run,
+    RunMember,
+)
+from agora.llm.attempts import logical_key_for, make_db_recorder
+from agora.llm.gateway import AttemptRunner, GatewayResult, ModelRequest
+from agora.runtime.context_loader import load_context_inputs, model_settings_for
+from agora.services.controller import ActionController
+from agora.services.mutations import MutationService
+from agora.settings import AgoraSettings
+
+#: Pinned workflow compatibility version (spec §9.6): a breaking change to
+#: step order/identity must bump this; incompatible startup is blocked by
+#: the recovery reconcile (T3.7).
+WORKFLOW_VERSION = "1.0.0"
+
+#: §10.2 safety margin: tested window - (reserved output + margin) is the
+#: data budget.
+SAFETY_MARGIN_TOKENS = 512
+
+#: Platform instructions (§10.1 row 1): the fixed, trusted platform frame.
+PLATFORM_INSTRUCTIONS = (
+    "You are an agent in an Agora research debate room. Act per your role instructions and the action schema."
+)
+ACTION_SCHEMA_TEXT = 'Emit a JSON action batch: {"summary": str<=600, "actions": [action, ...] (1-4)}'
+
+# Module-level collaborators, injected by configure(). DBOS step/workflow
+# registration requires the same function objects across DBOS instances, so
+# the steps are module-level and read the shared config (probed in T3.5).
+_config: dict[str, Any] = {}
+
+
+def configure(
+    *,
+    session_factory: Callable[[], AsyncSession],
+    mutation_service: MutationService,
+    gateway: Any,
+    settings: AgoraSettings,
+) -> None:
+    """Inject the DB-bound collaborators the steps use (worker + tests)."""
+    _config["session_factory"] = session_factory
+    _config["mutation_service"] = mutation_service
+    _config["gateway"] = gateway
+    _config["settings"] = settings
+
+
+def _require(key: str) -> Any:
+    try:
+        return _config[key]
+    except KeyError as exc:  # pragma: no cover - misconfiguration
+        raise RuntimeError(f"runtime not configured: missing {key!r}") from exc
+
+
+def _batch_validator(batch_json: str) -> bool:
+    """A valid model output is a structurally valid action batch (§8.3)."""
+    try:
+        raw = json.loads(batch_json)
+    except (TypeError, ValueError):
+        return False
+    batch, _err = parse_batch(raw)
+    return batch is not None
+
+
+@dataclass
+class ContextStepOut:
+    bundle_id: str
+    content_hash: str
+    token_estimate: int | None
+    messages: list[dict[str, str]]
+    settings: dict[str, Any]
+    profile_model: str
+
+
+@dataclass
+class ModelStepOut:
+    request_id: str
+    batch_json: str
+    reused: bool
+
+
+@dataclass
+class DecisionStepOut:
+    decision_number: int
+    yield_reason: str | None
+    tool_request: dict[str, Any] | None
+    accepted: int
+    rejected: int
+    idempotency_conflict: bool = False
+
+
+async def _load_activation(session: AsyncSession, activation_id: str) -> Activation:
+    activation = (
+        await session.execute(select(Activation).where(Activation.id == activation_id))
+    ).scalar_one()
+    return activation
+
+
+async def _load_role(session: AsyncSession, activation: Activation) -> tuple[Role, Run]:
+    if activation.run_id is None:
+        raise DomainError(ErrorCode.model_error, f"activation {activation.id} has no run")
+    run = (await session.execute(select(Run).where(Run.id == activation.run_id))).scalar_one()
+    member = (
+        await session.execute(
+            select(RunMember).where(
+                RunMember.run_id == activation.run_id, RunMember.agent_id == activation.agent_id
+            )
+        )
+    ).scalar_one_or_none()
+    if member is None:
+        raise DomainError(ErrorCode.model_error, f"agent {activation.agent_id} has no run membership")
+    return Role(member.frozen_role.value), run
+
+
+@DBOS.step()
+async def start_activation_step(activation_id: str) -> dict[str, Any]:
+    """queued -> running + ``activation.started`` (idempotent effect key)."""
+    session_factory = _require("session_factory")
+    svc: MutationService = _require("mutation_service")
+    async with session_factory() as session:
+        activation = await _load_activation(session, activation_id)
+        room_id = activation.room_id
+        if activation.state == ActivationState.running:
+            # Replayed step on a run that already transitioned: no re-emit.
+            return {"state": "running", "room_id": room_id, "room_seq": 0}
+    result = await svc.start_activation(room_id=room_id, activation_id=activation_id)
+    return {"state": "running", "room_id": room_id, "room_seq": result.room_seq}
+
+
+@DBOS.step()
+async def build_context_step(activation_id: str, decision_number: int, repair_number: int) -> ContextStepOut:
+    """Load visibility-filtered inputs, render + persist the exact bundle
+    (§10.2/INV-12). Re-entrant: upsert keyed by (activation, decision,
+    repair); the lifecycle event is idempotent via its effect key."""
+    session_factory = _require("session_factory")
+    svc: MutationService = _require("mutation_service")
+    _require("settings")
+
+    async with session_factory() as session:
+        activation = await _load_activation(session, activation_id)
+        if activation.state not in (ActivationState.queued, ActivationState.running):
+            raise DomainError(
+                ErrorCode.model_error,
+                f"activation {activation_id} is not dispatchable (state={activation.state})",
+            )
+        room_id = activation.room_id
+        role, _run = await _load_role(session, activation)
+        inputs, profile = await load_context_inputs(
+            session,
+            room_id=room_id,
+            run_id=activation.run_id,  # type: ignore[arg-type]
+            activation_id=activation_id,
+            agent_id=activation.agent_id,
+            role=role,
+            platform_instructions=PLATFORM_INSTRUCTIONS,
+            action_schema=ACTION_SCHEMA_TEXT,
+        )
+
+    bundle = build_context_bundle(
+        inputs,
+        tested_context_capacity=profile.input_limit,
+        max_output_tokens=profile.output_limit,
+        safety_margin_tokens=SAFETY_MARGIN_TOKENS,
+    )
+
+    async with session_factory() as session:
+        existing = (
+            await session.execute(
+                select(ContextBundle).where(
+                    ContextBundle.activation_id == activation_id,
+                    ContextBundle.decision_number == decision_number,
+                    ContextBundle.repair_number == repair_number,
+                )
+            )
+        ).scalar_one_or_none()
+        if existing is None:
+            bundle_row = ContextBundle(
+                id=new_id(),
+                activation_id=activation_id,
+                decision_number=decision_number,
+                repair_number=repair_number,
+                messages={"messages": list(bundle.messages)},
+                request_settings=model_settings_for(profile),
+                manifest=dict(bundle.manifest),
+                content_hash=bundle.content_hash,
+                renderer_version=bundle.renderer_version,
+                token_count=bundle.token_count,
+                token_estimate=bundle.token_count,
+            )
+            session.add(bundle_row)
+            await session.commit()
+            bundle_id = bundle_row.id
+        else:
+            bundle_id = existing.id
+    await svc.record_context_built(
+        room_id=room_id,
+        activation_id=activation_id,
+        decision_number=decision_number,
+        content_hash=bundle.content_hash,
+        token_estimate=bundle.token_count,
+    )
+    return ContextStepOut(
+        bundle_id=bundle_id,
+        content_hash=bundle.content_hash,
+        token_estimate=bundle.token_count,
+        messages=list(bundle.messages),
+        settings=model_settings_for(profile),
+        profile_model=profile.model_id,
+    )
+
+
+@DBOS.step()
+async def run_model_step(
+    activation_id: str, decision_number: int, repair_number: int, context: ContextStepOut
+) -> ModelStepOut:
+    """One bounded gateway attempt for (decision, repair). §9.3: a completed
+    parsed decision persisted in the application DB is REUSED after replay;
+    §9.5: a recovered request receives a new physical request ID."""
+    session_factory = _require("session_factory")
+    settings: AgoraSettings = _require("settings")
+    gateway = _require("gateway")
+
+    async with session_factory() as session:
+        existing = (
+            await session.execute(
+                select(ModelResponse).where(
+                    ModelResponse.activation_id == activation_id,
+                    ModelResponse.decision_number == decision_number,
+                    ModelResponse.repair_number == repair_number,
+                )
+            )
+        ).scalar_one_or_none()
+        if existing is not None:
+            return ModelStepOut(request_id=existing.logical_key, batch_json=existing.batch_json, reused=True)
+
+    logical_key = logical_key_for(activation_id, decision_number, repair_number)
+    runner = AttemptRunner(
+        gateway,
+        _batch_validator,
+        make_db_recorder(
+            session_factory,
+            profile_version_id=None,
+            context_bundle_id=context.bundle_id,
+        ),
+    )
+    req = ModelRequest(
+        logical_key=logical_key,
+        profile_model=context.profile_model,
+        messages=list(context.messages),
+        settings=dict(context.settings),
+        timeout_s=float(settings.AGORA_MODEL_TIMEOUT_S),
+    )
+    result: GatewayResult = await runner.run(req)
+    batch_raw = result.content or ""
+    try:
+        batch_obj = json.loads(batch_raw)
+        batch_json = json.dumps(batch_obj, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    except (TypeError, ValueError):
+        batch_json = batch_raw
+
+    async with session_factory() as session:
+        session.add(
+            ModelResponse(
+                id=new_id(),
+                activation_id=activation_id,
+                decision_number=decision_number,
+                repair_number=repair_number,
+                logical_key=logical_key,
+                content=batch_raw,
+                batch_json=batch_json,
+                content_hash=context.content_hash,
+            )
+        )
+        await session.commit()
+    return ModelStepOut(request_id=logical_key, batch_json=batch_json, reused=False)
+
+
+@DBOS.step()
+async def commit_batch_step(activation_id: str, decision_number: int, batch_json: str) -> DecisionStepOut:
+    """Commit the parsed batch through the controller. Re-entrant: effect
+    keys dedup identical re-commits (T1.3); a changed action for the same
+    key is ``idempotency_conflict`` — reported, not a crash."""
+    session_factory = _require("session_factory")
+    svc: MutationService = _require("mutation_service")
+    try:
+        async with session_factory() as session:
+            activation = await _load_activation(session, activation_id)
+            role, run = await _load_role(session, activation)
+            controller = ActionController(
+                room_id=activation.room_id,
+                run_id=activation.run_id,  # type: ignore[arg-type]
+                activation_id=activation_id,
+                agent_id=activation.agent_id,
+                role=role,
+                phase=run.phase,
+                decision_number=decision_number,
+                mutation_service=svc,
+                session_factory=session_factory,
+            )
+            exec_ = await controller.execute_batch(json.loads(batch_json))
+    except DomainError as exc:
+        if exc.code is ErrorCode.idempotency_conflict:
+            return DecisionStepOut(
+                decision_number=decision_number,
+                yield_reason=None,
+                tool_request=None,
+                accepted=0,
+                rejected=0,
+                idempotency_conflict=True,
+            )
+        raise
+    accepted = sum(1 for o in exec_.outcomes if o.state == "accepted")
+    rejected = len(exec_.outcomes) - accepted
+    tool_request: dict[str, Any] | None = None
+    if exec_.tool_request is not None:
+        assert isinstance(exec_.tool_request, ToolRequest)
+        tool_request = exec_.tool_request.model_dump(mode="json")
+    return DecisionStepOut(
+        decision_number=decision_number,
+        yield_reason=exec_.yield_reason,
+        tool_request=tool_request,
+        accepted=accepted,
+        rejected=rejected,
+        idempotency_conflict=False,
+    )
+
+
+@DBOS.step()
+async def finalize_activation_step(
+    activation_id: str, state: str, error: str | None, decision_counter: int
+) -> dict[str, Any]:
+    """running -> terminal + terminal event (idempotent effect key)."""
+    session_factory = _require("session_factory")
+    svc: MutationService = _require("mutation_service")
+    async with session_factory() as session:
+        activation = await _load_activation(session, activation_id)
+        room_id = activation.room_id
+    result = await svc.finalize_activation(
+        room_id=room_id,
+        activation_id=activation_id,
+        state=ActivationState(state),
+        error=error,
+        decision_counter=decision_counter,
+    )
+    return {"state": state, "room_seq": result.room_seq}
+
+
+@DBOS.workflow()
+async def run_activation(activation_id: str) -> dict[str, Any]:
+    """The durable activation workflow (spec §9.1). Bounded decision loop —
+    never busy-loops over database state; each phase is a durable step."""
+    settings: AgoraSettings = _require("settings")
+    max_decisions = int(settings.AGORA_MAX_DECISIONS)
+    await start_activation_step(activation_id)
+
+    final: dict[str, Any] = {"activation_id": activation_id, "decisions": []}
+    for decision in range(1, max_decisions + 1):
+        ctx = await build_context_step(activation_id, decision, 0)
+        model = await run_model_step(activation_id, decision, 0, ctx)
+        out = await commit_batch_step(activation_id, decision, model.batch_json)
+        final["decisions"].append(
+            {
+                "decision": decision,
+                "reused": model.reused,
+                "accepted": out.accepted,
+                "rejected": out.rejected,
+                "conflict": out.idempotency_conflict,
+                "yield": out.yield_reason,
+                "tool": out.tool_request is not None,
+            }
+        )
+        if out.idempotency_conflict or out.yield_reason is not None or out.tool_request is not None:
+            break
+
+    result = await finalize_activation_step(
+        activation_id, ActivationState.completed.value, None, len(final["decisions"])
+    )
+    final["room_seq"] = result["room_seq"]
+    return final

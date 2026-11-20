@@ -819,6 +819,39 @@ class ModelCall(Base):
     )
 
 
+class ModelResponse(Base):
+    """Persisted parsed decision (spec §9.3, T3.5).
+
+    A completed parsed decision stored here is REUSED after recovery replay,
+    even if its DBOS step checkpoint was not yet written — the commit step
+    reads the durable batch instead of re-dispatching the model. One row per
+    (activation, decision, repair); ``logical_key`` ties it to the
+    ``model_calls`` attempts that produced it.
+    """
+
+    __tablename__ = "model_responses"
+    __table_args__ = (
+        UniqueConstraint(
+            "activation_id", "decision_number", "repair_number", name="uq_model_response_identity"
+        ),
+        UniqueConstraint("logical_key", name="uq_model_response_logical"),
+        Index("ix_model_responses_activation", "activation_id"),
+    )
+    id: Mapped[str] = _uuid()
+    activation_id: Mapped[str] = mapped_column(
+        ForeignKey("activations.id", ondelete="CASCADE"), nullable=False
+    )
+    decision_number: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    repair_number: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    logical_key: Mapped[str] = mapped_column(String(256), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    batch_json: Mapped[str] = mapped_column(Text, nullable=False)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class ToolCall(Base):
     __tablename__ = "tool_calls"
     __table_args__ = (UniqueConstraint("logical_key", "attempt", name="uq_tool_call_attempt"),)

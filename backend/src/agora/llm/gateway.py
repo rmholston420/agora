@@ -121,6 +121,21 @@ class FakeGateway:
                 )
             await asyncio.to_thread(_sleeping_chunk, cancel)
             return GatewayResult(outcome=ModelOutcome.cancelled, elapsed_ms=_ms(started))
+        if isinstance(entry, dict) and entry.get("delay") is not None:
+            # Scripted latency (recovery/crash tests): sleep, then ok response.
+            if cancel is not None:
+                await asyncio.to_thread(_sleeping_chunk, cancel, tick=0.02)
+                if cancel.is_set():
+                    return GatewayResult(outcome=ModelOutcome.cancelled, elapsed_ms=_ms(started))
+            await asyncio.sleep(float(entry["delay"]))
+            return GatewayResult(
+                outcome=ModelOutcome.ok,
+                content=str(entry.get("content", "")),
+                usage=dict(entry.get("usage") or {"prompt_tokens": 1, "completion_tokens": 1}),
+                finish_reason="stop",
+                raw=str(entry.get("content", "")),
+                elapsed_ms=_ms(started),
+            )
         if entry == "http_error":
             return GatewayResult(outcome=ModelOutcome.http_error, elapsed_ms=_ms(started), raw="fake 500")
         if entry == "timeout":
