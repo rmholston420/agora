@@ -47,11 +47,16 @@ from agora.core.errors import (
 from agora.db.models import (
     Activation,
     ActivationState,
+    CommandReceipt,
+    CommandState,
     EffectReceipt,
     Event,
+    GlobalAuditEvent,
     Outbox,
     Room,
+    RoomStatus,
     Run,
+    SystemState,
 )
 
 #: ``system_state`` singleton row id (matches the T1.1 model default).
@@ -414,6 +419,122 @@ class MutationService:
                     result={"activation_id": activation_id, "state": "rejected_epoch"},
                     replayed=False,
                 )
+            except BaseException:
+                await session.rollback()
+                raise
+
+    # --- global kill / hold (spec 15.5, T-KILL-1) ------------------------------------
+
+    async def apply_global_kill(self, *, idempotency_key: str, request_hash: str) -> int:
+        """15.5: persist a global scheduling hold + kill generation FIRST, then
+        pause every active/stepping room (incrementing its control epoch so
+        old-epoch research effects cannot commit) with a room-local event. A
+        crash midway leaves the hold set (new runs rejected). Returns the new
+        kill generation. Runtime cancellation is T3.6 -- this is the durable
+        fencing half only (T2.4 scope)."""
+        async with self._session_factory() as session:
+            try:
+                await self._lock_row(session, "system_state", SYSTEM_STATE_ID)
+                system = (
+                    await session.execute(select(SystemState).where(SystemState.id == SYSTEM_STATE_ID))
+                ).scalar_one()
+                system.scheduling_hold = True
+                system.kill_generation += 1
+                gen = system.kill_generation
+                session.add(
+                    GlobalAuditEvent(
+                        actor_type="operator",
+                        actor_id="operator",
+                        event_type="system.scheduling_held",
+                        payload={"kind": "kill", "kill_generation": gen, "idempotency_key": idempotency_key},
+                    )
+                )
+                rooms = (
+                    (
+                        await session.execute(
+                            select(Room).where(Room.status.in_([RoomStatus.running, RoomStatus.stepping]))
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+                for room in rooms:
+                    room.status = RoomStatus.paused
+                    room.control_epoch += 1
+                    room.last_seq += 1
+                    seq = room.last_seq
+                    session.add(
+                        Event(
+                            room_id=room.id,
+                            room_seq=seq,
+                            actor_type="operator",
+                            actor_id="operator",
+                            event_type="run.paused",
+                            schema_version=1,
+                            payload={"room_id": room.id, "cause": "global_kill", "kill_generation": gen},
+                        )
+                    )
+                    await session.execute(
+                        text("SELECT pg_notify(:channel, :message)"),
+                        {
+                            "channel": "agora.room",
+                            "message": json.dumps(
+                                {"room_id": room.id, "room_seq": seq},
+                                separators=(",", ":"),
+                            ),
+                        },
+                    )
+                session.add(
+                    CommandReceipt(
+                        authenticated_scope="operator",
+                        idempotency_key=idempotency_key,
+                        request_hash=request_hash,
+                        command_kind="global.kill",
+                        state=CommandState.completed,
+                        # Byte-identical to the wire response (T2.2 receipt rule).
+                        original_response={
+                            "status_code": 200,
+                            "body": {"kill_generation": gen, "hold": True},
+                        },
+                    )
+                )
+                await session.commit()
+                return gen
+            except BaseException:
+                await session.rollback()
+                raise
+
+    async def clear_global_hold(self, *, idempotency_key: str, request_hash: str) -> dict[str, Any]:
+        """15.5: the ONLY path that releases the scheduling hold -- an explicit
+        authenticated, audited command. Clears the hold and records a
+        `system.scheduling_released` audit event. New runs are allowed again."""
+        async with self._session_factory() as session:
+            try:
+                await self._lock_row(session, "system_state", SYSTEM_STATE_ID)
+                system = (
+                    await session.execute(select(SystemState).where(SystemState.id == SYSTEM_STATE_ID))
+                ).scalar_one()
+                system.scheduling_hold = False
+                session.add(
+                    GlobalAuditEvent(
+                        actor_type="operator",
+                        actor_id="operator",
+                        event_type="system.scheduling_released",
+                        payload={"kind": "clear-hold", "idempotency_key": idempotency_key},
+                    )
+                )
+                session.add(
+                    CommandReceipt(
+                        authenticated_scope="operator",
+                        idempotency_key=idempotency_key,
+                        request_hash=request_hash,
+                        command_kind="global.clear_hold",
+                        state=CommandState.completed,
+                        original_response={"status_code": 200, "body": {"hold": False}},
+                    )
+                )
+                await session.commit()
+                return {"hold": False}
             except BaseException:
                 await session.rollback()
                 raise

@@ -171,6 +171,7 @@ class RoomDetail(BaseModel):
     last_seq: int
     snapshot_seq: int
     active_run_id: str | None
+    step_permit: dict[str, Any] | None = None
     members: list[RoomMemberOut] = []
     frame: dict[str, Any] | None = None
     frame_by: str | None = None

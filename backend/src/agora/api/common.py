@@ -106,18 +106,24 @@ async def store_command_receipt(
     request_hash: str,
     command_kind: str,
     original_response: dict[str, Any],
-) -> None:
-    session.add(
-        CommandReceipt(
-            authenticated_scope="operator",
-            idempotency_key=idempotency_key,
-            request_hash=request_hash,
-            command_kind=command_kind,
-            state=CommandState.completed,
-            original_response=original_response,
-        )
+    state: CommandState = CommandState.completed,
+    job_ref: str | None = None,
+) -> CommandReceipt:
+    """Store the operator command receipt (inside the effect transaction).
+    Returns the receipt row so callers can reference its id (e.g. the job
+    reference for an accepted async command)."""
+    receipt = CommandReceipt(
+        authenticated_scope="operator",
+        idempotency_key=idempotency_key,
+        request_hash=request_hash,
+        command_kind=command_kind,
+        state=state,
+        original_response=original_response,
+        job_ref=job_ref,
     )
+    session.add(receipt)
     await session.flush()
+    return receipt
 
 
 def receipt_conflict() -> DomainError:

@@ -1,0 +1,365 @@
+"""T2.4 — Operator control commands and durable command receipts (spec §16.2,
+§15.1–§15.6).
+
+DB-level control effects only — runtime cancellation wires in T3.6 and the
+evidence fetch in T5.6 (this task persists the durable fencing / command
+state and the idempotent receipts; a crash between the durable commit and any
+runtime side-effect leaves the fencing in place, which is the T-KILL-1
+guarantee).
+
+Room commands (POST /api/rooms/{id}/commands/{command}):
+  pause / resume / step / stop / message / nudge / inject-evidence
+Global (POST /api/global/kill, /clear-hold; GET /api/global/state).
+Durable command status (GET /api/commands/{id}).
+
+All effects flow through MutationService (§7.1) — there is no other write
+path. Idempotency: duplicate identical request -> original response; changed
+body under the same key -> 409.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any, cast
+
+from fastapi import APIRouter, Request, Response
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from agora.api import common
+from agora.core.errors import DomainError, ErrorCode
+from agora.core.ids import new_id
+from agora.db.models import (
+    CommandReceipt,
+    CommandState,
+    Post,
+    PostKind,
+    Room,
+    RoomStatus,
+    Run,
+    RunState,
+    SystemState,
+    Visibility,
+)
+from agora.db.session import session_scope
+from agora.services.mutations import (
+    SYSTEM_STATE_ID,
+    MutationRequest,
+    MutationService,
+)
+
+router = APIRouter(tags=["commands"])
+
+
+def _svc(request: Request) -> MutationService:
+    return cast(MutationService, request.app.state.mutation_service)
+
+
+def _not_found(entity: str) -> DomainError:
+    return common.not_found_http(entity)
+
+
+def _validation(message: str, details: dict[str, Any] | None = None) -> DomainError:
+    return common.validation_http(message, details)
+
+
+def _control_conflict(message: str, details: dict[str, Any] | None = None) -> DomainError:
+    return common.http_error(ErrorCode.control_conflict, message, details)
+
+
+def _kill_in_progress() -> DomainError:
+    return common.http_error(ErrorCode.kill_in_progress, "a global kill is in progress")
+
+
+# --- room control commands -------------------------------------------------------
+
+
+@router.post("/api/rooms/{room_id}/commands/{command}", status_code=200)
+async def room_command(room_id: str, command: str, request: Request, response: Response) -> Any:
+    key = common.require_idempotency_key(request)
+    try:
+        raw = await request.json()
+    except (json.JSONDecodeError, ValueError):
+        raw = {}
+    if not isinstance(raw, dict):
+        raw = {}
+    req_hash = common.canonical_json_hash(raw)
+    command_kind = f"room.{command}"
+
+    existing = await common.guard_idempotent(
+        request.app.state.session_factory,
+        command_kind=command_kind,
+        idempotency_key=key,
+        request_hash=req_hash,
+    )
+    replay = common.resolve_idempotency(existing, req_hash)
+    if replay is not None:
+        return replay
+
+    # 404 for a nonexistent room (stable body) before any effect.
+    async with session_scope(request.app.state.session_factory) as session:
+        room_row = (await session.execute(select(Room).where(Room.id == room_id))).scalar_one_or_none()
+        if room_row is None:
+            raise _not_found("room")
+
+    effect_key = common.command_effect_key(command_kind, key)
+    svc = _svc(request)
+    outcome: dict[str, Any] = {}
+
+    async def apply_pause(session: AsyncSession) -> None:
+        room = (await session.execute(select(Room).where(Room.id == room_id).with_for_update())).scalar_one()
+        if room is None or room.status not in (RoomStatus.running, RoomStatus.stepping):
+            raise _validation(
+                f"pause requires a running room (room is {room.status.value if room else 'missing'})"
+            )
+        room.status = RoomStatus.paused
+        room.control_epoch += 1
+        # §15.1: invalidate any unused step permit.
+        room.step_permit = None
+        room.step_activation = None
+        outcome.update({"room_id": room.id, "status": "paused", "control_epoch": room.control_epoch})
+        await common.store_command_receipt(
+            session,
+            effect_key=effect_key,
+            idempotency_key=key,
+            request_hash=req_hash,
+            command_kind=command_kind,
+            original_response={"status_code": 200, "body": dict(outcome)},
+        )
+
+    async def apply_resume(session: AsyncSession) -> None:
+        room = (await session.execute(select(Room).where(Room.id == room_id).with_for_update())).scalar_one()
+        if room.status != RoomStatus.paused:
+            raise _validation(f"resume requires a paused room (room is {room.status.value})")
+        # system_state is already locked first in canonical order (7.3), so this
+        # read is consistent with the pause/kill fencing: a hold blocks resume.
+        system = (
+            await session.execute(select(SystemState).where(SystemState.id == SYSTEM_STATE_ID))
+        ).scalar_one()
+        if system.scheduling_hold:
+            raise _kill_in_progress()
+        room.status = RoomStatus.running
+        room.control_epoch += 1
+        outcome.update({"room_id": room.id, "status": "running", "control_epoch": room.control_epoch})
+        await common.store_command_receipt(
+            session,
+            effect_key=effect_key,
+            idempotency_key=key,
+            request_hash=req_hash,
+            command_kind=command_kind,
+            original_response={"status_code": 200, "body": dict(outcome)},
+        )
+
+    async def apply_step(session: AsyncSession) -> None:
+        room = (await session.execute(select(Room).where(Room.id == room_id).with_for_update())).scalar_one()
+        # §15.3 / T-STEP-1: a live permit or activation means another step is
+        # in flight -> control conflict, checked FIRST (a concurrent racer that
+        # wins the row lock leaves the room stepping with a permit; the loser
+        # must get 409, not the 422 of the stale-status check).
+        if room.step_permit is not None or room.step_activation is not None:
+            raise _control_conflict("a step is already in flight for this room")
+        # Valid only while paused.
+        if room.status != RoomStatus.paused:
+            raise _validation(f"step requires a paused room (room is {room.status.value})")
+        permit_id = new_id()
+        room.status = RoomStatus.stepping
+        room.control_epoch += 1
+        room.step_permit = {"id": permit_id, "epoch": room.control_epoch, "consumed": False}
+        outcome.update(
+            {
+                "room_id": room.id,
+                "status": "stepping",
+                "control_epoch": room.control_epoch,
+                "step_permit_id": permit_id,
+            }
+        )
+        await common.store_command_receipt(
+            session,
+            effect_key=effect_key,
+            idempotency_key=key,
+            request_hash=req_hash,
+            command_kind=command_kind,
+            original_response={"status_code": 200, "body": dict(outcome)},
+        )
+
+    async def apply_stop(session: AsyncSession) -> None:
+        room = (await session.execute(select(Room).where(Room.id == room_id).with_for_update())).scalar_one()
+        if room.status not in (RoomStatus.running, RoomStatus.stepping, RoomStatus.paused):
+            raise _validation(f"stop requires an active room (room is {room.status.value})")
+        # §15.4: graceful stop is not a kill — fence research, preserve partial
+        # work, mark the run completed with an operator stop reason.
+        room.status = RoomStatus.completed
+        room.control_epoch += 1
+        room.step_permit = None
+        room.step_activation = None
+        if room.active_run_id is not None:
+            run = (
+                await session.execute(select(Run).where(Run.id == room.active_run_id))
+            ).scalar_one_or_none()
+            if run is not None and run.state in (RunState.active, RunState.awaiting_operator):
+                run.state = RunState.completed
+                run.stop_reason = "operator_stop"
+                room.active_run_id = None
+        outcome.update({"room_id": room.id, "status": "completed", "control_epoch": room.control_epoch})
+        await common.store_command_receipt(
+            session,
+            effect_key=effect_key,
+            idempotency_key=key,
+            request_hash=req_hash,
+            command_kind=command_kind,
+            original_response={"status_code": 200, "body": dict(outcome)},
+        )
+
+    async def apply_content(session: AsyncSession) -> None:
+        # message / nudge: operator content, audited (15.6). A framing/comment
+        # post + the operator event.
+        text = str(raw.get("message", raw.get("text", "") or "")).strip()
+        if not text:
+            raise _validation(f"{command} requires a non-empty 'message'")
+        room = (await session.execute(select(Room).where(Room.id == room_id).with_for_update())).scalar_one()
+        post = Post(
+            room_id=room.id,
+            author="operator",
+            kind=PostKind.operator_note if command == "message" else PostKind.comment,
+            body=text,
+            visibility=Visibility.room,
+        )
+        session.add(post)
+        await session.flush()
+        outcome.update({"room_id": room.id, "post_id": post.id, "command": command})
+        await common.store_command_receipt(
+            session,
+            effect_key=effect_key,
+            idempotency_key=key,
+            request_hash=req_hash,
+            command_kind=command_kind,
+            original_response={"status_code": 200, "body": dict(outcome)},
+        )
+
+    async def apply_inject_evidence(session: AsyncSession) -> None:
+        # §16.2: inject-evidence is async bounded work with a durable command/
+        # job reference; the fetch itself wires in T5.6. Persist acceptance.
+        source = str(raw.get("source", raw.get("url", "") or "")).strip()
+        if not source:
+            raise _validation("inject-evidence requires a non-empty 'source'")
+        room = (await session.execute(select(Room).where(Room.id == room_id).with_for_update())).scalar_one()
+        job_ref = new_id()
+        outcome.update({"room_id": room.id, "job_ref": job_ref, "accepted": True, "state": "accepted"})
+        await common.store_command_receipt(
+            session,
+            effect_key=effect_key,
+            idempotency_key=key,
+            request_hash=req_hash,
+            command_kind=command_kind,
+            original_response={"status_code": 202, "body": dict(outcome)},
+            state=CommandState.accepted,
+            job_ref=job_ref,
+        )
+
+    handlers = {
+        "pause": (apply_pause, "run.paused"),
+        "resume": (apply_resume, "run.resumed"),
+        "step": (apply_step, "run.step_requested"),
+        "stop": (apply_stop, "run.completed"),
+        "message": (apply_content, "operator.message"),
+        "nudge": (apply_content, "operator.message"),
+        "inject-evidence": (apply_inject_evidence, "operator.evidence_injected"),
+    }
+    if command not in handlers:
+        raise _validation(f"unknown command {command!r}", details={"allowed": sorted(handlers)})
+    apply, event_type = handlers[command]
+
+    result = await svc.execute(
+        MutationRequest(
+            room_id=room_id,
+            effect_key=effect_key,
+            input={"command": command, "body": raw},
+            actor_type="operator",
+            actor_id="operator",
+            event_type=event_type,
+            payload={"room_id": room_id, "command": command, "result": dict(outcome)},
+            apply=apply,
+        )
+    )
+    if isinstance(result, DomainError):
+        raise result
+    # §16.2: inject-evidence is async bounded work — 202 Accepted with a durable
+    # job reference (the fetch itself wires in T5.6). All other commands are
+    # synchronous effects -> 200.
+    if command == "inject-evidence":
+        response.status_code = 202
+    return dict(outcome)
+
+
+# --- global kill / hold / state --------------------------------------------------
+
+
+@router.post("/api/global/kill", status_code=200)
+async def global_kill(request: Request) -> Any:
+    key = common.require_idempotency_key(request)
+    req_hash = common.canonical_json_hash({})
+    command_kind = "global.kill"
+    existing = await common.guard_idempotent(
+        request.app.state.session_factory,
+        command_kind=command_kind,
+        idempotency_key=key,
+        request_hash=req_hash,
+    )
+    replay = common.resolve_idempotency(existing, req_hash)
+    if replay is not None:
+        return replay
+    svc = _svc(request)
+    gen = await svc.apply_global_kill(idempotency_key=key, request_hash=req_hash)
+    return {"kill_generation": gen, "hold": True}
+
+
+@router.post("/api/global/clear-hold", status_code=200)
+async def global_clear_hold(request: Request) -> Any:
+    key = common.require_idempotency_key(request)
+    req_hash = common.canonical_json_hash({})
+    command_kind = "global.clear_hold"
+    existing = await common.guard_idempotent(
+        request.app.state.session_factory,
+        command_kind=command_kind,
+        idempotency_key=key,
+        request_hash=req_hash,
+    )
+    replay = common.resolve_idempotency(existing, req_hash)
+    if replay is not None:
+        return replay
+    svc = _svc(request)
+    return await svc.clear_global_hold(idempotency_key=key, request_hash=req_hash)
+
+
+@router.get("/api/global/state")
+async def global_state(request: Request) -> Any:
+    async with session_scope(request.app.state.session_factory) as session:
+        system = (
+            await session.execute(select(SystemState).where(SystemState.id == SYSTEM_STATE_ID))
+        ).scalar_one()
+    return {
+        "scheduling_hold": system.scheduling_hold,
+        "kill_generation": system.kill_generation,
+        "thermal_hold": system.thermal_hold,
+    }
+
+
+# --- durable command status ------------------------------------------------------
+
+
+@router.get("/api/commands/{command_id}")
+async def command_status(command_id: str, request: Request) -> Any:
+    async with session_scope(request.app.state.session_factory) as session:
+        receipt = (
+            await session.execute(select(CommandReceipt).where(CommandReceipt.id == command_id))
+        ).scalar_one_or_none()
+        if receipt is None:
+            raise _not_found("command")
+    return {
+        "id": receipt.id,
+        "command_kind": receipt.command_kind,
+        "idempotency_key": receipt.idempotency_key,
+        "state": receipt.state,
+        "job_ref": receipt.job_ref,
+        "original_response": receipt.original_response,
+    }

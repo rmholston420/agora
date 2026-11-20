@@ -77,11 +77,11 @@ SPEC_TABLE: set[tuple[str, str]] = {
     ("GET", "/api/activations/{id}"),  # T3.x
     ("GET", "/api/rooms/{id}/events"),  # T2.3 (implemented)
     ("GET", "/api/rooms/{id}/stream"),  # T2.3 (implemented)
-    ("POST", "/api/rooms/{id}/commands/{command}"),  # T2.4
-    ("GET", "/api/commands/{id}"),  # T2.4
-    ("POST", "/api/global/kill"),  # T3.6
-    ("GET", "/api/global/state"),  # T3.6
-    ("POST", "/api/global/clear-hold"),  # T3.6
+    ("POST", "/api/rooms/{id}/commands/{id}"),  # T2.4 (implemented)
+    ("GET", "/api/commands/{id}"),  # T2.4 (implemented)
+    ("POST", "/api/global/kill"),  # T2.4 (implemented)
+    ("GET", "/api/global/state"),  # T2.4 (implemented)
+    ("POST", "/api/global/clear-hold"),  # T2.4 (implemented)
     ("GET", "/api/telemetry/gpu"),  # T7.2
     ("GET", "/api/health/live"),  # T2.1 (done)
     ("GET", "/api/health"),  # T2.1 (done)
@@ -114,6 +114,11 @@ P2_SCOPE: set[tuple[str, str]] = {
     ("GET", "/api/runs/{id}/synthesis"),
     ("GET", "/api/rooms/{id}/events"),  # T2.3
     ("GET", "/api/rooms/{id}/stream"),  # T2.3
+    ("POST", "/api/rooms/{id}/commands/{id}"),  # T2.4
+    ("GET", "/api/commands/{id}"),  # T2.4
+    ("POST", "/api/global/kill"),  # T2.4
+    ("GET", "/api/global/state"),  # T2.4
+    ("POST", "/api/global/clear-hold"),  # T2.4
     ("GET", "/api/health/live"),
     ("GET", "/api/health"),
 }

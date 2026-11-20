@@ -290,6 +290,7 @@ async def get_room(room_id: str, request: Request) -> Any:
             last_seq=r.last_seq,
             snapshot_seq=r.last_seq,
             active_run_id=r.active_run_id,
+            step_permit=r.step_permit,
             members=member_out,
             frame=frame,
             frame_by=frame_by,
