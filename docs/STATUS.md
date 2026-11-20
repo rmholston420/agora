@@ -18,7 +18,7 @@ Rules: task IDs and actual results (including failures) are recorded here. Unrun
 | T1.4 Durable outbox | T1.3 | hermes | PASSED | 143/143 | 143 passed (5 T1.4) | — | see handoff |
 | T1.5 Visibility grants and version constraints | T1.3 | hermes | PASSED | 148/148 | 148 passed (5 T1.5) | — | see handoff |
 | **P1 gate** | T1.1–T1.5 | operator | PASSED (2026-11-20) | main ad08f3c | `make check` exit 0: backend ruff+mypy(26)+148 tests; frontend eslint+tsc+13 tests+build | — | signed off (continuous-pacing directive) |
-| T2.1 Authentication/session | T0.3, T0.6 | hermes | PLANNED | — | NOT RUN | — | — |
+| T2.1 Authentication/session | T0.3, T0.6 | hermes | PASSED | bearer+HttpOnly/Strict cookie sessions, Origin/CSRF on cookie state-changes, logout server-side invalidation, host-header validation, placeholder/prod token policy, dev loopback auto-login | T-AUTH-1 (cookie CSRF 403 ×2, logout invalidates 200→401, idempotent 2nd logout) + protected endpoints (401 ×3) + host 400 + lifetime expiry + autologin | 166 passed (unit 43: test_auth 15 + test_health 5; backend 166 total) | — |
 | T2.2 CRUD and run acceptance | T1.3, T1.5, T2.1 | hermes | PLANNED | — | NOT RUN | — | — |
 | T2.3 Snapshot and SSE | T2.2 | hermes | PLANNED | — | NOT RUN | — | — |
 | T2.4 Commands and receipts | T2.3, T1.4 | hermes | PLANNED | — | NOT RUN | — | — |

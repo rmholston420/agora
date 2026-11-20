@@ -1,35 +1,140 @@
-"""Agora FastAPI application factory (spec §5, T0.3 acceptance).
+"""Agora FastAPI application factory (spec §5, §16.1/§16.2; T0.3, T2.1).
 
-Fake-mode health must not require a model endpoint: /health only checks
-process config and (best-effort) database reachability. Live-mode model
-readiness is a separate, explicit probe (T7.x), never part of /health.
+Auth model (T2.1): single-operator, one random token (>= 32 bytes) is the
+canonical credential. Bearer for API clients; HttpOnly SameSite=Strict
+session cookie for browser + SSE. Host-header validation rejects unapproved
+hostnames; Origin/CSRF is required on state-changing cookie-authenticated
+requests; logout invalidates server-side (§16.1, T-AUTH-1).
+
+Unauthenticated (minimal): ``/api/health/live``, ``/api/version``, docs.
+Everything else under ``/api`` requires authentication — detailed health,
+telemetry, history, and configuration are protected (§16.1).
+
+Fake-mode health must not require a model endpoint (§16.2, T0.3): readiness
+only checks process config + best-effort database reachability.
 """
 
 from __future__ import annotations
 
+import logging
 import time
+from typing import Any
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 
 from agora import __version__
+from agora.auth import (
+    AuthService,
+    allowed_hosts_from,
+    allowed_origins_from,
+    check_csrf,
+    extract_credentials,
+    generate_token,
+    is_secure_request,
+    make_host_middleware,
+    request_auth_ok,
+    request_session_token,
+    unauthorized_response,
+)
 from agora.settings import AgoraSettings, HealthStatus, UnsafeSettingsError, load_settings
 
+logger = logging.getLogger("agora.api")
+
 _app_lifecycle: dict[str, float] = {"started": 0.0}
+
+#: Paths that may be unauthenticated (§16.1: minimal liveness/version/docs only).
+#: Everything else is protected — detailed health, telemetry, history, config.
+_UNAUTH_PATHS = frozenset({"/api/health/live", "/api/version", "/api/docs", "/api/openapi.json"})
+
+
+def _csrf_rejection() -> JSONResponse:
+    from agora.auth import csrf_rejection_response
+
+    return csrf_rejection_response()
+
+
+def _needs_auth(path: str, method: str) -> bool:
+    if path in _UNAUTH_PATHS:
+        return False
+    if path.startswith("/api/docs") or path.startswith("/api/openapi"):
+        return False
+    # POST /api/session is the session-creation endpoint: it authenticates at
+    # the route level (bearer, or dev loopback auto-login) because no session
+    # exists yet. GET/DELETE on /api/session require an authenticated session.
+    return not (path == "/api/session" and method == "POST")
 
 
 def create_app(settings: AgoraSettings | None = None) -> FastAPI:
     if settings is None:
         settings = load_settings()
-    # Safety gate: refuse to serve with an unsafe configuration (SEC-1/SEC-4).
+    # Safety gate: refuse to serve with an unsafe configuration (SEC-1/SEC-4,
+    # and §16.1 token policy: placeholder tokens rejected, prod requires a
+    # real >= 32-byte token).
     settings.validate_safety()
 
-    app = FastAPI(title="Agora", version=__version__, docs_url="/api/docs", openapi_url="/api/openapi.json")
+    # Zero-friction dev loopback auto-login (user policy): dev with no
+    # configured token gets one generated at startup — the token stays the
+    # canonical credential (bearer works for API clients), and dev auto-login
+    # removes the need to paste it for the browser. Prod always requires an
+    # explicit token (validate_safety).
+    operator_token = settings.AGORA_OPERATOR_TOKEN or generate_token()
+    if not settings.AGORA_OPERATOR_TOKEN:
+        logger.warning(
+            "AGORA_OPERATOR_TOKEN not set — dev auto-login enabled; generated "
+            "bearer token for this process: %s (dev only; set AGORA_OPERATOR_TOKEN "
+            "for real deployments)",
+            operator_token,
+        )
+    auth = AuthService(operator_token=operator_token, lifetime_s=settings.AGORA_SESSION_LIFETIME_S)
+    allowed_hosts = allowed_hosts_from(settings)
+    allowed_origins = allowed_origins_from(settings)
+    dev_autologin = settings.is_dev and settings.AGORA_DEV_AUTOLOGIN
+
+    app = FastAPI(
+        title="Agora",
+        version=__version__,
+        docs_url="/api/docs",
+        openapi_url="/api/openapi.json",
+    )
     app.state.settings = settings
+    app.state.auth = auth
+    app.state.allowed_hosts = allowed_hosts
+    app.state.allowed_origins = allowed_origins
+    app.state.dev_autologin = dev_autologin
     _app_lifecycle["started"] = time.time()
+
+    # --- global guards: host validation, then auth, then CSRF -------------------
+    app.middleware("http")(make_host_middleware(allowed_hosts))
+
+    @app.middleware("http")
+    async def _auth_and_csrf_guard(request: Request, call_next: Any) -> Any:
+        from agora.auth import csrf_rejection_response
+
+        path = request.url.path
+        if _needs_auth(path, request.method):
+            if not request_auth_ok(request, auth):
+                return unauthorized_response()
+            if not check_csrf(request, auth, allowed_origins):
+                return csrf_rejection_response()
+        return await call_next(request)
+
+    # --- routes -------------------------------------------------------------------
+
+    @app.get("/api/health/live")
+    async def health_live() -> dict[str, str]:
+        """Minimal process liveness — unauthenticated (§16.1/§16.2)."""
+        return {"status": "ok", "uptime_s": f"{time.time() - _app_lifecycle['started']:.0f}"}
+
+    @app.get("/api/version")
+    async def version() -> dict[str, str]:
+        """Minimal version info — unauthenticated."""
+        return {"name": "agora", "version": __version__}
 
     @app.get("/health", response_model=HealthStatus)
     async def health() -> HealthStatus:
-        """Liveness + configuration state. Never calls the model endpoint."""
+        """Authenticated readiness + dependency state (§16.2). Never calls the
+        model endpoint in fake mode (T0.3); the auth guard runs above."""
         return HealthStatus(
             status="ok",
             env=settings.AGORA_ENV,
@@ -38,9 +143,50 @@ def create_app(settings: AgoraSettings | None = None) -> FastAPI:
             database=_probe_database(settings),
         )
 
-    @app.get("/api/version")
-    async def version() -> dict[str, str]:
-        return {"name": "agora", "version": __version__}
+    @app.post("/api/session")
+    async def create_session(request: Request) -> JSONResponse:
+        """Create a browser session (§16.2). Auth: bearer (any env), or dev
+        loopback auto-login (no bearer, dev only — user policy). Session
+        authentication is exempt from Idempotency-Key (§16.2)."""
+        response = JSONResponse(content={"session": True})
+        bearer, _cookie = extract_credentials(request)
+        bearer_ok = auth.verify_token(bearer)
+        if not bearer_ok and not dev_autologin:
+            return unauthorized_response()
+        if not bearer_ok and not auth.origin_allowed(request.headers.get("origin"), allowed_origins):
+            # Dev auto-login path (browser, no bearer): require a valid Origin
+            # (CSRF) — the session cookie would otherwise be minted by a
+            # cross-site page. Bearer (API client) is exempt: no cookie involved.
+            return _csrf_rejection()
+        token, expires_at = auth.create_session()
+        response.headers["X-Session-Expires-At"] = f"{expires_at:.0f}"
+        response.set_cookie(
+            "agora_session",
+            token,
+            samesite="strict",
+            httponly=True,
+            secure=is_secure_request(request),
+            max_age=auth.lifetime_s,
+            path="/",
+        )
+        return response
+
+    @app.get("/api/session")
+    async def inspect_session(request: Request) -> dict[str, bool]:
+        """Inspect the browser session (auth guard above; cookie or bearer)."""
+        valid = auth.session_valid(request_session_token(request))
+        return {"session": valid, "authenticated": True}
+
+    @app.delete("/api/session")
+    async def logout(request: Request) -> JSONResponse:
+        """T-AUTH-1: logout invalidates the session server-side. The CSRF
+        guard above requires a valid Origin for this cookie-auth state change."""
+        cookie = request_session_token(request)
+        invalidated = auth.invalidate(cookie)
+        response = JSONResponse(content={"session": False, "invalidated": invalidated})
+        if invalidated:
+            response.delete_cookie("agora_session", path="/")
+        return response
 
     return app
 
@@ -57,13 +203,16 @@ def _probe_database(settings: AgoraSettings) -> str:
         import asyncpg
 
         url = settings.AGORA_DATABASE_URL.replace("postgresql+asyncpg://", "postgresql://")
-        host = _host_of(url)
-        port = _port_of(url)
-        user = _userinfo(url)
         loop = asyncio.new_event_loop()
         try:
             conn = loop.run_until_complete(
-                asyncpg.connect(host=host, port=port, user=user, database=_db_of(url), timeout=2)
+                asyncpg.connect(
+                    host=_host_of(url),
+                    port=_port_of(url),
+                    user=_userinfo(url),
+                    database=_db_of(url),
+                    timeout=2,
+                )
             )
             loop.run_until_complete(conn.close())
         finally:

@@ -68,6 +68,19 @@ class AgoraSettings(BaseSettings):
 
     # --- operator session token (dev convenience) ---
     AGORA_OPERATOR_TOKEN: str = Field(default="", min_length=0)
+    #: Dev loopback auto-login (user policy): in dev with no configured token,
+    #: the browser may create a session without pasting a bearer — the
+    #: generated token stays the canonical credential for API clients.
+    #: Non-loopback / prod deployments must set AGORA_OPERATOR_TOKEN.
+    AGORA_DEV_AUTOLOGIN: bool = True
+
+    # --- browser session lifetime & host/origin allowlists (§16.1, T2.1) ---
+    AGORA_SESSION_LIFETIME_S: int = Field(default=3600, ge=1, le=86400)
+    #: Extra approved Host header values (comma-separated), e.g. test hosts.
+    #: The API origin and ``localhost:<port>`` are always approved.
+    AGORA_ALLOWED_HOSTS: str = ""
+    #: Extra approved Origin netlocs (comma-separated, no scheme).
+    AGORA_ALLOWED_ORIGINS: str = ""
 
     @property
     def is_dev(self) -> bool:
@@ -76,6 +89,12 @@ class AgoraSettings(BaseSettings):
     @property
     def model_is_fake(self) -> bool:
         return self.AGORA_MODEL_FAKE
+
+    def extra_host_entries(self) -> list[str]:
+        return _split_csv(self.AGORA_ALLOWED_HOSTS)
+
+    def extra_origin_entries(self) -> list[str]:
+        return _split_csv(self.AGORA_ALLOWED_ORIGINS)
 
     def validate_safety(self) -> None:
         """Enforce loopback-only publication (SEC-1) and live-model opt-in.
@@ -98,13 +117,36 @@ class AgoraSettings(BaseSettings):
             host = _url_host(self.AGORA_MODEL_BASE_URL)
             if not _is_loopback(host):
                 problems.append(f"SEC-4: live model endpoint must be loopback (got {host!r})")
+        self._token_policy_ok(problems)
         if problems:
             raise UnsafeSettingsError("; ".join(problems))
+
+    def _token_policy_ok(self, problems: list[str]) -> bool:
+        """§16.1 token policy: reject placeholder tokens; prod requires a
+        real >= 32-byte operator token (dev loopback auto-login is exempt)."""
+        from agora.auth import is_placeholder_token
+
+        token = self.AGORA_OPERATOR_TOKEN
+        if token and is_placeholder_token(token):
+            problems.append("SEC-1: placeholder/example operator token rejected (§16.1)")
+            return False
+        if not token and self.AGORA_ENV != "dev":
+            problems.append("SEC-1: non-dev deployment requires AGORA_OPERATOR_TOKEN (>= 32 bytes)")
+            return False
+        if not token and self.AGORA_DEV_AUTOLOGIN and not _is_loopback(self.AGORA_API_HOST):
+            problems.append("SEC-1: dev autologin requires a loopback host")
+            return False
+        return True
 
 
 def _url_host(url: str) -> str:
     parsed = urlparse(url)
     return parsed.hostname or ""
+
+
+def _split_csv(value: str) -> list[str]:
+    """Split a comma-separated settings list; trims blanks, preserves order."""
+    return [part.strip() for part in value.split(",") if part.strip()]
 
 
 def load_settings(env: str | None = None) -> AgoraSettings:
