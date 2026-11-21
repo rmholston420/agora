@@ -1,0 +1,27 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# build output
+dist/
+dist-ssr/
+
+# tsc incremental build cache
+*.tsbuildinfo
+
+# test/coverage
+coverage/
+
+# env
+.env
+.env.local
+.env.*.local
+
+# logs
+*.log
+
+# editor
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
