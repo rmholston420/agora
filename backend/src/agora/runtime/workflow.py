@@ -48,12 +48,14 @@ from agora.db.models import (
     ActivationState,
     ContextBundle,
     ModelResponse,
+    Room,
     Run,
     RunMember,
 )
 from agora.llm.attempts import logical_key_for, make_db_recorder
 from agora.llm.gateway import AttemptRunner, GatewayResult, ModelRequest
 from agora.runtime.context_loader import load_context_inputs, model_settings_for
+from agora.runtime.gate import DEFAULT_ACQUIRE_TIMEOUT_S, InferenceGate
 from agora.services.controller import ActionController
 from agora.services.mutations import MutationService
 from agora.settings import AgoraSettings
@@ -85,12 +87,14 @@ def configure(
     mutation_service: MutationService,
     gateway: Any,
     settings: AgoraSettings,
+    gate: InferenceGate | None = None,
 ) -> None:
     """Inject the DB-bound collaborators the steps use (worker + tests)."""
     _config["session_factory"] = session_factory
     _config["mutation_service"] = mutation_service
     _config["gateway"] = gateway
     _config["settings"] = settings
+    _config["gate"] = gate
 
 
 def _require(key: str) -> Any:
@@ -125,6 +129,10 @@ class ModelStepOut:
     request_id: str
     batch_json: str
     reused: bool
+    #: True when the epoch guard detected a stale activation (T-EPOCH-1):
+    #: no inference was dispatched and the workflow must route the
+    #: activation through the restricted §7.6 finalization.
+    rejected_epoch: bool = False
 
 
 @dataclass
@@ -142,6 +150,12 @@ async def _load_activation(session: AsyncSession, activation_id: str) -> Activat
         await session.execute(select(Activation).where(Activation.id == activation_id))
     ).scalar_one()
     return activation
+
+
+async def _room_id(activation_id: str) -> str:
+    session_factory = _require("session_factory")
+    async with session_factory() as session:
+        return (await _load_activation(session, activation_id)).room_id
 
 
 async def _load_role(session: AsyncSession, activation: Activation) -> tuple[Role, Run]:
@@ -263,12 +277,25 @@ async def run_model_step(
 ) -> ModelStepOut:
     """One bounded gateway attempt for (decision, repair). §9.3: a completed
     parsed decision persisted in the application DB is REUSED after replay;
-    §9.5: a recovered request receives a new physical request ID."""
+    §9.5: a recovered request receives a new physical request ID.
+
+    Epoch guard (T-EPOCH-1): BEFORE any inference is dispatched (and before
+    a reused decision is trusted), the activation's frozen epoch is checked
+    against the room's current ``control_epoch``. A pause that bumped the
+    epoch between context build and commit is fenced here — no research
+    write can follow (spec §9.1 lifecycle: "pause between inference and
+    commit")."""
     session_factory = _require("session_factory")
     settings: AgoraSettings = _require("settings")
     gateway = _require("gateway")
 
     async with session_factory() as session:
+        activation = await _load_activation(session, activation_id)
+        room = (
+            await session.execute(select(Room).where(Room.id == activation.room_id).with_for_update())
+        ).scalar_one()
+        if activation.epoch != room.control_epoch:
+            return ModelStepOut(request_id="", batch_json="", reused=False, rejected_epoch=True)
         existing = (
             await session.execute(
                 select(ModelResponse).where(
@@ -298,7 +325,15 @@ async def run_model_step(
         settings=dict(context.settings),
         timeout_s=float(settings.AGORA_MODEL_TIMEOUT_S),
     )
-    result: GatewayResult = await runner.run(req)
+    gate = _config.get("gate")
+    if isinstance(gate, InferenceGate):
+        # §11.3: the physical dispatch holds an inference slot for its
+        # duration. The §9.3 reuse path above already returned without a
+        # dispatch, so replay never re-acquires for a decided request.
+        async with gate.slot(timeout_s=DEFAULT_ACQUIRE_TIMEOUT_S):
+            result: GatewayResult = await runner.run(req)
+    else:
+        result = await runner.run(req)
     batch_raw = result.content or ""
     try:
         batch_obj = json.loads(batch_raw)
@@ -374,6 +409,20 @@ async def commit_batch_step(activation_id: str, decision_number: int, batch_json
 
 
 @DBOS.step()
+async def finalize_rejected_epoch_step(activation_id: str, decision_number: int) -> dict[str, Any]:
+    """§7.6 restricted finalization for a stale-epoch activation (T-EPOCH-2):
+    state transition + accounting event ONLY — no publication of the
+    in-flight decision, no research effects."""
+    svc: MutationService = _require("mutation_service")
+    result = await svc.finalize_rejected_activation(
+        room_id=await _room_id(activation_id),
+        activation_id=activation_id,
+        error=f"epoch_mismatch at decision {decision_number}",
+    )
+    return {"state": ActivationState.rejected_epoch.value, "room_seq": result.room_seq}
+
+
+@DBOS.step()
 async def finalize_activation_step(
     activation_id: str, state: str, error: str | None, decision_counter: int
 ) -> dict[str, Any]:
@@ -402,9 +451,16 @@ async def run_activation(activation_id: str) -> dict[str, Any]:
     await start_activation_step(activation_id)
 
     final: dict[str, Any] = {"activation_id": activation_id, "decisions": []}
+    rejected = False
     for decision in range(1, max_decisions + 1):
         ctx = await build_context_step(activation_id, decision, 0)
         model = await run_model_step(activation_id, decision, 0, ctx)
+        if model.rejected_epoch:
+            # T-EPOCH-1/2: a pause bumped the epoch between context build and
+            # commit. NO inference dispatched, NO batch committed — route
+            # through the restricted §7.6 finalizer (no publication).
+            rejected = True
+            break
         out = await commit_batch_step(activation_id, decision, model.batch_json)
         final["decisions"].append(
             {
@@ -420,8 +476,12 @@ async def run_activation(activation_id: str) -> dict[str, Any]:
         if out.idempotency_conflict or out.yield_reason is not None or out.tool_request is not None:
             break
 
-    result = await finalize_activation_step(
-        activation_id, ActivationState.completed.value, None, len(final["decisions"])
-    )
+    if rejected:
+        result = await finalize_rejected_epoch_step(activation_id, len(final["decisions"]) + 1)
+    else:
+        result = await finalize_activation_step(
+            activation_id, ActivationState.completed.value, None, len(final["decisions"])
+        )
     final["room_seq"] = result["room_seq"]
+    final["state"] = result["state"]
     return final

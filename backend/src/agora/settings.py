@@ -52,6 +52,11 @@ class AgoraSettings(BaseSettings):
     AGORA_ROOM_MAX_CONCURRENT: int = Field(default=2, ge=1)
     AGORA_GLOBAL_INFERENCE_SLOTS: int = Field(default=1, ge=1)
     AGORA_GLOBAL_TOOL_SLOTS: int = Field(default=2, ge=1)
+    #: Outbox dispatcher: terminal-failure attempts before the §11.4
+    #: exhaustion protocol (spec §11.4: "after ten failed attempts").
+    AGORA_OUTBOX_MAX_ATTEMPTS: int = Field(default=10, ge=1)
+    #: Outbox dispatcher: rows claimed per dispatch pass.
+    AGORA_DISPATCH_BATCH: int = Field(default=20, ge=1)
     AGORA_AGENT_COOLDOWN_S: int = Field(default=5, ge=0)
     AGORA_MAX_DECISIONS: int = Field(default=4, ge=1)
     AGORA_MODEL_TIMEOUT_S: int = Field(default=180, ge=1)

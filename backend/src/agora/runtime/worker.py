@@ -43,6 +43,8 @@ from agora.db.models import (
     WakeState,
 )
 from agora.llm.gateway import ModelGateway
+from agora.runtime.dispatcher import ActivationDispatcher, DispatchReport
+from agora.runtime.gate import InferenceGate
 from agora.runtime.workflow import WORKFLOW_VERSION, run_activation
 from agora.services.mutations import SYSTEM_STATE_ID, MutationService
 from agora.settings import AgoraSettings
@@ -86,6 +88,8 @@ class Worker:
         self._gateway = gateway
         self._executor_id = executor_id or f"agora-worker-{uuid.uuid4().hex[:12]}"
         self._queue: Queue | None = None
+        self._dispatcher: ActivationDispatcher | None = None
+        self._gate = InferenceGate(settings)
         self._started = False
 
     @property
@@ -106,6 +110,7 @@ class Worker:
             mutation_service=self._mutation,
             gateway=self._gateway,
             settings=self._settings,
+            gate=self._gate,
         )
         DBOS(
             config={
@@ -142,7 +147,9 @@ class Worker:
 
     async def dispatch_pending(self, *, limit: int = 50) -> int:
         """Enqueue all queued activations, unless a global scheduling hold is
-        set (§9.5: never dispatch over a hold)."""
+        set (§9.5: never dispatch over a hold). Used at startup/recovery for
+        activations already in the queue; the normal path is
+        :meth:`dispatch_outbox` (§11.4, the durable outbox intent)."""
         self._require_queue()
         async with self._session_factory() as session:
             held_row = (
@@ -166,11 +173,35 @@ class Worker:
             await self.enqueue_activation(activation_id)
         return len(ids)
 
-    def stop(self) -> None:
-        """Tear down the DBOS instance (crash simulation in tests)."""
+    async def dispatch_outbox(self, *, limit: int | None = None) -> DispatchReport:
+        """One §11.4 outbox dispatch pass (reclaim → claim → enqueue → ack).
+
+        Enqueue deduplication: DBOS accepts a duplicate stable workflow ID
+        but executes the workflow once (verified, T-REC-3), so a crash
+        between enqueue and acknowledge cannot double-run an activation.
+        """
+        self._require_queue()
+        dispatcher = self._require_dispatcher()
+        return await dispatcher.run_pass(limit=limit)
+
+    def _require_dispatcher(self) -> ActivationDispatcher:
+        if self._dispatcher is None:
+            self._dispatcher = ActivationDispatcher(
+                self._settings,
+                self._session_factory,
+                self._mutation,
+                self.enqueue_activation,
+                owner=self._executor_id,
+            )
+        return self._dispatcher
+
+    async def stop(self) -> None:
+        """Tear down the DBOS instance and the gate connection (crash
+        simulation in tests)."""
         if self._started:
             DBOS.destroy()
             self._started = False
+        await self._gate.close()
 
 
 async def reconcile_on_startup(

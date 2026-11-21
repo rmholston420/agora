@@ -343,11 +343,15 @@ async def test_rollback_leaves_no_orphan_rows(engine, session_factory) -> None:
             .all()
         )
         outbox = (await session.execute(select(Outbox))).scalars().all()
+        # The outbox table has no room column; scope to this test's effect key.
+        # (A global `len(outbox) == 0` is wrong on the shared compose DB once
+        # other tests write legitimate `activation.enqueue` rows.)
+        orphans = [o for o in outbox if key in o.deduplication_key]
         room = (await session.execute(select(Room).where(Room.id == room_id))).scalar_one()
         assert len(posts) == 0, "orphan domain row survived rollback"
         assert len(events) == 0
         assert len(receipts) == 0
-        assert len(outbox) == 0
+        assert len(orphans) == 0
         assert room.last_seq == 0
 
 

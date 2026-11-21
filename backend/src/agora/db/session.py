@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from urllib.parse import urlparse
 
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
@@ -19,6 +20,27 @@ from sqlalchemy.pool import NullPool
 
 from agora.db.models import Base
 from agora.settings import AgoraSettings
+
+
+def asyncpg_dsn(settings: AgoraSettings) -> str:
+    """A raw ``postgresql://`` DSN for a direct asyncpg connection (T3.6).
+
+    The inference gate (§11.3) holds advisory locks on a dedicated
+    connection that must NOT come from the pooled engine, so it connects
+    straight to Postgres. ``postgresql+asyncpg://`` is rewritten to the
+    plain scheme asyncpg expects.
+    """
+    url = settings.AGORA_DATABASE_URL
+    if url.startswith("postgresql+asyncpg://"):
+        return url.replace("postgresql+asyncpg://", "postgresql://", 1)
+    if url.startswith("postgres://") or url.startswith("postgresql://"):
+        return url
+    raise ValueError(f"cannot derive asyncpg DSN from {url!r}")
+
+
+def dsn_host(dsn: str) -> str:
+    """Host component of a Postgres DSN (diagnostics only)."""
+    return urlparse(dsn).hostname or "?"
 
 
 def make_engine(settings: AgoraSettings, *, pool: str = "null") -> AsyncEngine:

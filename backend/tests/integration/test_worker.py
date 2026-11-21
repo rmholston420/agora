@@ -330,7 +330,7 @@ async def test_fake_activation_complete_step_order(session_factory, settings) ->
         status = await _wf_status(f"act:{activation_id}")
         assert status == "SUCCESS"
     finally:
-        worker.stop()
+        await worker.stop()
 
 
 # --- §9.3 recovery replay: persisted decision reused, no re-dispatch -----------------
@@ -396,9 +396,7 @@ async def test_recovery_reuses_persisted_model_response(session_factory, setting
             notes = (
                 (
                     await session.execute(
-                        select(AgentNote)
-                        .where(AgentNote.owner_agent_id == agent_id)
-                        .order_by(AgentNote.id)
+                        select(AgentNote).where(AgentNote.owner_agent_id == agent_id).order_by(AgentNote.id)
                     )
                 )
                 .scalars()
@@ -410,7 +408,7 @@ async def test_recovery_reuses_persisted_model_response(session_factory, setting
         assert counts.get("activation.completed") == 1
         assert counts.get("activation.context_built") == 2
     finally:
-        worker.stop()
+        await worker.stop()
 
 
 # --- §9.5 recovery: abandoned physical request marked interrupted -------------------
@@ -456,7 +454,7 @@ async def test_recovery_marks_abandoned_request_interrupted(session_factory, set
             assert (call.uncertainty or {}).get("usage_uncertain") is True
             assert (call.uncertainty or {}).get("reason") == "interrupted_at_restart"
     finally:
-        worker.stop()
+        await worker.stop()
 
 
 # --- no dispatch over a scheduling hold ---------------------------------------------
@@ -490,4 +488,4 @@ async def test_dispatch_blocked_by_scheduling_hold(session_factory, settings) ->
                 )
                 await session.commit()
     finally:
-        worker.stop()
+        await worker.stop()
