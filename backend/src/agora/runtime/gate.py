@@ -48,10 +48,16 @@ DEFAULT_ACQUIRE_TIMEOUT_S = 600.0
 class InferenceGate:
     """§11.3: PostgreSQL advisory-lock gate over Agora inference capacity."""
 
-    def __init__(self, settings: AgoraSettings, *, base_key: int = 0xA6A6) -> None:
+    def __init__(
+        self, settings: AgoraSettings, *, base_key: int = 0xA6A6, slots: int | None = None
+    ) -> None:
         self._settings = settings
         self._base_key = base_key
-        self._slots = max(1, int(settings.AGORA_GLOBAL_INFERENCE_SLOTS))
+        # `slots` overrides the settings-derived count (distinct capacities
+        # reuse this class: inference reads AGORA_GLOBAL_INFERENCE_SLOTS,
+        # the tool gate reads AGORA_GLOBAL_TOOL_SLOTS).
+        default = settings.AGORA_GLOBAL_INFERENCE_SLOTS if slots is None else slots
+        self._slots = max(1, int(default))
         self._conn: asyncpg.Connection | None = None
         # Slots this gate currently holds on its dedicated connection
         # (one InferenceGate == one dedicated connection == one process's

@@ -34,6 +34,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import UTC
 from typing import Any
 
 from sqlalchemy import func, select
@@ -82,6 +83,8 @@ from agora.db.models import (
     SourceAccessGrant,
     SynthesisArtifact,
     Thread,
+    ToolCall,
+    ToolOutcome,
     Visibility,
 )
 from agora.runtime.fault import arm_if_armed, is_armed
@@ -197,7 +200,20 @@ class ActionController:
         for index, (decision, action) in enumerate(zip(verdict.decisions, batch.actions, strict=True)):
             key = activation_action_key(self.activation_id, self.decision_number, index)
             if not decision.allowed:
-                await self._record_rejection(action, index, key, decision.message, exec_)
+                if (
+                    decision.reason is not None
+                    and decision.reason.value == "tool_not_authorized"
+                    and action.type == "tool_request"
+                ):
+                    # §11.5: a tool DENIAL — its own event + denied row,
+                    # recorded separately from executed-call counters. The
+                    # machine reason (not the human message) is the stable
+                    # denial code on the row and in the event payload.
+                    await self._record_tool_denial(
+                        action, index, key, decision.reason.value, decision.message
+                    )
+                else:
+                    await self._record_rejection(action, index, key, decision.message, exec_)
                 continue
             await self._apply_action(action, index, key, exec_)
         if fresh and fault_point is not None:
@@ -441,6 +457,64 @@ class ActionController:
             )
         )
         _ = details  # details stay server-side; wire carries the fixed reason
+
+    async def _record_tool_denial(
+        self, action: Action, index: int, key: str, reason: str, message: str
+    ) -> None:
+        """§8.4/§11.5: a policy-denied tool request is a DENIAL — a separate
+        ``tool.denied`` event (not the generic action rejection) plus a
+        durable denied ``ToolCall`` row. Denied calls are recorded but never
+        counted against the executed-call budget counter.
+
+        ``reason`` is the stable machine string (``tool_not_authorized``) —
+        it is the denial code on the row and in the event payload. ``message``
+        is the human sentence; it stays server-side only and is never the
+        machine-reason field.
+        """
+        from datetime import datetime
+
+        assert isinstance(action, ToolRequest)
+        logical_key = f"act:{self.activation_id}:d{self.decision_number}:tool"
+        event_payload = {
+            "logical_key": logical_key,
+            "tool_name": action.tool,
+            "machine_reason": reason,
+        }
+        outcome_event_id: str | None = None
+        async with self._session_factory() as session:
+            existing = (
+                await session.execute(select(ToolCall).where(ToolCall.logical_key == logical_key))
+            ).scalar_one_or_none()
+            if existing is None:
+                now = datetime.now(UTC)
+                existing = ToolCall(
+                    logical_key=logical_key,
+                    attempt=1,
+                    activation_id=self.activation_id,
+                    decision_number=self.decision_number,
+                    tool_name=action.tool,
+                    args=dict(action.args or {}),
+                    outcome=ToolOutcome.denied,
+                    denial_reason=reason,
+                    started_at=now,
+                    ended_at=now,
+                )
+                session.add(existing)
+                await session.commit()
+        outcome = await self._svc.record_tool_event(
+            room_id=self.room_id,
+            event_type="tool.denied",
+            effect_key=f"{logical_key}:denied",
+            payload=event_payload,
+            activation_id=self.activation_id,
+            agent_id=self.agent_id,
+            decision_number=self.decision_number,
+        )
+        if outcome.primary_event_id is not None:
+            outcome_event_id = outcome.primary_event_id
+        await self._record_outcome_row(
+            action, index, key, "rejected", message, None, event_id=outcome_event_id
+        )
 
     async def _record_outcome_row(
         self,

@@ -503,6 +503,113 @@ class MutationService:
                 await session.rollback()
                 raise
 
+    async def record_tool_event(
+        self,
+        *,
+        room_id: str,
+        event_type: str,
+        effect_key: str,
+        payload: dict[str, Any],
+        activation_id: str | None = None,
+        agent_id: str | None = None,
+        decision_number: int = 0,
+        warn: bool = False,
+    ) -> MutationResult:
+        """``tool.completed`` / ``tool.failed`` / ``tool.denied`` audit
+        events (idempotent, no state change; §11.5 80% warning piggybacks
+        as a companion ``budget.warning`` event)."""
+        async with self._session_factory() as session:
+            try:
+                await self._lock_canonical(session, room_id, None, activation_id, ())
+                # §7.2 idempotency: a re-invocation with the same effect key
+                # (DBOS replay / repeated denial) returns the original receipt
+                # instead of inserting a duplicate event.
+                existing = (
+                    await session.execute(select(EffectReceipt).where(EffectReceipt.effect_key == effect_key))
+                ).scalar_one_or_none()
+                if existing is not None:
+                    room = (await session.execute(select(Room).where(Room.id == room_id))).scalar_one()
+                    return MutationResult(
+                        effect_key=effect_key,
+                        room_id=room_id,
+                        room_seq=room.last_seq,
+                        primary_event_id=existing.primary_event_id,
+                        result=existing.result,
+                        replayed=True,
+                    )
+                room = (await session.execute(select(Room).where(Room.id == room_id))).scalar_one()
+                room.last_seq += 1
+                seq = room.last_seq
+                event = Event(
+                    room_id=room_id,
+                    room_seq=seq,
+                    activation_id=activation_id,
+                    actor_type="agent" if agent_id else "system",
+                    actor_id=agent_id or "worker",
+                    event_type=event_type,
+                    schema_version=1,
+                    payload=payload,
+                )
+                session.add(event)
+                await session.flush()
+                session.add(
+                    EffectReceipt(
+                        effect_key=effect_key,
+                        input_hash=stable_input_hash(payload),
+                        primary_event_id=event.id,
+                        result=payload,
+                    )
+                )
+                if warn:
+                    room.last_seq += 1
+                    warn_seq = room.last_seq
+                    warn_event = Event(
+                        room_id=room_id,
+                        room_seq=warn_seq,
+                        activation_id=activation_id,
+                        actor_type="system",
+                        actor_id="worker",
+                        event_type="budget.warning",
+                        schema_version=1,
+                        payload={"threshold": 0.8, "resource": "tool_calls"},
+                    )
+                    session.add(warn_event)
+                    await session.flush()
+                    session.add(
+                        EffectReceipt(
+                            effect_key=f"{effect_key}:warn",
+                            input_hash=stable_input_hash({"threshold": 0.8, "resource": "tool_calls"}),
+                            primary_event_id=warn_event.id,
+                            result={"threshold": 0.8, "resource": "tool_calls"},
+                        )
+                    )
+                await session.execute(
+                    text("SELECT pg_notify(:channel, :message)"),
+                    {
+                        "channel": "agora.room",
+                        "message": json.dumps(
+                            {
+                                "room_id": room_id,
+                                "room_seq": room.last_seq,
+                                "event_id": event.id,
+                            },
+                            separators=(",", ":"),
+                        ),
+                    },
+                )
+                await session.commit()
+                return MutationResult(
+                    effect_key=effect_key,
+                    room_id=room_id,
+                    room_seq=seq,
+                    primary_event_id=event.id,
+                    result=payload,
+                    replayed=False,
+                )
+            except BaseException:
+                await session.rollback()
+                raise
+
     async def record_context_built(
         self,
         *,

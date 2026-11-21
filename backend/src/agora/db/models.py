@@ -947,6 +947,11 @@ class ActionOutcome(Base):
 
 class BudgetReservation(Base):
     __tablename__ = "budget_reservations"
+    __table_args__ = (
+        # §11.5: reservations are unique per logical operation and cannot be
+        # released twice (T5.5).
+        UniqueConstraint("logical_operation", name="uq_budget_reservation_logical_operation"),
+    )
     id: Mapped[str] = _uuid()
     run_id: Mapped[str] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), nullable=False)
     logical_operation: Mapped[str] = mapped_column(String(256), nullable=False)

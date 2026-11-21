@@ -56,6 +56,7 @@ from agora.llm.attempts import logical_key_for, make_db_recorder
 from agora.llm.gateway import AttemptRunner, GatewayResult, ModelRequest
 from agora.runtime.context_loader import load_context_inputs, model_settings_for
 from agora.runtime.gate import DEFAULT_ACQUIRE_TIMEOUT_S, InferenceGate
+from agora.runtime.tools import execute_tool_step
 from agora.services.controller import ActionController
 from agora.services.mutations import MutationService
 from agora.settings import AgoraSettings
@@ -88,6 +89,7 @@ def configure(
     gateway: Any,
     settings: AgoraSettings,
     gate: InferenceGate | None = None,
+    tool_gate: InferenceGate | None = None,
 ) -> None:
     """Inject the DB-bound collaborators the steps use (worker + tests)."""
     _config["session_factory"] = session_factory
@@ -95,6 +97,7 @@ def configure(
     _config["gateway"] = gateway
     _config["settings"] = settings
     _config["gate"] = gate
+    _config["tool_gate"] = tool_gate
 
 
 def _require(key: str) -> Any:
@@ -475,7 +478,27 @@ async def run_activation(activation_id: str) -> dict[str, Any]:
                 "tool": out.tool_request is not None,
             }
         )
-        if out.idempotency_conflict or out.yield_reason is not None or out.tool_request is not None:
+        if out.idempotency_conflict:
+            break
+        if out.tool_request is not None:
+            # §9.1: "if authorized tool request: execute and persist result;
+            # continue" — the durable execution seam runs, the result lands
+            # in the ToolCall row, and the NEXT decision's context carries
+            # it (the loop is bounded by MAX_DECISIONS, never a busy-loop).
+            tr = out.tool_request
+            # tr is a plain dict here: commit_batch_step model_dumps the
+            # ToolRequest for the DBOS step boundary.
+            tool_out = await execute_tool_step(
+                activation_id, decision, tr["tool"], dict(tr.get("args") or {})
+            )
+            final["decisions"][-1]["tool_outcome"] = tool_out.outcome
+            final["decisions"][-1]["tool_code"] = tool_out.code
+            if out.yield_reason is not None:
+                # A batch cannot carry both (the validator forbids it) —
+                # honor the yield if one somehow rides along.
+                break
+            continue
+        if out.yield_reason is not None:
             break
 
     if rejected:
