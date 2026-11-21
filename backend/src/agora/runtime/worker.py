@@ -22,6 +22,7 @@ Reconciliation (spec §9.5, in order):
 
 from __future__ import annotations
 
+import os
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -118,7 +119,7 @@ class Worker:
                 "system_database_url": self._settings.DBOS_SYSTEM_DATABASE_URL,
                 "application_version": f"agora-{WORKFLOW_VERSION}",
                 "executor_id": self._executor_id,
-                "log_level": "ERROR",
+                "log_level": os.environ.get("AGORA_FAULT_LOG") or "ERROR",
             }
         )
         DBOS.launch()
@@ -222,8 +223,11 @@ async def reconcile_on_startup(
     # ModelCall rows carry no activation_id — they are scoped through the
     # logical_key prefix (act:<id>:decision:<d>:repair:<r>). A request is
     # ABANDONED when its attempt did not produce a persisted ModelResponse
-    # (crash between the attempt record and the response commit): usage is
-    # uncertain, so mark `interrupted` with an uncertainty note (§9.5).
+    # (crash between the attempt record and the response commit — including
+    # an ``ok`` attempt whose response never persisted): usage is uncertain,
+    # so mark `interrupted` with an uncertainty note (§9.5). The recovery
+    # re-dispatch reuses the recorder's upsert and refreshes the row, so the
+    # retry attempt lands on the same stable (logical_key, attempt) identity.
     interrupted = 0
     async with session_factory() as session:
         running = (
@@ -260,7 +264,12 @@ async def reconcile_on_startup(
                     repair_n = int(parts[1].removeprefix("r")) if len(parts) > 1 else 0
                 except ValueError:
                     continue
-                if (decision_n, repair_n) not in completed and call.outcome is not ModelOutcome.ok:
+                # Abandoned = an attempt with no persisted response. Covers
+                # BOTH a non-ok attempt and the T-REC-1 case: an ``ok`` attempt
+                # whose parsed response never committed before the crash. Only
+                # RUNNING activations are scanned, so an in-flight ok-attempt
+                # with a pending response can only appear post-crash.
+                if (decision_n, repair_n) not in completed:
                     abandoned.append(call.id)
             if abandoned:
                 await session.execute(

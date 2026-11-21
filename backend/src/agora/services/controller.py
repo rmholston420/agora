@@ -84,6 +84,7 @@ from agora.db.models import (
     Thread,
     Visibility,
 )
+from agora.runtime.fault import arm_if_armed, is_armed
 from agora.services.mutations import (
     MutationRequest,
     MutationResult,
@@ -152,8 +153,14 @@ class ActionController:
 
     # --- entry point ------------------------------------------------------------
 
-    async def execute_batch(self, raw: object) -> BatchExecution:
-        """Parse → policy-decide → commit accepted actions sequentially."""
+    async def execute_batch(self, raw: object, *, fault_point: str | None = None) -> BatchExecution:
+        """Parse → policy-decide → commit accepted actions sequentially.
+
+        ``fault_point`` (T3.8, T-REC-2): after the LAST accepted action's
+        durable effect commits, arm this crash point — the crash window is
+        "domain committed, step not yet checkpointed". Replays that find
+        the batch already committed do not re-fire it.
+        """
         batch, _err = parse_batch(raw)
         if batch is None:
             # T-ACT-1: structurally invalid -> NO per-action decisions, no effects.
@@ -164,17 +171,53 @@ class ActionController:
             decisions=tuple(check_action(self.role, Phase(self.phase), a) for a in batch.actions),
         )
         exec_ = BatchExecution(verdict=verdict)
+        # T-REC-2 (crash after domain commit / before step checkpoint): decide
+        # BEFORE applying anything whether this decision's batch was ALREADY
+        # committed by a prior (crashed) run. A recovery replay re-enters this
+        # method with the effects durable; re-arming the crash point there would
+        # crash-loop forever. So: fresh = no outcome rows exist for this
+        # decision yet (checked before the loop commits the first row). Armed
+        # only — the count query never runs on the ordinary (unarmed) path.
+        fresh = False
+        if fault_point is not None and is_armed(
+            fault_point, decision_number=self.decision_number, activation_id=self.activation_id
+        ):
+            async with self._session_factory() as session:
+                outcome_count = (
+                    await session.execute(
+                        select(func.count())
+                        .select_from(ActionOutcome)
+                        .where(
+                            ActionOutcome.activation_id == self.activation_id,
+                            ActionOutcome.decision_number == self.decision_number,
+                        )
+                    )
+                ).scalar_one()
+            fresh = outcome_count == 0
         for index, (decision, action) in enumerate(zip(verdict.decisions, batch.actions, strict=True)):
             key = activation_action_key(self.activation_id, self.decision_number, index)
             if not decision.allowed:
                 await self._record_rejection(action, index, key, decision.message, exec_)
                 continue
             await self._apply_action(action, index, key, exec_)
+        if fresh and fault_point is not None:
+            # The whole batch is now durable; crash before the step checkpoint.
+            await arm_if_armed(
+                fault_point, decision_number=self.decision_number, activation_id=self.activation_id
+            )
         return exec_
 
     # --- per-action application --------------------------------------------------
 
-    async def _apply_action(self, action: Action, index: int, key: str, exec_: BatchExecution) -> None:
+    async def _apply_action(
+        self,
+        action: Action,
+        index: int,
+        key: str,
+        exec_: BatchExecution,
+        *,
+        fault_point: str | None = None,
+    ) -> None:
         event_type, payload_builder = _EVENT_MAP[action.type]
         payload: dict[str, Any] = {}
         try:

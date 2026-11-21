@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agora.db.models import ModelCall, ModelOutcome
+from agora.runtime.fault import activation_id_for_logical_key, arm_if_armed, decision_number_for_logical_key
 
 
 def logical_key_for(activation_id: str, decision_number: int, repair_number: int = 0) -> str:
@@ -77,5 +78,14 @@ def make_db_recorder(
                     )
                 )
             await session.commit()
+            # T3.8 (T-REC-1): a crash right after the attempt row commits,
+            # before the parsed decision is persisted, must be recovered as an
+            # interrupted request with a retry. No-op unless this exact point
+            # is armed via AGORA_FAULT_POINT (scoped to this activation).
+            await arm_if_armed(
+                "model_request",
+                decision_number=decision_number_for_logical_key(logical_key),
+                activation_id=activation_id_for_logical_key(logical_key),
+            )
 
     return record

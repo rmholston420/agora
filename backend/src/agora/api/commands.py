@@ -42,6 +42,7 @@ from agora.db.models import (
     Visibility,
 )
 from agora.db.session import session_scope
+from agora.runtime.fault import arm_if_armed
 from agora.services.mutations import (
     SYSTEM_STATE_ID,
     MutationRequest,
@@ -283,6 +284,12 @@ async def room_command(room_id: str, command: str, request: Request, response: R
     )
     if isinstance(result, DomainError):
         raise result
+    # T3.8 (control recovery): crash AFTER the control command's durable effect
+    # has committed (receipt + room state), BEFORE the HTTP response returns.
+    # The operator re-sends the SAME idempotency key after restart; the
+    # receipt-guard replays the original response and the effect is NOT
+    # re-applied. No-op unless this point is armed (scoped to this room).
+    await arm_if_armed("control", room_id=room_id)
     # §16.2: inject-evidence is async bounded work — 202 Accepted with a durable
     # job reference (the fetch itself wires in T5.6). All other commands are
     # synchronous effects -> 200.

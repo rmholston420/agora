@@ -37,6 +37,7 @@ from agora.db.models import (
     WakeItem,
     WakeState,
 )
+from agora.runtime.fault import arm_if_armed
 from agora.services.mutations import SYSTEM_STATE_ID, MutationService
 from agora.services.outbox import OutboxService
 from agora.settings import AgoraSettings
@@ -80,7 +81,7 @@ class ActivationDispatcher:
         self._enqueue_fn = enqueue_fn
         self._outbox = OutboxService(
             session_factory,
-            lease_ttl=timedelta(seconds=60),
+            lease_ttl=timedelta(seconds=settings.AGORA_OUTBOX_LEASE_S),
             max_attempts=int(settings.AGORA_OUTBOX_MAX_ATTEMPTS),
         )
         self._owner = owner or "dispatcher"
@@ -122,6 +123,13 @@ class ActivationDispatcher:
                     await self._on_exhausted(activation_id, f"enqueue failed: {exc}")
                     report.exhausted.append(activation_id)
                 continue
+            # T3.8 (T-REC-3): crash AFTER the durable DBOS enqueue, BEFORE the
+            # outbox ack — the row is still `leased`. Recovery re-claims the
+            # expired lease and re-enqueues the SAME stable workflow ID; DBOS
+            # executes the workflow once, so no duplicate activation. No-op
+            # unless this point is armed via AGORA_FAULT_POINT (scoped to this
+            # activation so a leftover outbox row cannot fire it first).
+            await arm_if_armed("enqueued", activation_id=activation_id)
             await self._outbox.ack(item.id, self._owner)
             report.acked += 1
             report.enqueued += 1

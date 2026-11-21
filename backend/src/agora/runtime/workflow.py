@@ -359,7 +359,9 @@ async def run_model_step(
 
 
 @DBOS.step()
-async def commit_batch_step(activation_id: str, decision_number: int, batch_json: str) -> DecisionStepOut:
+async def commit_batch_step(
+    activation_id: str, decision_number: int, batch_json: str, fault_point: str | None = None
+) -> DecisionStepOut:
     """Commit the parsed batch through the controller. Re-entrant: effect
     keys dedup identical re-commits (T1.3); a changed action for the same
     key is ``idempotency_conflict`` — reported, not a crash."""
@@ -380,7 +382,7 @@ async def commit_batch_step(activation_id: str, decision_number: int, batch_json
                 mutation_service=svc,
                 session_factory=session_factory,
             )
-            exec_ = await controller.execute_batch(json.loads(batch_json))
+            exec_ = await controller.execute_batch(json.loads(batch_json), fault_point=fault_point)
     except DomainError as exc:
         if exc.code is ErrorCode.idempotency_conflict:
             return DecisionStepOut(
@@ -461,7 +463,7 @@ async def run_activation(activation_id: str) -> dict[str, Any]:
             # through the restricted §7.6 finalizer (no publication).
             rejected = True
             break
-        out = await commit_batch_step(activation_id, decision, model.batch_json)
+        out = await commit_batch_step(activation_id, decision, model.batch_json, "domain_committed")
         final["decisions"].append(
             {
                 "decision": decision,

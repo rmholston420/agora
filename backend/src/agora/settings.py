@@ -55,6 +55,11 @@ class AgoraSettings(BaseSettings):
     #: Outbox dispatcher: terminal-failure attempts before the §11.4
     #: exhaustion protocol (spec §11.4: "after ten failed attempts").
     AGORA_OUTBOX_MAX_ATTEMPTS: int = Field(default=10, ge=1)
+    #: Outbox dispatcher: lease TTL for a claimed row (seconds). The §11.4
+    #: recovery path reclaims a crashed dispatcher's expired lease; T3.8's
+    #: crash harness shortens it so a real SIGKILL between enqueue and
+    #: acknowledge expires fast without waiting a minute.
+    AGORA_OUTBOX_LEASE_S: int = Field(default=60, ge=1)
     #: Outbox dispatcher: rows claimed per dispatch pass.
     AGORA_DISPATCH_BATCH: int = Field(default=20, ge=1)
     AGORA_AGENT_COOLDOWN_S: int = Field(default=5, ge=0)
