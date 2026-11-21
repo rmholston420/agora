@@ -21,9 +21,7 @@ def upgrade() -> None:
     # matrix ("Assess/dispose objection → Auditor"). The T1.2 Assess action
     # schema already admits target_type 'objection'; the DB constraint was
     # the outlier. Replaced (not extended) for an atomic swap.
-    op.execute(
-        "ALTER TABLE agora.assessments DROP CONSTRAINT ck_assessment_target_type"
-    )
+    op.execute("ALTER TABLE agora.assessments DROP CONSTRAINT ck_assessment_target_type")
     op.execute(
         "ALTER TABLE agora.assessments ADD CONSTRAINT ck_assessment_target_type "
         "CHECK (target_type IN ('claim', 'evidence', 'synthesis', 'objection'))"
@@ -31,9 +29,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.execute(
-        "ALTER TABLE agora.assessments DROP CONSTRAINT ck_assessment_target_type"
-    )
+    op.execute("ALTER TABLE agora.assessments DROP CONSTRAINT ck_assessment_target_type")
     op.execute(
         "ALTER TABLE agora.assessments ADD CONSTRAINT ck_assessment_target_type "
         "CHECK (target_type IN ('claim', 'evidence', 'synthesis'))"

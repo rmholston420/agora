@@ -1,10 +1,11 @@
 """t1.1 initial schema (37 tables)
 
 Revision ID: 748a9690f730
-Revises: 
+Revises:
 Create Date: 2026-11-20 01:55:22.700768
 
 """
+
 from typing import Sequence, Union
 
 from alembic import op
@@ -42,10 +43,7 @@ def downgrade() -> None:
     # alembic_version is left for Alembic itself.
     conn = op.get_bind()
     rows = conn.execute(
-        text(
-            "SELECT tablename FROM pg_tables "
-            "WHERE schemaname = 'agora' AND tablename <> 'alembic_version'"
-        )
+        text("SELECT tablename FROM pg_tables WHERE schemaname = 'agora' AND tablename <> 'alembic_version'")
     ).fetchall()
     for (name,) in rows:
         conn.execute(text(f'DROP TABLE agora."{name}" CASCADE'))

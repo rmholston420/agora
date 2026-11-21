@@ -413,6 +413,53 @@ class RunMember(Base):
     )
 
 
+class PhaseAssignment(Base):
+    """§14.3/§14.5 phase entry assignment (T3.7): one row per (run, agent,
+    phase, generation). Review assignments bind claim versions so stale
+    reviews cannot satisfy new-version obligations (§14.6) — ``ref_scope``
+    carries the bound claim/version when the phase requires one."""
+
+    __tablename__ = "phase_assignments"
+    __table_args__ = (
+        UniqueConstraint("run_id", "agent_id", "phase", "phase_generation", name="uq_phase_assignment"),
+        Index("ix_phase_assignment_run", "run_id", "phase_generation"),
+    )
+    id: Mapped[str] = _uuid()
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), nullable=False)
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id"), nullable=False)
+    phase: Mapped[str] = mapped_column(String(64), nullable=False)
+    phase_generation: Mapped[int] = mapped_column(Integer, nullable=False)
+    role: Mapped[ProtocolRole] = mapped_column(SAEnum(ProtocolRole, name="protocol_role"), nullable=False)
+    ref_scope: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    cap: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    activations: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    state: Mapped[str] = mapped_column(String(32), nullable=False, default="open")
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class RunClosure(Base):
+    """§18.1/§14.3 terminal closure snapshot (T3.7): the structured
+    synthesis / deterministic gap report persisted when a run reaches a
+    terminal phase (DONE or AWAITING_OPERATOR). Method notes are generated
+    from authoritative state, never free prose."""
+
+    __tablename__ = "run_closures"
+    __table_args__ = (UniqueConstraint("run_id", name="uq_run_closure_one"),)
+    id: Mapped[str] = _uuid()
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), nullable=False)
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    phase: Mapped[str] = mapped_column(String(64), nullable=False)
+    stop_reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    report: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    partial: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class SystemState(Base):
     """Singleton global state row (§6.2)."""
 

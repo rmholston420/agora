@@ -581,6 +581,17 @@ async def start_run(room_id: str, body: RunStart, request: Request) -> Any:
     )
     if isinstance(result, DomainError):
         raise result
+    # T3.7: run-start dispatch — seed the FRAMING phase (generation 1):
+    # framing assignment + phase_entry wake for the framing actor. The seed
+    # is itself an idempotent mutation effect, so a retried run start cannot
+    # double-seed; the scheduler (T3.6) consumes the wake.
+    from agora.services.protocol import ProtocolCoordinator
+
+    seed = await ProtocolCoordinator(request.app.state.session_factory).dispatch_run_start(
+        room_id=room_id, run_id=run_id["id"]
+    )
+    if isinstance(seed, DomainError):
+        raise seed
     # Async acceptance: the run intent is durable; runtime execution lands in T3.x.
     return {"run_id": run_id["id"], "state": "active", "phase": "FRAMING", "accepted": True}
 

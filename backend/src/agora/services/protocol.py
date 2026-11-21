@@ -1,0 +1,586 @@
+"""T3.7 — Protocol coordinator (spec §14.3, §14.5, §14.6, §18.1, §7.2).
+
+Applies the pure transition table (:mod:`agora.protocol.transitions`)
+through the transactional mutation service. Each phase transition is ONE
+logical effect with the §7.2 stable key::
+
+    run:<run_id>:phase:<new_generation>:transition
+
+so it is idempotent under replay (T-IDEM-1/2). In one transaction
+(§14.5): lock run/room, evaluate the step-produced snapshot (reason),
+increment ``run.phase_generation``, fence unfinished prior-phase effects
+(queued activations of the old generation are cancelled; running ones are
+fenced at commit by the generation gate in
+``MutationService._validate_defaults`` — T-PHASE-1), emit the transition
+event, create the new generation's ``PhaseAssignment`` rows +
+``phase_entry`` wakes. A cap-driven exit leaves assignments open — the
+incomplete work the gap report names (§14.5/§18.1).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from agora.core.errors import DomainError, ErrorCode, not_found
+from agora.db.models import (
+    Activation,
+    ActivationState,
+    Claim,
+    ClaimVersion,
+    Event,
+    EvidenceLink,
+    Objection,
+    PhaseAssignment,
+    Post,
+    PostKind,
+    ProtocolRole,
+    Room,
+    RoomStatus,
+    Run,
+    RunClosure,
+    RunMember,
+    RunState,
+    WakeItem,
+)
+from agora.protocol import transitions as T
+from agora.protocol.transitions import (
+    FindingRef,
+    GapReportInput,
+    RoundSnapshot,
+    TransitionReason,
+    build_gap_report,
+    classify_round,
+    entry_wake_roles,
+    framing_roles,
+    next_phase,
+)
+from agora.services.mutations import MutationRequest, MutationResult, MutationService
+
+COORDINATOR_ACTOR = "protocol-coordinator"
+
+#: §14.3/§14.5 default per-phase caps in ACTIVATIONS per unit
+#: (unit: investigator / reviewer+claim / owner+round / run for framing &
+#: synthesis). ``run.phase_caps`` (frozen at run start) dominates.
+DEFAULT_PHASE_CAPS: dict[str, int] = {
+    "framing": 2,
+    "independent": 3,
+    "cross_exam": 2,
+    "followup": 2,
+    "synthesis": 2,
+}
+
+#: Phase -> phase_caps key (§14.3 naming).
+_CAP_KEY: dict[str, str] = {
+    T.FRAMING: "framing",
+    T.INDEPENDENT: "independent",
+    T.PUBLISH: "publish",
+    T.CROSS_EXAM: "cross_exam",
+    T.FOLLOWUP: "followup",
+    T.SYNTHESIS: "synthesis",
+}
+
+
+def _validation(message: str, details: dict[str, Any] | None = None) -> DomainError:
+    return DomainError(ErrorCode.validation_error, message, details=details)
+
+
+@dataclass
+class TransitionResult:
+    run_id: str
+    from_phase: str
+    to_phase: str
+    reason: str
+    phase_generation: int
+    assignments: int
+    wakes: int
+
+
+class ProtocolCoordinator:
+    """Applies phase transitions + terminal closure (T3.7)."""
+
+    def __init__(self, session_factory: Any) -> None:
+        self._session_factory = session_factory
+        self._svc = MutationService(session_factory)
+
+    # --- helpers -----------------------------------------------------------
+
+    @staticmethod
+    def transition_effect_key(run_id: str, new_generation: int) -> str:
+        """§7.2 stable key: one effect per (run, resulting generation)."""
+        return f"run:{run_id}:phase:{new_generation}:transition"
+
+    async def _run_effect(self, req: MutationRequest) -> MutationResult | DomainError:
+        """Run one effect, normalizing the two failure surfaces to a RETURNED
+        ``DomainError`` (matching this coordinator's ``... | DomainError``
+        contract): the receipt-conflict path is already returned by
+        ``execute``; a ``DomainError`` raised inside ``apply`` (not_found /
+        validation) is propagated by ``execute`` and captured here."""
+        try:
+            return await self._svc.execute(req)
+        except DomainError as exc:
+            return exc
+
+    @staticmethod
+    def _caps(run: Run) -> dict[str, int]:
+        snap = run.config_snapshot or {}
+        return {**DEFAULT_PHASE_CAPS, **(snap.get("phase_caps") or {})}
+
+    @staticmethod
+    async def _members(session: AsyncSession, run_id: str) -> list[RunMember]:
+        return list((await session.execute(select(RunMember).where(RunMember.run_id == run_id))).scalars())
+
+    @staticmethod
+    def _entry_roles(run: Run, target: str) -> frozenset[ProtocolRole]:
+        if target == T.FRAMING:
+            return framing_roles((run.config_snapshot or {}).get("mode", "research"))
+        return entry_wake_roles(target)
+
+    # --- run-start dispatch (§14.3 FRAMING entry) --------------------------
+
+    async def dispatch_run_start(self, *, room_id: str, run_id: str) -> dict[str, Any] | DomainError:
+        """Seed FRAMING (generation 1) at run start. The run row already
+        carries phase=FRAMING (run-start, T2.x); this idempotent effect
+        creates the FRAMING assignment + ``phase_entry`` wake for the
+        framing actor (chair in debate; research framing is the operator's
+        -> no agent wake) WITHOUT bumping the generation."""
+        payload: dict[str, Any] = {"run_id": run_id, "phase": T.FRAMING, "framing_wakes": 0}
+
+        async def apply(session: AsyncSession) -> None:
+            room = (
+                await session.execute(select(Room).where(Room.id == room_id).with_for_update())
+            ).scalar_one()
+            run = (
+                await session.execute(select(Run).where(Run.id == run_id).where(Run.room_id == room.id))
+            ).scalar_one_or_none()
+            if run is None:
+                raise not_found("run")
+            if run.phase != T.FRAMING:
+                raise _validation(f"run is not in FRAMING (phase={run.phase})")
+            mode = (run.config_snapshot or {}).get("mode", "research")
+            roles = framing_roles(mode)
+            n = 0
+            for m in await self._members(session, run_id):
+                if m.frozen_role not in roles:
+                    continue
+                existing = (
+                    await session.execute(
+                        select(PhaseAssignment).where(
+                            PhaseAssignment.run_id == run_id,
+                            PhaseAssignment.agent_id == m.agent_id,
+                            PhaseAssignment.phase == T.FRAMING,
+                            PhaseAssignment.phase_generation == run.phase_generation,
+                        )
+                    )
+                ).scalar_one_or_none()
+                if existing is None:
+                    session.add(
+                        PhaseAssignment(
+                            run_id=run_id,
+                            room_id=room_id,
+                            agent_id=m.agent_id,
+                            phase=T.FRAMING,
+                            phase_generation=run.phase_generation,
+                            role=m.frozen_role,
+                            cap=self._caps(run).get("framing", 2),
+                        )
+                    )
+                session.add(
+                    WakeItem(
+                        room_id=room_id,
+                        run_id=run_id,
+                        agent_id=m.agent_id,
+                        reason="phase_entry",
+                        ref_assignment=f"phase:{run_id}:1:{m.agent_id}",
+                        priority=0,
+                    )
+                )
+                n += 1
+            payload["framing_wakes"] = n
+
+        result = await self._run_effect(
+            MutationRequest(
+                room_id=room_id,
+                effect_key=f"run:{run_id}:phase:1:seed",
+                input={"seed": "framing"},
+                actor_type="system",
+                actor_id=COORDINATOR_ACTOR,
+                event_type="phase.seeded",
+                payload=payload,
+                apply=apply,
+                run_id=run_id,
+            )
+        )
+        if isinstance(result, DomainError):
+            return result
+        return {"run_id": run_id, "phase": T.FRAMING, **(result.result or {})}
+
+    # --- transitions --------------------------------------------------------
+
+    async def transition(
+        self,
+        *,
+        room_id: str,
+        run_id: str,
+        reason: TransitionReason | None = None,
+        snapshot: dict[str, Any] | None = None,
+    ) -> TransitionResult | DomainError:
+        """Evaluate ``reason`` against the run's current phase and apply the
+        §14.5 transition atomically (fence + generation bump + assignments +
+        entry wakes). When ``reason`` is omitted, a FOLLOWUP run is
+        classified from ``snapshot`` via §14.6 (``classify_round``).
+        Idempotent by §7.2 key: a replay returns the original result."""
+        # Pre-read (advisory): resolve the target + payload before the tx.
+        async with self._session_factory() as session:
+            run = (await session.execute(select(Run).where(Run.id == run_id))).scalar_one_or_none()
+            if run is None:
+                return not_found("run")
+            current = run.phase
+            gen = run.phase_generation
+            members = await self._members(session, run_id)
+
+        if reason is None:
+            if current != T.FOLLOWUP:
+                return _validation("snapshot-classified reason requires a FOLLOWUP run")
+            snap = self._round_snapshot(snapshot)
+            reason = classify_round(snap)
+        try:
+            target = next_phase(current, reason)
+        except T.TransitionError as exc:
+            return _validation(str(exc))
+
+        target_roles = self._entry_roles(run, target)
+        n_entry = sum(1 for m in members if m.frozen_role in target_roles)
+        payload: dict[str, Any] = {
+            "run_id": run_id,
+            "from_phase": current,
+            "to_phase": target,
+            "reason": reason.value,
+            "phase_generation": gen + 1,
+            "assignments": n_entry,
+            "wakes": n_entry,
+        }
+
+        async def apply(session: AsyncSession) -> None:
+            room = (
+                await session.execute(select(Room).where(Room.id == room_id).with_for_update())
+            ).scalar_one()
+            run = (
+                await session.execute(select(Run).where(Run.id == run_id).where(Run.room_id == room.id))
+            ).scalar_one_or_none()
+            if run is None:
+                raise not_found("run")
+            if run.state not in (RunState.active, RunState.awaiting_operator):
+                raise _validation(f"run is not active (state={run.state.value})")
+            if room.status not in (RoomStatus.running, RoomStatus.stepping):
+                raise _validation(
+                    f"transition requires a running/stepping room (room is {room.status.value})"
+                )
+            if run.phase != current or run.phase_generation != gen:
+                # Pre-read raced a concurrent transition: the §7.2 key for
+                # THIS generation was not the one committed, so treat as a
+                # conflict (replay with the current generation).
+                raise _validation(
+                    "run phase/generation changed concurrently",
+                    details={"phase": run.phase, "generation": run.phase_generation},
+                )
+            # §14.5: increment the generation, then fence the old one.
+            run.phase_generation = gen + 1
+            run.phase = target
+            if current == T.FOLLOWUP and target == T.CROSS_EXAM:
+                run.round += 1
+            # §14.5 fence: queued prior-phase activations are cancelled
+            # (they must never dispatch). A RUNNING prior-phase activation is
+            # fenced at COMMIT: its research writes hit the generation gate
+            # in MutationService._validate_defaults -> phase_mismatch
+            # (T-PHASE-1). Accounting/diagnostics finalization stays allowed.
+            await session.execute(
+                update(Activation)
+                .where(
+                    Activation.run_id == run_id,
+                    Activation.phase_generation == gen,
+                    Activation.state == ActivationState.queued,
+                )
+                .values(state=ActivationState.cancelled)
+            )
+            if target in (T.DONE, T.AWAITING_OPERATOR):
+                run.state = RunState.completed if target == T.DONE else RunState.awaiting_operator
+                run.stop_reason = "operator_stop" if target == T.AWAITING_OPERATOR else "synthesis_complete"
+                run.ended_at = datetime.now(UTC)
+                room.status = RoomStatus.completed
+                room.active_run_id = None
+            else:
+                caps = self._caps(run)
+                cap = caps.get(_CAP_KEY.get(target, ""), 1)
+                for m in await self._members(session, run_id):
+                    if m.frozen_role not in target_roles:
+                        continue
+                    existing = (
+                        await session.execute(
+                            select(PhaseAssignment).where(
+                                PhaseAssignment.run_id == run_id,
+                                PhaseAssignment.agent_id == m.agent_id,
+                                PhaseAssignment.phase == target,
+                                PhaseAssignment.phase_generation == gen + 1,
+                            )
+                        )
+                    ).scalar_one_or_none()
+                    if existing is None:
+                        session.add(
+                            PhaseAssignment(
+                                run_id=run_id,
+                                room_id=room_id,
+                                agent_id=m.agent_id,
+                                phase=target,
+                                phase_generation=gen + 1,
+                                role=m.frozen_role,
+                                cap=cap,
+                            )
+                        )
+                    session.add(
+                        WakeItem(
+                            room_id=room_id,
+                            run_id=run_id,
+                            agent_id=m.agent_id,
+                            reason="phase_entry",
+                            ref_assignment=f"phase:{run_id}:{gen + 1}:{m.agent_id}",
+                            priority=0,
+                        )
+                    )
+
+        result = await self._run_effect(
+            MutationRequest(
+                room_id=room_id,
+                effect_key=self.transition_effect_key(run_id, gen + 1),
+                input={"reason": reason.value, "snapshot": snapshot or {}},
+                actor_type="system",
+                actor_id=COORDINATOR_ACTOR,
+                event_type="phase.transitioned",
+                payload=payload,
+                apply=apply,
+                run_id=run_id,
+            )
+        )
+        if isinstance(result, DomainError):
+            return result
+        return TransitionResult(
+            run_id=run_id,
+            from_phase=str((result.result or {}).get("from_phase", current)),
+            to_phase=str((result.result or {}).get("to_phase", target)),
+            reason=str((result.result or {}).get("reason", reason.value)),
+            phase_generation=int((result.result or {}).get("phase_generation", gen + 1)),
+            assignments=int((result.result or {}).get("assignments", 0)),
+            wakes=int((result.result or {}).get("wakes", 0)),
+        )
+
+    # --- closure + gap report (§18.1) ---------------------------------------
+
+    async def persist_closure(
+        self, *, room_id: str, run_id: str, report_input: GapReportInput
+    ) -> dict[str, Any] | DomainError:
+        """Persist the structured closure snapshot (§18.1) exactly once for a
+        terminal run. The report is built purely from authoritative state
+        (no false "supported" claims — see :func:`build_gap_report`)."""
+        stored: dict[str, Any] = {}
+
+        async def apply(session: AsyncSession) -> None:
+            room = (
+                await session.execute(select(Room).where(Room.id == room_id).with_for_update())
+            ).scalar_one()
+            run = (
+                await session.execute(select(Run).where(Run.id == run_id).where(Run.room_id == room.id))
+            ).scalar_one_or_none()
+            if run is None:
+                raise not_found("run")
+            existing = (
+                await session.execute(select(RunClosure).where(RunClosure.run_id == run_id))
+            ).scalar_one_or_none()
+            if existing is None:
+                rep = build_gap_report(report_input)
+                stored["report"] = rep
+                session.add(
+                    RunClosure(
+                        run_id=run_id,
+                        room_id=room_id,
+                        phase=run.phase,
+                        stop_reason=run.stop_reason,
+                        report=rep,
+                        partial=report_input.partial,
+                    )
+                )
+
+        result = await self._svc.execute(
+            MutationRequest(
+                room_id=room_id,
+                effect_key=f"run:{run_id}:closure",
+                input={"stop_reason": report_input.stop_reason or ""},
+                actor_type="system",
+                actor_id=COORDINATOR_ACTOR,
+                event_type="run.closure",
+                payload={"run_id": run_id, "partial": report_input.partial},
+                apply=apply,
+                run_id=run_id,
+            )
+        )
+        if isinstance(result, DomainError):
+            return result
+        return stored.get("report") or {}
+
+    async def gap_report_input(self, *, room_id: str, run_id: str) -> GapReportInput | DomainError:
+        """Build the :class:`GapReportInput` from authoritative state (§18.1):
+        question from the frame, findings from the claim ledger with their
+        evidence/objection status, open questions from posts, missing
+        reviews from unfulfilled review assignments. Support is STRUCTURAL:
+        a finding is supported only with a claim + evidence; anything else
+        lands in the gaps — never in "Supported findings"."""
+        async with self._session_factory() as session:
+            room = (await session.execute(select(Room).where(Room.id == room_id))).scalar_one_or_none()
+            run = (
+                await session.execute(select(Run).where(Run.id == run_id).where(Run.room_id == room_id))
+            ).scalar_one_or_none()
+            if room is None or run is None:
+                return not_found("run")
+            question = (
+                (
+                    await session.execute(
+                        select(Post)
+                        .where(
+                            Post.room_id == room_id,
+                            Post.run_id == run_id,
+                            Post.kind == PostKind.framing,
+                        )
+                        .order_by(Post.created_at)
+                    )
+                )
+                .scalars()
+                .first()
+            )
+            question_text = question.body if question is not None else room.title
+
+            findings: list[FindingRef] = []
+            claims = (await session.execute(select(Claim).where(Claim.run_id == run_id))).scalars().all()
+            for claim in claims:
+                if claim.withdrawn:
+                    continue
+                cv = (
+                    await session.execute(
+                        select(ClaimVersion).where(
+                            ClaimVersion.claim_id == claim.id,
+                            ClaimVersion.version == claim.current_version,
+                        )
+                    )
+                ).scalar_one_or_none()
+                if cv is None:
+                    continue
+                links = (
+                    (
+                        await session.execute(
+                            select(EvidenceLink).where(
+                                EvidenceLink.claim_id == claim.id,
+                                EvidenceLink.claim_version == claim.current_version,
+                            )
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+                objections = (
+                    (await session.execute(select(Objection).where(Objection.target_claim_id == claim.id)))
+                    .scalars()
+                    .all()
+                )
+                material = any(o.disposition in ("open", "accepted") for o in objections)
+                findings.append(
+                    FindingRef(
+                        text=cv.statement,
+                        claim_id=claim.id,
+                        claim_version=claim.current_version,
+                        has_evidence=len(links) > 0,
+                        has_material_objection=material,
+                    )
+                )
+
+            open_qs = [
+                p.body
+                for p in (
+                    (
+                        await session.execute(
+                            select(Post).where(
+                                Post.room_id == room_id,
+                                Post.run_id == run_id,
+                                Post.kind == PostKind.question,
+                            )
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+            ]
+
+            phases_completed = (
+                (
+                    await session.execute(
+                        select(Event)
+                        .where(
+                            Event.room_id == room_id,
+                            Event.run_id == run_id,
+                            Event.event_type == "phase.transitioned",
+                        )
+                        .order_by(Event.room_seq)
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            phases_completed = [str(e.payload.get("to_phase")) for e in phases_completed]
+
+            missing_reviews: list[str] = []
+            members = {m.agent_id: m for m in await self._members(session, run_id)}
+            assignments = (
+                (
+                    await session.execute(
+                        select(PhaseAssignment).where(
+                            PhaseAssignment.run_id == run_id,
+                            PhaseAssignment.phase.in_([T.CROSS_EXAM, T.FOLLOWUP]),
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            for a in assignments:
+                if a.state == "open" and a.activations == 0 and a.phase_generation == run.phase_generation:
+                    role = members.get(a.agent_id)
+                    missing_reviews.append(
+                        f"{role.frozen_role.value if role else a.role.value} review unfulfilled "
+                        f"({a.phase} gen {a.phase_generation})"
+                    )
+
+            partial = run.state in (RunState.completed, RunState.awaiting_operator) and (
+                run.stop_reason != "synthesis_complete" or run.phase == T.AWAITING_OPERATOR
+            )
+            return GapReportInput(
+                question=question_text,
+                findings=findings,
+                open_questions=open_qs,
+                phases_completed=phases_completed,
+                missing_reviews=missing_reviews,
+                stop_reason=run.stop_reason,
+                partial=partial or run.phase not in (T.DONE,),
+            )
+
+    @staticmethod
+    def _round_snapshot(snapshot: dict[str, Any] | None) -> RoundSnapshot:
+        s = snapshot or {}
+        return RoundSnapshot(
+            round_number=int(s.get("round_number", 1)),
+            qualifying_evidence_added=bool(s.get("qualifying_evidence_added", False)),
+            new_claim_version=bool(s.get("new_claim_version", False)),
+            materially_changed_assessment=bool(s.get("materially_changed_assessment", False)),
+            rounds_remaining=bool(s.get("rounds_remaining", True)),
+            cap_reached=bool(s.get("cap_reached", False)),
+        )

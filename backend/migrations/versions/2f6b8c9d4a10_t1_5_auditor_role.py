@@ -4,6 +4,7 @@ Revision ID: 2f6b8c9d4a10
 Revises: 748a9690f730
 Create Date: 2026-11-20
 """
+
 from typing import Sequence, Union
 
 from alembic import op

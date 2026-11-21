@@ -84,12 +84,12 @@ async def _tables() -> set[str]:
         await engine.dispose()
 
 
-async def test_all_38_tables_present() -> None:
+async def test_all_40_tables_present() -> None:
     expected = {t for t in Base.metadata.tables if t != "agora_persist_probe"}
     actual = await _tables()
     missing = expected - actual
     assert not missing, f"missing tables: {sorted(missing)}"
-    assert len(expected) == 38
+    assert len(expected) == 40
 
 
 @pytest.mark.parametrize(
@@ -196,7 +196,7 @@ def test_disposable_downgrade_upgrade() -> None:
             "AND table_name <> 'alembic_version'",
             db=dbname,
         )
-        assert tables == "38", f"disposable db table count {tables}"
+        assert tables == "40", f"disposable db table count {tables}"
         _alembic("downgrade", "base", env=env)
         tables = _psql(
             "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'agora' "
@@ -270,5 +270,5 @@ def test_make_migrate_idempotent() -> None:
     """`make migrate` (alembic upgrade head) succeeds when already at head."""
     _alembic("upgrade", "head")
     cur = _alembic("current")
-    assert "c3d5a7f9e1b2" in cur
+    assert "e5f6a7b8c9d0" in cur
     assert "head" in cur
