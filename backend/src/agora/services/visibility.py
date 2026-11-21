@@ -235,18 +235,12 @@ def _grant_join_query(principal: Principal) -> Select[Any]:
 # --- Independent isolation (§6.6, T-CTX-2) ------------------------------------
 
 
-async def independent_passages(session: AsyncSession, principal: Principal) -> list[Passage]:
-    """INDEPENDENT-phase passage set: own discoveries + explicitly shared
-    operator evidence — never peer discoveries (§6.6).
-
-    "Own" = source versions fetched by this activation. "Operator-shared" =
-    operator grants with no owner agent (evidence shared with the team) or
-    targeted at THIS agent — never operator evidence directed at a peer.
-    Peer discoveries (fetched by another activation, no applicable operator
-    grant) stay invisible even when their IDs are known (T-CTX-2).
-    """
-    if principal.role != "agent" or principal.activation_id is None or principal.room_id is None:
-        return []
+def independent_version_ids_subquery(principal: Principal) -> Select[Any]:
+    """Subquery of source-version IDs in the principal's INDEPENDENT set
+    (§6.6): own discoveries (fetched by this activation) + explicitly
+    shared operator evidence (no owner agent, or owner = this agent).
+    Shared by `independent_passages` and the library tools (T5.4), so the
+    set is computed identically everywhere — including BEFORE ranking."""
     own = select(SourceVersion.id).where(SourceVersion.fetching_activation_id == principal.activation_id)
     shared = (
         select(SourceAccessGrant.source_version_id)
@@ -259,7 +253,22 @@ async def independent_passages(session: AsyncSession, principal: Principal) -> l
             )
         )
     )
-    ids = select(SourceVersion.id).where(or_(SourceVersion.id.in_(own), SourceVersion.id.in_(shared)))
+    return select(SourceVersion.id).where(or_(SourceVersion.id.in_(own), SourceVersion.id.in_(shared)))
+
+
+async def independent_passages(session: AsyncSession, principal: Principal) -> list[Passage]:
+    """INDEPENDENT-phase passage set: own discoveries + explicitly shared
+    operator evidence — never peer discoveries (§6.6).
+
+    "Own" = source versions fetched by this activation. "Operator-shared" =
+    operator grants with no owner agent (evidence shared with the team) or
+    targeted at THIS agent — never operator evidence directed at a peer.
+    Peer discoveries (fetched by another activation, no applicable operator
+    grant) stay invisible even when their IDs are known (T-CTX-2).
+    """
+    if principal.role != "agent" or principal.activation_id is None or principal.room_id is None:
+        return []
+    ids = independent_version_ids_subquery(principal)
     rows = (
         (
             await session.execute(
@@ -274,6 +283,35 @@ async def independent_passages(session: AsyncSession, principal: Principal) -> l
         .all()
     )
     return list(rows)
+
+
+async def assert_passage_readable(session: AsyncSession, passage_id: str, principal: Principal) -> Passage:
+    """Recheck access for a direct passage read (§6.6: every direct passage
+    read rechecks access; knowing an ID does not authorize). Operators read
+    any passage; agents need an applicable grant on the passage's source
+    version. Unknown and denied are indistinguishable (unified `not_found`,
+    §8.4 — no existence leak)."""
+    if principal.is_operator:
+        p = (await session.execute(select(Passage).where(Passage.id == passage_id))).scalar_one_or_none()
+        if p is None:
+            raise not_found("passage")
+        return p
+    if principal.room_id is None:
+        raise not_found("passage")
+    row = (
+        await session.execute(
+            select(Passage.id)
+            .join(SourceVersion, Passage.source_version_id == SourceVersion.id)
+            .join(SourceAccessGrant, SourceAccessGrant.source_version_id == SourceVersion.id)
+            .where(Passage.id == passage_id)
+            .where(_grant_predicate(principal))
+            .limit(1)
+        )
+    ).first()
+    if row is None:
+        # Unified not-found: a denied read must not confirm the ID exists.
+        raise not_found("passage")
+    return (await session.execute(select(Passage).where(Passage.id == passage_id))).scalar_one()
 
 
 def isolation_cache_key(principal: Principal, source_version_id: str) -> str:
