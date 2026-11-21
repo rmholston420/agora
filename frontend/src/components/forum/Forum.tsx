@@ -9,7 +9,8 @@
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { api, type ForumPost, type ForumThread } from "../../api/client";
+import { api, type ForumCitation, type ForumPost, type ForumThread } from "../../api/client";
+import { citationStatus, highlightHtml } from "../../lib/citations";
 import { renderMarkdown } from "../../lib/markdown";
 import { FORUM_INVALIDATING_EVENTS, KIND_LABELS, forumPostsKey, forumThreadsKey } from "./forum-model";
 
@@ -102,6 +103,11 @@ export function Forum({ roomId, feed }: { roomId: string; feed: ForumEventFeed }
 
 function ForumPostItem({ post }: { post: ForumPost }) {
   const draft = post.visibility === "private";
+  // T5.6: highlight cited quotes in the rendered body (text nodes only, so the
+  // sanitized HTML structure is preserved) and surface each citation's
+  // verification status as a badge.
+  const quotes = post.citations.map((c) => c.quote).filter((q) => q.trim().length > 0);
+  const bodyHtml = highlightHtml(renderMarkdown(post.body), quotes);
   return (
     <li data-testid={`post-${post.id}`} data-kind={post.kind} data-visibility={post.visibility}>
       <header className="post-head">
@@ -125,17 +131,32 @@ function ForumPostItem({ post }: { post: ForumPost }) {
           ↳ reply to <code>{post.reply_target.slice(0, 8)}</code>
         </p>
       )}
-      <div className="post-body" data-testid={`post-body-${post.id}`} dangerouslySetInnerHTML={{ __html: renderMarkdown(post.body) }} />
+      <div className="post-body" data-testid={`post-body-${post.id}`} dangerouslySetInnerHTML={{ __html: bodyHtml }} />
       {post.citations.length > 0 && (
         <ul className="post-citations" data-testid={`post-citations-${post.id}`}>
           {post.citations.map((c) => (
-            <li key={c.id} data-testid={`citation-${c.id}`}>
-              {c.quote ? <em>“{c.quote}”</em> : <code>{c.passage_id.slice(0, 8)}</code>}
-              {c.verification_mode ? <span className="muted"> · {c.verification_mode}</span> : null}
-            </li>
+            <CitationLine key={c.id} citation={c} />
           ))}
         </ul>
       )}
+    </li>
+  );
+}
+
+/** One citation line: the quoted text (or passage ref) + verification badge. */
+function CitationLine({ citation }: { citation: ForumCitation }) {
+  const info = citationStatus(citation.verification_mode, citation.verification_version);
+  return (
+    <li data-testid={`citation-${citation.id}`} data-status={info.status}>
+      {citation.quote ? <em>“{citation.quote}”</em> : <code>{citation.passage_id.slice(0, 8)}</code>}
+      <span
+        className={`citation-badge citation-badge--${info.status}`}
+        data-testid={`citation-status-${citation.id}`}
+        title={citation.verification_mode ?? "no verification recorded"}
+      >
+        {info.label}
+        {info.version != null ? <span className="muted"> · v{info.version}</span> : null}
+      </span>
     </li>
   );
 }

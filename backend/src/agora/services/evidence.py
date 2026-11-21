@@ -50,6 +50,7 @@ class EvidenceResult:
     detail: str = ""
     source_id: str | None = None
     source_version_id: str | None = None
+    grant_id: str | None = None
     passage_count: int = 0
     normalized_length: int = 0
 
@@ -123,7 +124,7 @@ async def record_fetch_result(
     if existing is not None:
         # §12.4: reuse only when source, hash, AND normalization version
         # match — the unique constraint is the same triple.
-        await make_grant(
+        grant = await make_grant(
             session,
             source_version_id=existing,
             room_id=room_id,
@@ -136,6 +137,7 @@ async def record_fetch_result(
             outcome="duplicate",
             source_id=src.id,
             source_version_id=existing,
+            grant_id=grant.id,
             normalized_length=len(normalized),
         )
 
@@ -176,7 +178,7 @@ async def record_fetch_result(
         {"id": sv.id},
     )
 
-    await make_grant(
+    grant = await make_grant(
         session,
         source_version_id=sv.id,
         room_id=room_id,
@@ -189,6 +191,7 @@ async def record_fetch_result(
         outcome="ok",
         source_id=src.id,
         source_version_id=sv.id,
+        grant_id=grant.id,
         passage_count=len(offsets),
         normalized_length=len(normalized),
     )

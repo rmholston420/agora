@@ -141,7 +141,14 @@ class Assess(_Action):
         ):
             raise ValueError(f"verdict {self.verdict!r} invalid for target_type {self.target_type!r}")
         if self.target_type == "objection" and self.verdict not in ("upheld", "dismissed"):
-            raise ValueError(f"verdict {self.verdict!r} invalid for target_type 'objection'")
+            raise ValueError(f"verdict {self.verdict!r} invalid for target_type {self.target_type!r}")
+        # T-VER-1 (revision cannot inherit prior assessment authority) is
+        # enforced in the controller: a revision creates a NEW version, prior
+        # assessments stay bound to their explicit target version, and the
+        # version-conflict check above rejects stale expected_versions. A
+        # version-LESS claim assessment is schema-valid — the controller
+        # resolves it to the CURRENT version at apply time (spec §6.5:
+        # explicit version "where applicable").
         return self
 
 

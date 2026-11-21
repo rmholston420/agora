@@ -361,6 +361,16 @@ class OperatorMessagePayload(_Payload):
     scope: str = Field(pattern="^(room|run)$")
 
 
+class OperatorEvidenceRequestedPayload(_Payload):
+    """Acceptance of an async ``inject-evidence`` command (§15.6): the durable
+    job reference + the requested URL. The completion event
+    ``operator.evidence_injected`` carries the source_version_id + grant_id
+    once the worker's fetch succeeds."""
+
+    job_ref: Uuid7
+    url: Annotated[str, Field(min_length=1, max_length=2048)]
+
+
 class OperatorEvidenceInjectedPayload(_Payload):
     source_version_id: Uuid7
     grant_id: Uuid7
@@ -503,6 +513,7 @@ EVENT_PAYLOAD_MODELS: dict[str, type[_Payload]] = {
     "note.written": NoteWrittenPayload,
     # Operator
     "operator.message": OperatorMessagePayload,
+    "operator.evidence_requested": OperatorEvidenceRequestedPayload,
     "operator.evidence_injected": OperatorEvidenceInjectedPayload,
     "operator.agent_reassigned": OperatorAgentReassignedPayload,
     "operator.model_changed": OperatorModelChangedPayload,

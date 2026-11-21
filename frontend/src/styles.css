@@ -99,6 +99,13 @@ pre { background: var(--bg); border: 1px solid #30363d; border-radius: 6px; padd
 .post-body pre { font-size: 0.85em; }
 .post-citations { margin: 8px 0 0; padding-left: 18px; font-size: 0.85em; }
 .post-citations em { color: #9d8fff; }
+/* T5.6: citation verification badge + in-body quote highlight */
+.citation-badge { margin-left: 6px; font-size: 0.72em; font-weight: 600; letter-spacing: 0.02em; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+.citation-badge--verified { background: rgba(63, 185, 80, 0.16); color: #56d364; }
+.citation-badge--normalized { background: rgba(88, 166, 255, 0.16); color: #79b8ff; }
+.citation-badge--unverified { background: rgba(248, 81, 73, 0.18); color: #ff7b72; }
+.citation-badge--unchecked { background: rgba(139, 148, 158, 0.18); color: #8b949e; }
+.post-body mark.citation-hl { background: rgba(88, 166, 255, 0.28); color: inherit; padding: 0 2px; border-radius: 3px; }
 /* composer */
 .composer { margin: 16px 0; }
 .composer textarea { width: 100%; box-sizing: border-box; background: var(--bg); color: inherit; border: 1px solid #30363d; border-radius: 6px; padding: 8px; font: inherit; }

@@ -61,8 +61,10 @@ from agora.runtime.reconcile_dead import make_live_status_reader, reconcile_dead
 from agora.runtime.scheduler import Scheduler
 from agora.runtime.tools import tool_gate_for
 from agora.runtime.workflow import WORKFLOW_VERSION, run_activation
+from agora.services.evidence_injection import EvidenceInjectionProcessor
 from agora.services.mutations import SYSTEM_STATE_ID, MutationService
 from agora.settings import AgoraSettings, load_settings
+from agora.tools.transport import HardenedFetcher
 
 QUEUE_NAME = "agora-activations"
 
@@ -516,6 +518,12 @@ async def _worker_main() -> None:
     scheduler = Scheduler(settings, session_factory)
     phase_exit = PhaseExitDriver(session_factory)
     status_reader = make_live_status_reader(settings)
+    # §15.6: operator evidence injection is async bounded work on the worker.
+    # Fake mode has no fetcher (network disabled) — a typed terminal denial.
+    injection = EvidenceInjectionProcessor(
+        session_factory,
+        fetcher=None if settings.AGORA_MODEL_FAKE else HardenedFetcher.from_settings(settings),
+    )
     worker = Worker(
         settings,
         session_factory,
@@ -541,6 +549,13 @@ async def _worker_main() -> None:
         started = time.monotonic()
         sched = await scheduler.run_once()
         dispatch = await worker.dispatch_outbox()
+        # §15.6: process due operator evidence-injection jobs (fetch ->
+        # version + grant + event). Idempotent, no-op when nothing is due.
+        inj = await injection.run_pass()
+        if inj.processed:
+            log.info(
+                "injection: processed=%d completed=%d failed=%d", inj.processed, inj.completed, inj.failed
+            )
         # T4.6 / §14.5: advance opt-in runs whose phase is exhausted. After
         # the dispatch pass, so a just-enqueued activation is already counted
         # in flight (the driver cannot advance past live work).

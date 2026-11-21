@@ -968,6 +968,48 @@ class BudgetReservation(Base):
     )
 
 
+class EvidenceInjectionJob(Base):
+    """Asynchronous evidence-injection job (§15.6, T5.6).
+
+    The operator command's effect transaction creates the durable job row
+    (state ``pending``) and returns 202 with the job reference; the worker
+    claims and processes it (fetch -> evidence version + room grant), so the
+    fetch never blocks the operator's HTTP response and a crash between
+    acceptance and processing is recoverable (claim/ack, like the §11.4
+    outbox). A duplicate of an identical accepted command replays the
+    original job reference (command idempotency) instead of creating a
+    second job.
+    """
+
+    __tablename__ = "evidence_injection_jobs"
+    __table_args__ = (
+        # One durable job per operator idempotency key (§15.6: the durable
+        # command/job reference; replay-safe by the command idempotency guard).
+        UniqueConstraint("idempotency_key", name="uq_evidence_injection_idempotency"),
+        Index("ix_evidence_injection_state", "state", "created_at"),
+    )
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), nullable=True)
+    idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    url: Mapped[str] = mapped_column(Text, nullable=False)
+    state: Mapped[str] = mapped_column(String(32), nullable=False, default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    outcome: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    detail: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    source_version_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    grant_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    passage_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    event_id: Mapped[str | None] = mapped_column(ForeignKey("events.id", ondelete="SET NULL"), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class CommandReceipt(Base):
     __tablename__ = "command_receipts"
     __table_args__ = (

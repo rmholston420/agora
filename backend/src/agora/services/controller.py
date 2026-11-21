@@ -78,6 +78,7 @@ from agora.db.models import (
     ObjectionDisposition,
     Passage,
     Post,
+    PostCitation,
     PostKind,
     RunMember,
     SourceAccessGrant,
@@ -95,6 +96,7 @@ from agora.services.mutations import (
     activation_action_key,
     stable_input_hash,
 )
+from agora.services.quote_verifier import verify_quote_for_passage
 from agora.services.visibility import Principal, compute_claim_status
 
 RoleForDB: dict[Role, str] = {
@@ -654,7 +656,23 @@ async def _apply_post(c: ActionController, a: Action, key: str, payload: dict[st
         session.add(post)
         await session.flush()
         ids["post_id"] = post.id
-        # Citation verification rows are T5.6; refs are recorded in the event.
+        # §13.1: citations are verified against the full stored passage at
+        # attachment time. Nonmatching links remain visible (the row is
+        # written with mode not_found) but contribute no support.
+        for cit in a.citations:
+            ver = await verify_quote_for_passage(session, cit.passage_id, cit.quote)
+            session.add(
+                PostCitation(
+                    post_id=post.id,
+                    passage_id=cit.passage_id,
+                    quote=cit.quote or "",
+                    verification_mode=ver.mode,
+                    verification_version=ver.version,
+                    match_offsets={"start": ver.offsets[0], "end": ver.offsets[1]}
+                    if ver.offsets
+                    else None,
+                )
+            )
 
     result = await c._svc.execute(
         MutationRequest(
@@ -706,13 +724,14 @@ async def _apply_propose_claim(
         )
         session.add(version)
         for ref in a.evidence:
+            ver = await verify_quote_for_passage(session, ref.passage_id, ref.quote)
             link = EvidenceLink(
                 claim_id=claim.id,
                 claim_version="v1",
                 passage_id=ref.passage_id,
                 relation=EvidenceRelation(ref.relation),
                 quote=ref.quote,
-                verification={"mode": "pending"},
+                verification=ver.to_json(),
                 added_by=c.agent_id,
             )
             session.add(link)
@@ -839,13 +858,14 @@ async def _apply_revise_claim(
         )
         session.add(version)
         for ref in a.evidence:
+            ver = await verify_quote_for_passage(session, ref.passage_id, ref.quote)
             link = EvidenceLink(
                 claim_id=claim.id,
                 claim_version=next_version,
                 passage_id=ref.passage_id,
                 relation=EvidenceRelation(ref.relation),
                 quote=ref.quote,
-                verification={"mode": "pending"},
+                verification=ver.to_json(),
                 added_by=c.agent_id,
             )
             session.add(link)

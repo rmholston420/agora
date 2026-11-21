@@ -33,6 +33,7 @@ from agora.core.ids import new_id
 from agora.db.models import (
     CommandReceipt,
     CommandState,
+    EvidenceInjectionJob,
     Post,
     PostKind,
     Room,
@@ -108,6 +109,12 @@ async def room_command(room_id: str, command: str, request: Request, response: R
     effect_key = common.command_effect_key(command_kind, key)
     svc = _svc(request)
     outcome: dict[str, Any] = {}
+    # §15.6: the durable job reference is pre-generated so the ACCEPTANCE
+    # event (built in the mutation's step 6, before apply() runs) can carry
+    # it. apply_inject_evidence reuses this exact id for the job row.
+    inject_job_ref: str | None = None
+    if command == "inject-evidence":
+        inject_job_ref = new_id()
 
     async def apply_pause(session: AsyncSession) -> None:
         room = (await session.execute(select(Room).where(Room.id == room_id).with_for_update())).scalar_one()
@@ -249,13 +256,30 @@ async def room_command(room_id: str, command: str, request: Request, response: R
         )
 
     async def apply_inject_evidence(session: AsyncSession) -> None:
-        # §16.2: inject-evidence is async bounded work with a durable command/
-        # job reference; the fetch itself wires in T5.6. Persist acceptance.
+        # §15.6: inject-evidence is asynchronous bounded work with a durable
+        # command/job reference. The job row is created in THIS transaction
+        # (the worker claims + processes it — fetch -> evidence version +
+        # room grant + completion event), so the operator's HTTP response is
+        # 202 and never waits on a network fetch. A duplicate of an identical
+        # accepted command replays the original job reference (the command
+        # idempotency guard above + the job's unique idempotency key).
         source = str(raw.get("source", raw.get("url", "") or "")).strip()
         if not source:
             raise _validation("inject-evidence requires a non-empty 'source'")
         room = (await session.execute(select(Room).where(Room.id == room_id).with_for_update())).scalar_one()
-        job_ref = new_id()
+        job_ref = inject_job_ref
+        assert job_ref is not None  # pre-generated above for inject-evidence
+        session.add(
+            EvidenceInjectionJob(
+                id=job_ref,
+                room_id=room.id,
+                run_id=room.active_run_id,
+                idempotency_key=key,
+                url=source,
+                state="pending",
+                attempts=0,
+            )
+        )
         outcome.update({"room_id": room.id, "job_ref": job_ref, "accepted": True, "state": "accepted"})
         await common.store_command_receipt(
             session,
@@ -281,6 +305,19 @@ async def room_command(room_id: str, command: str, request: Request, response: R
         raise _validation(f"unknown command {command!r}", details={"allowed": sorted(handlers)})
     apply, event_type = handlers[command]
 
+    # §15.6: inject-evidence is async — the ACCEPTANCE event is
+    # ``operator.evidence_requested`` (durable job ref + URL). The completion
+    # event ``operator.evidence_injected`` (source_version_id + grant_id) is
+    # emitted by the worker once the fetch persists.
+    if command == "inject-evidence":
+        event_type = "operator.evidence_requested"
+        event_payload: dict[str, Any] = {
+            "job_ref": inject_job_ref,
+            "url": str(raw.get("source", raw.get("url", "") or "")),
+        }
+    else:
+        event_payload = {"room_id": room_id, "command": command, "result": dict(outcome)}
+
     result = await svc.execute(
         MutationRequest(
             room_id=room_id,
@@ -289,7 +326,7 @@ async def room_command(room_id: str, command: str, request: Request, response: R
             actor_type="operator",
             actor_id="operator",
             event_type=event_type,
-            payload={"room_id": room_id, "command": command, "result": dict(outcome)},
+            payload=event_payload,
             apply=apply,
         )
     )
