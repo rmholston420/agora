@@ -130,6 +130,52 @@ export interface RunBudget {
   [key: string]: unknown;
 }
 
+// --- forum (T4.3) ---
+export interface ForumThread {
+  id: string;
+  room_id: string;
+  run_id: string | null;
+  title: string;
+  creator: string;
+  post_count: number;
+  created_at: string;
+}
+
+export interface ThreadsPage {
+  room_id: string;
+  threads: ForumThread[];
+}
+
+export interface ForumCitation {
+  id: string;
+  passage_id: string;
+  quote: string;
+  verification_mode: string | null;
+  verification_version: number | null;
+}
+
+export interface ForumPost {
+  id: string;
+  thread_id: string | null;
+  room_id: string;
+  run_id: string | null;
+  author: string;
+  kind: string;
+  body: string;
+  reply_target: string | null;
+  visibility: string;
+  citations: ForumCitation[];
+  created_at: string;
+}
+
+export interface PostsPage {
+  thread_id: string;
+  room_id: string;
+  posts: ForumPost[];
+  next_cursor: string | null;
+  has_more: boolean;
+}
+
 export const api = {
   health: (signal?: AbortSignal) => getJson<HealthStatus>("/health", signal),
   version: (signal?: AbortSignal) => getJson<VersionInfo>("/api/version", signal),
@@ -203,10 +249,10 @@ export const api = {
       `/api/rooms/${encodeURIComponent(roomId)}/members?agent_id=${encodeURIComponent(agentId)}`,
       { signal, idempotencyKey: newIdempotencyKey() },
     ),
-  roomCommand: (roomId: string, command: string, signal?: AbortSignal) =>
-    postJson<null, unknown>(
+  roomCommand: (roomId: string, command: string, body: unknown = null, signal?: AbortSignal) =>
+    postJson<unknown, unknown>(
       `/api/rooms/${encodeURIComponent(roomId)}/commands/${encodeURIComponent(command)}`,
-      null,
+      body,
       { signal, idempotencyKey: newIdempotencyKey() },
     ),
   /** Bounded REST replay (§16.3) — the resync fetch the stream driver uses. */
@@ -217,6 +263,21 @@ export const api = {
     getJson<RoomEventPage>(
       query(`/api/rooms/${encodeURIComponent(roomId)}/events`, {
         after_seq: opts.afterSeq,
+        limit: opts.limit,
+      }),
+      opts.signal,
+    ),
+
+  // --- forum (T4.3, §16.2) ---
+  listThreads: (roomId: string, signal?: AbortSignal) =>
+    getJson<ThreadsPage>(`/api/rooms/${encodeURIComponent(roomId)}/threads`, signal),
+  threadPosts: (
+    threadId: string,
+    opts: { cursor?: string; limit?: number; signal?: AbortSignal },
+  ) =>
+    getJson<PostsPage>(
+      query(`/api/threads/${encodeURIComponent(threadId)}/posts`, {
+        cursor: opts.cursor,
         limit: opts.limit,
       }),
       opts.signal,

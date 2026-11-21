@@ -13,6 +13,7 @@ export const router = createBrowserRouter([
       { index: true, element: <Rooms /> },
       { path: "rooms/new", element: <RoomWizard /> },
       { path: "rooms/:roomId", element: <RoomDetail /> },
+      { path: "rooms/:roomId/forum", element: <RoomDetail /> },
       { path: "agents", element: <Agents /> },
       { path: "*", element: <div className="card">Not found.</div> },
     ],

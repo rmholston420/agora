@@ -30,7 +30,7 @@ from typing import Any, cast
 
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agora.api import common
@@ -50,6 +50,7 @@ from agora.db.models import (
     Agent,
     Event,
     Post,
+    PostCitation,
     PostKind,
     Room,
     RoomMember,
@@ -57,6 +58,7 @@ from agora.db.models import (
     Run,
     RunMember,
     RunState,
+    Thread,
     Visibility,
 )
 from agora.db.session import session_scope
@@ -648,6 +650,120 @@ async def run_summary(run_id: str, request: Request) -> Any:
 @router.get("/api/runs/{run_id}/synthesis")
 async def run_synthesis(run_id: str, request: Request) -> Any:
     raise common.unavailable_http("run synthesis (pending T6.4 runtime)")
+
+
+# --- T4.3: forum reads (spec §16.2) --------------------------------------------
+
+
+def _thread_out(t: Any, post_count: int) -> dict[str, Any]:
+    created = t.created_at
+    return {
+        "id": t.id,
+        "room_id": t.room_id,
+        "run_id": t.run_id,
+        "title": t.title,
+        "creator": t.creator,
+        "post_count": post_count,
+        "created_at": created.isoformat() if hasattr(created, "isoformat") else str(created),
+    }
+
+
+def _post_out(p: Any, citations: list[dict[str, Any]]) -> dict[str, Any]:
+    created = p.created_at
+    return {
+        "id": p.id,
+        "thread_id": p.thread_id,
+        "room_id": p.room_id,
+        "run_id": p.run_id,
+        "author": p.author,
+        "kind": p.kind.value if hasattr(p.kind, "value") else str(p.kind),
+        "body": p.body,
+        "reply_target": p.reply_target,
+        "visibility": p.visibility.value if hasattr(p.visibility, "value") else str(p.visibility),
+        "citations": citations,
+        "created_at": created.isoformat() if hasattr(created, "isoformat") else str(created),
+    }
+
+
+@router.get("/api/rooms/{room_id}/threads")
+async def list_threads(room_id: str, request: Request) -> Any:
+    """Thread list for a room (§16.2), ordered oldest→newest with post counts."""
+    async with session_scope(request.app.state.session_factory) as session:
+        room = (await session.execute(select(Room).where(Room.id == room_id))).scalar_one_or_none()
+        if room is None:
+            raise _not_found("room")
+        counts = dict(
+            (
+                await session.execute(
+                    select(Post.thread_id, func.count(Post.id))
+                    .where(Post.room_id == room_id, Post.thread_id.is_not(None))
+                    .group_by(Post.thread_id)
+                )
+            ).all()
+        )
+        threads = (
+            (
+                await session.execute(
+                    select(Thread).where(Thread.room_id == room_id).order_by(Thread.created_at)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        rows = [_thread_out(t, counts.get(t.id, 0)) for t in threads]
+    return {"room_id": room_id, "threads": rows}
+
+
+@router.get("/api/threads/{thread_id}/posts")
+async def list_posts(thread_id: str, request: Request, cursor: str | None = None, limit: int = 50) -> Any:
+    """Paginated visible-to-operator posts for a thread (§16.2).
+
+    Cursor is an opaque post id (the row AFTER which to resume); omit it for
+    the first page. `next_cursor` is the last returned id; `has_more` flags a
+    further page. Pagination defaults to 50, maximum 500 (§16.2)."""
+    if limit < 1:
+        raise common.validation_http("limit must be >= 1")
+    limit = min(limit, 500)
+    async with session_scope(request.app.state.session_factory) as session:
+        thread = (await session.execute(select(Thread).where(Thread.id == thread_id))).scalar_one_or_none()
+        if thread is None:
+            raise _not_found("thread")
+        q = select(Post).where(Post.thread_id == thread_id).order_by(Post.created_at, Post.id)
+        if cursor:
+            anchor = (await session.execute(select(Post).where(Post.id == cursor))).scalars().first()
+            if anchor is not None:
+                q = q.where(
+                    (Post.created_at > anchor.created_at)
+                    | ((Post.created_at == anchor.created_at) & (Post.id > anchor.id))
+                )
+        posts = (await session.execute(q.limit(limit + 1))).scalars().all()
+    has_more = len(posts) > limit
+    posts = posts[:limit]
+    out: list[dict[str, Any]] = []
+    for p in posts:
+        # Citations are attached in T5.6; render whatever rows exist (empty
+        # today) so the forum UI has a stable shape from the start.
+        cits: list[dict[str, Any]] = []
+        for c in (
+            (await session.execute(select(PostCitation).where(PostCitation.post_id == p.id))).scalars().all()
+        ):
+            cits.append(
+                {
+                    "id": c.id,
+                    "passage_id": c.passage_id,
+                    "quote": c.quote,
+                    "verification_mode": c.verification_mode,
+                    "verification_version": c.verification_version,
+                }
+            )
+        out.append(_post_out(p, cits))
+    return {
+        "thread_id": thread_id,
+        "room_id": thread.room_id,
+        "posts": out,
+        "next_cursor": out[-1]["id"] if out else None,
+        "has_more": has_more,
+    }
 
 
 # --- T2.3: snapshot reads, event replay, SSE stream (spec §16.3) -----------------

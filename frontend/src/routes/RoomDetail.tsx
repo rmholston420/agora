@@ -1,9 +1,11 @@
 /**
- * Room detail (T4.2): consistent snapshot + live stream. The snapshot's
- * `snapshot_seq` seeds the stream cursor (§16.3: fetch snapshot, then stream
- * `after_seq=snapshot_seq`). Room events land in the query cache via
- * `useRoomStream`; T4.3/T4.4 render them as forum/activity.
+ * Room detail (T4.2) + forum (T4.3): consistent snapshot + live stream. The
+ * snapshot's `snapshot_seq` seeds the stream cursor (§16.3: fetch snapshot,
+ * then stream `after_seq=snapshot_seq`). Room events land in the query cache
+ * via `useRoomStream`; the Forum consumes them as live invalidation signals
+ * and the operator composer drives `message`/`nudge` commands (§15.6).
  */
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
@@ -11,6 +13,7 @@ import { api } from "../api/client";
 import { useRoomStream } from "../api/useRoomStream";
 import { orderedEvents, roomEventsKey, type RoomEventCache } from "../api/room-cache";
 import { EVENT_TYPES } from "../api/events";
+import { Forum } from "../components/forum/Forum";
 
 export function RoomDetail() {
   const { roomId = "" } = useParams();
@@ -65,6 +68,10 @@ export function RoomDetail() {
         </section>
       )}
 
+      <Forum roomId={roomId} feed={{ events: latest }} />
+
+      <OperatorComposer roomId={roomId} hasRun={room.data?.active_run_id !== null && room.data?.active_run_id !== undefined} />
+
       <section aria-label="stream">
         <h2>
           Stream <span className="muted" data-testid="stream-status">{stream.status}</span>
@@ -86,5 +93,51 @@ export function RoomDetail() {
         </Link>
       </p>
     </main>
+  );
+}
+
+/** Operator composer (§17.1): message / nudge — the operator's forum voice. */
+function OperatorComposer({ roomId, hasRun }: { roomId: string; hasRun: boolean }) {
+  const [text, setText] = useState("");
+  const [state, setState] = useState<{ status: "idle" | "sending" | "ok" | "error"; detail?: string }>({ status: "idle" });
+
+  const send = async (kind: "message" | "nudge") => {
+    const body = text.trim();
+    if (!body) return;
+    setState({ status: "sending" });
+    try {
+      await api.roomCommand(roomId, kind, { message: body });
+      setText("");
+      setState({ status: "ok", detail: `${kind} acknowledged` });
+    } catch (err) {
+      setState({ status: "error", detail: err instanceof Error ? err.message : String(err) });
+    }
+  };
+
+  return (
+    <section aria-label="composer" className="composer">
+      <h2>Composer</h2>
+      <textarea
+        data-testid="composer-text"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="Message the room (operator note)…"
+        rows={2}
+      />
+      <div className="row">
+        <button type="button" data-testid="composer-send" onClick={() => void send("message")}>
+          Message
+        </button>
+        <button type="button" data-testid="composer-nudge" onClick={() => void send("nudge")} disabled={!hasRun}>
+          Nudge
+        </button>
+        {state.status === "ok" && <span className="muted" data-testid="composer-state">{state.detail}</span>}
+        {state.status === "error" && (
+          <span role="alert" data-testid="composer-error">
+            {state.detail}
+          </span>
+        )}
+      </div>
+    </section>
   );
 }

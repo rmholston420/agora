@@ -20,6 +20,7 @@ body under the same key -> 409.
 from __future__ import annotations
 
 import json
+import uuid
 from typing import Any, cast
 
 from fastapi import APIRouter, Request, Response
@@ -39,6 +40,7 @@ from agora.db.models import (
     Run,
     RunState,
     SystemState,
+    Thread,
     Visibility,
 )
 from agora.db.session import session_scope
@@ -218,8 +220,19 @@ async def room_command(room_id: str, command: str, request: Request, response: R
         if not text:
             raise _validation(f"{command} requires a non-empty 'message'")
         room = (await session.execute(select(Room).where(Room.id == room_id).with_for_update())).scalar_one()
+        # T4.3: operator notes live in the room's stable "Operator notes"
+        # thread (deterministic uuid5 of the room id, created on demand) so the
+        # forum lists them under /api/rooms/{id}/threads like any other thread.
+        thread_id = str(uuid.uuid5(uuid.NAMESPACE_OID, f"opnotes-{room.id}"))
+        existing = (
+            (await session.execute(select(Thread).where(Thread.id == thread_id))).scalars().first()
+        )
+        if existing is None:
+            session.add(Thread(id=thread_id, room_id=room.id, title="Operator notes", creator="operator"))
+            await session.flush()
         post = Post(
             room_id=room.id,
+            thread_id=thread_id,
             author="operator",
             kind=PostKind.operator_note if command == "message" else PostKind.comment,
             body=text,

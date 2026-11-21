@@ -66,9 +66,9 @@ SPEC_TABLE: set[tuple[str, str]] = {
     ("GET", "/api/runs/{id}"),
     ("GET", "/api/runs/{id}/summary"),
     ("GET", "/api/runs/{id}/synthesis"),
+    ("GET", "/api/rooms/{id}/threads"),  # T4.3
+    ("GET", "/api/threads/{id}/posts"),  # T4.3
     # --- deferred rows (owning task in comment) ---
-    ("GET", "/api/rooms/{id}/threads"),  # T3.x
-    ("GET", "/api/threads/{id}/posts"),  # T3.x
     ("GET", "/api/rooms/{id}/claims"),  # T3.x
     ("GET", "/api/claims/{id}"),  # T3.x
     ("GET", "/api/passages/{id}"),  # T5.x
@@ -112,6 +112,8 @@ P2_SCOPE: set[tuple[str, str]] = {
     ("GET", "/api/runs/{id}"),
     ("GET", "/api/runs/{id}/summary"),
     ("GET", "/api/runs/{id}/synthesis"),
+    ("GET", "/api/rooms/{id}/threads"),  # T4.3
+    ("GET", "/api/threads/{id}/posts"),  # T4.3
     ("GET", "/api/rooms/{id}/events"),  # T2.3
     ("GET", "/api/rooms/{id}/stream"),  # T2.3
     ("POST", "/api/rooms/{id}/commands/{id}"),  # T2.4
