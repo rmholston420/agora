@@ -93,6 +93,15 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(b"late", "text/plain")
         elif self.path == "/echo-ua":
             self._send(self.headers.get("User-Agent", "").encode("utf-8"), "text/plain")
+        elif self.path.startswith("/echo-query"):
+            # Regression: the request target must carry the QUERY, not just
+            # the path (the fixed SearXNG route depends on query params).
+            from urllib.parse import parse_qs, urlsplit
+
+            got = parse_qs(urlsplit(self.path).query)
+            q = (got.get("q") or [""])[0]
+            fmt = (got.get("format") or [""])[0]
+            self._send(f"q={q};format={fmt}".encode(), "text/plain")
         else:
             self.send_response(404)
             self.send_header("Content-Length", "0")
@@ -168,6 +177,18 @@ def test_ok_fetch_body_headers_and_peer(fixture: _FixtureServer) -> None:
     # §12.3(15): the only User-Agent this client sends.
     res = _fetcher().fetch(f"http://localhost:{fixture.port}/echo-ua", resolver=_resolve)
     assert res.ok and res.body == b"AgoraResearchBot/1.0 (+local)"
+
+
+def test_request_target_carrys_query_not_just_path(fixture: _FixtureServer) -> None:
+    # Regression (T5.3): the request target must be path + query. A bare path
+    # would silently drop the query string — which is the ENTIRE meaning of
+    # the fixed SearXNG search route (§12.2).
+    res = _fetcher().fetch(
+        f"http://localhost:{fixture.port}/echo-query?q=hello+world&format=json",
+        resolver=_resolve,
+    )
+    assert res.ok
+    assert res.body.decode("utf-8") == "q=hello world;format=json"
 
 
 def test_redirect_followed_and_revalidated(fixture: _FixtureServer) -> None:

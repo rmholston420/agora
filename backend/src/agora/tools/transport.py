@@ -102,6 +102,7 @@ class HardenedFetcher:
         allow_local: bool = False,
         deny_networks: tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...] = (),
         pinned_destination: tuple[str, int] | None = None,
+        content_types: frozenset[str] = ALLOWED_CONTENT_TYPES,
     ) -> None:
         if max_compressed_bytes < max_bytes:
             raise ValueError("max_compressed_bytes must be >= max_bytes")
@@ -116,16 +117,27 @@ class HardenedFetcher:
         self._allow_local = allow_local
         self._deny_networks = deny_networks
         self._pinned_destination = pinned_destination
+        # §12.3(12) is per-USE: the web-extraction fetch admits text/html,
+        # xhtml+xml, text/plain; the fixed search service admits application/
+        # json. The policy comes from composition (settings), never the model.
+        self._content_types = content_types
 
     @classmethod
-    def from_settings(cls, settings: AgoraSettings) -> HardenedFetcher:
+    def from_settings(
+        cls,
+        settings: AgoraSettings,
+        *,
+        content_types: frozenset[str] = ALLOWED_CONTENT_TYPES,
+    ) -> HardenedFetcher:
         """Build the process fetcher from validated settings.
 
         The §12.2 fixed-service pin is derived here (and ONLY here) from
         `AGORA_SEARXNG_URL` via `search_service_pin()`, so a model-supplied
         argument can never steer the internal search destination. Deny
         networks and the loopback fixture exemption come straight from the
-        settings the safety gate already validated.
+        settings the safety gate already validated. `content_types` is the
+        per-use §12.3(12) policy (web extraction defaults; the search route
+        passes application/json) — also composition, never the model.
         """
         import ipaddress as _ip
 
@@ -144,6 +156,7 @@ class HardenedFetcher:
             allow_local=settings.AGORA_FETCH_ALLOW_LOCAL_FIXTURES,
             deny_networks=deny,
             pinned_destination=settings.search_service_pin(),
+            content_types=content_types,
         )
 
     # ------------------------------------------------------------------ API
@@ -221,7 +234,7 @@ class HardenedFetcher:
                         started=started,
                     )
                 content_type = _content_type(headers)
-                if content_type not in ALLOWED_CONTENT_TYPES:
+                if content_type not in self._content_types:
                     return _result(
                         FetchOutcome.UNSUPPORTED_CONTENT_TYPE,
                         status=status,
@@ -349,10 +362,21 @@ class HardenedFetcher:
     def _request(
         self, parsed: ParsedUrl, sock: socket.socket, deadline: float
     ) -> tuple[int, dict[str, str], bytes]:
-        path = urlsplit(parsed.raw).path or "/"
+        split = urlsplit(parsed.raw)
+        # The request target is path + query (the fixed SearXNG route — and
+        # any legitimate query-param API — depends on it; a bare path would
+        # silently drop the query). Control characters in the target would
+        # inject request lines/headers: deny as malformed.
+        target = split.path or "/"
+        if split.query:
+            target = f"{target}?{split.query}"
+        if "\r" in target or "\n" in target:
+            raise TransportDenyError(
+                TransportDenyCode.MALFORMED_URL, f"{parsed.host}", "control chars in request target"
+            )
         host_header = parsed.host if parsed.port in (80, 443) else f"{parsed.host}:{parsed.port}"
         request = (
-            f"GET {path} HTTP/1.1\r\n"
+            f"GET {target} HTTP/1.1\r\n"
             f"Host: {host_header}\r\n"
             f"User-Agent: {self._user_agent}\r\n"
             "Accept: text/html, application/xhtml+xml, text/plain\r\n"
