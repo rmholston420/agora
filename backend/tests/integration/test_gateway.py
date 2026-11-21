@@ -118,6 +118,42 @@ async def test_hanging_fake_cancels_promptly():
     assert log[0]["outcome"].value == "cancelled"
 
 
+# --- scripted delay returns after the delay (regression) -----------------------
+
+
+async def test_delayed_fake_returns_after_delay():
+    """A scripted-delay entry must return `ok` once the delay elapses, even when
+    the runner's cancel event is never set (a healthy run). Regression: the
+    pre-fix branch reused the cancel-driven `_sleeping_chunk` spin, which hung
+    forever whenever `cancel` was passed but never set — the live dev worker
+    (AGORA_FAKE_DELAY_S>0) wedged at the first model call for minutes."""
+    gw = FakeGateway({"k": [{"delay": 0.2, "content": "good"}]})
+    log, record = _recorder()
+    runner = AttemptRunner(gw, validator=lambda c: c == "good", recorder=record)
+    result = await asyncio.wait_for(runner.run(_req("k")), timeout=5)
+    assert result.outcome.value == "ok"
+    assert result.content == "good"
+    assert len(gw.dispatches) == 1
+
+
+async def test_delayed_fake_cancels_mid_delay():
+    """A cancel() issued during a scripted delay must return `cancelled`
+    promptly — not after the full delay elapses."""
+    gw = FakeGateway({"k": [{"delay": 10.0, "content": "good"}]})
+    log, record = _recorder()
+    runner = AttemptRunner(gw, validator=lambda c: True, recorder=record)
+    started = time.monotonic()
+    task = asyncio.create_task(runner.run(_req("k")))
+    await asyncio.sleep(0.2)
+    assert not task.done()  # delay still counting down
+    runner.cancel()
+    with pytest.raises(DomainError) as ei:
+        await asyncio.wait_for(task, timeout=5)
+    assert ei.value.code == ErrorCode.model_error
+    assert "cancelled" in ei.value.message
+    assert time.monotonic() - started < 2.0  # prompt, not the full 10 s delay
+
+
 # --- terminal error stops the loop ---------------------------------------------
 
 

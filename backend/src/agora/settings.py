@@ -52,6 +52,13 @@ class AgoraSettings(BaseSettings):
     AGORA_ROOM_MAX_CONCURRENT: int = Field(default=2, ge=1)
     AGORA_GLOBAL_INFERENCE_SLOTS: int = Field(default=1, ge=1)
     AGORA_GLOBAL_TOOL_SLOTS: int = Field(default=2, ge=1)
+    #: Worker main loop: seconds between scheduler + outbox dispatch passes.
+    #: Small (dev) so control commands (pause/step) are honored quickly; the
+    #: scheduler + dispatcher are idempotent, so a short tick is cheap.
+    AGORA_WORKER_TICK_S: float = Field(default=0.5, gt=0)
+    #: Dev fake gateway: per-call delay (seconds) stretching each activation
+    #: so the operator can pause mid-run (T4.5 e2e). 0 = instant (default).
+    AGORA_FAKE_DELAY_S: float = Field(default=0.0, ge=0)
     #: Outbox dispatcher: terminal-failure attempts before the §11.4
     #: exhaustion protocol (spec §11.4: "after ten failed attempts").
     AGORA_OUTBOX_MAX_ATTEMPTS: int = Field(default=10, ge=1)

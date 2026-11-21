@@ -122,12 +122,24 @@ class FakeGateway:
             await asyncio.to_thread(_sleeping_chunk, cancel)
             return GatewayResult(outcome=ModelOutcome.cancelled, elapsed_ms=_ms(started))
         if isinstance(entry, dict) and entry.get("delay") is not None:
-            # Scripted latency (recovery/crash tests): sleep, then ok response.
-            if cancel is not None:
-                await asyncio.to_thread(_sleeping_chunk, cancel, tick=0.02)
+            # Scripted latency (recovery/crash tests): sleep the delay, then
+            # ok response — still honoring the cancel event. Count down the
+            # delay in small slices so a cancel() issued mid-delay returns
+            # promptly; the old code spun on "wait until cancel is set",
+            # which a healthy run (cancel never issued) never reaches and
+            # therefore hangs forever.
+            delay = float(entry["delay"])
+            if cancel is None:
+                await asyncio.sleep(delay)
+            else:
+                deadline = time.monotonic() + delay
+                while not cancel.is_set():
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        break
+                    await asyncio.sleep(min(0.02, remaining))
                 if cancel.is_set():
                     return GatewayResult(outcome=ModelOutcome.cancelled, elapsed_ms=_ms(started))
-            await asyncio.sleep(float(entry["delay"]))
             return GatewayResult(
                 outcome=ModelOutcome.ok,
                 content=str(entry.get("content", "")),

@@ -6,11 +6,10 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { api } from "../api/client";
-import { useUiStore } from "../stores/ui";
+import { GlobalControls } from "../components/GlobalControls";
 
 export function AppLayout() {
   const [authed, setAuthed] = useState<boolean | null>(null); // null = booting
-  const killVisible = useUiStore((s) => s.globalKillVisible);
 
   useEffect(() => {
     let alive = true;
@@ -30,11 +29,7 @@ export function AppLayout() {
         <NavLink to="/agents" data-testid="nav-agents">
           Agents
         </NavLink>
-        {killVisible && (
-          <span role="status" aria-label="global-kill-banner" className="nav-status">
-            global controls: available
-          </span>
-        )}
+        {authed && <GlobalControls />}
       </nav>
       {authed === null ? (
         <p className="card muted" data-testid="booting">

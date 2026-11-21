@@ -626,6 +626,34 @@ class MutationService:
                 )
                 session.add(event)
                 await session.flush()
+                # §15.3: on completion/failure of the stepped activation, return
+                # the room to `paused` and finalize the permit (same
+                # transaction, so a replay is consistent). A crash between the
+                # terminal event and this point still leaves a `stepping` room
+                # that startup reconciliation (reconcile §9.5 step 7) finalizes.
+                if room.status is RoomStatus.stepping and room.step_activation == activation_id:
+                    room.status = RoomStatus.paused
+                    room.step_permit = None
+                    room.step_activation = None
+                    room.last_seq += 1
+                    step_seq = room.last_seq
+                    session.add(
+                        Event(
+                            room_id=room_id,
+                            room_seq=step_seq,
+                            run_id=activation.run_id,
+                            activation_id=activation_id,
+                            actor_type="system",
+                            actor_id="worker",
+                            event_type="run.step_finished",
+                            schema_version=1,
+                            payload={
+                                "run_id": activation.run_id,
+                                "outcome": "ok" if state is ActivationState.completed else "failed",
+                            },
+                        )
+                    )
+                    seq = step_seq
                 session.add(
                     EffectReceipt(
                         effect_key=key,

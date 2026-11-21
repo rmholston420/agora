@@ -23,9 +23,11 @@ Reconciliation (spec §9.5, in order):
 from __future__ import annotations
 
 import os
+import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 from dbos import DBOS, Queue, SetWorkflowID
 from sqlalchemy import select, update
@@ -43,12 +45,14 @@ from agora.db.models import (
     WakeItem,
     WakeState,
 )
-from agora.llm.gateway import ModelGateway
+from agora.db.session import make_engine, make_session_factory
+from agora.llm.gateway import FakeGateway, LiveGateway, ModelGateway
 from agora.runtime.dispatcher import ActivationDispatcher, DispatchReport
 from agora.runtime.gate import InferenceGate
+from agora.runtime.scheduler import Scheduler
 from agora.runtime.workflow import WORKFLOW_VERSION, run_activation
 from agora.services.mutations import SYSTEM_STATE_ID, MutationService
-from agora.settings import AgoraSettings
+from agora.settings import AgoraSettings, load_settings
 
 QUEUE_NAME = "agora-activations"
 
@@ -337,6 +341,10 @@ async def reconcile_on_startup(
             ).first()
             if running_count is None:
                 room.status = RoomStatus.paused
+                # Also clear the permit: a stale permit/activation would make
+                # apply_step 409 (a step "in flight") after every restart.
+                room.step_permit = None
+                room.step_activation = None
                 finalized += 1
         await session.commit()
 
@@ -355,3 +363,121 @@ async def reconcile_on_startup(
         finalized_step_permits=finalized,
         holds_active=holds_active,
     )
+
+
+# --- process main (T4.5): `python -m agora.runtime.worker` -------------------
+
+
+def _dev_fake_gateway(settings: AgoraSettings) -> FakeGateway:
+    """Dev fake gateway: a VALID write_note batch by default.
+
+    The bare `FakeGateway()` default (`{"content":"ok"}`) is a structural
+    rejection (the controller parses batch JSON), so a dev run with it
+    completes zero decisions and produces no forum posts — which makes the
+    T4.5 acceptance (pause blocks posts, resume continues) unobservable.
+    The dev worker therefore returns a valid one-note batch; an optional
+    per-call delay (AGORA_FAKE_DELAY_S) stretches activations so the
+    operator can pause mid-run.
+    """
+    import json
+
+    batch = json.dumps(
+        {
+            "schema_version": 1,
+            "summary": "dev fake note",
+            "actions": [{"type": "write_note", "content": "dev run note"}],
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    delay = float(settings.AGORA_FAKE_DELAY_S or 0.0)
+    entry: dict[str, Any] = {"content": batch}
+    if delay > 0:
+        entry = {"delay": delay, "content": batch}
+    return FakeGateway(default=[entry])
+
+
+def _make_gateway(settings: AgoraSettings) -> ModelGateway:
+    """Fake by default; live is opt-in AND capability-gated.
+
+    Capability reports are pending T7.x, so the live gate is honestly
+    closed until then (a refusing gate dispatches zero live calls).
+    """
+    if settings.model_is_fake:
+        return _dev_fake_gateway(settings)
+    return LiveGateway(
+        settings.AGORA_MODEL_BASE_URL,
+        settings.AGORA_MODEL_API_KEY,
+        capability_ok=lambda: False,  # no passing capability report (T7.x)
+    )
+
+
+async def _worker_main() -> None:
+    """Boot the durable worker and run the scheduler + outbox passes.
+
+    Loop (every ``AGORA_WORKER_TICK_S``): one ``Scheduler.run_once`` pass
+    (wakes -> activations, honors holds) + one ``dispatch_outbox`` pass
+    (outbox -> DBOS workflows). Both passes are idempotent and no-op over
+    a global scheduling hold (§9.5/§11.4), so pause/kill fencing is honored
+    within one tick. Startup recovery + reconciliation happen in
+    ``Worker.start`` before the first pass.
+    """
+    import asyncio
+    import contextlib
+    import logging
+    import signal
+
+    settings = load_settings()
+    engine = make_engine(settings)
+    session_factory = make_session_factory(engine)
+    mutation_service = MutationService(session_factory)
+    scheduler = Scheduler(settings, session_factory)
+    worker = Worker(
+        settings,
+        session_factory,
+        mutation_service,
+        _make_gateway(settings),
+    )
+    log = logging.getLogger("agora.worker")
+    report = await worker.start(reconcile=True)
+    log.info(
+        "worker started: executor=%s recovered=%d interrupted=%d holds_active=%s",
+        worker.executor_id,
+        report.recovered_workflows,
+        report.interrupted_requests,
+        report.holds_active,
+    )
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        with contextlib.suppress(NotImplementedError):  # non-Unix
+            loop.add_signal_handler(sig, stop.set)
+    tick = settings.AGORA_WORKER_TICK_S
+    while not stop.is_set():
+        started = time.monotonic()
+        sched = await scheduler.run_once()
+        dispatch = await worker.dispatch_outbox()
+        if sched.scheduled or dispatch.enqueued:
+            log.info(
+                "pass: scheduler scheduled=%d dispatch enqueued=%d acked=%d",
+                sched.scheduled,
+                dispatch.enqueued,
+                dispatch.acked,
+            )
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(stop.wait(), timeout=max(0.05, tick - (time.monotonic() - started)))
+    await worker.stop()
+    await engine.dispose()
+    log.info("worker stopped cleanly")
+
+
+def main() -> None:
+    import asyncio
+    import logging
+
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    asyncio.run(_worker_main())
+
+
+if __name__ == "__main__":
+    main()

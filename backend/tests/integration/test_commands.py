@@ -410,6 +410,17 @@ def test_global_kill_holds_and_pauses_active_rooms(client: TestClient) -> None:
     assert st["scheduling_hold"] is True
     assert st["kill_generation"] == gen0 + 1
 
+    # §15.5: a NEW run is rejected while held (a fresh idle room, not the
+    # paused one — the paused-room 409 is the idle-state check, not the hold).
+    idle_room = _room(client, _agents(client, _profile(client)))
+    r_hold = client.post(
+        f"/api/rooms/{idle_room}/runs",
+        headers={"Idempotency-Key": f"t24rshold-{runid()}"},
+        json={"budget": {"max_activations": 4, "llm_calls": 100, "usd": 10, "wall_seconds": 600}},
+    )
+    assert r_hold.status_code == 503, r_hold.text
+    assert r_hold.json()["code"] == "kill_in_progress"
+
     # Resume while held -> 503 kill_in_progress.
     r2 = _cmd(client, room, "resume")
     assert r2.status_code == 503, r2.text

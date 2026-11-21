@@ -106,3 +106,19 @@ pre { background: var(--bg); border: 1px solid #30363d; border-radius: 6px; padd
 /* rendered markdown inside posts */
 .post-body a { color: #79b8ff; }
 .post-body img { display: none; }
+/* T4.5: control rail + global controls + budget bars */
+.controls { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.controls button, .global-controls button { background: rgba(88, 166, 255, 0.12); color: #79b8ff; border: 1px solid #30363d; border-radius: 6px; padding: 4px 12px; cursor: pointer; text-transform: capitalize; font: inherit; }
+.controls button:hover:not(:disabled), .global-controls button:hover:not(:disabled) { background: rgba(88, 166, 255, 0.22); }
+.controls button:disabled, .global-controls button:disabled { opacity: 0.45; cursor: not-allowed; }
+.global-controls { display: inline-flex; align-items: center; gap: 6px; margin-left: 12px; }
+.global-controls .hold { margin-left: 0; color: #f0883e; font-weight: 600; }
+.global-kill { color: #ff7b72; border-color: #6e2b2b; }
+.budgets { margin: 10px 0; }
+.budgets h2 { font-size: 0.9em; margin: 0 0 6px; }
+.budget-bars { list-style: none; padding: 0; margin: 0; }
+.budget-bars li { display: flex; align-items: center; gap: 10px; margin: 4px 0; }
+.budget-label { min-width: 140px; font-size: 0.85em; }
+.budget-bar { position: relative; flex: 1; max-width: 220px; height: 8px; border-radius: 999px; background: #21262d; overflow: hidden; }
+.budget-fill { position: absolute; inset: 0 auto 0 0; background: #58a6ff; }
+.budget-nums { font-size: 0.8em; color: var(--muted); }

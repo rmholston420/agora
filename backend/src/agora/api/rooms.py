@@ -58,6 +58,7 @@ from agora.db.models import (
     Run,
     RunMember,
     RunState,
+    SystemState,
     Thread,
     Visibility,
 )
@@ -513,6 +514,14 @@ async def start_run(room_id: str, body: RunStart, request: Request) -> Any:
         room = (await session.execute(select(Room).where(Room.id == room_id).with_for_update())).scalar_one()
         if room.status is not RoomStatus.idle:
             raise room_not_in_state("a run can only start in an idle room")
+        # §15.5: a global scheduling hold rejects new runs. system_state was
+        # locked first in canonical order (7.3), so this read is fence-consistent
+        # with the kill that set the hold.
+        system = (
+            await session.execute(select(SystemState).where(SystemState.id == SYSTEM_STATE_ID))
+        ).scalar_one()
+        if system.scheduling_hold:
+            raise common.http_error(ErrorCode.kill_in_progress, "a global kill is in progress")
         # Re-validate composition at start (§14.2: fail run validation, not silently).
         specs = await _members_specs(session, room_id)
         issues = validate_composition(room.mode, specs)
@@ -594,8 +603,35 @@ async def start_run(room_id: str, body: RunStart, request: Request) -> Any:
     )
     if isinstance(seed, DomainError):
         raise seed
+    # T4.5 / §14.3: FRAMING exit is "valid structured frame accepted". The
+    # wizard frames the room BEFORE starting the run (framing requires an
+    # idle room), so when an operator frame already exists the accepted-frame
+    # transition is dispatched at run start: FRAMING -> INDEPENDENT, seeding
+    # the investigator entry wakes the scheduler then consumes. Without this
+    # trigger nothing in production ever advances a run past FRAMING (the
+    # coordinator's transitions are service-level, ADR-0010), so a research
+    # run would park in FRAMING and never schedule an activation. A debate
+    # run has no operator frame at start (the chair frames), so this is a no-op
+    # there. The §7.2 stable key makes a retried run-start idempotent.
+    coordinator = ProtocolCoordinator(request.app.state.session_factory)
+    phase = "FRAMING"
+    async with session_scope(request.app.state.session_factory) as session:
+        has_frame = (
+            await session.execute(
+                select(Post.id).where(Post.room_id == room_id, Post.kind == PostKind.framing).limit(1)
+            )
+        ).first() is not None
+    if has_frame:
+        from agora.protocol.transitions import TransitionReason
+
+        moved = await coordinator.transition(
+            room_id=room_id, run_id=run_id["id"], reason=TransitionReason.frame_accepted
+        )
+        if isinstance(moved, DomainError):
+            raise moved
+        phase = moved.to_phase
     # Async acceptance: the run intent is durable; runtime execution lands in T3.x.
-    return {"run_id": run_id["id"], "state": "active", "phase": "FRAMING", "accepted": True}
+    return {"run_id": run_id["id"], "state": "active", "phase": phase, "accepted": True}
 
 
 @router.get("/api/runs/{run_id}", response_model=RunOut)

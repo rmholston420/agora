@@ -401,4 +401,25 @@ export const api = {
     ),
   getActivation: (activationId: string, signal?: AbortSignal) =>
     getJson<ActivationDetail>(`/api/activations/${encodeURIComponent(activationId)}`, signal),
+
+  // --- runs + budgets (T4.5, §16.2 / §17.2) ---
+  getRun: (runId: string, signal?: AbortSignal) =>
+    getJson<Schemas["RunOut"]>(`/api/runs/${encodeURIComponent(runId)}`, signal),
+
+  // --- global kill / hold (T4.5, §15.5 / SEC-9) ---
+  getGlobalState: (signal?: AbortSignal) =>
+    getJson<{ scheduling_hold: boolean; kill_generation: number; thermal_hold: boolean }>(
+      "/api/global/state",
+      signal,
+    ),
+  globalKill: (signal?: AbortSignal) =>
+    postJson<null, { kill_generation: number; hold: boolean }>("/api/global/kill", null, {
+      signal,
+      idempotencyKey: newIdempotencyKey(),
+    }),
+  globalClearHold: (signal?: AbortSignal) =>
+    postJson<null, { scheduling_hold: boolean; kill_generation: number }>("/api/global/clear-hold", null, {
+      signal,
+      idempotencyKey: newIdempotencyKey(),
+    }),
 };

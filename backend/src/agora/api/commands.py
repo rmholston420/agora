@@ -224,9 +224,7 @@ async def room_command(room_id: str, command: str, request: Request, response: R
         # thread (deterministic uuid5 of the room id, created on demand) so the
         # forum lists them under /api/rooms/{id}/threads like any other thread.
         thread_id = str(uuid.uuid5(uuid.NAMESPACE_OID, f"opnotes-{room.id}"))
-        existing = (
-            (await session.execute(select(Thread).where(Thread.id == thread_id))).scalars().first()
-        )
+        existing = (await session.execute(select(Thread).where(Thread.id == thread_id))).scalars().first()
         if existing is None:
             session.add(Thread(id=thread_id, room_id=room.id, title="Operator notes", creator="operator"))
             await session.flush()

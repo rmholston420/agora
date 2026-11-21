@@ -42,6 +42,7 @@ from agora.db.models import (
     RoomMember,
     Run,
     RunMember,
+    RoomStatus,
 )
 from agora.db.session import make_engine, make_session_factory
 from agora.llm.attempts import make_db_recorder  # noqa: F401 - exercised via runner
@@ -487,5 +488,49 @@ async def test_dispatch_blocked_by_scheduling_hold(session_factory, settings) ->
                     {"id": SYSTEM_STATE_ID},
                 )
                 await session.commit()
+    finally:
+        await worker.stop()
+
+
+# --- T-STEP-COMPLETE (T4.5): stepped activation completion returns room to paused --
+
+
+async def test_step_completion_returns_room_to_paused(session_factory, settings) -> None:
+    """§15.3: a stepped room runs exactly one bounded activation; on COMPLETION
+    the room returns to `paused`, the permit is finalized (cleared), and a
+    `run.step_finished` event is appended. Deterministic: the seeded activation
+    is frozen at the current epoch, the room is put in `stepping` with a live
+    unconsumed permit bound to it, the fake gateway returns one valid
+    write_note batch -> the workflow completes -> finalize_activation
+    finalizes the step in the same transaction."""
+    gateway = FakeGateway(default=[{"content": _note_batch("t35 step note")}])
+    room_id, activation_id = await _seed_full(session_factory, gateway)
+    worker = Worker(
+        settings, session_factory, MutationService(session_factory), gateway, executor_id="ex-t35-step"
+    )
+    try:
+        await worker.start()
+        # Put the room in `stepping` with a live consumed permit bound to the
+        # seeded activation (AFTER worker.start(): startup reconciliation
+        # finalizes pre-existing orphaned permits, which is the other half of
+        # the §15.3 guarantee this test isolates).
+        async with session_factory() as session:
+            room = (await session.execute(select(Room).where(Room.id == room_id))).scalar_one()
+            room.status = RoomStatus.stepping
+            room.step_permit = {"id": "permit-t35", "epoch": room.control_epoch, "consumed": True}
+            room.step_activation = activation_id
+            await session.commit()
+        await worker.enqueue_activation(activation_id)
+        await _wait_state(session_factory, activation_id, ActivationState.completed)
+
+        async with session_factory() as session:
+            room = (await session.execute(select(Room).where(Room.id == room_id))).scalar_one()
+            assert room.status is RoomStatus.paused  # §15.3: back to paused
+            assert room.step_permit is None  # permit finalized
+            assert room.step_activation is None
+
+        counts = await _event_counts(session_factory, room_id, activation_id)
+        assert counts.get("run.step_finished") == 1  # step finalize event appended
+        assert counts.get("activation.completed") == 1
     finally:
         await worker.stop()

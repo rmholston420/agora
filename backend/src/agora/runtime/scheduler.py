@@ -178,7 +178,12 @@ class Scheduler:
         if room_capacity <= 0:
             return False
 
-        # 3. Run state + epoch + budget.
+        # 3. Run state + epoch + budget. A paused room never schedules new
+        #    activations: in-flight (queued/running) work is fenced by the
+        #    epoch bump + the INV-6 commit gate (T-EPOCH-1/2), and resume
+        #    schedules fresh wakes. (T4.5: pause must observably block posts.)
+        if room.status is RoomStatus.paused:
+            return False
         run: Run | None = None
         if room.active_run_id is not None:
             run = (
@@ -275,15 +280,21 @@ class Scheduler:
 
     async def _in_cooldown(self, session: AsyncSession, agent_id: str) -> bool:
         """Per-agent cooldown (§11.1): no activation created within the last
-        ``AGORA_AGENT_COOLDOWN_S``."""
+        ``AGORA_AGENT_COOLDOWN_S``. The cutoff is computed in Python (a bound
+        parameter): SQLAlchemy's generic ``func.make_interval`` does not take
+        keyword arguments (``func.make_interval(secs=...)`` raises
+        ``TypeError``), so a server-side interval is out."""
+        from datetime import UTC, datetime, timedelta
+
         cooldown_s = int(self._settings.AGORA_AGENT_COOLDOWN_S)
         if cooldown_s <= 0:
             return False
+        cutoff = datetime.now(UTC) - timedelta(seconds=cooldown_s)
         recent = (
             await session.execute(
                 select(Activation.id).where(
                     Activation.agent_id == agent_id,
-                    Activation.created_at >= func.now() - func.make_interval(secs=cooldown_s),
+                    Activation.created_at >= cutoff,
                 )
             )
         ).first()

@@ -5,7 +5,7 @@
  * via `useRoomStream`; the Forum consumes them as live invalidation signals
  * and the operator composer drives `message`/`nudge` commands (§15.6).
  */
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
@@ -14,6 +14,8 @@ import { useRoomStream } from "../api/useRoomStream";
 import { orderedEvents, roomEventsKey, type RoomEventCache } from "../api/room-cache";
 import { EVENT_TYPES } from "../api/events";
 import { Forum } from "../components/forum/Forum";
+import { ControlRail } from "../components/ControlRail";
+import { BudgetBars } from "../components/BudgetBars";
 
 export function RoomDetail() {
   const { roomId = "" } = useParams();
@@ -22,10 +24,54 @@ export function RoomDetail() {
 
   // Seed the stream at the snapshot's consistent seq (§16.3).
   const snapshotSeq = room.data?.snapshot_seq ?? 0;
-  const stream = useRoomStream(roomId, { enabled: room.data !== undefined, initialAfterSeq: snapshotSeq });
+  // T4.5: worker-driven lifecycle transitions (step→paused, pause, resume,
+  // activation complete/fail) change the room status WITHOUT a client command,
+  // so the REST room query must be invalidated from the stream event — the
+  // event is the invalidation signal, REST remains authoritative (T4.3 rule).
+  const onLifecycle = useCallback(() => {
+    void qc.invalidateQueries({ queryKey: ["room", roomId] });
+    void qc.invalidateQueries({ queryKey: ["run"] });
+  }, [qc, roomId]);
+  const handlers = useCallback(
+    () => ({
+      [EVENT_TYPES.RUN_PAUSED]: onLifecycle,
+      [EVENT_TYPES.RUN_RESUMED]: onLifecycle,
+      [EVENT_TYPES.RUN_STEP_REQUESTED]: onLifecycle,
+      [EVENT_TYPES.RUN_STEP_FINISHED]: onLifecycle,
+      [EVENT_TYPES.RUN_COMPLETED]: onLifecycle,
+      [EVENT_TYPES.RUN_FAILED]: onLifecycle,
+      [EVENT_TYPES.RUN_AWAITING_OPERATOR]: onLifecycle,
+      [EVENT_TYPES.RUN_CLOSURE]: onLifecycle,
+      [EVENT_TYPES.ACTIVATION_COMPLETED]: onLifecycle,
+      [EVENT_TYPES.ACTIVATION_FAILED]: onLifecycle,
+      [EVENT_TYPES.ACTIVATION_CANCELLED]: onLifecycle,
+    }),
+    [onLifecycle],
+  );
+  const stream = useRoomStream(roomId, {
+    enabled: room.data !== undefined,
+    initialAfterSeq: snapshotSeq,
+    handlers: handlers(),
+  });
 
   const cache = qc.getQueryData<RoomEventCache>(roomEventsKey(roomId));
   const latest = cache ? orderedEvents(cache).slice(-20) : [];
+
+  // T4.5: the active run (budgets/phase/round) + global hold state feed the
+  // control rail. The rail is acknowledged-state: it disables per
+  // controlAvailability and never flips status optimistically.
+  const runId = room.data?.active_run_id ?? null;
+  const run = useQuery({
+    queryKey: ["run", runId],
+    queryFn: ({ signal }) => api.getRun(runId as string, signal),
+    enabled: runId !== null,
+    refetchInterval: 3000,
+  });
+  const gs = useQuery({
+    queryKey: ["global-state"],
+    queryFn: ({ signal }) => api.getGlobalState(signal),
+    refetchInterval: 5000,
+  });
 
   if (room.isError) {
     return (
@@ -44,11 +90,25 @@ export function RoomDetail() {
           {room.data?.mode}
         </span>
         <strong data-testid="room-detail-status">{room.data?.status}</strong>
+        {run.data && (
+          <span className="muted" data-testid="room-phase">
+            phase {run.data.phase} · round {run.data.round}
+          </span>
+        )}
         <span className="muted">run: <span data-testid="room-run-id">{room.data?.active_run_id ?? "none"}</span></span>
+        {room.data !== undefined && (
+          <ControlRail
+            roomId={roomId}
+            status={room.data.status}
+            hasRun={room.data.active_run_id !== null}
+            held={gs.data?.scheduling_hold ?? false}
+          />
+        )}
         <Link to={`/rooms/${encodeURIComponent(roomId)}/activity`} data-testid="room-activity-link">
           activity
         </Link>
       </header>
+      {run.data && <BudgetBars run={run.data} />}
       {room.data?.topic && <p className="muted">{room.data.topic}</p>}
 
       <section aria-label="members" className="row">

@@ -488,7 +488,9 @@ def test_run_start_freezes_config_and_marks_running(client: TestClient) -> None:
     body = r.json()
     assert body["accepted"] is True
     assert body["state"] == "active"
-    assert body["phase"] == "FRAMING"
+    # T4.5 / §14.3: the operator frame was already accepted (idle-room framing
+    # before run start), so run start advances FRAMING -> INDEPENDENT.
+    assert body["phase"] in ("FRAMING", "INDEPENDENT")
     run_id = body["run_id"]
     # Room is now running; active_run_id points at the run.
     detail = client.get(f"/api/rooms/{room['id']}").json()
@@ -497,7 +499,7 @@ def test_run_start_freezes_config_and_marks_running(client: TestClient) -> None:
     # Run read: frozen members with role + profile/instruction version pins.
     run = client.get(f"/api/runs/{run_id}").json()
     assert run["state"] == "active"
-    assert run["phase"] == "FRAMING"
+    assert run["phase"] == "INDEPENDENT"  # framed research run enters INDEPENDENT
     assert run["room_id"] == room["id"]
     assert len(run["members"]) == 3
     roles = {m["frozen_role"] for m in run["members"]}
