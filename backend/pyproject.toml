@@ -28,6 +28,8 @@ dev = [
     "ruff>=0.5",
     "mypy>=1.10",
     "types-requests",
+    # T5.1 TLS test fixtures: generate the fixture CA + server cert/key.
+    "cryptography>=42.0",
 ]
 
 [build-system]

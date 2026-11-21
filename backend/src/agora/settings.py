@@ -84,6 +84,22 @@ class AgoraSettings(BaseSettings):
     AGORA_SEARXNG_URL: str = "http://127.0.0.1:8889"
     AGORA_FETCH_MAX_BYTES: int = Field(default=5242880, ge=1)
     AGORA_FETCH_MAX_REDIRECTS: int = Field(default=5, ge=0)
+    #: §12.3(11): connect timeout and total deadline (including redirects,
+    #: reads, and the extraction handoff).
+    AGORA_FETCH_CONNECT_TIMEOUT_S: float = Field(default=10.0, gt=0)
+    AGORA_FETCH_TOTAL_DEADLINE_S: float = Field(default=30.0, gt=0)
+    #: §12.3(10): bound BOTH the compressed transfer and the decompressed
+    #: body. The decoded cap is AGORA_FETCH_MAX_BYTES (5 MiB default); the
+    #: compressed cap must be >= it so a fully-incompressible body still fits.
+    AGORA_FETCH_MAX_COMPRESSED_BYTES: int = Field(default=10485760, ge=1)
+    #: §12.3(15): the only User-Agent this client sends.
+    AGORA_FETCH_USER_AGENT: str = "AgoraResearchBot/1.0 (+local)"
+    #: §12.3 note: TEST-ONLY exemption admitting loopback fixture destinations.
+    #: Production startup REJECTS this (validate_safety).
+    AGORA_FETCH_ALLOW_LOCAL_FIXTURES: bool = False
+    #: §12.3(4): additional explicit deny CIDRs (comma-separated) on top of
+    #: the built-in private/CGNAT/metadata classes.
+    AGORA_FETCH_DENY_NETWORKS: str = ""
 
     # --- OTel (Phoenix, loopback) ---
     AGORA_OTLP_ENDPOINT: str = "http://127.0.0.1:4317"
@@ -119,6 +135,29 @@ class AgoraSettings(BaseSettings):
     def extra_origin_entries(self) -> list[str]:
         return _split_csv(self.AGORA_ALLOWED_ORIGINS)
 
+    def search_service_pin(self) -> tuple[str, int] | None:
+        """§12.2 `fixed_search_service` pin: the operator-configured SearXNG
+        destination as an exact `(host, port)` pair, or None when the provider
+        is not the live SearXNG (fake provider has no fetch destination).
+
+        This is the ONLY way the fixed service's host/path enter transport
+        policy — it is derived from `AGORA_SEARXNG_URL` at settings-construction
+        time, never from a model-supplied argument. The fetcher admits exactly
+        this destination (its non-default port) and nothing else, so the
+        internal search-service permission is not a general private-network
+        fetch exemption.
+        """
+        if self.AGORA_SEARCH_PROVIDER != "searxng":
+            return None
+        host = _url_host(self.AGORA_SEARXNG_URL)
+        if not host:
+            return None
+        parsed_port = urlparse(self.AGORA_SEARXNG_URL).port
+        if parsed_port is not None:
+            return (host, parsed_port)
+        scheme = urlparse(self.AGORA_SEARXNG_URL).scheme or "http"
+        return (host, 443 if scheme == "https" else 80)
+
     def validate_safety(self) -> None:
         """Enforce loopback-only publication (SEC-1) and live-model opt-in.
 
@@ -140,6 +179,14 @@ class AgoraSettings(BaseSettings):
             host = _url_host(self.AGORA_MODEL_BASE_URL)
             if not _is_loopback(host):
                 problems.append(f"SEC-4: live model endpoint must be loopback (got {host!r})")
+        # §12.3 note: the loopback fetch fixture exemption is test-only.
+        if self.AGORA_FETCH_ALLOW_LOCAL_FIXTURES and self.AGORA_ENV != "dev":
+            problems.append(
+                "SEC-4: AGORA_FETCH_ALLOW_LOCAL_FIXTURES is a test-only exemption "
+                "(production startup rejects it)"
+            )
+        if self.AGORA_FETCH_MAX_COMPRESSED_BYTES < self.AGORA_FETCH_MAX_BYTES:
+            problems.append("SEC-4: AGORA_FETCH_MAX_COMPRESSED_BYTES must be >= AGORA_FETCH_MAX_BYTES")
         self._token_policy_ok(problems)
         if problems:
             raise UnsafeSettingsError("; ".join(problems))

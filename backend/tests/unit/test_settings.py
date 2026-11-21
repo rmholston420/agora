@@ -85,3 +85,77 @@ def test_invalid_provider_value_rejected() -> None:
         pass
     else:
         raise AssertionError("expected validation error for bogus search provider")
+
+
+# ------------------------------------------------------------- T5.1 knobs
+
+
+def test_fetch_fixture_exemption_allowed_in_dev() -> None:
+    s = _settings(AGORA_FETCH_ALLOW_LOCAL_FIXTURES=True, AGORA_ENV="dev")
+    s.validate_safety()  # dev: the §12.3 test-fixture exemption is legitimate
+
+
+def test_fetch_fixture_exemption_rejected_in_prod() -> None:
+    s = _settings(AGORA_FETCH_ALLOW_LOCAL_FIXTURES=True, AGORA_ENV="prod")
+    try:
+        s.validate_safety()
+    except UnsafeSettingsError as e:
+        assert "SEC-4" in str(e)
+    else:
+        raise AssertionError("production startup must reject fixture exemptions")
+
+
+def test_fetch_compressed_cap_must_exceed_decoded_cap() -> None:
+    s = _settings(AGORA_FETCH_MAX_BYTES=5000, AGORA_FETCH_MAX_COMPRESSED_BYTES=4000)
+    try:
+        s.validate_safety()
+    except UnsafeSettingsError as e:
+        assert "SEC-4" in str(e)
+    else:
+        raise AssertionError("compressed cap < decoded cap must be rejected")
+
+
+def test_fetch_defaults_are_safe() -> None:
+    s = _settings()
+    s.validate_safety()
+    assert s.AGORA_FETCH_CONNECT_TIMEOUT_S == 10.0
+    assert s.AGORA_FETCH_TOTAL_DEADLINE_S == 30.0
+    assert s.AGORA_FETCH_USER_AGENT == "AgoraResearchBot/1.0 (+local)"
+    assert s.AGORA_FETCH_MAX_REDIRECTS == 5
+    assert s.AGORA_FETCH_MAX_BYTES == 5242880
+    assert s.AGORA_FETCH_ALLOW_LOCAL_FIXTURES is False
+
+
+# ------------------------------------------- §12.2 fixed-service pin
+
+
+def test_search_pin_from_sixxng_url():
+    s = _settings(AGORA_SEARCH_PROVIDER="searxng", AGORA_SEARXNG_URL="http://127.0.0.1:8889")
+    assert s.search_service_pin() == ("127.0.0.1", 8889)
+
+
+def test_search_pin_https_default_port():
+    s = _settings(AGORA_SEARCH_PROVIDER="searxng", AGORA_SEARXNG_URL="https://127.0.0.1")
+    assert s.search_service_pin() == ("127.0.0.1", 443)
+
+
+def test_search_pin_none_for_fake_provider():
+    s = _settings(AGORA_SEARCH_PROVIDER="fake")
+    assert s.search_service_pin() is None
+
+
+def test_from_settings_wires_pin_and_caps():
+    from agora.tools.transport import HardenedFetcher
+
+    s = _settings(
+        AGORA_SEARCH_PROVIDER="searxng",
+        AGORA_SEARXNG_URL="http://127.0.0.1:8889",
+        AGORA_FETCH_DENY_NETWORKS="10.0.0.0/8, 192.168.0.0/16",
+    )
+    f = HardenedFetcher.from_settings(s)
+    assert f._pinned_destination == ("127.0.0.1", 8889)
+    assert f._allow_local is False
+    assert len(f._deny_networks) == 2
+    assert f._user_agent == "AgoraResearchBot/1.0 (+local)"
+    assert f._connect_timeout_s == 10.0
+    assert f._total_deadline_s == 30.0
