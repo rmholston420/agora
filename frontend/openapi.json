@@ -957,6 +957,118 @@
         }
       }
     },
+    "/api/rooms/{room_id}/threads": {
+      "get": {
+        "tags": [
+          "rooms"
+        ],
+        "summary": "List Threads",
+        "description": "Thread list for a room (\u00a716.2), ordered oldest\u2192newest with post counts.",
+        "operationId": "list_threads_api_rooms__room_id__threads_get",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response List Threads Api Rooms  Room Id  Threads Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/threads/{thread_id}/posts": {
+      "get": {
+        "tags": [
+          "rooms"
+        ],
+        "summary": "List Posts",
+        "description": "Paginated visible-to-operator posts for a thread (\u00a716.2).\n\nCursor is an opaque post id (the row AFTER which to resume); omit it for\nthe first page. `next_cursor` is the last returned id; `has_more` flags a\nfurther page. Pagination defaults to 50, maximum 500 (\u00a716.2).",
+        "operationId": "list_posts_api_threads__thread_id__posts_get",
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Thread Id"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response List Posts Api Threads  Thread Id  Posts Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/rooms/{room_id}/events": {
       "get": {
         "tags": [
@@ -1202,6 +1314,145 @@
               "application/json": {
                 "schema": {
                   "title": "Response Command Status Api Commands  Command Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/activations": {
+      "get": {
+        "tags": [
+          "activations"
+        ],
+        "summary": "List Activations",
+        "description": "Activation list (\u00a716.2): ``?room_id=&agent_id=&state=`` filters,\nnewest first. Pagination defaults to 50, maximum 500 (\u00a716.2).",
+        "operationId": "list_activations_api_activations_get",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "agent_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Agent Id"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response List Activations Api Activations Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/activations/{activation_id}": {
+      "get": {
+        "tags": [
+          "activations"
+        ],
+        "summary": "Get Activation",
+        "description": "Activation inspector (\u00a716.2): exact contexts and attempts.\n\nReturns the activation, its agent/run, every EXACT context bundle\n(persisted messages + request settings + manifest + hashes, \u00a710.2),\nevery physical model attempt (outcome + raw output, escaped by the\nclient \u2014 raw JSON/model text is NEVER rendered as HTML, \u00a717.3),\ntool calls, action outcomes, and the room events this activation\nproduced (the activity stream for one activation).",
+        "operationId": "get_activation_api_activations__activation_id__get",
+        "parameters": [
+          {
+            "name": "activation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Activation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Activation Api Activations  Activation Id  Get"
                 }
               }
             }

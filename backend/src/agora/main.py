@@ -24,6 +24,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from agora import __version__
+from agora.api.activations import router as activations_router
 from agora.api.agents import router as agents_router
 from agora.api.commands import router as commands_router
 from agora.api.model_profiles import capability_reports_router
@@ -221,6 +222,7 @@ def create_app(settings: AgoraSettings | None = None) -> FastAPI:
     app.include_router(agents_router)
     app.include_router(rooms_router)
     app.include_router(commands_router)
+    app.include_router(activations_router)
 
     @app.delete("/api/session")
     async def logout(request: Request) -> JSONResponse:

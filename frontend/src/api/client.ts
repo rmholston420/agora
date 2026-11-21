@@ -176,6 +176,109 @@ export interface PostsPage {
   has_more: boolean;
 }
 
+// --- activations / activity (T4.4, §16.2 / §17.2) ---
+export interface ActivationOut {
+  id: string;
+  room_id: string;
+  run_id: string | null;
+  agent_id: string;
+  handle: string | null;
+  epoch: number;
+  phase_generation: number;
+  state: string;
+  decision_counter: number;
+  model_calls: number;
+  context_bundles: number;
+  error: string | null;
+  started_at: string | null;
+  ended_at: string | null;
+  created_at: string;
+}
+
+export interface ActivationsPage {
+  activations: ActivationOut[];
+  limit: number;
+  has_more: boolean;
+}
+
+/** Per-activation display meta (handle + state) for grouping/filtering. */
+export interface ActivationMeta {
+  handle: string | null;
+  state: string | null;
+}
+
+export interface InspectorContextBundle {
+  id: string;
+  decision_number: number;
+  repair_number: number;
+  messages: unknown;
+  request_settings: unknown;
+  manifest: unknown;
+  content_hash: string | null;
+  renderer_version: string | null;
+  token_count: number | null;
+  token_estimate: number | null;
+  created_at: string;
+}
+
+export interface InspectorModelCall {
+  id: string;
+  logical_key: string;
+  attempt: number;
+  request_id: string;
+  context_bundle_id: string | null;
+  outcome: string;
+  usage: unknown;
+  finish_reason: string | null;
+  raw_response: string | null;
+  started_at: string | null;
+  ended_at: string | null;
+}
+
+export interface InspectorToolCall {
+  id: string;
+  logical_key: string;
+  attempt: number;
+  decision_number: number;
+  tool_name: string;
+  args: unknown;
+  authorization: unknown;
+  denial_reason: string | null;
+  result: unknown;
+  refs: unknown;
+  outcome: string;
+}
+
+export interface InspectorActionOutcome {
+  id: string;
+  decision_number: number;
+  action_key: string;
+  input_hash: string | null;
+  state: string;
+  machine_reason: string | null;
+  result_ref: string | null;
+}
+
+export interface InspectorEvent {
+  id: string;
+  room_seq: number;
+  event_type: string;
+  actor_type: string | null;
+  actor_id: string | null;
+  payload: unknown;
+  created_at: string;
+}
+
+export interface ActivationDetail {
+  activation: ActivationOut;
+  run: { id: string; state: string; phase: string | null; phase_generation: number | null; round: number | null } | null;
+  context_bundles: InspectorContextBundle[];
+  model_calls: InspectorModelCall[];
+  tool_calls: InspectorToolCall[];
+  action_outcomes: InspectorActionOutcome[];
+  events: InspectorEvent[];
+}
+
 export const api = {
   health: (signal?: AbortSignal) => getJson<HealthStatus>("/health", signal),
   version: (signal?: AbortSignal) => getJson<VersionInfo>("/api/version", signal),
@@ -282,4 +385,20 @@ export const api = {
       }),
       opts.signal,
     ),
+
+  // --- activations / activity (T4.4, §16.2) ---
+  listActivations: (
+    opts: { roomId?: string; agentId?: string; state?: string; limit?: number; signal?: AbortSignal },
+  ) =>
+    getJson<ActivationsPage>(
+      query("/api/activations", {
+        room_id: opts.roomId,
+        agent_id: opts.agentId,
+        state: opts.state,
+        limit: opts.limit,
+      }),
+      opts.signal,
+    ),
+  getActivation: (activationId: string, signal?: AbortSignal) =>
+    getJson<ActivationDetail>(`/api/activations/${encodeURIComponent(activationId)}`, signal),
 };

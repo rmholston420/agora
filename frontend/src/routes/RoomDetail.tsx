@@ -45,6 +45,9 @@ export function RoomDetail() {
         </span>
         <strong data-testid="room-detail-status">{room.data?.status}</strong>
         <span className="muted">run: <span data-testid="room-run-id">{room.data?.active_run_id ?? "none"}</span></span>
+        <Link to={`/rooms/${encodeURIComponent(roomId)}/activity`} data-testid="room-activity-link">
+          activity
+        </Link>
       </header>
       {room.data?.topic && <p className="muted">{room.data.topic}</p>}
 

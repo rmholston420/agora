@@ -3,6 +3,8 @@ import { AppLayout } from "./App";
 import { Rooms } from "./Rooms";
 import { RoomWizard } from "./RoomWizard";
 import { RoomDetail } from "./RoomDetail";
+import { Activity } from "./Activity";
+import { ActivationDetail } from "./ActivationDetail";
 import { Agents } from "./Agents";
 
 export const router = createBrowserRouter([
@@ -14,6 +16,8 @@ export const router = createBrowserRouter([
       { path: "rooms/new", element: <RoomWizard /> },
       { path: "rooms/:roomId", element: <RoomDetail /> },
       { path: "rooms/:roomId/forum", element: <RoomDetail /> },
+      { path: "rooms/:roomId/activity", element: <Activity /> },
+      { path: "activations/:activationId", element: <ActivationDetail /> },
       { path: "agents", element: <Agents /> },
       { path: "*", element: <div className="card">Not found.</div> },
     ],

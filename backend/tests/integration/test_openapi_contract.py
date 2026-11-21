@@ -73,8 +73,8 @@ SPEC_TABLE: set[tuple[str, str]] = {
     ("GET", "/api/claims/{id}"),  # T3.x
     ("GET", "/api/passages/{id}"),  # T5.x
     ("GET", "/api/sources/{id}"),  # T5.x
-    ("GET", "/api/activations"),  # T3.x
-    ("GET", "/api/activations/{id}"),  # T3.x
+    ("GET", "/api/activations"),  # T4.4 (implemented)
+    ("GET", "/api/activations/{id}"),  # T4.4 (implemented)
     ("GET", "/api/rooms/{id}/events"),  # T2.3 (implemented)
     ("GET", "/api/rooms/{id}/stream"),  # T2.3 (implemented)
     ("POST", "/api/rooms/{id}/commands/{id}"),  # T2.4 (implemented)
@@ -114,6 +114,8 @@ P2_SCOPE: set[tuple[str, str]] = {
     ("GET", "/api/runs/{id}/synthesis"),
     ("GET", "/api/rooms/{id}/threads"),  # T4.3
     ("GET", "/api/threads/{id}/posts"),  # T4.3
+    ("GET", "/api/activations"),  # T4.4
+    ("GET", "/api/activations/{id}"),  # T4.4
     ("GET", "/api/rooms/{id}/events"),  # T2.3
     ("GET", "/api/rooms/{id}/stream"),  # T2.3
     ("POST", "/api/rooms/{id}/commands/{id}"),  # T2.4
