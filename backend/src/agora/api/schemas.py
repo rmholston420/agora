@@ -185,6 +185,10 @@ class RunStart(BaseModel):
 
     budget: dict[str, Any] = Field(default_factory=dict)
     phase_caps: dict[str, int] = Field(default_factory=dict)
+    #: T4.6 / §14.5: let the worker's phase-exit driver advance this run
+    #: phase-to-phase to an (explicitly partial) synthesis closure. Off by
+    #: default — parked runs (pause/step/kill acceptance) stay where they are.
+    auto_phase_exit: bool = False
 
 
 class RunOut(BaseModel):

@@ -921,6 +921,7 @@
           "rooms"
         ],
         "summary": "Run Synthesis",
+        "description": "\u00a718.1: the run's persisted closure (deterministic gap report).\n\n404 unknown run; 503 `resource_unavailable` while the run has not\nreached a terminal phase (no closure yet \u2014 the T2.2 pending contract,\nnow load-bearing); 200 with the closure once the phase-exit driver\n(T4.6) has persisted it (\u00a716.2: closure is ALSO a room event \u2014 this is\nthe read surface for the Notebook).",
         "operationId": "run_synthesis_api_runs__run_id__synthesis_get",
         "parameters": [
           {
@@ -2329,6 +2330,11 @@
             },
             "type": "object",
             "title": "Phase Caps"
+          },
+          "auto_phase_exit": {
+            "type": "boolean",
+            "title": "Auto Phase Exit",
+            "default": false
           }
         },
         "additionalProperties": false,

@@ -56,6 +56,7 @@ from agora.db.models import (
     RoomMember,
     RoomStatus,
     Run,
+    RunClosure,
     RunMember,
     RunState,
     SystemState,
@@ -554,6 +555,7 @@ async def start_run(room_id: str, body: RunStart, request: Request) -> Any:
                 "members": members,
                 "budget": body.budget,
                 "phase_caps": {**_default_phase_caps(), **body.phase_caps},
+                "auto_phase_exit": body.auto_phase_exit,
                 "composition_issues": [],
             },
             budget=body.budget,
@@ -685,7 +687,31 @@ async def run_summary(run_id: str, request: Request) -> Any:
 
 @router.get("/api/runs/{run_id}/synthesis")
 async def run_synthesis(run_id: str, request: Request) -> Any:
-    raise common.unavailable_http("run synthesis (pending T6.4 runtime)")
+    """§18.1: the run's persisted closure (deterministic gap report).
+
+    404 unknown run; 503 `resource_unavailable` while the run has not
+    reached a terminal phase (no closure yet — the T2.2 pending contract,
+    now load-bearing); 200 with the closure once the phase-exit driver
+    (T4.6) has persisted it (§16.2: closure is ALSO a room event — this is
+    the read surface for the Notebook)."""
+    async with session_scope(request.app.state.session_factory) as session:
+        run = (await session.execute(select(Run).where(Run.id == run_id))).scalar_one_or_none()
+        if run is None:
+            raise _not_found("run")
+        closure = (
+            await session.execute(select(RunClosure).where(RunClosure.run_id == run_id))
+        ).scalar_one_or_none()
+        if closure is None:
+            raise common.unavailable_http("run synthesis (run has not reached a terminal phase)")
+        return {
+            "run_id": run.id,
+            "room_id": run.room_id,
+            "phase": closure.phase,
+            "stop_reason": closure.stop_reason,
+            "partial": closure.partial,
+            "report": closure.report,
+            "created_at": closure.created_at,
+        }
 
 
 # --- T4.3: forum reads (spec §16.2) --------------------------------------------

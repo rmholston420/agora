@@ -30,7 +30,19 @@ def asyncpg_dsn(settings: AgoraSettings) -> str:
     straight to Postgres. ``postgresql+asyncpg://`` is rewritten to the
     plain scheme asyncpg expects.
     """
-    url = settings.AGORA_DATABASE_URL
+    return _to_asyncpg_dsn(settings.AGORA_DATABASE_URL)
+
+
+def asyncpg_system_dsn(settings: AgoraSettings) -> str:
+    """A raw ``postgresql://`` DSN for the DBOS system database (T4.6 §9.5).
+
+    The runtime activation reconciliation reads ``dbos.workflow_status``
+    rows on a dedicated connection (same no-pool discipline as the gate).
+    """
+    return _to_asyncpg_dsn(settings.DBOS_SYSTEM_DATABASE_URL)
+
+
+def _to_asyncpg_dsn(url: str) -> str:
     if url.startswith("postgresql+asyncpg://"):
         return url.replace("postgresql+asyncpg://", "postgresql://", 1)
     if url.startswith("postgres://") or url.startswith("postgresql://"):

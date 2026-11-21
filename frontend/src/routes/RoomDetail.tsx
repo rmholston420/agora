@@ -5,7 +5,7 @@
  * via `useRoomStream`; the Forum consumes them as live invalidation signals
  * and the operator composer drives `message`/`nudge` commands (§15.6).
  */
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
@@ -16,6 +16,7 @@ import { EVENT_TYPES } from "../api/events";
 import { Forum } from "../components/forum/Forum";
 import { ControlRail } from "../components/ControlRail";
 import { BudgetBars } from "../components/BudgetBars";
+import { SynthesisNotebook } from "../components/SynthesisNotebook";
 
 export function RoomDetail() {
   const { roomId = "" } = useParams();
@@ -61,6 +62,15 @@ export function RoomDetail() {
   // control rail. The rail is acknowledged-state: it disables per
   // controlAvailability and never flips status optimistically.
   const runId = room.data?.active_run_id ?? null;
+  // T4.6: remember the most recent run id — when the run reaches a terminal
+  // phase the transition NULLS room.active_run_id, but the closure belongs to
+  // that run, so the Notebook must keep pointing at it.
+  const lastRunIdRef = useRef<string | null>(null);
+  if (runId !== null) lastRunIdRef.current = runId;
+  useEffect(() => {
+    lastRunIdRef.current = null;
+  }, [roomId]);
+  const notebookRunId = runId ?? lastRunIdRef.current;
   const run = useQuery({
     queryKey: ["run", runId],
     queryFn: ({ signal }) => api.getRun(runId as string, signal),
@@ -130,6 +140,8 @@ export function RoomDetail() {
           <p className="muted">by {room.data.frame_by}</p>
         </section>
       )}
+
+      {notebookRunId !== null && <SynthesisNotebook runId={notebookRunId} />}
 
       <Forum roomId={roomId} feed={{ events: latest }} />
 

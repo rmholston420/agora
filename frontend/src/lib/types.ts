@@ -19,3 +19,15 @@ export interface VersionInfo {
   name: string;
   version: string;
 }
+
+/** §18.1 run closure (T4.6) — the persisted, deterministic gap report.
+ * `report` carries the six §18.1 sections; keys round-trip sorted from JSONB. */
+export interface RunSynthesis {
+  run_id: string;
+  room_id: string;
+  phase: string;
+  stop_reason: string | null;
+  partial: boolean;
+  report: Record<string, string[]>;
+  created_at: string;
+}

@@ -40,9 +40,9 @@ from agora.db.models import (
     ModelResponse,
     Room,
     RoomMember,
+    RoomStatus,
     Run,
     RunMember,
-    RoomStatus,
 )
 from agora.db.session import make_engine, make_session_factory
 from agora.llm.attempts import make_db_recorder  # noqa: F401 - exercised via runner

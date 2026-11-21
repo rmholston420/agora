@@ -22,6 +22,7 @@ Reconciliation (spec §9.5, in order):
 
 from __future__ import annotations
 
+import asyncio
 import os
 import time
 import uuid
@@ -46,9 +47,17 @@ from agora.db.models import (
     WakeState,
 )
 from agora.db.session import make_engine, make_session_factory
-from agora.llm.gateway import FakeGateway, LiveGateway, ModelGateway
+from agora.llm.gateway import (
+    FakeGateway,
+    GatewayResult,
+    LiveGateway,
+    ModelGateway,
+    ModelRequest,
+)
 from agora.runtime.dispatcher import ActivationDispatcher, DispatchReport
 from agora.runtime.gate import InferenceGate
+from agora.runtime.phase_exit import PhaseExitDriver
+from agora.runtime.reconcile_dead import make_live_status_reader, reconcile_dead_activations
 from agora.runtime.scheduler import Scheduler
 from agora.runtime.workflow import WORKFLOW_VERSION, run_activation
 from agora.services.mutations import SYSTEM_STATE_ID, MutationService
@@ -369,32 +378,101 @@ async def reconcile_on_startup(
 
 
 def _dev_fake_gateway(settings: AgoraSettings) -> FakeGateway:
-    """Dev fake gateway: a VALID write_note batch by default.
+    """Dev fake gateway (T4.5/T4.6): a VALID batch by default, phase-aware.
 
     The bare `FakeGateway()` default (`{"content":"ok"}`) is a structural
     rejection (the controller parses batch JSON), so a dev run with it
     completes zero decisions and produces no forum posts — which makes the
     T4.5 acceptance (pause blocks posts, resume continues) unobservable.
-    The dev worker therefore returns a valid one-note batch; an optional
-    per-call delay (AGORA_FAKE_DELAY_S) stretches activations so the
-    operator can pause mid-run.
+    The dev worker therefore returns a valid batch in every agent phase.
+
+    T4.6: in INDEPENDENT/FOLLOWUP the batch ALSO proposes a claim with NO
+    evidence — the canonical §18.1 evidence gap, so a closed run's synthesis
+    is explicitly partial ("do not falsely claim supported evidence"). A
+    per-call delay (AGORA_FAKE_DELAY_S) stretches activations so the operator
+    can pause mid-run (T4.5).
+    """
+    return _DevPhaseGateway(delay=float(settings.AGORA_FAKE_DELAY_S or 0.0), phase_of=_dev_batch)
+
+
+def _dev_batch(req: ModelRequest) -> str:
+    """The dev fake's batch for one decision — phase-aware (see above).
+
+    The phase rides in the model-visible run frame, rendered as a single
+    ``# Run frame`` JSON line (``{"mode":...,"phase":"INDEPENDENT",...}`,
+    ``sort_keys=True``). Parse that frame object rather than assuming a field
+    order — the run frame is the sole model-visible source of the ``phase`` key.
     """
     import json
 
-    batch = json.dumps(
-        {
-            "schema_version": 1,
-            "summary": "dev fake note",
-            "actions": [{"type": "write_note", "content": "dev run note"}],
-        },
+    ph = ""
+    for m in req.messages:
+        content = m.get("content")
+        if not isinstance(content, str):
+            continue
+        lines = content.splitlines()
+        for i, line in enumerate(lines):
+            if line.strip() == "# Run frame" and i + 1 < len(lines):
+                try:
+                    ph = str(json.loads(lines[i + 1]).get("phase", ""))
+                except ValueError:
+                    ph = ""
+                break
+        if ph:
+            break
+    actions: list[dict[str, Any]] = [{"type": "write_note", "content": f"dev run note ({ph})"}]
+    if ph in ("INDEPENDENT", "FOLLOWUP"):
+        actions.append(
+            {
+                "type": "propose_claim",
+                "statement": "The dev run's leading hypothesis holds under the accepted frame.",
+                "confidence": "low",
+            }
+        )
+    return json.dumps(
+        {"schema_version": 1, "summary": f"dev fake ({ph})", "actions": actions},
         sort_keys=True,
         separators=(",", ":"),
     )
-    delay = float(settings.AGORA_FAKE_DELAY_S or 0.0)
-    entry: dict[str, Any] = {"content": batch}
-    if delay > 0:
-        entry = {"delay": delay, "content": batch}
-    return FakeGateway(default=[entry])
+
+
+class _DevPhaseGateway(FakeGateway):
+    """Dev fake that builds its batch from the REQUEST (phase-aware) instead
+    of a static script. Only ever returns ``ok`` (optionally after a delay) —
+    the hang/error primitives are unused in dev, so this overrides
+    :meth:`complete` rather than composing the parent's script table."""
+
+    def __init__(self, *, delay: float, phase_of: Callable[[ModelRequest], str]) -> None:
+        super().__init__()
+        self._delay = delay
+        self._phase_of = phase_of
+
+    async def complete(self, req: ModelRequest, *, cancel: asyncio.Event | None = None) -> GatewayResult:
+        started = time.monotonic()
+        self.dispatches.append(req.logical_key)
+        content = self._phase_of(req)
+        if self._delay > 0:
+            if cancel is None:
+                await asyncio.sleep(self._delay)
+            else:
+                deadline = time.monotonic() + self._delay
+                while not cancel.is_set():
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0:
+                        break
+                    await asyncio.sleep(min(0.02, remaining))
+                if cancel.is_set():
+                    return GatewayResult(
+                        outcome=ModelOutcome.cancelled, elapsed_ms=int((time.monotonic() - started) * 1000)
+                    )
+        return GatewayResult(
+            outcome=ModelOutcome.ok,
+            content=content,
+            usage={"prompt_tokens": 1, "completion_tokens": 1},
+            finish_reason="stop",
+            raw=content,
+            elapsed_ms=int((time.monotonic() - started) * 1000),
+        )
 
 
 def _make_gateway(settings: AgoraSettings) -> ModelGateway:
@@ -432,6 +510,8 @@ async def _worker_main() -> None:
     session_factory = make_session_factory(engine)
     mutation_service = MutationService(session_factory)
     scheduler = Scheduler(settings, session_factory)
+    phase_exit = PhaseExitDriver(session_factory)
+    status_reader = make_live_status_reader(settings)
     worker = Worker(
         settings,
         session_factory,
@@ -457,6 +537,36 @@ async def _worker_main() -> None:
         started = time.monotonic()
         sched = await scheduler.run_once()
         dispatch = await worker.dispatch_outbox()
+        # T4.6 / §14.5: advance opt-in runs whose phase is exhausted. After
+        # the dispatch pass, so a just-enqueued activation is already counted
+        # in flight (the driver cannot advance past live work).
+        exit_rep = await phase_exit.run_pass()
+        if exit_rep.advanced or exit_rep.closed:
+            log.info(
+                "phase-exit: considered=%d advanced=%d closed=%d",
+                exit_rep.considered,
+                exit_rep.advanced,
+                exit_rep.closed,
+            )
+        # T4.6 / §9.5 step 2: reconcile activations against their workflow
+        # states. A workflow whose step raised is terminally ERROR in DBOS and
+        # is never auto-recovered — if its owning process died, the activation
+        # stays `running` forever and pins a global activation slot. Finalize
+        # it as failed so the capacity gate frees up. Conservative: never
+        # touches live/queued/this-executor-recoverable workflows.
+        dead_rep = await reconcile_dead_activations(
+            session_factory,
+            mutation_service,
+            settings=settings,
+            executor_id=worker.executor_id,
+            status_reader=status_reader,
+        )
+        if dead_rep.finalized:
+            log.info(
+                "reconcile: running=%d finalized_dead=%d",
+                dead_rep.running,
+                dead_rep.finalized,
+            )
         if sched.scheduled or dispatch.enqueued:
             log.info(
                 "pass: scheduler scheduled=%d dispatch enqueued=%d acked=%d",

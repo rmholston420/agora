@@ -1,0 +1,194 @@
+"""T4.6 — production §14.5 phase-exit driver (spec §14.3/§14.5/§18.1/§18.3).
+
+The T3.7 protocol coordinator applies the pure transition table, but
+ADR-0010 kept transitions service-level: nothing in production called
+``transition`` past the run-start frame trigger, so research runs parked
+in their phase. This module is the production caller. Every worker tick it
+evaluates, for each ACTIVE run that opted in at start
+(``config_snapshot["auto_phase_exit"]``), the §14.5 exhaustion rule and
+advances at most ONE step:
+
+* A research phase is exhausted when the run has NO pending/claimed wake
+  item AND NO queued/running activation left. The scheduler creates the
+  activation in the same transaction that claims its wakes, so the joint
+  check cannot observe a gap (a claimed wake always has its activation,
+  and an in-flight activation is counted directly).
+* PUBLISH is a system phase (no agent wake, §14.5 publication is
+  system-controlled) — it is exhausted the moment no activation is
+  in flight and advances immediately.
+* An exhausted SYNTHESIS exits through the T3.7 proven closure chain:
+  build the :class:`~agora.protocol.transitions.GapReportInput` from
+  authoritative state while the run is STILL in SYNTHESIS (so the closure
+  is explicitly labeled partial per §18.3 — the fake run never produces a
+  supported finding), then transition on ``synthesis_complete`` and
+  persist the closure exactly once (``run:<id>:closure``).
+
+Per-run opt-in: runs that did not opt in park in whichever phase the
+operator reached (T4.5 pause/step/kill acceptance relies on this). Room
+execution status is authoritative — a paused/stepping/held room is never
+advanced (the ``transition`` apply re-checks running/stepping anyway).
+At most one transition per run per pass; a concurrent generation race
+surfaces as a validation ``DomainError`` the driver drops and retries on
+the next tick.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from agora.core.errors import DomainError
+from agora.db.models import (
+    Activation,
+    ActivationState,
+    Post,
+    PostKind,
+    Room,
+    RoomStatus,
+    Run,
+    RunState,
+    WakeItem,
+    WakeState,
+)
+from agora.protocol import transitions as T
+from agora.protocol.transitions import TransitionReason
+from agora.services.protocol import ProtocolCoordinator
+
+
+@dataclass
+class PhaseExitReport:
+    """Summary of one driver pass — assertable in tests."""
+
+    considered: int = 0
+    advanced: int = 0
+    closed: int = 0
+    skipped: int = 0
+
+
+class PhaseExitDriver:
+    """One §14.5 phase-exit pass per tick; idempotent and hold-safe."""
+
+    def __init__(self, session_factory: Callable[[], AsyncSession]) -> None:
+        self._session_factory = session_factory
+        self._coord = ProtocolCoordinator(session_factory)
+
+    async def run_pass(self) -> PhaseExitReport:
+        """Evaluate the exhaustion rule for every opt-in active run and
+        advance at most one step per run. Never raises: a per-run failure
+        is a skip retried on the next tick."""
+        report = PhaseExitReport()
+        candidates: list[tuple[str, str, str, bool]] = []
+        async with self._session_factory() as session:
+            rows = (await session.execute(select(Run).where(Run.state == RunState.active))).scalars().all()
+            for run in rows:
+                snap = run.config_snapshot or {}
+                if not snap.get("auto_phase_exit"):
+                    continue  # per-run opt-in (T4.6): parking runs stay put
+                room = (
+                    await session.execute(select(Room).where(Room.id == run.room_id))
+                ).scalar_one_or_none()
+                if room is None or room.status is not RoomStatus.running:
+                    continue  # paused/stepping/held/completed — never advanced
+                if room.active_run_id != run.id:
+                    continue
+                phase = run.phase
+                if phase in T.TERMINAL_PHASES or phase not in T.ALL_PHASES:
+                    continue
+                pending_wakes = (
+                    await session.execute(
+                        select(func.count())
+                        .select_from(WakeItem)
+                        .where(
+                            WakeItem.run_id == run.id,
+                            WakeItem.state.in_([WakeState.pending, WakeState.claimed]),
+                        )
+                    )
+                ).scalar_one()
+                in_flight = (
+                    await session.execute(
+                        select(func.count())
+                        .select_from(Activation)
+                        .where(
+                            Activation.run_id == run.id,
+                            Activation.state.in_([ActivationState.queued, ActivationState.running]),
+                        )
+                    )
+                ).scalar_one()
+                if pending_wakes or in_flight:
+                    continue  # phase not exhausted — the scheduler owns it
+                has_frame = (
+                    await session.execute(
+                        select(Post.id).where(Post.room_id == room.id, Post.kind == PostKind.framing).limit(1)
+                    )
+                ).first() is not None
+                candidates.append((run.id, room.id, phase, has_frame))
+
+        for run_id, room_id, phase, has_frame in candidates:
+            report.considered += 1
+            try:
+                outcome = await self._advance(room_id, run_id, phase, has_frame)
+            except Exception:  # noqa: BLE001 — one run's failure must not kill the loop
+                log_exc = logging.getLogger("agora.phase_exit")
+                log_exc.exception("phase-exit pass: advancing %s failed (retry next tick)", run_id)
+                outcome = None
+            if outcome is None:
+                report.skipped += 1
+            elif outcome == "closed":
+                report.closed += 1
+            else:
+                report.advanced += 1
+        return report
+
+    async def _advance(self, room_id: str, run_id: str, phase: str, has_frame: bool) -> str | None:
+        """Advance one run one step. Returns ``"advanced"``, ``"closed"``,
+        or ``None`` (skip this tick — a race or validation the next tick
+        retries)."""
+        if phase == T.SYNTHESIS:
+            return await self._close(room_id, run_id)
+        if phase == T.FRAMING:
+            if not has_frame:
+                return None  # the operator/chair frames — not the driver's call
+            reason = TransitionReason.frame_accepted
+        else:
+            # INDEPENDENT / PUBLISH / CROSS_EXAM / FOLLOWUP all leave on
+            # phase_complete. (FOLLOWUP: the fake round adds no qualifying
+            # evidence, so §14.6's classifier would pick phase_complete
+            # too — explicit is equivalent and matches the T3.7 T-GAP chain.)
+            reason = TransitionReason.phase_complete
+        moved = await self._coord.transition(room_id=room_id, run_id=run_id, reason=reason)
+        if isinstance(moved, DomainError):
+            return None
+        return "advanced"
+
+    async def _close(self, room_id: str, run_id: str) -> str | None:
+        """The T3.7 proven closure chain (T-GAP), driven in production:
+        gap input from authoritative state -> ``synthesis_complete``
+        transition -> persist the closure exactly once."""
+        inp = await self._coord.gap_report_input(room_id=room_id, run_id=run_id)
+        if isinstance(inp, DomainError):
+            return None
+        moved = await self._coord.transition(
+            room_id=room_id, run_id=run_id, reason=TransitionReason.synthesis_complete
+        )
+        if isinstance(moved, DomainError):
+            return None
+        report = await self._coord.persist_closure(room_id=room_id, run_id=run_id, report_input=inp)
+        if isinstance(report, DomainError):
+            return None
+        self._log_report(report)
+        return "closed"
+
+    @staticmethod
+    def _log_report(report: dict[str, Any]) -> None:
+        log = logging.getLogger("agora.phase_exit")
+        gaps = report.get("Evidence gaps", [])
+        log.info(
+            "closure persisted: %d gap(s), %d supported finding(s)",
+            len(gaps),
+            len(report.get("Supported findings", [])),
+        )

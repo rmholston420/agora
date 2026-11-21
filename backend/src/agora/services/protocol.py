@@ -444,13 +444,16 @@ class ProtocolCoordinator:
             ).scalar_one_or_none()
             if room is None or run is None:
                 return not_found("run")
+            # The operator frame is the ROOM's question, authored before the
+            # run exists (framing requires an idle room — §16.2), so its
+            # Post.run_id is NULL by construction. Scoping by run_id would
+            # never match and silently fall back to the room title.
             question = (
                 (
                     await session.execute(
                         select(Post)
                         .where(
                             Post.room_id == room_id,
-                            Post.run_id == run_id,
                             Post.kind == PostKind.framing,
                         )
                         .order_by(Post.created_at)

@@ -40,6 +40,7 @@ export function RoomWizard() {
   const [frameDeliverable, setFrameDeliverable] = useState("");
   const [frameConstraints, setFrameConstraints] = useState("");
   const [maxActivations, setMaxActivations] = useState(200);
+  const [autoPhaseExit, setAutoPhaseExit] = useState(true);
   const [createdRoomId, setCreatedRoomId] = useState<string | null>(null);
   const [serverIssues, setServerIssues] = useState<string[] | null>(null);
 
@@ -102,7 +103,7 @@ export function RoomWizard() {
   });
 
   const startMut = useMutation({
-    mutationFn: () => api.startRun(createdRoomId as string, { max_activations: maxActivations }),
+    mutationFn: () => api.startRun(createdRoomId as string, { max_activations: maxActivations }, {}, undefined, autoPhaseExit),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["rooms"] });
       qc.invalidateQueries({ queryKey: ["room", createdRoomId] });
@@ -317,6 +318,18 @@ export function RoomWizard() {
               onChange={(e) => setMaxActivations(Number(e.target.value) || 1)}
             />
           </label>
+          <label className="radio">
+            <input
+              type="checkbox"
+              data-testid="auto-phase-exit"
+              checked={autoPhaseExit}
+              onChange={(e) => setAutoPhaseExit(e.target.checked)}
+            />
+            Auto-advance phases to synthesis (§14.5 driver)
+          </label>
+          <p className="muted">
+            Leave unchecked to keep the run in each phase until you step or pause it manually.
+          </p>
           <button
             className="btn btn-primary"
             data-testid="start-run"

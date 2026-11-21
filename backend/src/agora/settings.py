@@ -59,6 +59,12 @@ class AgoraSettings(BaseSettings):
     #: Dev fake gateway: per-call delay (seconds) stretching each activation
     #: so the operator can pause mid-run (T4.5 e2e). 0 = instant (default).
     AGORA_FAKE_DELAY_S: float = Field(default=0.0, ge=0)
+    #: §9.5 runtime reconciliation grace window (seconds). A `running`
+    #: activation whose workflow is terminal-ERROR but owned by the LIVE
+    #: worker is left alone for this long (DBOS recovery may still be acting);
+    #: after the window it is finalized as failed. A dead executor's terminal
+    #: workflow is finalized immediately (it can never recover).
+    AGORA_ACTIVATION_RECONCILE_GRACE_S: float = Field(default=120.0, ge=0)
     #: Outbox dispatcher: terminal-failure attempts before the §11.4
     #: exhaustion protocol (spec §11.4: "after ten failed attempts").
     AGORA_OUTBOX_MAX_ATTEMPTS: int = Field(default=10, ge=1)

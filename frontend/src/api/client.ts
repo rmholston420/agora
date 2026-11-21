@@ -7,7 +7,7 @@
  * change surfaces here as a type error at build time, not a runtime crash.
  */
 import type { components } from "./generated/openapi";
-import type { HealthStatus, VersionInfo } from "../lib/types";
+import type { HealthStatus, RunSynthesis, VersionInfo } from "../lib/types";
 
 type Schemas = components["schemas"];
 
@@ -331,10 +331,14 @@ export const api = {
     budget: RunBudget = {},
     phaseCaps: Record<string, number> = {},
     signal?: AbortSignal,
+    autoPhaseExit: boolean = false,
   ) =>
     postJson<Schemas["RunStart"], Schemas["RunOut"]>(`/api/rooms/${encodeURIComponent(roomId)}/runs`, {
       budget,
       phase_caps: phaseCaps,
+      // T4.6: per-run opt-in for the §14.5 phase-exit driver (off by default —
+      // parking runs stay put, preserving the T4.5 pause/step/kill acceptance).
+      auto_phase_exit: autoPhaseExit,
     }, { signal, idempotencyKey: newIdempotencyKey() }),
   /** Operator structured framing (§16.2: frame = {objective, scope, deliverable, constraints}). */
   submitFrame: (roomId: string, frame: RoomFrame, signal?: AbortSignal) =>
@@ -405,6 +409,10 @@ export const api = {
   // --- runs + budgets (T4.5, §16.2 / §17.2) ---
   getRun: (runId: string, signal?: AbortSignal) =>
     getJson<Schemas["RunOut"]>(`/api/runs/${encodeURIComponent(runId)}`, signal),
+
+  // --- run synthesis / closure (T4.6, §18.1) ---
+  getRunSynthesis: (runId: string, signal?: AbortSignal) =>
+    getJson<RunSynthesis>(`/api/runs/${encodeURIComponent(runId)}/synthesis`, signal),
 
   // --- global kill / hold (T4.5, §15.5 / SEC-9) ---
   getGlobalState: (signal?: AbortSignal) =>

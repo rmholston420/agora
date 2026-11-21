@@ -330,7 +330,16 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Run Synthesis */
+        /**
+         * Run Synthesis
+         * @description §18.1: the run's persisted closure (deterministic gap report).
+         *
+         *     404 unknown run; 503 `resource_unavailable` while the run has not
+         *     reached a terminal phase (no closure yet — the T2.2 pending contract,
+         *     now load-bearing); 200 with the closure once the phase-exit driver
+         *     (T4.6) has persisted it (§16.2: closure is ALSO a room event — this is
+         *     the read surface for the Notebook).
+         */
         get: operations["run_synthesis_api_runs__run_id__synthesis_get"];
         put?: never;
         post?: never;
@@ -863,6 +872,11 @@ export interface components {
             phase_caps?: {
                 [key: string]: number;
             };
+            /**
+             * Auto Phase Exit
+             * @default false
+             */
+            auto_phase_exit: boolean;
         };
         /**
          * RunState
