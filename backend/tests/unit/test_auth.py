@@ -127,6 +127,24 @@ def test_unapproved_host_header_rejected(client: TestClient) -> None:
     assert r.json()["code"] == "invalid_host"
 
 
+def test_dev_frontend_host_header_accepted_in_dev(client: TestClient) -> None:
+    # T4.2: Vite proxies /api to the backend (changeOrigin=false), so the
+    # browser's request Host is the frontend origin :8401, not the API's.
+    # In dev that origin must be approved or the whole UI 400s on every call.
+    for host in ("127.0.0.1:8401", "localhost:8401"):
+        r = TestClient(client.app).get("/api/health/live", headers={"Host": host})
+        assert r.status_code == 200, f"dev frontend host {host} must be approved"
+
+
+def test_frontend_host_header_rejected_in_prod() -> None:
+    # The dev-frontend allowance is dev-only: a prod build must not widen the
+    # approved Host set to :8401.
+    app = create_app(_settings(AGORA_ENV="prod"))
+    r = TestClient(app).get("/api/health/live", headers={"Host": "127.0.0.1:8401"})
+    assert r.status_code == 400
+    assert r.json()["code"] == "invalid_host"
+
+
 def test_session_limited_to_configured_lifetime() -> None:
     from agora.auth import AuthService
 

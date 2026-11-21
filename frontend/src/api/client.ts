@@ -38,14 +38,19 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
 
 async function postJson<TReq, TRes>(
   path: string,
-  body: TReq,
-  signal?: AbortSignal,
+  body: TReq | null,
+  opts: { signal?: AbortSignal; idempotencyKey?: string } = {},
 ): Promise<TRes> {
+  const headers: Record<string, string> = {
+    accept: "application/json",
+  };
+  if (body !== null) headers["content-type"] = "application/json";
+  if (opts.idempotencyKey) headers["Idempotency-Key"] = opts.idempotencyKey;
   const r = await fetch(path, {
     method: "POST",
-    signal,
-    headers: { "content-type": "application/json", accept: "application/json" },
-    body: JSON.stringify(body),
+    signal: opts.signal,
+    headers,
+    body: body === null ? undefined : JSON.stringify(body),
   });
   if (!r.ok) {
     let code: string | null = null;
@@ -62,6 +67,23 @@ async function postJson<TReq, TRes>(
   return (await r.json()) as TRes;
 }
 
+async function delJson<TRes>(path: string, opts: { signal?: AbortSignal; idempotencyKey?: string } = {}): Promise<TRes> {
+  const headers: Record<string, string> = { accept: "application/json" };
+  if (opts.idempotencyKey) headers["Idempotency-Key"] = opts.idempotencyKey;
+  const r = await fetch(path, { method: "DELETE", signal: opts.signal, headers });
+  if (!r.ok) {
+    let code: string | null = null;
+    try {
+      const body = (await r.json()) as { code?: string };
+      code = body.code ?? null;
+    } catch {
+      code = null;
+    }
+    throw new ApiError(r.status, code, `DELETE ${path} -> ${r.status}`);
+  }
+  return (await r.json()) as TRes;
+}
+
 function query(path: string, params: Record<string, string | number | undefined>): string {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
@@ -71,6 +93,24 @@ function query(path: string, params: Record<string, string | number | undefined>
   return s ? `${path}?${s}` : path;
 }
 
+/**
+ * Idempotency (§16.2): mutation endpoints require the `Idempotency-Key`
+ * header. Keys are stable per logical user action (a UUID minted once per
+ * page load / action) — replaying the same key with the same body returns
+ * the original result, so double-clicks and retries are safe.
+ */
+export const newIdempotencyKey = (): string =>
+  typeof crypto !== "undefined" && "randomUUID" in crypto
+    ? crypto.randomUUID()
+    : `ik-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+/** Build the fetch headers for a mutation request (JSON + idempotency key). */
+export const mutationHeaders = (key: string): Record<string, string> => ({
+  "content-type": "application/json",
+  accept: "application/json",
+  "Idempotency-Key": key,
+});
+
 export interface RoomEventPage {
   room_id: string;
   events: unknown[];
@@ -78,18 +118,97 @@ export interface RoomEventPage {
   has_more: boolean;
 }
 
+export interface RoomFrame {
+  objective: string;
+  scope?: string;
+  deliverable?: string;
+  constraints?: string;
+}
+
+export interface RunBudget {
+  max_activations?: number;
+  [key: string]: unknown;
+}
+
 export const api = {
   health: (signal?: AbortSignal) => getJson<HealthStatus>("/health", signal),
   version: (signal?: AbortSignal) => getJson<VersionInfo>("/api/version", signal),
+
+  // --- session (§16.2: dev loopback auto-login sets the HttpOnly cookie) ---
+  inspectSession: (signal?: AbortSignal) => getJson<{ session: boolean; authenticated: boolean }>("/api/session", signal),
+  /** POST /api/session: dev loopback auto-login (or bearer). Idempotency-exempt. */
+  createSession: async (signal?: AbortSignal): Promise<void> => {
+    const r = await fetch("/api/session", { method: "POST", signal, headers: { accept: "application/json" } });
+    if (!r.ok) throw new ApiError(r.status, null, `POST /api/session -> ${r.status}`);
+  },
+  /**
+   * Boot a browser session once per page load: try the existing cookie; on a
+   * 401 (none/expired) mint one via the dev loopback auto-login. Returns true
+   * when the app is authenticated.
+   */
+  async ensureSession(): Promise<boolean> {
+    try {
+      const s = await api.inspectSession();
+      return s.session;
+    } catch {
+      await api.createSession();
+      const s = await api.inspectSession();
+      return s.session;
+    }
+  },
+
+  // --- agents ---
+  listAgents: (signal?: AbortSignal) => getJson<Schemas["AgentOut"][]>("/api/agents", signal),
+  createAgent: (body: Schemas["AgentCreate"], signal?: AbortSignal) =>
+    postJson<Schemas["AgentCreate"], Schemas["AgentOut"]>("/api/agents", body, {
+      signal,
+      idempotencyKey: newIdempotencyKey(),
+    }),
+
+  // --- model profiles ---
+  listProfiles: (signal?: AbortSignal) => getJson<Schemas["ModelProfileOut"][]>("/api/model-profiles", signal),
 
   // --- rooms ---
   listRooms: (signal?: AbortSignal) => getJson<Schemas["RoomDetail"][]>("/api/rooms", signal),
   getRoom: (roomId: string, signal?: AbortSignal) =>
     getJson<Schemas["RoomDetail"]>(`/api/rooms/${encodeURIComponent(roomId)}`, signal),
-  createRoom: (body: Schemas["RoomCreate"], signal?: AbortSignal) =>
-    postJson<Schemas["RoomCreate"], Schemas["RoomDetail"]>("/api/rooms", body, signal),
-  startRun: (roomId: string, body: Schemas["RunStart"], signal?: AbortSignal) =>
-    postJson<Schemas["RunStart"], Schemas["RunOut"]>(`/api/rooms/${encodeURIComponent(roomId)}/runs`, body, signal),
+  createRoom: (body: Schemas["RoomCreate"], opts: { signal?: AbortSignal } = {}) =>
+    postJson<Schemas["RoomCreate"], Schemas["RoomDetail"]>("/api/rooms", body, {
+      signal: opts.signal,
+      idempotencyKey: newIdempotencyKey(),
+    }),
+  startRun: (
+    roomId: string,
+    budget: RunBudget = {},
+    phaseCaps: Record<string, number> = {},
+    signal?: AbortSignal,
+  ) =>
+    postJson<Schemas["RunStart"], Schemas["RunOut"]>(`/api/rooms/${encodeURIComponent(roomId)}/runs`, {
+      budget,
+      phase_caps: phaseCaps,
+    }, { signal, idempotencyKey: newIdempotencyKey() }),
+  /** Operator structured framing (§16.2: frame = {objective, scope, deliverable, constraints}). */
+  submitFrame: (roomId: string, frame: RoomFrame, signal?: AbortSignal) =>
+    postJson<{ frame: RoomFrame }, unknown>(`/api/rooms/${encodeURIComponent(roomId)}/frame`, { frame }, {
+      signal,
+      idempotencyKey: newIdempotencyKey(),
+    }),
+  addMember: (roomId: string, body: Schemas["RoomMemberIn"], signal?: AbortSignal) =>
+    postJson<Schemas["RoomMemberIn"], unknown>(`/api/rooms/${encodeURIComponent(roomId)}/members`, body, {
+      signal,
+      idempotencyKey: newIdempotencyKey(),
+    }),
+  removeMember: (roomId: string, agentId: string, signal?: AbortSignal) =>
+    delJson<unknown>(
+      `/api/rooms/${encodeURIComponent(roomId)}/members?agent_id=${encodeURIComponent(agentId)}`,
+      { signal, idempotencyKey: newIdempotencyKey() },
+    ),
+  roomCommand: (roomId: string, command: string, signal?: AbortSignal) =>
+    postJson<null, unknown>(
+      `/api/rooms/${encodeURIComponent(roomId)}/commands/${encodeURIComponent(command)}`,
+      null,
+      { signal, idempotencyKey: newIdempotencyKey() },
+    ),
   /** Bounded REST replay (§16.3) — the resync fetch the stream driver uses. */
   roomEvents: (
     roomId: string,
@@ -101,15 +220,5 @@ export const api = {
         limit: opts.limit,
       }),
       opts.signal,
-    ),
-  submitFrame: (roomId: string, signal?: AbortSignal) =>
-    postJson<null, unknown>(`/api/rooms/${encodeURIComponent(roomId)}/frame`, null, signal),
-  addMember: (roomId: string, body: Schemas["RoomMemberIn"], signal?: AbortSignal) =>
-    postJson<Schemas["RoomMemberIn"], unknown>(`/api/rooms/${encodeURIComponent(roomId)}/members`, body, signal),
-  roomCommand: (roomId: string, command: string, signal?: AbortSignal) =>
-    postJson<null, unknown>(
-      `/api/rooms/${encodeURIComponent(roomId)}/commands/${encodeURIComponent(command)}`,
-      null,
-      signal,
     ),
 };

@@ -270,9 +270,14 @@ def request_session_token(request: Request) -> str | None:
 
 def allowed_hosts_from(settings: AgoraSettings) -> frozenset[str]:
     """Approved Host header values: the API origin plus the dev frontend
-    (Vite proxies /api, so the browser's Origin is the frontend port)."""
+    (Vite proxies /api, so the browser's Host is the frontend port)."""
     api = f"{settings.AGORA_API_HOST}:{settings.AGORA_API_PORT}"
     hosts = {api.lower(), f"localhost:{settings.AGORA_API_PORT}"}
+    if settings.AGORA_ENV == "dev":
+        # Vite dev server default (T0.4) proxies /api to this backend; the
+        # request Host header is the frontend origin, not the API's.
+        hosts.add("127.0.0.1:8401")
+        hosts.add("localhost:8401")
     for extra in settings.extra_host_entries():
         hosts.add(extra.lower())
     return frozenset(hosts)

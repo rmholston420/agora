@@ -1,13 +1,19 @@
 import { createBrowserRouter } from "react-router-dom";
 import { AppLayout } from "./App";
-import { Home } from "./Home";
+import { Rooms } from "./Rooms";
+import { RoomWizard } from "./RoomWizard";
+import { RoomDetail } from "./RoomDetail";
+import { Agents } from "./Agents";
 
 export const router = createBrowserRouter([
   {
     path: "/",
     element: <AppLayout />,
     children: [
-      { index: true, element: <Home /> },
+      { index: true, element: <Rooms /> },
+      { path: "rooms/new", element: <RoomWizard /> },
+      { path: "rooms/:roomId", element: <RoomDetail /> },
+      { path: "agents", element: <Agents /> },
       { path: "*", element: <div className="card">Not found.</div> },
     ],
   },

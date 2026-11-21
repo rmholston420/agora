@@ -1,0 +1,354 @@
+/**
+ * Room creation wizard (T4.2, spec §14.2): mode → title/topic → members with
+ * client-side composition pre-validation → create → operator framing → run
+ * budget → start. Every mutation carries a per-action idempotency key (§16.2).
+ *
+ * The live §14.2 check (server) is the authority; the local mirror
+ * (`lib/composition.ts`) gates the UI and surfaces the exact same issue
+ * strings, so an operator sees failures before round-tripping.
+ */
+import { useMemo, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "../api/client";
+import { framingActor, MIN_MEMBERS, MODES, ROLES, validateComposition, type MemberDraft } from "../lib/composition";
+
+interface AgentRow {
+  id: string;
+  handle: string;
+  display_name: string;
+  default_role: string;
+}
+
+export function RoomWizard() {
+  const qc = useQueryClient();
+  const nav = useNavigate();
+
+  // --- wizard state (client only) -------------------------------------------
+  const [mode, setMode] = useState<"research" | "debate">("research");
+  const [title, setTitle] = useState("");
+  const [topic, setTopic] = useState("");
+  const [members, setMembers] = useState<MemberDraft[]>(() =>
+    Array.from({ length: MIN_MEMBERS.research }, (_, i) => ({
+      agentId: "",
+      role: (["investigator", "auditor", "synthesizer"][i] ?? "investigator") as MemberDraft["role"],
+      stance: null,
+    })),
+  );
+  const [frameObjective, setFrameObjective] = useState("");
+  const [frameScope, setFrameScope] = useState("");
+  const [frameDeliverable, setFrameDeliverable] = useState("");
+  const [frameConstraints, setFrameConstraints] = useState("");
+  const [maxActivations, setMaxActivations] = useState(200);
+  const [createdRoomId, setCreatedRoomId] = useState<string | null>(null);
+  const [serverIssues, setServerIssues] = useState<string[] | null>(null);
+
+  const agents = useQuery({ queryKey: ["agents"], queryFn: ({ signal }) => api.listAgents(signal) });
+  const agentsList = useMemo<AgentRow[]>(() => agents.data ?? [], [agents.data]);
+
+  const localIssues = validateComposition(mode, members);
+  const issues = serverIssues ?? localIssues;
+  const valid =
+    title.trim().length >= 1 &&
+    members.length > 0 &&
+    members.every((m) => m.agentId.length > 0) &&
+    issues.length === 0;
+
+  const setMember = (idx: number, patch: Partial<MemberDraft>): void =>
+    setMembers((ms) => ms.map((m, i) => (i === idx ? { ...m, ...patch } : m)));
+
+  const changeMode = (next: "research" | "debate"): void => {
+    setMode(next);
+    setServerIssues(null);
+    // Re-baseline the member scaffolding to the new mode's minimal roles.
+    const base =
+      next === "research"
+        ? ["investigator", "auditor", "synthesizer"]
+        : ["investigator", "investigator", "critic", "auditor", "synthesizer"];
+    setMembers(base.map((role) => ({ agentId: "", role: role as MemberDraft["role"], stance: null })));
+  };
+
+  // --- mutations -------------------------------------------------------------
+  const createMut = useMutation({
+    mutationFn: () =>
+      api.createRoom({
+        title: title.trim(),
+        topic: topic.trim() || null,
+        mode,
+        members: members.map((m) => ({ agent_id: m.agentId, role: m.role, stance: m.stance || null })),
+      }),
+    onSuccess: (room) => {
+      setCreatedRoomId(room.id);
+      setServerIssues(null);
+      qc.invalidateQueries({ queryKey: ["rooms"] });
+    },
+    onError: (e: Error) => {
+      setServerIssues(extractIssues(e));
+    },
+  });
+
+  const frameMut = useMutation({
+    mutationFn: () =>
+      api.submitFrame(
+        createdRoomId as string,
+        {
+          objective: frameObjective.trim(),
+          scope: frameScope.trim() || undefined,
+          deliverable: frameDeliverable.trim() || undefined,
+          constraints: frameConstraints.trim() || undefined,
+        },
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["room", createdRoomId] }),
+  });
+
+  const startMut = useMutation({
+    mutationFn: () => api.startRun(createdRoomId as string, { max_activations: maxActivations }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["rooms"] });
+      qc.invalidateQueries({ queryKey: ["room", createdRoomId] });
+      nav(`/rooms/${createdRoomId}`);
+    },
+  });
+
+  const frameValid = createdRoomId !== null && frameObjective.trim().length >= 1;
+
+  return (
+    <main className="card">
+      <h1>New room</h1>
+      <p className="muted">
+        Mode, composition, operator framing and run budget — the §14.2 gate runs locally and again on the
+        server (create + run start).
+      </p>
+
+      <section aria-label="mode">
+        <h2>1 · Mode</h2>
+        {MODES.map((m) => (
+          <label key={m} className="radio">
+            <input
+              type="radio"
+              name="mode"
+              checked={mode === m}
+              disabled={createdRoomId !== null}
+              onChange={() => changeMode(m)}
+              data-testid={`mode-${m}`}
+            />
+            {m}
+          </label>
+        ))}
+        <p className="muted">
+          Framing actor: <strong data-testid="framing-actor">{framingActor(mode, members)}</strong>
+        </p>
+      </section>
+
+      <section aria-label="title">
+        <h2>2 · Title and topic</h2>
+        <label>
+          Title
+          <input
+            data-testid="room-title"
+            value={title}
+            disabled={createdRoomId !== null}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="e.g. Does X hold under Y?"
+          />
+        </label>
+        <label>
+          Topic (optional)
+          <textarea
+            data-testid="room-topic"
+            value={topic}
+            disabled={createdRoomId !== null}
+            onChange={(e) => setTopic(e.target.value)}
+            rows={3}
+          />
+        </label>
+      </section>
+
+      <section aria-label="members">
+        <h2>3 · Members ({members.length})</h2>
+        {agents.isError && (
+          <p role="alert" data-testid="agents-error">
+            Failed to load agents — create agents first (Agents tab).
+          </p>
+        )}
+        <table className="list" data-testid="member-rows">
+          <thead>
+            <tr>
+              <th>Agent</th>
+              <th>Role</th>
+              <th>Stance (investigator)</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {members.map((m, i) => (
+              <tr key={i}>
+                <td>
+                  <select
+                    data-testid={`member-agent-${i}`}
+                    value={m.agentId}
+                    disabled={createdRoomId !== null}
+                    onChange={(e) => setMember(i, { agentId: e.target.value })}
+                  >
+                    <option value="">— pick agent —</option>
+                    {agentsList.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.handle}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td>
+                  <select
+                    data-testid={`member-role-${i}`}
+                    value={m.role}
+                    disabled={createdRoomId !== null}
+                    onChange={(e) => setMember(i, { role: e.target.value as MemberDraft["role"] })}
+                  >
+                    {ROLES.map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+                </td>
+                <td>
+                  <input
+                    data-testid={`member-stance-${i}`}
+                    value={m.stance ?? ""}
+                    disabled={createdRoomId !== null || m.role !== "investigator"}
+                    onChange={(e) => setMember(i, { stance: e.target.value || null })}
+                  />
+                </td>
+                <td>
+                  <button
+                    className="btn btn-danger"
+                    data-testid={`member-remove-${i}`}
+                    disabled={createdRoomId !== null || members.length <= 1}
+                    onClick={() => setMembers((ms) => ms.filter((_, j) => j !== i))}
+                  >
+                    ✕
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <button
+          className="btn"
+          data-testid="member-add"
+          disabled={createdRoomId !== null || members.length >= 6}
+          onClick={() => setMembers((ms) => [...ms, { agentId: "", role: "investigator", stance: null }])}
+        >
+          + add member
+        </button>
+      </section>
+
+      {issues.length > 0 && (
+        <ul className="issues" role="alert" data-testid="composition-issues">
+          {issues.map((it) => (
+            <li key={it}>{it}</li>
+          ))}
+        </ul>
+      )}
+
+      <button
+        className="btn btn-primary"
+        data-testid="create-room"
+        disabled={!valid || createMut.isPending}
+        onClick={() => createMut.mutate()}
+      >
+        {createMut.isPending ? "creating…" : "Create room"}
+      </button>
+
+      {createdRoomId && (
+        <section aria-label="frame" className="wizard-next">
+          <h2>4 · Operator framing</h2>
+          <label>
+            Objective (required)
+            <textarea
+              data-testid="frame-objective"
+              value={frameObjective}
+              onChange={(e) => setFrameObjective(e.target.value)}
+              rows={2}
+            />
+          </label>
+          <label>
+            Scope
+            <input data-testid="frame-scope" value={frameScope} onChange={(e) => setFrameScope(e.target.value)} />
+          </label>
+          <label>
+            Deliverable
+            <input
+              data-testid="frame-deliverable"
+              value={frameDeliverable}
+              onChange={(e) => setFrameDeliverable(e.target.value)}
+            />
+          </label>
+          <label>
+            Constraints
+            <input
+              data-testid="frame-constraints"
+              value={frameConstraints}
+              onChange={(e) => setFrameConstraints(e.target.value)}
+            />
+          </label>
+          <button
+            className="btn"
+            data-testid="submit-frame"
+            disabled={!frameValid || frameMut.isPending}
+            onClick={() => frameMut.mutate()}
+          >
+            {frameMut.isPending ? "framing…" : "Submit framing"}
+          </button>
+        </section>
+      )}
+
+      {createdRoomId && frameMut.isSuccess && (
+        <section aria-label="run" className="wizard-next">
+          <h2>5 · Run budget and start</h2>
+          <label>
+            Max activations
+            <input
+              type="number"
+              min={1}
+              data-testid="max-activations"
+              value={maxActivations}
+              onChange={(e) => setMaxActivations(Number(e.target.value) || 1)}
+            />
+          </label>
+          <button
+            className="btn btn-primary"
+            data-testid="start-run"
+            disabled={startMut.isPending}
+            onClick={() => startMut.mutate()}
+          >
+            {startMut.isPending ? "starting…" : "Start run"}
+          </button>
+        </section>
+      )}
+
+      {createdRoomId && (
+        <p>
+          Room created: <Link to={`/rooms/${createdRoomId}`} data-testid="goto-room">open room</Link>
+        </p>
+      )}
+      <p>
+        <Link to="/">← back to rooms</Link>
+      </p>
+    </main>
+  );
+}
+
+/** Pull §14.2 `details.issues` out of a stable error body when present. */
+function extractIssues(e: unknown): string[] | null {
+  const msg = e instanceof Error ? e.message : String(e);
+  const m = msg.match(/\((.*)\)$/s);
+  if (!m) return null;
+  try {
+    const detail = JSON.parse(m[1]) as { issues?: string[] };
+    return Array.isArray(detail.issues) && detail.issues.length > 0 ? detail.issues : null;
+  } catch {
+    return null;
+  }
+}

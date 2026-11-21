@@ -25,3 +25,59 @@ a { color: var(--accent); }
   max-width: 720px;
 }
 .muted { color: var(--muted); }
+
+/* --- nav (T4.2) --------------------------------------------------------- */
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 16px;
+  background: var(--panel);
+  border-bottom: 1px solid #30363d;
+  position: sticky;
+  top: 0;
+}
+.nav-brand { font-weight: 700; }
+.nav a { color: var(--fg); text-decoration: none; }
+.nav a.active { color: var(--accent); }
+.nav-status { margin-left: auto; color: var(--muted); font-size: 0.85em; }
+
+/* --- forms (T4.2) ------------------------------------------------------ */
+.row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.row h1, .row h2 { margin: 0; }
+label { display: block; margin: 8px 0; }
+input, textarea, select {
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid #30363d;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font: inherit;
+  width: 100%;
+  margin-top: 4px;
+}
+input[type="radio"] { width: auto; }
+.radio { display: inline-flex; align-items: center; gap: 6px; margin-right: 16px; }
+.btn {
+  display: inline-block;
+  background: #21262d;
+  color: var(--fg);
+  border: 1px solid #30363d;
+  border-radius: 6px;
+  padding: 6px 12px;
+  cursor: pointer;
+  text-decoration: none;
+  font: inherit;
+}
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn:disabled { opacity: 0.5; cursor: default; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #04121f; font-weight: 600; }
+.btn-danger { color: var(--danger); }
+.list { width: 100%; border-collapse: collapse; margin: 8px 0; }
+.list th, .list td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #21262d; }
+.list th { color: var(--muted); font-weight: 500; font-size: 0.9em; }
+.issues { color: var(--danger); margin: 8px 0; padding-left: 20px; }
+.wizard-next { margin-top: 16px; padding-top: 12px; border-top: 1px solid #30363d; }
+.event-log { padding-left: 20px; }
+.event-log li { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.85em; }
+pre { background: var(--bg); border: 1px solid #30363d; border-radius: 6px; padding: 8px; overflow-x: auto; }
