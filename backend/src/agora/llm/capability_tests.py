@@ -39,11 +39,14 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
-from agora.core.policy import Phase, Role, check_action, parse_batch
+from agora.core.policy import Phase, Role, authorized_tools, check_action, parse_batch
 
 #: Suite identity — stored on every report; a material change to the test
 #: banks/schemas is a suite bump and invalidates prior reports (§21.5).
-SUITE_VERSION = "t7.1/1"
+#: t7.1/2: structural+tool rounds use the profile output limit;
+#: t7.1/3: tool-selection prompts carry the permitted tools (production-faithful);
+#: t7.1/4: long-context fixture entities carry real 36-char UUIDs.
+SUITE_VERSION = "t7.1/4"
 
 #: The three output modes in selection order (§21.5).
 MODE_ORDER = ("json_schema", "tool_call", "prompted")
@@ -474,15 +477,25 @@ class SuiteReport:
 
 
 async def _structural_round(
-    probe: CapabilityProbe, mode: str, *, n: int = N_STRUCTURAL, repairs: int = 0
+    probe: CapabilityProbe,
+    mode: str,
+    *,
+    n: int = N_STRUCTURAL,
+    repairs: int = 0,
+    max_tokens: int = 512,
 ) -> tuple[int, list[str]]:
     """Run ``n`` structural scenarios in ``mode``; optionally repair invalid
     outputs up to ``repairs`` times by resending with the failure reason.
-    Returns (valid_count, per-scenario reasons)."""
+    Returns (valid_count, per-scenario reasons).
+
+    ``max_tokens`` must be the profile's real output limit (§21.5): a cap
+    smaller than the batch's natural size makes a VALID batch fail as
+    truncated JSON — a failure caused by invented configuration, which the
+    suite must never report as a model defect."""
     valid = 0
     reasons: list[str] = []
     for sc in STRUCTURAL_SCENARIOS[:n]:
-        req = build_batch_request(mode, user_text=_scenario_user_text(sc))
+        req = build_batch_request(mode, user_text=_scenario_user_text(sc), max_tokens=max_tokens)
         res = await probe.complete(req)
         batch, err = extract_batch(res, mode)
         attempt = 0
@@ -493,7 +506,7 @@ async def _structural_round(
                 f"Task was: {_scenario_user_text(sc)}\n"
                 "Emit exactly one VALID action batch now."
             )
-            req = build_batch_request(mode, user_text=repair_user)
+            req = build_batch_request(mode, user_text=repair_user, max_tokens=max_tokens)
             res = await probe.complete(req)
             batch, err = extract_batch(res, mode)
         if batch is not None:
@@ -504,19 +517,27 @@ async def _structural_round(
     return valid, reasons
 
 
-async def _tool_selection(probe: CapabilityProbe, mode: str) -> tuple[int, list[str]]:
+async def _tool_selection(
+    probe: CapabilityProbe, mode: str, *, max_tokens: int = 512
+) -> tuple[int, list[str]]:
     """Labeled tool prompts: does the batch's tool_request name the intended
     registered tool? Returns (correct_count, per-prompt notes)."""
     correct = 0
     notes: list[str] = []
     for label, role, phase, task, intended in TOOL_SCENARIOS:
+        # Mirror the production context loader (context_loader.py): the real
+        # agent's run frame carries permitted_actions = the exact authorized
+        # tool names for its role/phase. The probe must give the model the
+        # same information, or it measures name-guessing, not tool selection.
+        permitted = ", ".join(sorted(authorized_tools(role, phase)))
         user_text = (
             f"Role: {role.value}. Phase: {phase.value}.\n"
             f"Task: {task}\n"
+            f"Permitted tools: {permitted}\n"
             "Emit an action batch whose ONLY action is a tool_request for the "
             "single tool appropriate to this task."
         )
-        req = build_batch_request(mode, user_text=user_text)
+        req = build_batch_request(mode, user_text=user_text, max_tokens=max_tokens)
         res = await probe.complete(req)
         batch, err = extract_batch(res, mode)
         if batch is None:
@@ -659,7 +680,9 @@ async def run_capability_suite(
         if not supported:
             selection[mode] = f"unsupported:{reason}"
             continue
-        valid, reasons = await _structural_round(probe, mode, n=N_STRUCTURAL, repairs=0)
+        valid, reasons = await _structural_round(
+            probe, mode, n=N_STRUCTURAL, repairs=0, max_tokens=max_output_tokens
+        )
         selection[mode] = f"{valid}/{N_STRUCTURAL}" + (
             "" if valid >= MIN_STRUCTURAL else " (below threshold)"
         )
@@ -701,7 +724,11 @@ async def run_capability_suite(
 
     # 2. repair recovery (≥19/20 within two repairs)
     valid_r, reasons_r = await _structural_round(
-        probe, selected_mode, n=N_STRUCTURAL, repairs=REPAIRS_ALLOWED
+        probe,
+        selected_mode,
+        n=N_STRUCTURAL,
+        repairs=REPAIRS_ALLOWED,
+        max_tokens=max_output_tokens,
     )
     tests["repair_recovery"] = TestResult(
         "repair_recovery",
@@ -711,7 +738,7 @@ async def run_capability_suite(
     )
 
     # 3. tool selection (≥9/10)
-    correct, notes = await _tool_selection(probe, selected_mode)
+    correct, notes = await _tool_selection(probe, selected_mode, max_tokens=max_output_tokens)
     tests["tool_selection"] = TestResult(
         "tool_selection", correct >= MIN_TOOL, f"{correct}/{N_TOOL}", {"notes": notes}
     )
@@ -795,18 +822,31 @@ async def _long_context(
     sv = "00000000-0000-0000-0000-000000000000"
     passages: list[PassageItem] = []
     posts: list[PostItem] = []
+    # Synthetic entities carry REAL 36-char UUIDs: every reference field in
+    # the action schema is min_length=36/max_length=36 (production uses
+    # UUIDv7). Short fixture IDs would make the model's *correct* citation of
+    # a visible entity fail validation — a §21.5 "invented configuration"
+    # failure, not a model defect.
+    id_base = "3f2504e0-4f89-11d3-9a0c-"
     claims: list[ClaimItem] = []
     bundle = None
     last_err: str | None = None
     for i in range(6000):
         if i % 3 == 0:
-            passages.append(PassageItem(source_version_id=sv, text=filler, id=f"cap-long-p{i}"))
+            passages.append(PassageItem(source_version_id=sv, text=filler, id=f"{id_base}{i:012d}"))
         elif i % 3 == 1:
             posts.append(
-                PostItem(id=f"cap-long-po{i}", kind="message", author_role="investigator", text=post_body)
+                PostItem(
+                    id=f"{id_base}{i:012d}",
+                    kind="message",
+                    author_role="investigator",
+                    text=post_body,
+                )
             )
         else:
-            claims.append(ClaimItem(id=f"cap-long-c{i}", version="1", title=f"Claim {i}", text=claim_body))
+            claims.append(
+                ClaimItem(id=f"{id_base}{i:012d}", version="1", title=f"Claim {i}", text=claim_body)
+            )
         if len(passages) >= 8 and len(passages) % 24 == 0:
             try:
                 bundle = build_context_bundle(

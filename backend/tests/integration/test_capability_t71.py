@@ -565,15 +565,17 @@ class _FakeModelHandler(BaseHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError, OSError):
                 return
         # Tool-selection prompt: a compliant model names the ONE intended
-        # tool (keyword-matched from the labeled task).
+        # tool, keyword-matched from the labeled TASK line (not the permitted
+        # list, which by design contains the registered tool names).
         if "ONLY action is a tool_request" in user:
+            task_line = next((ln for ln in user.splitlines() if ln.startswith("Task: ")), "")
             tool = "web_search"
             for t, kws in (
                 ("fetch_url", ("fetch", "url", "page")),
                 ("read_passages", ("read the",)),
                 ("library_search", ("library", "stored passage", "passage")),
             ):
-                if any(k in user.lower() for k in kws):
+                if any(k in task_line.lower() for k in kws):
                     tool = t
                     break
             self._finish(

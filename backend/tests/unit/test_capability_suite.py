@@ -97,11 +97,13 @@ class FakeCapabilityProbe:
             return ct.ProbeResult(outcome="timeout", elapsed_ms=150)
         user_text = req.messages[-1]["content"] if req.messages else ""
         if "ONLY action is a tool_request" in user_text:
-            # Pick the first registered tool that the prompt implies; every
-            # scenario prompt implies its intended tool by keyword.
+            # A compliant model selects from the TASK, not the permitted list
+            # (the list itself contains tool names — scanning it is not
+            # emulation, it is reading the answer key).
+            task_line = next((ln for ln in user_text.splitlines() if ln.startswith("Task: ")), "")
             for t in self.ALL_TOOLS:
                 kw = t.split("_")[0]
-                if kw in user_text.lower():
+                if kw in task_line.lower():
                     return ct.ProbeResult(
                         outcome="ok",
                         content=self.tool_batch(t),
