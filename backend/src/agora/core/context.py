@@ -116,6 +116,12 @@ class PassageItem:
     #: passage truncation preserves the referenced portion when possible).
     focus_offset: int | None = None
     focus_length: int | None = None
+    #: The passage ROW id (§13.1 / §16.2). Rendered in the evidence section
+    #: so a model can cite a passage already in context: `CitationRef` and
+    #: `EvidenceRef` require the passage id, and without it in the rendered
+    #: request no model (fake or live) could cite what it was granted.
+    #: Optional for existing call sites; the loader always supplies it.
+    id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -318,10 +324,16 @@ def _data_sections(
     per = max(1, budgets.get("evidence", 0) // max(1, len(i.passages)))
     for pas in i.passages:
         t, tr = _truncate_passage(pas, per)
-        e_body.append(f"{wrap_data('passage', pas.source_version_id, t)}")
-        e_records.append(pas.source_version_id)
+        # The ident is the passage ROW id when the loader supplied one: that
+        # is the id `CitationRef.passage_id` / `EvidenceRef.passage_id`
+        # require, so the model can cite exactly what it was granted. Without
+        # it (call sites that never set `id`), fall back to the source
+        # version id (the previous rendering).
+        ident = pas.id or pas.source_version_id
+        e_body.append(f"{wrap_data('passage', ident, t)}")
+        e_records.append(ident)
         if tr:
-            e_trunc.append({"section": "evidence", "id": pas.source_version_id, "focus_preserved": True})
+            e_trunc.append({"section": "evidence", "id": ident, "focus_preserved": True})
     section(7, "evidence", "\n".join(e_body), e_records)
     truncation.extend(e_trunc)
 

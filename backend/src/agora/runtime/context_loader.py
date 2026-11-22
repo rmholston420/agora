@@ -200,6 +200,7 @@ async def _visible_passages(
             text=p.text,
             focus_offset=p.char_start,
             focus_length=max(0, p.char_end - p.char_start),
+            id=p.id,
         )
         for p in rows
     ]

@@ -143,12 +143,29 @@ function ForumPostItem({ post }: { post: ForumPost }) {
   );
 }
 
-/** One citation line: the quoted text (or passage ref) + verification badge. */
+/** One citation line: the quoted text (or passage ref) + verification badge.
+ * P6 §1.2 check 4: clicking the line opens the citation's EXACT stored
+ * passage (GET /api/passages/{id}) and shows its recorded verification mode. */
 function CitationLine({ citation }: { citation: ForumCitation }) {
   const info = citationStatus(citation.verification_mode, citation.verification_version);
+  const [open, setOpen] = useState(false);
+  const passage = useQuery({
+    queryKey: ["passage", citation.passage_id],
+    queryFn: ({ signal }) => api.getPassage(citation.passage_id, signal),
+    enabled: open,
+    staleTime: 5 * 60 * 1000, // stored passages are immutable
+  });
   return (
     <li data-testid={`citation-${citation.id}`} data-status={info.status}>
-      {citation.quote ? <em>“{citation.quote}”</em> : <code>{citation.passage_id.slice(0, 8)}</code>}
+      <button
+        type="button"
+        className="citation-open"
+        data-testid={`citation-open-${citation.id}`}
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+      >
+        {citation.quote ? <em>“{citation.quote}”</em> : <code>{citation.passage_id.slice(0, 8)}</code>}
+      </button>
       <span
         className={`citation-badge citation-badge--${info.status}`}
         data-testid={`citation-status-${citation.id}`}
@@ -157,6 +174,36 @@ function CitationLine({ citation }: { citation: ForumCitation }) {
         {info.label}
         {info.version != null ? <span className="muted"> · v{info.version}</span> : null}
       </span>
+      {open && (
+        <div className="passage-panel" data-testid={`passage-panel-${citation.passage_id}`}>
+          {passage.isLoading && <p className="muted">Loading passage…</p>}
+          {passage.isError && <p role="alert">Passage unavailable (denied or missing).</p>}
+          {passage.data && (
+            <>
+              <blockquote
+                className="passage-text"
+                data-testid={`passage-text-${citation.passage_id}`}
+              >
+                {passage.data.text}
+              </blockquote>
+              <p className="muted">
+                passage {passage.data.ordinal + 1} · chars {passage.data.char_start}–
+                {passage.data.char_end}
+                {passage.data.provenance.title ? ` · ${passage.data.provenance.title}` : ""}
+                {passage.data.provenance.url ? ` · ${passage.data.provenance.url}` : ""}
+              </p>
+              <p data-testid={`passage-mode-${citation.passage_id}`}>
+                verification:{" "}
+                <strong data-testid={`passage-verification-mode-${citation.passage_id}`}>
+                  {passage.data.citations.find((c) => c.id === citation.id)?.verification_mode ??
+                    info.mode ??
+                    "not recorded"}
+                </strong>
+              </p>
+            </>
+          )}
+        </div>
+      )}
     </li>
   );
 }

@@ -59,6 +59,11 @@ class AgoraSettings(BaseSettings):
     #: Dev fake gateway: per-call delay (seconds) stretching each activation
     #: so the operator can pause mid-run (T4.5 e2e). 0 = instant (default).
     AGORA_FAKE_DELAY_S: float = Field(default=0.0, ge=0)
+    #: §16.6 dev evidence fixture: the loopback port the fake-mode worker
+    #: serves the fixture document on (the operator/e2e inject-evidence
+    #: source URL is http://127.0.0.1:<port>/dev-evidence.html). Ignored
+    #: outside fake mode (the server is never started there).
+    AGORA_DEV_FIXTURE_PORT: int = Field(default=8631, ge=1, le=65535)
     #: §9.5 runtime reconciliation grace window (seconds). A `running`
     #: activation whose workflow is terminal-ERROR but owned by the LIVE
     #: worker is left alone for this long (DBOS recovery may still be acting);

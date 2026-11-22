@@ -176,6 +176,35 @@ export interface PostsPage {
   has_more: boolean;
 }
 
+/** One stored passage (spec §13.1 / §16.2) — the exact text the citation
+ * points at, its char offsets in the normalized source, provenance, and the
+ * verification mode recorded when the citation was attached. */
+export interface PassageDetail {
+  id: string;
+  source_version_id: string;
+  ordinal: number;
+  text: string;
+  char_start: number;
+  char_end: number;
+  prev_id: string | null;
+  next_id: string | null;
+  provenance: {
+    source_id: string;
+    url: string | null;
+    title: string | null;
+    fetched_at: string | null;
+    fetch_status: string | null;
+  };
+  citations: {
+    id: string;
+    post_id: string;
+    quote: string;
+    verification_mode: string | null;
+    verification_version: number | null;
+    match_offsets: { start: number; end: number } | null;
+  }[];
+}
+
 // --- activations / activity (T4.4, §16.2 / §17.2) ---
 export interface ActivationOut {
   id: string;
@@ -389,8 +418,10 @@ export const api = {
       }),
       opts.signal,
     ),
+  getPassage: (passageId: string, signal?: AbortSignal) =>
+    getJson<PassageDetail>(`/api/passages/${encodeURIComponent(passageId)}`, signal),
 
-  // --- activations / activity (T4.4, §16.2) ---
+  // --- activations / activity (T4.4, §16.2 / §17.2) ---
   listActivations: (
     opts: { roomId?: string; agentId?: string; state?: string; limit?: number; signal?: AbortSignal },
   ) =>

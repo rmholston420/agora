@@ -152,6 +152,24 @@ def test_tctx3_hash_changes_with_any_message_change():
     assert content_hash_of(mutated) != out.content_hash
 
 
+def test_evidence_section_renders_passage_row_id_when_supplied():
+    """§10.1 row 7: the evidence item is keyed by the passage ROW id when the
+    loader supplied one — that is the id CitationRef.passage_id /
+    EvidenceRef.passage_id require, so a model can cite a passage it was
+    granted. Call sites that set no id fall back to the source version id
+    (the legacy rendering)."""
+    passage_id = "12345678-1234-5678-1234-567812345678"
+    sv_id = "sv-legacy"
+    with_id = _build(
+        _inputs(passages=[PassageItem(source_version_id=sv_id, text="a granted passage body", id=passage_id)])
+    )
+    assert f"⟨passage:{passage_id}>" in with_id.model_visible_text
+    # the legacy source-version keying is gone once the row id is present
+    assert f"⟨passage:{sv_id}>" not in with_id.model_visible_text
+    without_id = _build(_inputs(passages=[PassageItem(source_version_id=sv_id, text="body")]))
+    assert f"⟨passage:{sv_id}>" in without_id.model_visible_text
+
+
 # --- T-INJ-2: forged instructions remain untrusted data -----------------------
 
 

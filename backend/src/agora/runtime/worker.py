@@ -65,6 +65,7 @@ from agora.services.budgets import BudgetLedger
 from agora.services.evidence_injection import EvidenceInjectionProcessor
 from agora.services.mutations import SYSTEM_STATE_ID, MutationService
 from agora.settings import AgoraSettings, load_settings
+from agora.tools.dev_fixture import DevEvidenceFixtureServer
 from agora.tools.transport import HardenedFetcher
 
 QUEUE_NAME = "agora-activations"
@@ -407,9 +408,15 @@ def _dev_batch(req: ModelRequest) -> str:
     """The dev fake's batch for one decision — phase-aware (see above).
 
     The phase rides in the model-visible run frame, rendered as a single
-    ``# Run frame`` JSON line (``{"mode":...,"phase":"INDEPENDENT",...}`,
+    ``# Run frame`` JSON line (``{"mode":...,"phase":"INDEPENDENT",...}``,
     ``sort_keys=True``). Parse that frame object rather than assuming a field
     order — the run frame is the sole model-visible source of the ``phase`` key.
+
+    P6 / §21.2: in INDEPENDENT/FOLLOWUP the batch ALSO publishes a post that
+    CITES a passage — the passage id and the quote are parsed from THIS
+    request's own evidence section (authorized context), never from global
+    state. A dev run whose context contains no granted passage behaves as
+    before (note + claim, no citation).
     """
     import json
 
@@ -437,11 +444,137 @@ def _dev_batch(req: ModelRequest) -> str:
                 "confidence": "low",
             }
         )
+        cite = _evidence_citation(req)
+        if cite is not None:
+            passage_id, quote = cite
+            actions.append(
+                {
+                    "type": "publish_post",
+                    "new_thread_title": "Dev evidence finding",
+                    "kind": "finding",
+                    "body": (
+                        "The injected fixture document states this directly; the "
+                        "quoted passage below is cited from my authorized context."
+                    ),
+                    "citations": [
+                        {
+                            "passage_id": passage_id,
+                            "quote": quote,
+                            "relation": "supports",
+                        }
+                    ],
+                }
+            )
     return json.dumps(
         {"schema_version": 1, "summary": f"dev fake ({ph})", "actions": actions},
         sort_keys=True,
         separators=(",", ":"),
     )
+
+
+def _evidence_citation(req: ModelRequest) -> tuple[str, str] | None:
+    """Pick one citable (passage_id, quote) from THIS request's evidence
+    section — §21.2 "resolve fixture references only from authorized
+    context". Returns None when the context carries no passage (the run
+    then stays citation-free, exactly as a live model would).
+
+    Decoding is the exact inverse of the §10.1 wrapper: ``\\`` -> a literal
+    backslash, ``\\⟩`` -> a literal closer, and the first BARE closer ends
+    the item. (The renderer's escape is lossy only for adjacent closers —
+    presentation, never enforcement; the controller's stored text is
+    authoritative.) The quote is a verbatim substring of the rendered
+    passage text, which is a prefix/focus-window slice of the stored passage
+    — so it always verifies as ``exact_match`` against the full stored text
+    (§13.1)."""
+    import re
+
+    uuid36 = re.compile(r"^[0-9a-f-]{36}$")
+    for m in req.messages:
+        content = m.get("content")
+        if not isinstance(content, str) or "## evidence" not in content:
+            continue
+        start = content.find("## evidence")
+        end = content.find("\n## ", start + 1)
+        section = content[start : end if end >= 0 else len(content)]
+        idx = 0
+        while (p := section.find("⟨passage:", idx)) >= 0:
+            gt = section.find(">", p + len("⟨passage:"))
+            if gt < 0:
+                break
+            ident = section[p + len("⟨passage:") : gt]
+            idx = gt + 1
+            if not uuid36.match(ident):
+                continue  # not a passage row id (legacy rendering)
+            item = _decode_wrapped(section, gt + 1)
+            quote = _plain_run(item)
+            if quote is not None:
+                return ident, quote
+    return None
+
+
+def _decode_wrapped(text: str, start: int) -> str:
+    """Decode one wrapped item's escaped content from `start` up to the
+    first BARE closer (the ``⟩`` that terminates the wrapper)."""
+    out: list[str] = []
+    i = start
+    n = len(text)
+    while i < n:
+        c = text[i]
+        if c == "\\":
+            if i + 1 < n and text[i + 1] == "\\":
+                out.append("\\")
+                i += 2
+            else:
+                out.append("⟩")  # escaped closer
+                i += 1
+        elif c == "⟩":
+            return "".join(out)  # bare closer: item terminator
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)  # unterminated (shouldn't happen for built items)
+
+
+def _plain_run(text: str) -> str | None:
+    """A deterministic verbatim quote: the first run of printable ASCII
+    (word chars + single spaces) of at least 10 chars, taken up to its first
+    60 chars. The run is contiguous in the (possibly focus-windowed) rendered
+    passage, so the quote is always an exact substring of the stored passage."""
+    best: str | None = None
+    cur = ""
+    for ch in text:
+        if ch.isascii() and (ch.isalnum() or ch == " "):
+            cur += ch
+        else:
+            if best is None and len(cur) >= 10:
+                best = cur[:60]
+            cur = ""
+    if best is None and len(cur) >= 10:
+        best = cur[:60]
+    if best is None:
+        return None
+    return best.strip()
+
+
+def _objective_repair_probe(req: ModelRequest) -> bool:
+    """True when this request's context carries the T4.4 e2e repair sentinel.
+
+    The operator's framing objective is stored as a ``Post`` (kind=framing,
+    §16.2 POST /rooms/{id}/frame) and rendered into the model-visible posts
+    section, so the probe scans every message's content for the sentinel.
+    The framing body wraps the objective's values joined with spaces, so the
+    sentinel (ASCII word chars + underscores, no escape-sensitive glyphs)
+    survives the data wrapper verbatim."""
+    for m in req.messages:
+        content = m.get("content")
+        if isinstance(content, str) and REPAIR_PROBE_SENTINEL in content:
+            return True
+    return False
+
+
+#: Sentinel the T4.4 activity e2e writes into the framing objective to
+#: trigger the dev-fake repair probe (§16.6 "Seed controls fake behavior").
+REPAIR_PROBE_SENTINEL = "AGORA_E2E_REPAIR_PROBE"
 
 
 class _DevPhaseGateway(FakeGateway):
@@ -459,6 +592,15 @@ class _DevPhaseGateway(FakeGateway):
         started = time.monotonic()
         self.dispatches.append(req.logical_key)
         content = self._phase_of(req)
+        # §16.6 dev probe ("Seed controls fake behavior"): when a run's
+        # objective carries the repair sentinel, the first two PHYSICAL
+        # attempts for that logical key return malformed batch JSON (a
+        # structural rejection -> invalid_output) and the third is the normal
+        # valid batch. This drives the REAL AttemptRunner repair loop
+        # (invalid_output, invalid_output, ok) into a FRESH activation, so the
+        # T4.4 inspector e2e never depends on drifted shared-DB state.
+        if _objective_repair_probe(req) and len([d for d in self.dispatches if d == req.logical_key]) <= 2:
+            content = "dev repair probe: this is not a valid action batch"
         if self._delay > 0:
             if cancel is None:
                 await asyncio.sleep(self._delay)
@@ -521,10 +663,20 @@ async def _worker_main() -> None:
     phase_exit = PhaseExitDriver(session_factory)
     status_reader = make_live_status_reader(settings)
     # §15.6: operator evidence injection is async bounded work on the worker.
-    # Fake mode has no fetcher (network disabled) — a typed terminal denial.
+    # Fake mode is NOT hermetic with respect to the operator's fixture: the
+    # dev worker serves the §16.6 evidence document on loopback and the
+    # fetcher carries the §12.3 loopback fixture exemption (dev-exempted),
+    # so `inject-evidence` drives the REAL fetch -> extract -> grant pipeline
+    # and a fake run has citable passages (§21.2). Outside dev the exemption
+    # is rejected at startup (SEC-4), so a public fetch in non-dev is a typed
+    # denial unless the operator configured the public policy.
+    _fixture_server: DevEvidenceFixtureServer | None = None
+    if settings.AGORA_MODEL_FAKE:
+        _fixture_server = DevEvidenceFixtureServer(settings.AGORA_DEV_FIXTURE_PORT)
+        _fixture_server.start()  # busy port -> OSError -> startup failure (visible)
     injection = EvidenceInjectionProcessor(
         session_factory,
-        fetcher=None if settings.AGORA_MODEL_FAKE else HardenedFetcher.from_settings(settings),
+        fetcher=HardenedFetcher.from_settings(settings),
     )
     worker = Worker(
         settings,
@@ -597,6 +749,8 @@ async def _worker_main() -> None:
             )
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(stop.wait(), timeout=max(0.05, tick - (time.monotonic() - started)))
+    if _fixture_server is not None:
+        _fixture_server.stop()
     await worker.stop()
     await engine.dispose()
     log.info("worker stopped cleanly")
