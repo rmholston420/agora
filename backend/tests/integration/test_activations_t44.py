@@ -123,7 +123,7 @@ async def _seed(
         await session.commit()
     # Real attempt loop: two invalid outputs then a valid one (§9.3 repair).
     key = f"act:{act_id}:d1"
-    gw = FakeGateway({key: [{"content": "bad"}, {"content": "bad"}, {"content": 'good'}]})
+    gw = FakeGateway({key: [{"content": "bad"}, {"content": "bad"}, {"content": "good"}]})
     record = make_db_recorder(session_factory, context_bundle_id=None)
     runner = AttemptRunner(gw, validator=lambda c: c == "good", recorder=record)
     await runner.run(ModelRequest(logical_key=key, profile_model="fake-model", messages=[]))
@@ -176,9 +176,7 @@ async def test_list_filters_and_pagination(client: TestClient, session_factory) 
 
     # Agent filter: a real agent with no activations in this room -> empty.
     async with session_factory() as session:
-        other = (
-            await session.execute(select(Agent).where(Agent.id != agent_id).limit(1))
-        ).scalars().first()
+        other = (await session.execute(select(Agent).where(Agent.id != agent_id).limit(1))).scalars().first()
         assert other is not None  # the dev DB is seeded
     r = client.get("/api/activations", params={"room_id": room_id, "agent_id": other.id})
     assert r.status_code == 200
@@ -227,11 +225,7 @@ async def test_model_calls_rows_match_attempts(client: TestClient, session_facto
     room_id, agent_id, act_id, _suffix = await _seed(session_factory)
     async with session_factory() as session:
         db_rows = (
-            (
-                await session.execute(
-                    select(ModelCall).where(ModelCall.logical_key == f"act:{act_id}:d1")
-                )
-            )
+            (await session.execute(select(ModelCall).where(ModelCall.logical_key == f"act:{act_id}:d1")))
             .scalars()
             .all()
         )

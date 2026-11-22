@@ -39,11 +39,10 @@ from agora.db.models import (
     Claim,
     ClaimStatus,
     ClaimVersion,
-    EvidenceLink,
+    Objection,
     Passage,
     Post,
     PostKind,
-    ProtocolRole,
     Room,
     RoomStatus,
     Run,
@@ -51,7 +50,6 @@ from agora.db.models import (
     Source,
     SourceAccessGrant,
     SourceVersion,
-    Objection,
 )
 from agora.db.session import make_engine, make_session_factory
 from agora.protocol.transitions import TransitionReason
@@ -244,11 +242,7 @@ def _principal(agent_id: str, room_id: str, run_id: str) -> Principal:
 async def _post_event_rows(session_factory, room_id: str, run_id: str):
     async with session_factory() as session:
         return (
-            (
-                await session.execute(
-                    select(Post).where(Post.room_id == room_id, Post.run_id == run_id)
-                )
-            )
+            (await session.execute(select(Post).where(Post.room_id == room_id, Post.run_id == run_id)))
             .scalars()
             .all()
         )
@@ -339,9 +333,7 @@ async def test_t61_independent_isolation_until_publication(session_factory) -> N
                     "type": "propose_claim",
                     "statement": "The containment design has a single load-bearing wall.",
                     "confidence": "medium",
-                    "evidence": [
-                        {"passage_id": pid, "relation": "supports", "quote": "reactor"}
-                    ],
+                    "evidence": [{"passage_id": pid, "relation": "supports", "quote": "reactor"}],
                 },
             ],
         }
@@ -389,9 +381,7 @@ async def test_t61_independent_isolation_until_publication(session_factory) -> N
     assert result.to_phase == "PUBLISH"
 
     async with session_factory() as session:
-        a_post_row = (
-            await session.execute(select(Post).where(Post.id == a_post.id))
-        ).scalar_one()
+        a_post_row = (await session.execute(select(Post).where(Post.id == a_post.id))).scalar_one()
         b_post_row = (await session.execute(select(Post).where(Post.id == b_post.id))).scalar_one()
         assert a_post_row.visibility.value == "room" and b_post_row.visibility.value == "room"
         # Peer B can now read A's published post.
@@ -428,9 +418,7 @@ async def test_t61_independent_isolation_until_publication(session_factory) -> N
         )
         granted_versions = {g.source_version_id for g in grants}
         assert granted_versions == {a_sv, b_sv}
-        assert all(
-            g.scope == "run" and g.owner_agent_id is None and g.run_id == run_id for g in grants
-        )
+        assert all(g.scope == "run" and g.owner_agent_id is None and g.run_id == run_id for g in grants)
 
     # Events: exactly two post.published, one source.access_granted per grant.
     pub_events = await _event_rows(session_factory, room_id, run_id, "post.published")
@@ -440,9 +428,7 @@ async def test_t61_independent_isolation_until_publication(session_factory) -> N
     assert {e.payload["source_version_id"] for e in grant_events} == {a_sv, b_sv}
     assert all(e.payload["scope"] == "run" and e.payload["owner_agent_id"] is None for e in grant_events)
     # Room sequence is gap-free across the publication events.
-    all_seqs = [
-        e.room_seq for e in await _event_rows(session_factory, room_id, run_id, "post.published")
-    ]
+    all_seqs = [e.room_seq for e in await _event_rows(session_factory, room_id, run_id, "post.published")]
     all_seqs += [e.room_seq for e in grant_events]
     assert len(all_seqs) == 4
 
@@ -488,9 +474,7 @@ async def test_t61_graceful_stop_still_publishes(session_factory) -> None:
                     "type": "propose_claim",
                     "statement": "The design holds under the stated load.",
                     "confidence": "medium",
-                    "evidence": [
-                        {"passage_id": a_passage, "relation": "supports", "quote": "discovery"}
-                    ],
+                    "evidence": [{"passage_id": a_passage, "relation": "supports", "quote": "discovery"}],
                 }
             ],
         }
@@ -511,9 +495,7 @@ async def test_t61_graceful_stop_still_publishes(session_factory) -> None:
         assert v.visibility.value == "private"
 
     coord = ProtocolCoordinator(session_factory)
-    result = await coord.transition(
-        room_id=room_id, run_id=run_id, reason=TransitionReason.graceful_stop
-    )
+    result = await coord.transition(room_id=room_id, run_id=run_id, reason=TransitionReason.graceful_stop)
     assert not isinstance(result, DomainError), result
     assert result.to_phase == "SYNTHESIS"
 
@@ -684,16 +666,29 @@ async def _seed_matrix_cell(
 
     claim_id, passage_id = uid(), uid()
     version_id = uid()
-    if family in ("revise_claim", "withdraw_claim", "challenge_claim", "assess", "request_objection_resolution"):
+    if family in (
+        "revise_claim",
+        "withdraw_claim",
+        "challenge_claim",
+        "assess",
+        "request_objection_resolution",
+    ):
         # Reference target for the reference check (uniform not_found otherwise);
         # owned by the acting agent where ownership matters (revise/withdraw).
+        # assess: the claim is authored by a PEER agent — §13.3 denies an
+        # auditor assessing its own authored claim (T6.2), so a self-authored
+        # target would reject with ownership_denied, not the policy verdict.
+        if family == "assess":
+            claim_author = await _seed_agent(session_factory, f"claim-author-{tag}")
+        else:
+            claim_author = agent_id
         async with session_factory() as session:
             session.add(
                 Claim(
                     id=claim_id,
                     room_id=room_id,
                     run_id=run_id,
-                    author=agent_id,
+                    author=claim_author,
                     current_version="v1",
                 )
             )
@@ -755,9 +750,7 @@ async def test_t61_exhaustive_matrix_live(session_factory, family: str, role: st
     ctrl, claim_id, passage_id = await _seed_matrix_cell(
         session_factory, family=family, role=role, phase=phase
     )
-    action = _action_payload(
-        family, claim_id=claim_id, passage_id=passage_id, tag=runid()
-    )
+    action = _action_payload(family, claim_id=claim_id, passage_id=passage_id, tag=runid())
     exec_ = await ctrl.execute_batch(
         {"schema_version": 1, "summary": f"t61 matrix {family}", "actions": [action]}
     )
@@ -824,7 +817,8 @@ async def test_t61_exhaustive_matrix_live(session_factory, family: str, role: st
         assert n_posts == []
         assert n_claims == (
             [claim_id]
-            if family in (
+            if family
+            in (
                 "revise_claim",
                 "withdraw_claim",
                 "challenge_claim",

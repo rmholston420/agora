@@ -431,7 +431,7 @@ class PhaseAssignment(Base):
     phase: Mapped[str] = mapped_column(String(64), nullable=False)
     phase_generation: Mapped[int] = mapped_column(Integer, nullable=False)
     role: Mapped[ProtocolRole] = mapped_column(SAEnum(ProtocolRole, name="protocol_role"), nullable=False)
-    ref_scope: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    ref_scope: Mapped[str | None] = mapped_column(Text, nullable=True)
     cap: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     activations: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     state: Mapped[str] = mapped_column(String(32), nullable=False, default="open")

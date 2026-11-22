@@ -294,8 +294,13 @@ class ActionController:
                 raise not_found("objection")
         elif isinstance(action, Assess):
             if action.target_type == "claim":
-                if await self._same_run_claim(session, action.target_id) is None:
+                claim = await self._same_run_claim(session, action.target_id)
+                if claim is None:
                     raise not_found("claim")
+                # §13.3: an auditor cannot assess its own authored claim —
+                # self-assertion is not audit.
+                if claim.author == self.agent_id:
+                    raise ownership_denied("claim")
             elif action.target_type == "objection":
                 if await self._same_run_objection(session, action.target_id) is None:
                     raise not_found("objection")

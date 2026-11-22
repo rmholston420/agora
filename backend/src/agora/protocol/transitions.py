@@ -223,6 +223,10 @@ def classify_round(snap: RoundSnapshot) -> TransitionReason:
     return TransitionReason.phase_complete
 
 
+#: §14.6 default maximum cross-examination rounds.
+MAX_CROSS_EXAM_ROUNDS = 2
+
+
 # --- Gap report (pure; spec §18.1) ------------------------------------------
 
 #: The exact top-level sections the server renders (§18.1), in order.

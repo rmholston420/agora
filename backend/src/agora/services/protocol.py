@@ -25,13 +25,14 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select, text, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agora.core.errors import DomainError, ErrorCode, not_found
 from agora.db.models import (
     Activation,
     ActivationState,
+    Assessment,
     Claim,
     ClaimVersion,
     Event,
@@ -55,6 +56,7 @@ from agora.db.models import (
 )
 from agora.protocol import transitions as T
 from agora.protocol.transitions import (
+    MAX_CROSS_EXAM_ROUNDS,
     FindingRef,
     GapReportInput,
     RoundSnapshot,
@@ -328,6 +330,23 @@ class ProtocolCoordinator:
             else:
                 caps = self._caps(run)
                 cap = caps.get(_CAP_KEY.get(target, ""), 1)
+                # §14.6 version binding: review assignments (CROSS_EXAM /
+                # FOLLOWUP) bind the round's claim-version baseline so stale
+                # reviews cannot satisfy new-version obligations. The baseline
+                # is the run's claim versions AT transition time (run.round is
+                # already bumped above for a justified repeat).
+                ref_scope: str | None = None
+                if target in (T.CROSS_EXAM, T.FOLLOWUP):
+                    claim_versions: dict[str, str] = {}
+                    for claim_id, current_version in (
+                        await session.execute(
+                            select(Claim.id, Claim.current_version).where(Claim.run_id == run_id)
+                        )
+                    ).all():
+                        claim_versions[claim_id] = current_version
+                    ref_scope = json.dumps(
+                        {"round": run.round, "claim_versions": claim_versions}, sort_keys=True
+                    )
                 for m in await self._members(session, run_id):
                     if m.frozen_role not in target_roles:
                         continue
@@ -351,6 +370,7 @@ class ProtocolCoordinator:
                                 phase_generation=gen + 1,
                                 role=m.frozen_role,
                                 cap=cap,
+                                ref_scope=ref_scope,
                             )
                         )
                     session.add(
@@ -753,3 +773,87 @@ class ProtocolCoordinator:
             rounds_remaining=bool(s.get("rounds_remaining", True)),
             cap_reached=bool(s.get("cap_reached", False)),
         )
+
+    # --- §14.6 production follow-up round classification -----------------------
+
+    async def classify_round_for(self, room_id: str, run_id: str) -> TransitionResult | DomainError:
+        """§14.6 (production): classify a FOLLOWUP run's exit from AUTHORITATIVE
+        state and apply the transition. The measured round is everything since
+        the entry into the most recent CROSS_EXAM round (the completed round):
+        a round qualifies ONLY if it added qualifying (quote-verified) evidence,
+        a claim version, or a new assessment — notes, comments, and agreement
+        do not. The §14.6 round cap dominates. Requires a FOLLOWUP run (anything
+        else is a validation error, not a transition)."""
+        async with self._session_factory() as session:
+            run = (await session.execute(select(Run).where(Run.id == run_id))).scalar_one_or_none()
+            if run is None:
+                return not_found("run")
+            if run.phase != T.FOLLOWUP:
+                return _validation(
+                    "round classification requires a FOLLOWUP run",
+                    details={"phase": run.phase},
+                )
+            # Anchor: the entry event of the completed round (the most recent
+            # transition INTO cross-examination), ordered by room sequence.
+            anchor_row = (
+                await session.execute(
+                    select(Event.created_at)
+                    .where(
+                        Event.room_id == room_id,
+                        Event.run_id == run_id,
+                        Event.event_type == "phase.transitioned",
+                        Event.payload["to_phase"].astext == T.CROSS_EXAM,
+                    )
+                    .order_by(Event.room_seq.desc())
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
+            anchor = anchor_row or datetime.fromtimestamp(0, UTC)
+            claim_ids = [
+                r[0] for r in (await session.execute(select(Claim.id).where(Claim.run_id == run_id))).all()
+            ]
+            qualifying_evidence = 0
+            if claim_ids:
+                qualifying_evidence = (
+                    await session.execute(
+                        select(func.count())
+                        .select_from(EvidenceLink)
+                        .where(
+                            EvidenceLink.claim_id.in_(claim_ids),
+                            EvidenceLink.created_at > anchor,
+                            EvidenceLink.verification["verified"].astext == "true",
+                        )
+                    )
+                ).scalar_one()
+            new_claim_version = (
+                await session.execute(
+                    select(func.count())
+                    .select_from(ClaimVersion)
+                    .where(
+                        ClaimVersion.claim_id.in_(claim_ids)
+                        if claim_ids
+                        else ClaimVersion.claim_id.is_(None),
+                        ClaimVersion.created_at > anchor,
+                    )
+                )
+            ).scalar_one()
+            new_assessment = (
+                await session.execute(
+                    select(func.count())
+                    .select_from(Assessment)
+                    .where(
+                        Assessment.target_id.in_(claim_ids) if claim_ids else Assessment.target_id.is_(None),
+                        Assessment.created_at > anchor,
+                    )
+                )
+            ).scalar_one()
+            snapshot = {
+                "round_number": run.round + 1,
+                "cap_reached": run.round + 1 >= MAX_CROSS_EXAM_ROUNDS,
+                "rounds_remaining": run.round + 1 < MAX_CROSS_EXAM_ROUNDS,
+                "qualifying_evidence_added": qualifying_evidence > 0,
+                "new_claim_version": new_claim_version > 0,
+                "materially_changed_assessment": new_assessment > 0,
+            }
+        reason = classify_round(self._round_snapshot(snapshot))
+        return await self.transition(room_id=room_id, run_id=run_id, reason=reason, snapshot=snapshot)

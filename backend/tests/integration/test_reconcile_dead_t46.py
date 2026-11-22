@@ -99,9 +99,7 @@ async def _isolate(session_factory):
             )
         )
         await session.execute(text("UPDATE rooms SET status = 'idle' WHERE status IN ('running','stepping')"))
-        await session.execute(
-            text("UPDATE activations SET state = 'cancelled' WHERE state = 'running'")
-        )
+        await session.execute(text("UPDATE activations SET state = 'cancelled' WHERE state = 'running'"))
         await session.commit()
     yield
     # Teardown: cancel this test's room activations (test-room titles are

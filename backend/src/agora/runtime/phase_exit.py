@@ -153,14 +153,21 @@ class PhaseExitDriver:
         if phase == T.FRAMING:
             if not has_frame:
                 return None  # the operator/chair frames — not the driver's call
-            reason = TransitionReason.frame_accepted
+            moved = await self._coord.transition(
+                room_id=room_id, run_id=run_id, reason=TransitionReason.frame_accepted
+            )
+        elif phase == T.FOLLOWUP:
+            # §14.6: classify from authoritative state — a qualifying round
+            # (verified evidence / claim version / new assessment since the
+            # completed cross-exam entry) repeats the round within the cap;
+            # no-information rounds exit to SYNTHESIS (phase_complete /
+            # rounds_exhausted / cap_reached).
+            moved = await self._coord.classify_round_for(room_id=room_id, run_id=run_id)
         else:
-            # INDEPENDENT / PUBLISH / CROSS_EXAM / FOLLOWUP all leave on
-            # phase_complete. (FOLLOWUP: the fake round adds no qualifying
-            # evidence, so §14.6's classifier would pick phase_complete
-            # too — explicit is equivalent and matches the T3.7 T-GAP chain.)
-            reason = TransitionReason.phase_complete
-        moved = await self._coord.transition(room_id=room_id, run_id=run_id, reason=reason)
+            # INDEPENDENT / PUBLISH / CROSS_EXAM leave on phase_complete.
+            moved = await self._coord.transition(
+                room_id=room_id, run_id=run_id, reason=TransitionReason.phase_complete
+            )
         if isinstance(moved, DomainError):
             return None
         return "advanced"

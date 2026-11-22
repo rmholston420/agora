@@ -157,9 +157,7 @@ async def test_list_threads_unknown_room_404(client):
 async def test_posts_paginated_cursor(client, session_factory):
     room_id = await _seed_room(session_factory)
     tid = await _seed_thread(session_factory, room_id, f"paged-{rid()}")
-    ids = [
-        await _seed_post(session_factory, room_id, tid, f"post-{i}") for i in range(5)
-    ]
+    ids = [await _seed_post(session_factory, room_id, tid, f"post-{i}") for i in range(5)]
 
     r = client.get(f"/api/threads/{tid}/posts", params={"limit": 2})
     assert r.status_code == 200, r.text
