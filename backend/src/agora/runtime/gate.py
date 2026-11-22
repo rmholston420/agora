@@ -48,9 +48,7 @@ DEFAULT_ACQUIRE_TIMEOUT_S = 600.0
 class InferenceGate:
     """§11.3: PostgreSQL advisory-lock gate over Agora inference capacity."""
 
-    def __init__(
-        self, settings: AgoraSettings, *, base_key: int = 0xA6A6, slots: int | None = None
-    ) -> None:
+    def __init__(self, settings: AgoraSettings, *, base_key: int = 0xA6A6, slots: int | None = None) -> None:
         self._settings = settings
         self._base_key = base_key
         # `slots` overrides the settings-derived count (distinct capacities

@@ -590,6 +590,16 @@ async def _applier_none(
     raise AssertionError("unreachable")
 
 
+def _draft_visibility(phase: str) -> Visibility:
+    """§14.4/§14.5: independent-phase drafts (posts, claim versions) are
+    written PRIVATE and become room-visible only when the system runs
+    publication (leaving INDEPENDENT). Every other agent phase writes
+    room-visible — by the time research has passed INDEPENDENT, publication
+    has already flipped the drafts. Visibility is system-controlled; agents
+    never set it (the action schema has no visibility field)."""
+    return Visibility.private if phase == "INDEPENDENT" else Visibility.room
+
+
 async def _apply_frame(c: ActionController, a: Action, key: str, payload: dict[str, Any], et: str) -> None:
     assert isinstance(a, SubmitFrame)
     post_id: dict[str, str] = {}
@@ -649,7 +659,7 @@ async def _apply_post(c: ActionController, a: Action, key: str, payload: dict[st
             kind=PostKind(a.kind),
             body=a.body,
             reply_target=a.reply_target,
-            visibility=Visibility.room,
+            visibility=_draft_visibility(c.phase),
             activation_id=c.activation_id,
             originating_effect=key,
         )
@@ -668,9 +678,7 @@ async def _apply_post(c: ActionController, a: Action, key: str, payload: dict[st
                     quote=cit.quote or "",
                     verification_mode=ver.mode,
                     verification_version=ver.version,
-                    match_offsets={"start": ver.offsets[0], "end": ver.offsets[1]}
-                    if ver.offsets
-                    else None,
+                    match_offsets={"start": ver.offsets[0], "end": ver.offsets[1]} if ver.offsets else None,
                 )
             )
 
@@ -720,7 +728,7 @@ async def _apply_propose_claim(
             scope=a.scope,
             confidence=Confidence(a.confidence),
             computed_status=ClaimStatus.proposed,
-            visibility=Visibility.room,
+            visibility=_draft_visibility(c.phase),
         )
         session.add(version)
         for ref in a.evidence:
@@ -854,7 +862,7 @@ async def _apply_revise_claim(
             confidence=Confidence(a.confidence),
             rationale=a.rationale,
             computed_status=ClaimStatus.proposed,
-            visibility=Visibility.room,
+            visibility=_draft_visibility(c.phase),
         )
         session.add(version)
         for ref in a.evidence:

@@ -213,9 +213,7 @@ class EvidenceInjectionProcessor:
                     # Room lock first: the completion event appends a room_seq,
                     # which must serialize with every other room write (§7.3).
                     room = (
-                        await session.execute(
-                            select(Room).where(Room.id == job.room_id).with_for_update()
-                        )
+                        await session.execute(select(Room).where(Room.id == job.room_id).with_for_update())
                     ).scalar_one()
                     ev = await record_fetch_result(
                         session,
@@ -226,15 +224,12 @@ class EvidenceInjectionProcessor:
                         run_id=job.run_id,
                     )
                     job_row = (
-                        (
-                            await session.execute(
-                                select(EvidenceInjectionJob)
-                                .where(EvidenceInjectionJob.id == job.id)
-                                .with_for_update()
-                            )
+                        await session.execute(
+                            select(EvidenceInjectionJob)
+                            .where(EvidenceInjectionJob.id == job.id)
+                            .with_for_update()
                         )
-                        .scalar_one()
-                    )
+                    ).scalar_one()
                     if ev.outcome in ("ok", "duplicate") and ev.source_version_id and ev.grant_id:
                         # §7.5: the injected-evidence event carries the version
                         # + grant that only exist after the fetch.
@@ -310,15 +305,12 @@ class EvidenceInjectionProcessor:
         async with self._session_factory() as session:
             try:
                 job_row = (
-                    (
-                        await session.execute(
-                            select(EvidenceInjectionJob)
-                            .where(EvidenceInjectionJob.id == job.id)
-                            .with_for_update()
-                        )
+                    await session.execute(
+                        select(EvidenceInjectionJob)
+                        .where(EvidenceInjectionJob.id == job.id)
+                        .with_for_update()
                     )
-                    .scalar_one()
-                )
+                ).scalar_one()
                 job_row.state = state
                 job_row.outcome = outcome
                 job_row.detail = detail
@@ -335,15 +327,12 @@ class EvidenceInjectionProcessor:
         async with self._session_factory() as session:
             try:
                 job_row = (
-                    (
-                        await session.execute(
-                            select(EvidenceInjectionJob)
-                            .where(EvidenceInjectionJob.id == job.id)
-                            .with_for_update()
-                        )
+                    await session.execute(
+                        select(EvidenceInjectionJob)
+                        .where(EvidenceInjectionJob.id == job.id)
+                        .with_for_update()
                     )
-                    .scalar_one()
-                )
+                ).scalar_one()
                 if job_row.attempts >= MAX_ATTEMPTS:
                     job_row.state = "failed"
                     job_row.outcome = "error"

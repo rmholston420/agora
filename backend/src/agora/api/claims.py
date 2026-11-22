@@ -230,8 +230,7 @@ async def get_passage(passage_id: str, request: Request) -> Any:
         prev = (
             (
                 await session.execute(
-                    select(Passage)
-                    .where(
+                    select(Passage).where(
                         Passage.source_version_id == sv.id,
                         Passage.ordinal == passage.ordinal - 1,
                     )
@@ -243,20 +242,17 @@ async def get_passage(passage_id: str, request: Request) -> Any:
         nxt = (
             (
                 await session.execute(
-                    select(Passage)
-                    .where(Passage.source_version_id == sv.id, Passage.ordinal == passage.ordinal + 1)
+                    select(Passage).where(
+                        Passage.source_version_id == sv.id, Passage.ordinal == passage.ordinal + 1
+                    )
                 )
             )
             .scalars()
             .first()
         )
-        src = (
-            (await session.execute(select(Source).where(Source.id == sv.source_id))).scalars().first()
-        )
+        src = (await session.execute(select(Source).where(Source.id == sv.source_id))).scalars().first()
         cits = (
-            (
-                await session.execute(select(PostCitation).where(PostCitation.passage_id == passage.id))
-            )
+            (await session.execute(select(PostCitation).where(PostCitation.passage_id == passage.id)))
             .scalars()
             .all()
         )
@@ -337,5 +333,7 @@ async def get_source(source_id: str, request: Request) -> Any:
 async def _passage_version_id(session: AsyncSession, passage_id: str) -> str | None:
     """The source_version_id a passage belongs to (operators read all)."""
     return (
-        await session.execute(select(Passage.source_version_id).where(Passage.id == passage_id))
-    ).scalars().first()
+        (await session.execute(select(Passage.source_version_id).where(Passage.id == passage_id)))
+        .scalars()
+        .first()
+    )

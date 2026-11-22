@@ -145,9 +145,7 @@ def verify_quote(
     unknown version.
     """
     if quote is None or quote == "":
-        return QuoteVerification(
-            mode="no_quote", offsets=None, version=version, normalized_quote=None
-        )
+        return QuoteVerification(mode="no_quote", offsets=None, version=version, normalized_quote=None)
     passage_text = passage_text or ""
     if quote in passage_text:
         start = passage_text.index(quote)

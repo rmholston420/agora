@@ -19,11 +19,13 @@ incomplete work the gap report names (§14.5/§18.1).
 
 from __future__ import annotations
 
+import json
+import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agora.core.errors import DomainError, ErrorCode, not_found
@@ -35,6 +37,7 @@ from agora.db.models import (
     Event,
     EvidenceLink,
     Objection,
+    Passage,
     PhaseAssignment,
     Post,
     PostKind,
@@ -45,6 +48,9 @@ from agora.db.models import (
     RunClosure,
     RunMember,
     RunState,
+    SourceAccessGrant,
+    SourceVersion,
+    Visibility,
     WakeItem,
 )
 from agora.protocol import transitions as T
@@ -62,6 +68,12 @@ from agora.protocol.transitions import (
 from agora.services.mutations import MutationRequest, MutationResult, MutationService
 
 COORDINATOR_ACTOR = "protocol-coordinator"
+
+
+def _uid() -> str:
+    """A fresh id (the models' id columns are plain VARCHAR-uuid strings)."""
+    return str(uuid.uuid4())
+
 
 #: §14.3/§14.5 default per-phase caps in ACTIVATIONS per unit
 #: (unit: investigator / reviewer+claim / owner+round / run for framing &
@@ -351,6 +363,14 @@ class ProtocolCoordinator:
                             priority=0,
                         )
                     )
+            # §14.5 publication: leaving INDEPENDENT makes the independent
+            # drafts (private posts + claim versions) and their cited
+            # discoveries peer-visible, atomically with the transition.
+            # Fires for EVERY exit out of INDEPENDENT — including
+            # graceful_stop / research_exhaustion, which skip PUBLISH — so
+            # the synthesizer and cross-exam always see the findings.
+            if current == T.INDEPENDENT:
+                await self._publish(session, room, run)
 
         result = await self._run_effect(
             MutationRequest(
@@ -376,6 +396,152 @@ class ProtocolCoordinator:
             assignments=int((result.result or {}).get("assignments", 0)),
             wakes=int((result.result or {}).get("wakes", 0)),
         )
+
+    # --- §14.5 publication ---------------------------------------------------
+
+    async def _publish(self, session: AsyncSession, room: Room, run: Run) -> None:
+        """§14.5/§6.6: make independent work peer-visible, atomically with the
+        transition that leaves INDEPENDENT. Three effects in the caller's
+        transaction:
+
+        * private posts of THIS run -> room-visible (each emits
+          ``post.published``);
+        * private claim versions of THIS run -> room-visible;
+        * source versions cited by those claim versions that an AGENT
+          discovered (owner-scoped grant only) gain a run-scoped peer grant
+          (each new grant emits ``source.access_granted``).
+
+        Idempotent by construction: the whole transition is one §7.2 effect
+        keyed on the new generation, so a replay returns the committed
+        receipt and never re-runs this method. The flip itself is also a
+        no-op the second time (rows are already room-visible), and the grant
+        insert is deduped by ``originating_effect``. Operator inspection of
+        drafts is unaffected — operators already see everything (§6.6)."""
+        run_id = run.id
+        room_id = room.id
+        # 1. Private posts -> room-visible, one post.published event each.
+        posts = (
+            (
+                await session.execute(
+                    select(Post).where(
+                        Post.run_id == run_id,
+                        Post.visibility == Visibility.private,
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for post in posts:
+            post.visibility = Visibility.room
+            room.last_seq += 1
+            session.add(
+                Event(
+                    room_id=room_id,
+                    room_seq=room.last_seq,
+                    run_id=run_id,
+                    actor_type="system",
+                    actor_id=COORDINATOR_ACTOR,
+                    event_type="post.published",
+                    schema_version=1,
+                    payload={"post_id": post.id, "room_seq": room.last_seq},
+                )
+            )
+        # 2. Private claim versions -> room-visible.
+        versions = (
+            (
+                await session.execute(
+                    select(ClaimVersion).where(
+                        ClaimVersion.claim_id.in_(select(Claim.id).where(Claim.run_id == run_id)),
+                        ClaimVersion.visibility == Visibility.private,
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for version in versions:
+            version.visibility = Visibility.room
+        # 3. Cited agent-discovered versions gain a run-scoped peer grant.
+        if versions:
+            links = (
+                (
+                    await session.execute(
+                        select(EvidenceLink.passage_id).where(
+                            EvidenceLink.claim_id.in_(select(Claim.id).where(Claim.run_id == run_id)),
+                            EvidenceLink.claim_version.in_([v.version for v in versions]),
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            if links:
+                rows = (
+                    await session.execute(
+                        select(Passage.source_version_id, SourceVersion.fetching_activation_id)
+                        .select_from(Passage)
+                        .join(SourceVersion, SourceVersion.id == Passage.source_version_id)
+                        .where(Passage.id.in_(links))
+                    )
+                ).all()
+                for sv_id, fetched_by_activation in sorted(set(rows)):
+                    if fetched_by_activation is None:
+                        continue  # not an agent discovery — no owner grant to widen
+                    already = (
+                        await session.execute(
+                            select(SourceAccessGrant.id).where(
+                                SourceAccessGrant.source_version_id == sv_id,
+                                SourceAccessGrant.room_id == room_id,
+                                SourceAccessGrant.scope == "run",
+                                SourceAccessGrant.run_id == run_id,
+                                SourceAccessGrant.originating_effect == "publication",
+                            )
+                        )
+                    ).scalar_one_or_none()
+                    if already is not None:
+                        continue
+                    grant = SourceAccessGrant(
+                        id=_uid(),
+                        source_version_id=sv_id,
+                        room_id=room_id,
+                        run_id=run_id,
+                        scope="run",
+                        owner_agent_id=None,
+                        granted_by=COORDINATOR_ACTOR,
+                        originating_effect="publication",
+                    )
+                    session.add(grant)
+                    await session.flush()
+                    room.last_seq += 1
+                    session.add(
+                        Event(
+                            room_id=room_id,
+                            room_seq=room.last_seq,
+                            run_id=run_id,
+                            actor_type="system",
+                            actor_id=COORDINATOR_ACTOR,
+                            event_type="source.access_granted",
+                            schema_version=1,
+                            payload={
+                                "grant_id": grant.id,
+                                "source_version_id": sv_id,
+                                "scope": "run",
+                                "owner_agent_id": None,
+                            },
+                        )
+                    )
+        if posts or versions:
+            await session.execute(
+                text("SELECT pg_notify(:channel, :message)"),
+                {
+                    "channel": "agora.room",
+                    "message": json.dumps(
+                        {"room_id": room_id, "room_seq": room.last_seq},
+                        separators=(",", ":"),
+                    ),
+                },
+            )
 
     # --- closure + gap report (§18.1) ---------------------------------------
 
