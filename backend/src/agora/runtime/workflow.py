@@ -35,6 +35,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from dbos import DBOS
+from opentelemetry import trace
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -63,6 +64,7 @@ from agora.services.budgets import BudgetLedger, model_reservation_key, research
 from agora.services.controller import ActionController
 from agora.services.mutations import MutationService
 from agora.settings import AgoraSettings
+from agora.telemetry import otel
 
 #: Pinned workflow compatibility version (spec §9.6): a breaking change to
 #: step order/identity must bump this; incompatible startup is blocked by
@@ -176,6 +178,18 @@ async def _load_activation(session: AsyncSession, activation_id: str) -> Activat
     return activation
 
 
+def _root_span_attrs(activation: Activation) -> dict[str, Any]:
+    """§19.1: the activation root span carries the run/room/agent IDs —
+    contextvars do not cross DBOS step/process boundaries, so the durable
+    workflow boundary is per-activation and the run is attached by ID."""
+    return otel.id_attrs(
+        room_id=activation.room_id,
+        run_id=activation.run_id,
+        activation_id=activation.id,
+        agent_id=activation.agent_id,
+    )
+
+
 async def _room_id(activation_id: str) -> str:
     session_factory = _require("session_factory")
     async with session_factory() as session:
@@ -221,6 +235,7 @@ async def build_context_step(activation_id: str, decision_number: int, repair_nu
     session_factory = _require("session_factory")
     svc: MutationService = _require("mutation_service")
     _require("settings")
+    d_attrs = otel.id_attrs(decision_number=decision_number, repair_number=repair_number)
 
     async with session_factory() as session:
         activation = await _load_activation(session, activation_id)
@@ -231,16 +246,17 @@ async def build_context_step(activation_id: str, decision_number: int, repair_nu
             )
         room_id = activation.room_id
         role, _run = await _load_role(session, activation)
-        inputs, profile = await load_context_inputs(
-            session,
-            room_id=room_id,
-            run_id=activation.run_id,  # type: ignore[arg-type]
-            activation_id=activation_id,
-            agent_id=activation.agent_id,
-            role=role,
-            platform_instructions=PLATFORM_INSTRUCTIONS,
-            action_schema=ACTION_SCHEMA_TEXT,
-        )
+        with otel.span("agora.context.build", {**_root_span_attrs(activation), **d_attrs}):
+            inputs, profile = await load_context_inputs(
+                session,
+                room_id=room_id,
+                run_id=activation.run_id,  # type: ignore[arg-type]
+                activation_id=activation_id,
+                agent_id=activation.agent_id,
+                role=role,
+                platform_instructions=PLATFORM_INSTRUCTIONS,
+                action_schema=ACTION_SCHEMA_TEXT,
+            )
 
     bundle = build_context_bundle(
         inputs,
@@ -394,6 +410,11 @@ async def run_model_step(
                 return ModelStepOut(request_id="", batch_json="", reused=False, rejected_budget=True)
 
     logical_key = logical_key_for(activation_id, decision_number, repair_number)
+    d_attrs = otel.id_attrs(
+        decision_number=decision_number,
+        repair_number=repair_number,
+        request_id=logical_key,
+    )
     runner = AttemptRunner(
         gateway,
         _batch_validator,
@@ -412,14 +433,21 @@ async def run_model_step(
         timeout_s=float(settings.AGORA_MODEL_TIMEOUT_S),
     )
     gate = _config.get("gate")
-    if isinstance(gate, InferenceGate):
-        # §11.3: the physical dispatch holds an inference slot for its
-        # duration. The §9.3 reuse path above already returned without a
-        # dispatch, so replay never re-acquires for a decided request.
-        async with gate.slot(timeout_s=DEFAULT_ACQUIRE_TIMEOUT_S):
-            result: GatewayResult = await runner.run(req)
-    else:
-        result = await runner.run(req)
+    with otel.span(
+        "agora.model",
+        {**_root_span_attrs(activation), **d_attrs},
+    ) as model_span:
+        if isinstance(gate, InferenceGate):
+            # §11.3: the physical dispatch holds an inference slot for its
+            # duration. The §9.3 reuse path above already returned without a
+            # dispatch, so replay never re-acquires for a decided request.
+            async with gate.slot(timeout_s=DEFAULT_ACQUIRE_TIMEOUT_S):
+                result: GatewayResult = await runner.run(req)
+        else:
+            result = await runner.run(req)
+        model_span.set_attributes(
+            {"agora.model.outcome": result.outcome.value} | otel.usage_attrs(result.usage)
+        )
     batch_raw = result.content or ""
     try:
         batch_obj = json.loads(batch_raw)
@@ -470,35 +498,42 @@ async def commit_batch_step(
     key is ``idempotency_conflict`` — reported, not a crash."""
     session_factory = _require("session_factory")
     svc: MutationService = _require("mutation_service")
-    try:
-        async with session_factory() as session:
-            activation = await _load_activation(session, activation_id)
-            role, run = await _load_role(session, activation)
-            controller = ActionController(
-                room_id=activation.room_id,
-                run_id=activation.run_id,  # type: ignore[arg-type]
-                activation_id=activation_id,
-                agent_id=activation.agent_id,
-                role=role,
-                phase=run.phase,
-                decision_number=decision_number,
-                mutation_service=svc,
-                session_factory=session_factory,
-            )
-            exec_ = await controller.execute_batch(json.loads(batch_json), fault_point=fault_point)
-    except DomainError as exc:
-        if exc.code is ErrorCode.idempotency_conflict:
-            return DecisionStepOut(
-                decision_number=decision_number,
-                yield_reason=None,
-                tool_request=None,
-                accepted=0,
-                rejected=0,
-                idempotency_conflict=True,
-            )
-        raise
-    accepted = sum(1 for o in exec_.outcomes if o.state == "accepted")
-    rejected = len(exec_.outcomes) - accepted
+    with otel.span(
+        "agora.commit",
+        otel.id_attrs(decision_number=decision_number),
+    ) as commit_span:
+        try:
+            async with session_factory() as session:
+                activation = await _load_activation(session, activation_id)
+                commit_span.set_attributes(_root_span_attrs(activation))
+                role, run = await _load_role(session, activation)
+                controller = ActionController(
+                    room_id=activation.room_id,
+                    run_id=activation.run_id,  # type: ignore[arg-type]
+                    activation_id=activation_id,
+                    agent_id=activation.agent_id,
+                    role=role,
+                    phase=run.phase,
+                    decision_number=decision_number,
+                    mutation_service=svc,
+                    session_factory=session_factory,
+                )
+                exec_ = await controller.execute_batch(json.loads(batch_json), fault_point=fault_point)
+        except DomainError as exc:
+            if exc.code is ErrorCode.idempotency_conflict:
+                commit_span.set_status(trace.StatusCode.ERROR, "idempotency_conflict")
+                return DecisionStepOut(
+                    decision_number=decision_number,
+                    yield_reason=None,
+                    tool_request=None,
+                    accepted=0,
+                    rejected=0,
+                    idempotency_conflict=True,
+                )
+            raise
+        accepted = sum(1 for o in exec_.outcomes if o.state == "accepted")
+        rejected = len(exec_.outcomes) - accepted
+        commit_span.set_attributes({"agora.commit.accepted": accepted, "agora.commit.rejected": rejected})
     tool_request: dict[str, Any] | None = None
     if exec_.tool_request is not None:
         assert isinstance(exec_.tool_request, ToolRequest)
@@ -553,92 +588,107 @@ async def run_activation(activation_id: str) -> dict[str, Any]:
     never busy-loops over database state; each phase is a durable step."""
     settings: AgoraSettings = _require("settings")
     max_decisions = int(settings.AGORA_MAX_DECISIONS)
+    # §19.1: the activation root span. Opened AFTER the workflow body starts
+    # (it is not itself a durable step — spans are an optional projection,
+    # never recovery state), so a crash/replay just re-opens a fresh root
+    # span; the durable effects are deduped independently.
+    session_factory = _require("session_factory")
+    async with session_factory() as _sp:
+        _activation = await _load_activation(_sp, activation_id)
     await start_activation_step(activation_id)
 
-    final: dict[str, Any] = {"activation_id": activation_id, "decisions": []}
-    rejected = False
-    budget_denied = False
-    capability_blocked = False
-    for decision in range(1, max_decisions + 1):
-        ctx = await build_context_step(activation_id, decision, 0)
-        model = await run_model_step(activation_id, decision, 0, ctx)
-        if model.rejected_epoch:
-            # T-EPOCH-1/2: a pause bumped the epoch between context build and
-            # commit. NO inference dispatched, NO batch committed — route
-            # through the restricted §7.6 finalizer (no publication).
-            rejected = True
-            break
-        if model.rejected_budget:
-            # T-BUD-1/§11.6: the token reservation was denied — NO inference,
-            # NO batch. The activation stops cleanly (a budget stop is not an
-            # epoch fence); the phase-exit driver then moves the exhausted
-            # research to SYNTHESIS with its reserved allowance.
-            budget_denied = True
-            break
-        if model.rejected_capability:
-            # T7.1/§21.5: the profile's capability gate is closed — NO
-            # inference. The activation stops with the machine reason (the
-            # run stays visible; the operator re-runs the capability suite
-            # after fixing the endpoint/model).
-            capability_blocked = True
-            break
-        out = await commit_batch_step(activation_id, decision, model.batch_json, "domain_committed")
-        final["decisions"].append(
-            {
-                "decision": decision,
-                "reused": model.reused,
-                "accepted": out.accepted,
-                "rejected": out.rejected,
-                "conflict": out.idempotency_conflict,
-                "yield": out.yield_reason,
-                "tool": out.tool_request is not None,
-            }
-        )
-        if out.idempotency_conflict:
-            break
-        if out.tool_request is not None:
-            # §9.1: "if authorized tool request: execute and persist result;
-            # continue" — the durable execution seam runs, the result lands
-            # in the ToolCall row, and the NEXT decision's context carries
-            # it (the loop is bounded by MAX_DECISIONS, never a busy-loop).
-            tr = out.tool_request
-            # tr is a plain dict here: commit_batch_step model_dumps the
-            # ToolRequest for the DBOS step boundary.
-            tool_out = await execute_tool_step(
-                activation_id, decision, tr["tool"], dict(tr.get("args") or {})
-            )
-            final["decisions"][-1]["tool_outcome"] = tool_out.outcome
-            final["decisions"][-1]["tool_code"] = tool_out.code
-            if out.yield_reason is not None:
-                # A batch cannot carry both (the validator forbids it) —
-                # honor the yield if one somehow rides along.
+    with otel.span("agora.activation", _root_span_attrs(_activation)) as _root:
+        final: dict[str, Any] = {"activation_id": activation_id, "decisions": []}
+        rejected = False
+        budget_denied = False
+        capability_blocked = False
+        for decision in range(1, max_decisions + 1):
+            ctx = await build_context_step(activation_id, decision, 0)
+            model = await run_model_step(activation_id, decision, 0, ctx)
+            if model.rejected_epoch:
+                # T-EPOCH-1/2: a pause bumped the epoch between context build and
+                # commit. NO inference dispatched, NO batch committed — route
+                # through the restricted §7.6 finalizer (no publication).
+                rejected = True
                 break
-            continue
-        if out.yield_reason is not None:
-            break
+            if model.rejected_budget:
+                # T-BUD-1/§11.6: the token reservation was denied — NO inference,
+                # NO batch. The activation stops cleanly (a budget stop is not an
+                # epoch fence); the phase-exit driver then moves the exhausted
+                # research to SYNTHESIS with its reserved allowance.
+                budget_denied = True
+                break
+            if model.rejected_capability:
+                # T7.1/§21.5: the profile's capability gate is closed — NO
+                # inference. The activation stops with the machine reason (the
+                # run stays visible; the operator re-runs the capability suite
+                # after fixing the endpoint/model).
+                capability_blocked = True
+                break
+            out = await commit_batch_step(activation_id, decision, model.batch_json, "domain_committed")
+            final["decisions"].append(
+                {
+                    "decision": decision,
+                    "reused": model.reused,
+                    "accepted": out.accepted,
+                    "rejected": out.rejected,
+                    "conflict": out.idempotency_conflict,
+                    "yield": out.yield_reason,
+                    "tool": out.tool_request is not None,
+                }
+            )
+            if out.idempotency_conflict:
+                break
+            if out.tool_request is not None:
+                # §9.1: "if authorized tool request: execute and persist result;
+                # continue" — the durable execution seam runs, the result lands
+                # in the ToolCall row, and the NEXT decision's context carries
+                # it (the loop is bounded by MAX_DECISIONS, never a busy-loop).
+                tr = out.tool_request
+                # tr is a plain dict here: commit_batch_step model_dumps the
+                # ToolRequest for the DBOS step boundary.
+                with otel.span(
+                    "agora.tool",
+                    otel.id_attrs(decision_number=decision),
+                ) as tool_span:
+                    tool_out = await execute_tool_step(
+                        activation_id, decision, tr["tool"], dict(tr.get("args") or {})
+                    )
+                    tool_span.set_attributes(
+                        {"agora.tool.name": tr["tool"], "agora.tool.outcome": tool_out.outcome}
+                    )
+                final["decisions"][-1]["tool_outcome"] = tool_out.outcome
+                final["decisions"][-1]["tool_code"] = tool_out.code
+                if out.yield_reason is not None:
+                    # A batch cannot carry both (the validator forbids it) —
+                    # honor the yield if one somehow rides along.
+                    break
+                continue
+            if out.yield_reason is not None:
+                break
 
-    if rejected:
-        result = await finalize_rejected_epoch_step(activation_id, len(final["decisions"]) + 1)
-    elif budget_denied:
-        # T-BUD-3: a hard budget stop is a clean completion, not an error —
-        # record the machine reason on the run for the partial-artifact path.
-        result = await finalize_activation_step(
-            activation_id, ActivationState.completed.value, "budget_exhausted", len(final["decisions"])
-        )
-    elif capability_blocked:
-        # T7.1/§21.5: capability-blocked is a clean, VISIBLE stop — the
-        # reason stays on the run so the operator can see WHY no inference
-        # happened and re-run the capability suite after a fix.
-        result = await finalize_activation_step(
-            activation_id,
-            ActivationState.completed.value,
-            "capability_blocked",
-            len(final["decisions"]),
-        )
-    else:
-        result = await finalize_activation_step(
-            activation_id, ActivationState.completed.value, None, len(final["decisions"])
-        )
-    final["room_seq"] = result["room_seq"]
-    final["state"] = result["state"]
-    return final
+        if rejected:
+            result = await finalize_rejected_epoch_step(activation_id, len(final["decisions"]) + 1)
+        elif budget_denied:
+            # T-BUD-3: a hard budget stop is a clean completion, not an error —
+            # record the machine reason on the run for the partial-artifact path.
+            result = await finalize_activation_step(
+                activation_id, ActivationState.completed.value, "budget_exhausted", len(final["decisions"])
+            )
+        elif capability_blocked:
+            # T7.1/§21.5: capability-blocked is a clean, VISIBLE stop — the
+            # reason stays on the run so the operator can see WHY no inference
+            # happened and re-run the capability suite after a fix.
+            result = await finalize_activation_step(
+                activation_id,
+                ActivationState.completed.value,
+                "capability_blocked",
+                len(final["decisions"]),
+            )
+        else:
+            result = await finalize_activation_step(
+                activation_id, ActivationState.completed.value, None, len(final["decisions"])
+            )
+        final["room_seq"] = result["room_seq"]
+        final["state"] = result["state"]
+        return final

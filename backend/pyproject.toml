@@ -20,6 +20,8 @@ dependencies = [
     "python-multipart>=0.0.9",
     "trafilatura>=2.3.1",
     "nvidia-ml-py>=13.615.71",
+    "opentelemetry-exporter-otlp-proto-grpc>=1.25",
+    "opentelemetry-exporter-otlp-proto-http>=1.25",
 ]
 
 [dependency-groups]

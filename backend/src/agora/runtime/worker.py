@@ -700,6 +700,14 @@ async def _worker_main() -> None:
     # must then state missing coverage.
     from agora.llm import gpu_sampler
 
+    # T7.3 / §19.1: optional bounded OTLP/Phoenix export. Spans are an
+    # OPTIONAL projection (never recovery state); a dead exporter drops
+    # batches on a bounded background queue and cannot fail a run. Disabled
+    # (AGORA_OTEL_ENABLED=false) => no provider => no-op tracers, behavior
+    # unchanged.
+    from agora.telemetry import otel
+
+    otel_provider = otel.start_otel(settings)
     gpu_sam = None
     if settings.AGORA_GPU_SAMPLER:
         # Fake mode: no physical inference touches the GPU, so no sample rows
@@ -793,6 +801,8 @@ async def _worker_main() -> None:
             await asyncio.wait_for(stop.wait(), timeout=max(0.05, tick - (time.monotonic() - started)))
     if _fixture_server is not None:
         _fixture_server.stop()
+    # T7.3 / §19.1: flush + shut down the OTLP exporter (bounded, non-fatal).
+    otel.stop_otel(otel_provider)
     if gpu_sam is not None:
         await gpu_sam.stop()
     await worker.stop()
