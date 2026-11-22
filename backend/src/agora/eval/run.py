@@ -1,0 +1,398 @@
+"""§23 evaluation CLI (T8.1) — orchestrator.
+
+Two verbs:
+
+``evaluate``   — collect + compute + export for ALREADY-TERMINAL runs (no new
+                 inference). This is the operator's reporting path and the live
+                 smoke path: point it at runs that already exist (e.g. the T7.4
+                 soaks) and it produces the §23.2 metric table without launching
+                 anything. Per §24 no automated test uses live inference — this
+                 verb is the only one that touches runs, and it only READS them.
+
+``benchmark``  — launch the §23.1 arms for each topic (agents + rooms + runs via
+                 the operator API), wait for terminal state, then evaluate all
+                 of them into one CSV + Markdown report. Requires a running API
+                 server + worker (live mode). Operator-run tool, not a test.
+
+Usage:
+  agora-eval evaluate --run <run_id> --topic <topic_id> --arm <arm> [--repeat-index N]
+                      [--run <run_id> ...]        # repeatable
+                      --out <dir>
+  agora-eval benchmark --topics topics.yaml [--repeats N] [--arms solo,panel,full]
+                      --out <dir>
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import sys
+import time
+import urllib.error
+import urllib.request
+import uuid
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from agora.eval import baselines, export, topics
+from agora.eval.collect import collect_run
+from agora.eval.metrics import RunSnapshot
+
+
+def _code_revision() -> str:
+    import subprocess
+
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            cwd=Path(__file__).resolve().parents[4],
+        )
+        if out.returncode == 0 and out.stdout.strip():
+            return out.stdout.strip()
+    except Exception:
+        pass
+    return "unknown"
+
+
+def _default_api() -> str:
+    import os
+
+    return os.environ.get("AGORA_EVAL_API", "http://127.0.0.1:8400")
+
+
+# ---------------------------------------------------------------------------
+# evaluate verb — read-only, no new inference
+# ---------------------------------------------------------------------------
+
+
+async def _evaluate_one(
+    run_id: str,
+    topic_id: str,
+    arm: str,
+    *,
+    topic_version: int,
+    repeat_index: int,
+    repeated: bool,
+    code_revision: str,
+) -> RunSnapshot:
+    from agora.db.session import make_engine, make_session_factory
+    from agora.settings import load_settings
+
+    settings = load_settings()
+    eng = make_engine(settings)
+    try:
+        factory: async_sessionmaker[AsyncSession] = make_session_factory(eng)
+        snap = await collect_run(factory, run_id, topic_id=topic_id, arm=arm, code_revision=code_revision)
+    finally:
+        await eng.dispose()
+    return snap
+
+
+def cmd_evaluate(args: argparse.Namespace) -> int:
+    if len(args.run) != len(args.topic) or len(args.run) != len(args.arm):
+        print("error: --run/--topic/--arm counts must match", file=sys.stderr)
+        return 2
+    rep_idx = args.repeat_index if args.repeat_index else list(range(len(args.run)))
+    if len(rep_idx) != len(args.run):
+        print("error: --repeat-index count must match --run count", file=sys.stderr)
+        return 2
+    runs = [
+        {"run_id": rid, "topic_id": tid, "arm": arm, "repeat_index": ri}
+        for rid, tid, arm, ri in zip(args.run, args.topic, args.arm, rep_idx, strict=True)
+    ]
+
+    async def run() -> list[RunSnapshot]:
+        snaps = []
+        for r in runs:
+            snap = await _evaluate_one(
+                r["run_id"],
+                r["topic_id"],
+                r["arm"],
+                topic_version=args.topic_version,
+                repeat_index=r["repeat_index"],
+                repeated=len(runs) > 1,
+                code_revision=_code_revision(),
+            )
+            snaps.append(snap)
+            print(f"  collected {r['arm']}/{r['run_id']} -> state={snap.state}")
+        return snaps
+
+    snaps = asyncio.run(run())
+    repeated = len(snaps) > 1
+    rows = [
+        export.run_row(s, topic_version=args.topic_version, repeated=repeated, repeat_index=snap_ri)
+        for s, snap_ri in zip(snaps, [r["repeat_index"] for r in runs], strict=True)
+    ]
+    csv_p, md_p = export.write_reports(
+        args.out,
+        topic_version=args.topic_version,
+        code_revision=_code_revision(),
+        rows=rows,
+        base_name=f"eval-{args.run[0][:13]}",
+    )
+    print(f"wrote {csv_p}")
+    print(f"wrote {md_p}")
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# benchmark verb — launches the §23.1 arms (live)
+# ---------------------------------------------------------------------------
+
+
+class _Api:
+    def __init__(self, base: str) -> None:
+        self.base = base
+
+    def _req(
+        self, method: str, path: str, body: dict[str, Any] | None = None, idem: bool = True
+    ) -> tuple[int, dict[str, Any]]:
+        data = json.dumps(body).encode() if body is not None else None
+        r = urllib.request.Request(self.base + path, data=data, method=method)
+        r.add_header("Content-Type", "application/json")
+        if idem and method in ("POST", "PATCH", "DELETE"):
+            r.add_header("Idempotency-Key", str(uuid.uuid4()))
+        try:
+            with urllib.request.urlopen(r, timeout=30) as resp:
+                raw = resp.read().decode()
+                return resp.status, (json.loads(raw) if raw else {})
+        except urllib.error.HTTPError as e:
+            raw = e.read().decode()
+            try:
+                return e.code, json.loads(raw)
+            except json.JSONDecodeError:
+                return e.code, {"raw": raw}
+
+    def get(self, path: str) -> tuple[int, dict[str, Any]]:
+        return self._req("GET", path)
+
+    def post(self, path: str, body: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]:
+        return self._req("POST", path, body)
+
+
+def _default_budget() -> dict[str, float]:
+    # Identical ceilings across arms (§23.1) — the topic may override.
+    return {
+        "max_tokens": 600_000,
+        "max_tool_calls": 80,
+        "max_activations": 30,
+        "max_wall_seconds": 5400,
+        "max_fetch_bytes": 5_242_880,
+    }
+
+
+def _launch_arm(
+    api: _Api,
+    topic: topics.Topic,
+    arm: baselines.Arm,
+    profile_version_id: str,
+    budget: dict[str, float],
+) -> tuple[str, str]:
+    """Create fresh agents for the arm's membership shape, a room, frame, and start a run."""
+    stamp = time.strftime("%H%M%S")
+    members = []
+    for i, role in enumerate(arm.members):
+        handle = f"t81-{topic.id[:8]}-{arm.key}-{role}-{i}-{stamp}"
+        st, body = api.post(
+            "/api/agents",
+            {
+                "handle": handle,
+                "display_name": handle,
+                "default_role": role,
+                "profile_version_id": profile_version_id,
+            },
+        )
+        if st != 201:
+            raise SystemExit(f"agent create failed ({handle}): {st} {body}")
+        members.append({"agent_id": body["id"], "role": role})
+
+    st, body = api.post(
+        "/api/rooms",
+        {
+            "title": f"T8.1 {topic.id[:8]} {arm.key}",
+            "topic": topic.frame.objective,
+            "mode": topic.mode,
+            "members": members,
+        },
+    )
+    if st != 201:
+        raise SystemExit(f"room create failed: {st} {body}")
+    room_id = body.get("id") or body.get("room", {}).get("id")
+    if not room_id:
+        raise SystemExit(f"room create: no id in response {body}")
+
+    frame = {
+        "objective": topic.frame.objective,
+        "scope": topic.frame.scope,
+        "deliverable": topic.frame.deliverable,
+        "constraints": topic.frame.constraints,
+    }
+    st, _ = api.post(f"/api/rooms/{room_id}/frame", {"frame": frame})
+    if st != 201:
+        raise SystemExit(f"frame failed: {st}")
+
+    payload: dict[str, Any] = {
+        "budget": topic.budget or budget,
+        "auto_phase_exit": True,
+    }
+    # Arm phase-caps override the topic defaults (the §23.1 discussion lever).
+    caps = dict(topic.phase_caps) if topic.phase_caps else {}
+    if arm.phase_caps is not None:
+        caps.update(arm.phase_caps)
+    if caps:
+        payload["phase_caps"] = caps
+    st, body = api.post(f"/api/rooms/{room_id}/runs", payload)
+    if st != 202:
+        raise SystemExit(f"run start failed: {st} {body}")
+    run_id = body.get("run_id") or body.get("id")
+    if not run_id:
+        raise SystemExit(f"run start: no run id in response {body}")
+    return room_id, run_id
+
+
+def _wait_terminal(
+    api: _Api, run_id: str, *, poll_s: float = 15.0, timeout_s: float = 7200.0
+) -> tuple[str, str | None]:
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        st, body = api.get(f"/api/runs/{run_id}")
+        if st == 200:
+            state = body.get("state", "")
+            if state in ("completed", "failed", "cancelled", "interrupted"):
+                return state, body.get("stop_reason")
+        time.sleep(poll_s)
+    raise SystemExit(f"run {run_id} did not reach terminal state within {timeout_s}s")
+
+
+def _resolve_profile_version_id(api: _Api) -> str:
+    """Resolve the current usable profile version (dev-default) for agent pinning."""
+    st, body = api.get("/api/model-profiles/dev-default")
+    if st != 200:
+        raise SystemExit(f"model-profiles/dev-default query failed: {st} {body}")
+    pvid = body.get("current_version_id")
+    if not isinstance(pvid, str) or not pvid:
+        raise SystemExit("dev-default profile has no current_version_id")
+    return pvid
+
+
+def cmd_benchmark(args: argparse.Namespace) -> int:
+    doc = topics.load_topics(args.topics)
+    api = _Api(args.api)
+    pvid = _resolve_profile_version_id(api)
+    budget = _default_budget()
+    requested = [a.strip() for a in args.arms.split(",")] if args.arms else None
+
+    # Launch all (topic x arm x repeat), track (topic, arm, repeat, run_id).
+    launched: list[dict[str, Any]] = []
+    for t in doc.topics:
+        arms = baselines.arms_for(t.mode)
+        if requested:
+            arms = tuple(a for a in arms if a.key in requested)
+        for arm in arms:
+            for rep in range(args.repeats):
+                print(f"launching {t.id[:8]} {arm.key} repeat {rep} ...")
+                room_id, run_id = _launch_arm(api, t, arm, pvid, budget)
+                launched.append(
+                    {
+                        "topic": t,
+                        "arm": arm,
+                        "repeat": rep,
+                        "room_id": room_id,
+                        "run_id": run_id,
+                    }
+                )
+                print(f"  room={room_id} run={run_id}")
+
+    # Wait for all terminal (sequential — :8090 is a single slot anyway).
+    for item in launched:
+        state, stop = _wait_terminal(api, item["run_id"])
+        print(f"  {item['arm'].key}/{item['run_id']} -> {state} ({stop})")
+
+    # Evaluate all.
+    code_rev = _code_revision()
+
+    async def collect_all() -> list[tuple[RunSnapshot, int]]:
+        out = []
+        for item in launched:
+            snap = await _evaluate_one(
+                item["run_id"],
+                item["topic"].id,
+                item["arm"].key,
+                topic_version=doc.version,
+                repeat_index=item["repeat"],
+                repeated=item["repeat"] > 0 or args.repeats > 1,
+                code_revision=code_rev,
+            )
+            out.append((snap, item["repeat"]))
+        return out
+
+    snaps_reps = asyncio.run(collect_all())
+    repeated = args.repeats > 1
+    rows = [
+        export.run_row(s, topic_version=doc.version, repeated=repeated, repeat_index=ri)
+        for s, ri in snaps_reps
+    ]
+    csv_p, md_p = export.write_reports(
+        args.out,
+        topic_version=doc.version,
+        code_revision=code_rev,
+        rows=rows,
+        base_name=f"benchmark-v{doc.version}",
+        notes=[
+            f"Topic version: {doc.version}; code revision: {code_rev}.",
+            "A ledger `supported` label is not objective truth (§23.2).",
+            "Seeding does not prove deterministic live inference (§23.3).",
+        ],
+    )
+    print(f"wrote {csv_p}")
+    print(f"wrote {md_p}")
+    return 0
+
+
+# ---------------------------------------------------------------------------
+# parser
+# ---------------------------------------------------------------------------
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="agora-eval", description="§23 evaluation harness")
+    sub = p.add_subparsers(dest="verb", required=True)
+
+    ev = sub.add_parser("evaluate", help="evaluate already-terminal runs (read-only)")
+    ev.add_argument("--run", action="append", required=True, help="run id (repeatable)")
+    ev.add_argument("--topic", action="append", required=True, help="topic id (repeatable, matches --run)")
+    ev.add_argument("--arm", action="append", required=True, help="arm key (repeatable, matches --run)")
+    ev.add_argument(
+        "--repeat-index",
+        type=int,
+        action="append",
+        default=None,
+        help="repeat index per run (repeatable; defaults to 0..n-1)",
+    )
+    ev.add_argument("--topic-version", type=int, default=1)
+    ev.add_argument("--out", required=True, help="output directory")
+    ev.set_defaults(func=cmd_evaluate)
+
+    bm = sub.add_parser("benchmark", help="launch §23.1 arms + wait + evaluate (live)")
+    bm.add_argument("--topics", required=True, help="topics YAML file")
+    bm.add_argument("--repeats", type=int, default=1)
+    bm.add_argument("--arms", default=None, help="comma-separated arm keys (default: all for mode)")
+    bm.add_argument("--api", default=_default_api(), help="API base URL")
+    bm.add_argument("--out", required=True, help="output directory")
+    bm.set_defaults(func=cmd_benchmark)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

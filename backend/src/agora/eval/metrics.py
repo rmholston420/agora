@@ -1,0 +1,288 @@
+"""§23.2 metrics — pure computation over a run snapshot.
+
+Pure by design (§24: no automated test uses live inference; the collectors are
+the only DB-bound layer). ``compute_metrics`` takes a :class:`RunSnapshot` —
+plain data, the shape the DB collector (``collect.py``) fills — and returns the
+§23.2 metric rows. Every rate carries an explicit numerator + denominator and
+degrades to ``None`` (reported as "not observed", §23.2) when the denominator
+is zero or the data is unavailable — it NEVER fabricates a value.
+
+Metric map (§23.2 → this module):
+- quote verification (exact/normalized) + denominators → ``quote_*``
+- unsupported synthesis-finding rate → ``finding_*`` (findings with no refs)
+- material disagreement preservation → ``disagreement_*`` (contested findings)
+- unique domains + shared-origin dependence → ``domain_*``
+- tokens per supported finding (zero-denom handled) → ``tokens_per_finding``
+- physical requests, invalid-output rate, repairs, tool failures → ``model_*``/``tool_*``
+- wall/active/paused times, recovery success → ``wall_s``/``active_s``/``paused_s``/``recovery_*``
+- GPU temp/VRAM peaks, coverage, power, thermal holds → ``gpu_*``
+- unknown/estimated usage, missing observations → ``unknown_usage_*``/``missing_observations``
+
+A ledger ``supported`` label is not objective truth (§23.2): ``supported``
+counts are reported as ledger labels, never as ground-truth correctness.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+
+@dataclass(frozen=True)
+class ModelCallRow:
+    """One ``model_calls`` row (attempt-level; the repair unit)."""
+
+    outcome: str  # ok | invalid_output | ...
+    attempt: int
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    finish_reason: str | None = None
+
+
+@dataclass(frozen=True)
+class ToolCallRow:
+    """One ``tool_calls`` row."""
+
+    tool: str
+    outcome: str  # ok | failed
+    denial_reason: str | None = None
+
+
+@dataclass
+class RunSnapshot:
+    """All the authoritative data a run needs for §23.2 metrics.
+
+    Filled by ``collect.py`` from the DB; the metric functions below are pure
+    over it so they are unit-testable with synthetic snapshots.
+    """
+
+    run_id: str
+    room_id: str
+    topic_id: str
+    arm: str
+    mode: str
+    state: str  # final run.state
+    stop_reason: str | None
+    profile_version_id: str | None
+    profile_model_id: str | None = None
+    server_fingerprint: str | None = None
+    suite_version: str | None = None
+    selected_mode: str | None = None
+    code_revision: str | None = None
+    budget: dict[str, Any] = field(default_factory=dict)
+    spent: dict[str, Any] = field(default_factory=dict)
+    wall_s: float | None = None
+    paused_s: float | None = None
+    active_s: float | None = None  # wall - paused when both known, else None
+    recovery_ok: bool | None = None  # None = not observed (no fault/recovery in scope)
+    model_calls: tuple[ModelCallRow, ...] = ()
+    tool_calls: tuple[ToolCallRow, ...] = ()
+    citation_modes: tuple[str, ...] = ()  # verification_mode per post_citations
+    supported_findings: int = 0
+    contested_findings: int = 0
+    supported_with_refs: int = 0  # supported findings carrying >=1 ref/link
+    unique_domains: int = 0
+    max_citations_per_source: int = 0  # shared-origin dependence (max over sources)
+    gpu_samples: int = 0
+    gpu_covered: int = 0
+    gpu_max_temp: float | None = None
+    gpu_max_vram: int | None = None
+    gpu_max_power: int | None = None
+    gpu_thermal_holds: int = 0
+    unknown_usage_calls: int = 0  # model_calls with a null/estimated usage field
+    # auditor-assessed support (§23.2) — from assessments with target_type='claim'
+    assess_claim_total: int = 0
+    assess_supported: int = 0
+    assess_partially_supported: int = 0
+    assess_not_supported: int = 0
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "run_id": self.run_id,
+            "room_id": self.room_id,
+            "topic_id": self.topic_id,
+            "arm": self.arm,
+            "mode": self.mode,
+            "state": self.state,
+            "stop_reason": self.stop_reason,
+            "profile_version_id": self.profile_version_id,
+            "profile_model_id": self.profile_model_id,
+            "server_fingerprint": self.server_fingerprint,
+            "suite_version": self.suite_version,
+            "selected_mode": self.selected_mode,
+            "code_revision": self.code_revision,
+            "budget": dict(self.budget),
+            "spent": dict(self.spent),
+            "wall_s": self.wall_s,
+            "paused_s": self.paused_s,
+            "active_s": self.active_s,
+            "recovery_ok": self.recovery_ok,
+        }
+
+
+def _rate(numerator: int, denominator: int) -> float | None:
+    if denominator <= 0:
+        return None  # not observed — never fabricate
+    return numerator / denominator
+
+
+def _count(rows: tuple[ModelCallRow, ...], outcome: str) -> int:
+    return sum(1 for r in rows if r.outcome == outcome)
+
+
+def compute_metrics(s: RunSnapshot) -> dict[str, Any]:
+    """Compute the §23.2 metric rows for one run snapshot (pure)."""
+    m = s.model_calls
+    total_calls = len(m)
+    ok_calls = _count(m, "ok")
+    invalid_calls = _count(m, "invalid_output")
+    # repairs = attempts beyond the first, i.e. total physical calls - logical
+    # decisions. A logical decision is identified by (logical_key); here
+    # approximated by counting rows with attempt==1 as the decision count.
+    decisions = sum(1 for r in m if r.attempt == 1) or 0
+    repairs = max(0, total_calls - decisions)
+
+    tokens_in = sum(r.prompt_tokens or 0 for r in m)
+    tokens_out = sum(r.completion_tokens or 0 for r in m)
+    tokens_total = tokens_in + tokens_out
+
+    cits = s.citation_modes
+    cit_total = len(cits)
+    cit_exact = sum(1 for c in cits if c == "exact_match")
+    cit_norm = sum(1 for c in cits if c == "normalized_match")
+    cit_notfound = sum(1 for c in cits if c == "not_found")
+
+    total_findings = s.supported_findings + s.contested_findings
+    unsupported = s.supported_findings - s.supported_with_refs
+    tokens_per_finding = _rate(tokens_total, s.supported_with_refs)
+
+    active_s = s.active_s
+    if active_s is None and s.wall_s is not None and s.paused_s is not None:
+        active_s = max(0.0, s.wall_s - s.paused_s)
+
+    coverage = _rate(s.gpu_covered, s.gpu_samples)
+
+    # --- auditor-assessed support (§23.2; a ledger label, NOT ground truth) ---
+    ass_total = s.assess_claim_total
+    ass_support_rate = _rate(s.assess_supported, ass_total)
+
+    return {
+        # --- quote verification (§23.2, with denominators) ---
+        "citations_total": cit_total,
+        "citations_exact": cit_exact,
+        "citations_normalized": cit_norm,
+        "citations_not_found": cit_notfound,
+        "quote_exact_rate": _rate(cit_exact, cit_total),
+        "quote_normalized_rate": _rate(cit_norm, cit_total),
+        "quote_verified_rate": _rate(cit_exact + cit_norm, cit_total),
+        # --- synthesis findings (ledger label, NOT objective truth) ---
+        "findings_total": total_findings,
+        "findings_supported": s.supported_findings,
+        "findings_contested": s.contested_findings,
+        "findings_supported_with_refs": s.supported_with_refs,
+        "findings_unsupported": unsupported,
+        "finding_unsupported_rate": _rate(unsupported, s.supported_findings),
+        # --- material disagreement preservation (contested kept, not collapsed) ---
+        "disagreement_contested_preserved": s.contested_findings,
+        "disagreement_preservation_rate": _rate(s.contested_findings, total_findings),
+        # --- source diversity / shared-origin dependence ---
+        "domains_unique": s.unique_domains,
+        "shared_origin_max_citations": s.max_citations_per_source,
+        # --- auditor-assessed support (§23.2; ledger label, NOT ground truth) ---
+        "assessments_claims_total": ass_total,
+        "assessments_claims_supported": s.assess_supported,
+        "assessments_claims_partially_supported": s.assess_partially_supported,
+        "assessments_claims_not_supported": s.assess_not_supported,
+        "assess_supported_rate": ass_support_rate,
+        # --- efficiency ---
+        "tokens_per_supported_finding": tokens_per_finding,
+        # --- physical requests / invalid / repairs / tool failures ---
+        "model_calls_total": total_calls,
+        "model_calls_ok": ok_calls,
+        "model_calls_invalid_output": invalid_calls,
+        "invalid_output_rate": _rate(invalid_calls, total_calls),
+        "logical_decisions": decisions,
+        "repairs": repairs,
+        "tokens_in": tokens_in,
+        "tokens_out": tokens_out,
+        "tokens_total": tokens_total,
+        "tool_calls_total": len(s.tool_calls),
+        "tool_calls_failed": sum(1 for t in s.tool_calls if t.outcome == "failed"),
+        "tool_failure_rate": _rate(sum(1 for t in s.tool_calls if t.outcome == "failed"), len(s.tool_calls)),
+        # --- time / recovery ---
+        "wall_s": s.wall_s,
+        "paused_s": s.paused_s,
+        "active_s": active_s,
+        "recovery_ok": s.recovery_ok,
+        # --- GPU ---
+        "gpu_samples": s.gpu_samples,
+        "gpu_sample_coverage": coverage,
+        "gpu_max_temp_c": s.gpu_max_temp,
+        "gpu_max_vram": s.gpu_max_vram,
+        "gpu_max_power_w": s.gpu_max_power,
+        "gpu_thermal_holds": s.gpu_thermal_holds,
+        # --- unknown / estimated usage ---
+        "unknown_usage_calls": s.unknown_usage_calls,
+        "unknown_usage_rate": _rate(s.unknown_usage_calls, total_calls),
+        # --- run outcome ---
+        "state": s.state,
+        "stop_reason": s.stop_reason,
+    }
+
+
+#: Metric keys that are *rates* (rendered as percentages in the Markdown report).
+RATE_KEYS = frozenset(
+    {
+        "quote_exact_rate",
+        "quote_normalized_rate",
+        "quote_verified_rate",
+        "finding_unsupported_rate",
+        "disagreement_preservation_rate",
+        "invalid_output_rate",
+        "tool_failure_rate",
+        "gpu_sample_coverage",
+        "unknown_usage_rate",
+        "assess_supported_rate",
+    }
+)
+
+#: Metric keys shown as integers (never fabricated when None → "n/a").
+INT_KEYS = frozenset(
+    {
+        "citations_total",
+        "citations_exact",
+        "citations_normalized",
+        "citations_not_found",
+        "findings_total",
+        "findings_supported",
+        "findings_contested",
+        "findings_supported_with_refs",
+        "findings_unsupported",
+        "disagreement_contested_preserved",
+        "domains_unique",
+        "shared_origin_max_citations",
+        "assessments_claims_total",
+        "assessments_claims_supported",
+        "assessments_claims_partially_supported",
+        "assessments_claims_not_supported",
+        "model_calls_total",
+        "model_calls_ok",
+        "model_calls_invalid_output",
+        "logical_decisions",
+        "repairs",
+        "tokens_in",
+        "tokens_out",
+        "tokens_total",
+        "tool_calls_total",
+        "tool_calls_failed",
+        "gpu_samples",
+        "gpu_max_temp_c",
+        "gpu_max_vram",
+        "gpu_max_power_w",
+        "gpu_thermal_holds",
+        "unknown_usage_calls",
+    }
+)
+
+#: Metric keys shown as floats.
+FLOAT_KEYS = frozenset({"tokens_per_supported_finding", "wall_s", "paused_s", "active_s"})
