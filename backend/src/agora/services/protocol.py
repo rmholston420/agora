@@ -343,9 +343,16 @@ class ProtocolCoordinator:
                 )
             if target in (T.DONE, T.AWAITING_OPERATOR):
                 run.state = RunState.completed if target == T.DONE else RunState.awaiting_operator
-                run.stop_reason = "operator_stop" if target == T.AWAITING_OPERATOR else "synthesis_complete"
+                # §18.3 (T6.4): the stop reason is the transition's OWN
+                # reason (``synthesis_complete`` -> DONE, ``synthesis_fallback``
+                # -> AWAITING_OPERATOR) — a failed/exhausted synthesis is
+                # labeled with its fallback reason, never a success label.
+                run.stop_reason = reason.value
                 run.ended_at = datetime.now(UTC)
-                room.status = RoomStatus.completed
+                # A DONE room is completed; an AWAITING_OPERATOR room returns
+                # to idle so the operator can inspect the partial closure and
+                # decide (resume / stop / start a fresh run) — §18.3.
+                room.status = RoomStatus.completed if target == T.DONE else RoomStatus.idle
                 room.active_run_id = None
             else:
                 caps = self._caps(run)

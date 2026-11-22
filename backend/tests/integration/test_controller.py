@@ -628,13 +628,30 @@ async def test_tool_request_accepted_for_workflow(session_factory) -> None:
 # --- synthesis ------------------------------------------------------------------------
 
 
+async def _set_claim_status(session_factory, claim_id: str, version: str, status: str) -> None:
+    """Promote a seeded claim's current version to ``status`` (test helper)."""
+    async with session_factory() as session:
+        cv = (
+            await session.execute(
+                select(ClaimVersion).where(
+                    ClaimVersion.claim_id == claim_id, ClaimVersion.version == version
+                )
+            )
+        ).scalar_one()
+        cv.computed_status = status
+        await session.commit()
+
+
 async def test_submit_synthesis_sole_action(session_factory) -> None:
     room_id = await _seed_room(session_factory, "t34-synth")
     synth = await _seed_agent(session_factory, f"syn-{runid()}")
     run_id = await _seed_run(session_factory, room_id, "SYNTHESIS")
     await _seed_member(session_factory, run_id, synth, "synthesizer")
     act_id = await _seed_activation(session_factory, room_id, synth, run_id)
-    cid, _ = await _seed_claim(session_factory, room_id, run_id, synth)
+    cid, v1 = await _seed_claim(session_factory, room_id, run_id, synth)
+    # T6.4 §18.2: a supported finding must rest on a SUPPORTED claim —
+    # promote the seeded (proposed) claim as a real run's debate would.
+    await _set_claim_status(session_factory, cid, v1, "supported")
 
     ctrl = _controller(
         session_factory,
@@ -673,6 +690,101 @@ async def test_submit_synthesis_sole_action(session_factory) -> None:
         ).scalar_one()
         assert art.state == "complete"
         assert art.referenced_seq >= 1
+
+
+async def test_synthesis_rejects_unsupported_claim(session_factory) -> None:
+    """T6.4 §18.2 T-SYN-1 (live path): a supported finding grounded in a
+    non-supported claim (here: the seeded claim is still ``proposed``) is
+    rejected with a stable machine reason — no artifact persists."""
+    room_id = await _seed_room(session_factory, "t34-synth-reject")
+    synth = await _seed_agent(session_factory, f"syn-{runid()}")
+    run_id = await _seed_run(session_factory, room_id, "SYNTHESIS")
+    await _seed_member(session_factory, run_id, synth, "synthesizer")
+    act_id = await _seed_activation(session_factory, room_id, synth, run_id)
+    cid, _ = await _seed_claim(session_factory, room_id, run_id, synth)  # stays proposed
+
+    ctrl = _controller(
+        session_factory,
+        room_id=room_id,
+        run_id=run_id,
+        activation_id=act_id,
+        agent_id=synth,
+        role=Role.synthesizer,
+        phase="SYNTHESIS",
+    )
+    ex = await ctrl.execute_batch(
+        _batch(
+            {
+                "type": "submit_synthesis",
+                "synthesis": {
+                    "question": "Does the double-wall design reduce failure risk?",
+                    "supported_findings": [
+                        {"statement": "The design reduces failure risk.", "claim_refs": [{"claim_id": cid}]}
+                    ],
+                    "contested_or_unresolved": [],
+                    "open_questions": [],
+                    "evidence_gaps": [],
+                    "method_notes": [],
+                },
+            }
+        )
+    )
+    assert [o.state for o in ex.outcomes] == ["rejected"]
+    # Stable machine reason + no artifact committed.
+    assert ex.outcomes[0].machine_reason is not None
+    async with session_factory() as session:
+        n = (
+            await session.execute(
+                select(SynthesisArtifact).where(SynthesisArtifact.run_id == run_id)
+            )
+        ).scalars().all()
+        assert n == []
+
+
+async def test_synthesis_rejects_missing_claim_ref(session_factory) -> None:
+    """T6.4 §18.2: a supported finding citing a claim id that does not
+    exist is rejected (reference integrity)."""
+    room_id = await _seed_room(session_factory, "t34-synth-missing")
+    synth = await _seed_agent(session_factory, f"syn-{runid()}")
+    run_id = await _seed_run(session_factory, room_id, "SYNTHESIS")
+    await _seed_member(session_factory, run_id, synth, "synthesizer")
+    act_id = await _seed_activation(session_factory, room_id, synth, run_id)
+    bogus = uid()
+
+    ctrl = _controller(
+        session_factory,
+        room_id=room_id,
+        run_id=run_id,
+        activation_id=act_id,
+        agent_id=synth,
+        role=Role.synthesizer,
+        phase="SYNTHESIS",
+    )
+    ex = await ctrl.execute_batch(
+        _batch(
+            {
+                "type": "submit_synthesis",
+                "synthesis": {
+                    "question": "Does the double-wall design reduce failure risk?",
+                    "supported_findings": [
+                        {"statement": "The design reduces failure risk.", "claim_refs": [{"claim_id": bogus}]}
+                    ],
+                    "contested_or_unresolved": [],
+                    "open_questions": [],
+                    "evidence_gaps": [],
+                    "method_notes": [],
+                },
+            }
+        )
+    )
+    assert [o.state for o in ex.outcomes] == ["rejected"]
+    async with session_factory() as session:
+        n = (
+            await session.execute(
+                select(SynthesisArtifact).where(SynthesisArtifact.run_id == run_id)
+            )
+        ).scalars().all()
+        assert n == []
 
 
 # --- challenge / assess (auditor) ------------------------------------------------------

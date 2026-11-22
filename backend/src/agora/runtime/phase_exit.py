@@ -171,17 +171,19 @@ class PhaseExitDriver:
         or ``None`` (skip this tick — a race or validation the next tick
         retries)."""
         if phase == T.SYNTHESIS:
-            return await self._close(room_id, run_id)
+            # §18.3: a run that reaches the synthesis close through HARD
+            # EXHAUSTION (the §11.6 absolute deadline crossed — no further
+            # inference is allowed) has NOT produced a valid synthesis. It
+            # enters AWAITING_OPERATOR (never labeled successful) and renders
+            # the deterministic partial report. A run that reached synthesis
+            # the ordinary way (the chain walked there; the run-completion
+            # policy did not forbid it) closes to DONE on synthesis_complete.
+            return await self._close(room_id, run_id, fallback=(mode == "hard_deadline"))
         if mode == "hard_deadline":
             # §11.6: the absolute hard deadline has been crossed — no more
             # inference anywhere in the run. A research phase moves to
             # SYNTHESIS on the exhaustion reason (fencing the leftover
-            # research wakes); an exhausted SYNTHESIS closes through the
-            # normal chain — the closure is explicitly labeled partial
-            # (§18.3) because it was built from stored state, not synthesis
-            # inference.
-            if phase == T.SYNTHESIS:
-                return await self._close(room_id, run_id)
+            # research wakes); the synthesis close is handled above.
             moved = await self._coord.transition(
                 room_id=room_id,
                 run_id=run_id,
@@ -224,30 +226,37 @@ class PhaseExitDriver:
             return None
         return "advanced"
 
-    async def _close(self, room_id: str, run_id: str) -> str | None:
+    async def _close(self, room_id: str, run_id: str, *, fallback: bool = False) -> str | None:
         """The T3.7 proven closure chain (T-GAP), driven in production:
-        gap input from authoritative state -> ``synthesis_complete``
-        transition -> persist the closure exactly once."""
+        gap input from authoritative state -> terminal transition -> persist
+        the closure exactly once.
+
+        §18.3 (T6.4): ``fallback=True`` (hard exhaustion) routes through
+        ``synthesis_fallback`` -> AWAITING_OPERATOR instead of
+        ``synthesis_complete`` -> DONE: the run did not produce a valid
+        synthesis, so it is never labeled successful. The gap report is the
+        same deterministic ledger-based partial report either way (it is
+        built from stored state, so ``partial`` is True in both cases)."""
         inp = await self._coord.gap_report_input(room_id=room_id, run_id=run_id)
         if isinstance(inp, DomainError):
             return None
-        moved = await self._coord.transition(
-            room_id=room_id, run_id=run_id, reason=TransitionReason.synthesis_complete
-        )
+        reason = TransitionReason.synthesis_fallback if fallback else TransitionReason.synthesis_complete
+        moved = await self._coord.transition(room_id=room_id, run_id=run_id, reason=reason)
         if isinstance(moved, DomainError):
             return None
         report = await self._coord.persist_closure(room_id=room_id, run_id=run_id, report_input=inp)
         if isinstance(report, DomainError):
             return None
-        self._log_report(report)
+        self._log_report(report, fallback=fallback)
         return "closed"
 
     @staticmethod
-    def _log_report(report: dict[str, Any]) -> None:
+    def _log_report(report: dict[str, Any], *, fallback: bool = False) -> None:
         log = logging.getLogger("agora.phase_exit")
         gaps = report.get("Evidence gaps", [])
         log.info(
-            "closure persisted: %d gap(s), %d supported finding(s)",
+            "closure persisted: %d gap(s), %d supported finding(s)%s",
             len(gaps),
             len(report.get("Supported findings", [])),
+            " [§18.3 fallback -> AWAITING_OPERATOR]" if fallback else "",
         )

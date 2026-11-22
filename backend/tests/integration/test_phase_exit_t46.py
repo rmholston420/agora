@@ -322,6 +322,60 @@ async def test_phase_exit_advances_opt_in_run_to_partial_closure(session_factory
     assert not any(bare_claim in f for f in report["Supported findings"])
 
 
+# --- T6.4 §18.3: hard exhaustion at synthesis -> AWAITING_OPERATOR (partial) ------
+
+
+async def test_synthesis_hard_exhaustion_enters_awaiting_operator(session_factory) -> None:
+    """T6.4 §18.3: a run that reaches the SYNTHESIS close after its HARD
+    deadline has been crossed did NOT produce a valid synthesis — it enters
+    AWAITING_OPERATOR (never labeled successful), renders the deterministic
+    partial report, and returns the room to idle for the operator."""
+    from datetime import UTC, datetime
+
+    room_id, run_id = await _seed_research_run(session_factory, auto_phase_exit=True)
+    await _seed_bare_claim(session_factory, room_id, run_id)
+    # Drive the run to SYNTHESIS (ordinary chain), then cross the hard
+    # deadline so the NEXT pass takes the fallback close path.
+    driver = PhaseExitDriver(session_factory)
+    for _ in range(12):
+        phase = (await _run_phase(session_factory, run_id))[0]
+        if phase == "SYNTHESIS":
+            break
+        await driver.run_pass()
+        await _drain_wakes(session_factory, run_id)
+    phase = (await _run_phase(session_factory, run_id))[0]
+    assert phase == "SYNTHESIS", f"chain must reach SYNTHESIS first (saw {phase})"
+
+    async with session_factory() as session:
+        await session.execute(
+            text("UPDATE runs SET hard_deadline = now() - interval '1 second' WHERE id = :rid"),
+            {"rid": run_id},
+        )
+        await session.commit()
+    # The hard deadline is now crossed: the next pass closes the SYNTHESIS
+    # run on the fallback path (AWAITING_OPERATOR, partial).
+    rep = await driver.run_pass()
+    assert rep.closed, "the exhausted synthesis run must close on this pass"
+
+    phase, state, stop_reason, _gen = await _run_phase(session_factory, run_id)
+    assert phase == "AWAITING_OPERATOR"
+    assert state == "awaiting_operator"
+    assert stop_reason == "synthesis_fallback"  # never a success label
+
+    # Room returns to idle (operator inspects the partial closure).
+    async with session_factory() as session:
+        room = (await session.execute(select(Room).where(Room.id == room_id))).scalar_one()
+        assert room.status is RoomStatus.idle
+        assert room.active_run_id is None
+        closures = (
+            (await session.execute(select(RunClosure).where(RunClosure.run_id == run_id))).scalars().all()
+        )
+    assert len(closures) == 1
+    assert closures[0].partial is True
+    assert closures[0].stop_reason == "synthesis_fallback"
+    _ = datetime, UTC
+
+
 # --- T46-OPTIN: a non-opt-in run is never advanced --------------------------------
 
 

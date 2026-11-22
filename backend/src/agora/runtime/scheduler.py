@@ -78,6 +78,16 @@ OUTBOX_ACTIVATION_KIND = "activation.enqueue"
 #: §11.5 default run limits (used when the run's frozen budget omits a key).
 DEFAULT_MAX_ACTIVATIONS = 200
 
+#: §18.3 (T6.4): at most two SYNTHESIS-phase activations per run, within the
+#: reserved synthesis budget. The cap is on ACTIVATIONS CREATED for the run
+#: (not currently active): a synthesis activation that failed still counts
+#: against the allowance so the run cannot loop synthesis forever. Once the
+#: cap is reached the run's synthesis wakes stay pending and the phase-exit
+#: driver closes the run through the deterministic partial-closure chain
+#: (§18.3 "after failure or hard exhaustion, render a deterministic
+#: ledger-based partial report").
+MAX_SYNTHESIS_ACTIVATIONS = 2
+
 
 @dataclass
 class SchedulingReport:
@@ -143,7 +153,15 @@ class Scheduler:
     # --- per-room transaction body --------------------------------------------
 
     async def _schedule_room(self, session: AsyncSession, room_id: str, report: SchedulingReport) -> bool:
-        room = (await session.execute(select(Room).where(Room.id == room_id).with_for_update())).scalar_one()
+        # A room can be deleted (operator teardown, test cleanup) between the
+        # pass-level scan and this locked re-read — that is normal churn, not
+        # an error: skip it. (scalar_one here would raise NoResultFound and
+        # kill the worker loop mid-pass.)
+        room = (
+            await session.execute(select(Room).where(Room.id == room_id).with_for_update())
+        ).scalar_one_or_none()
+        if room is None:
+            return False
         system = (
             await session.execute(select(SystemState).where(SystemState.id == SYSTEM_STATE_ID))
         ).scalar_one()
@@ -214,6 +232,26 @@ class Scheduler:
         ).scalar_one()
         if run_activations >= max_activations:
             return False  # T-BUD: research allowance exhausted -> stay pending
+        # §18.3 (T6.4): the SYNTHESIS phase gets at most two activations per
+        # run (within the reserved synthesis budget). A count of CREATED
+        # activations (any state): a failed synthesis still consumed its
+        # allowance. Past the cap the synthesis wakes stay pending and the
+        # phase-exit driver closes the run with a partial ledger report.
+        if (
+            run.phase == "SYNTHESIS"
+            and (
+                await session.execute(
+                    select(func.count())
+                    .select_from(Activation)
+                    .where(
+                        Activation.run_id == run.id,
+                        Activation.frozen_config_refs["phase"].astext == "SYNTHESIS",
+                    )
+                )
+            ).scalar_one()
+            >= MAX_SYNTHESIS_ACTIVATIONS
+        ):
+            return False
 
         # 4. Eligible pending wakes (FOR UPDATE SKIP LOCKED, §11.2).
         wakes = (

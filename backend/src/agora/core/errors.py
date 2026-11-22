@@ -128,3 +128,10 @@ def model_error(message: str, *, details: dict[str, Any] | None = None) -> Domai
     """Model gateway failure (spec §10.6/§10.7): invalid budget exhausted,
     timeout, HTTP error, or cancelled attempt."""
     return DomainError(ErrorCode.model_error, message, details=details)
+
+
+def validation_error(message: str, *, details: dict[str, Any] | None = None) -> DomainError:
+    """A write-path validation failure (e.g. §18.2 synthesis reference
+    integrity): the effect is denied before commit, with stable machine
+    reasons in ``details``."""
+    return DomainError(ErrorCode.validation_error, message, details=details)

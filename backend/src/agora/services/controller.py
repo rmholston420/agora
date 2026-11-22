@@ -60,9 +60,15 @@ from agora.core.errors import (
     ErrorCode,
     not_found,
     ownership_denied,
+    validation_error,
     version_conflict,
 )
 from agora.core.policy import BatchVerdict, Phase, Role, check_action, parse_batch
+from agora.core.synthesis import (
+    _MATERIAL_OBJECTION_DISPOSITIONS,
+    ClaimFact,
+    validate_synthesis,
+)
 from agora.db.models import (
     ActionOutcome,
     AgentNote,
@@ -106,6 +112,11 @@ RoleForDB: dict[Role, str] = {
     Role.auditor: "auditor",
     Role.synthesizer: "synthesizer",
 }
+
+#: §18.2 (T6.4): the structured-synthesis validation version. Bump when the
+#: §18.2 validation policy changes so stored artifacts record which policy
+#: accepted them (the version is part of the artifact's provenance).
+SYNTHESIS_VALIDATION_VERSION = 1
 
 
 @dataclass(frozen=True, slots=True)
@@ -1122,6 +1133,21 @@ async def _apply_note(c: ActionController, a: Action, key: str, payload: dict[st
 async def _apply_synthesis(
     c: ActionController, a: Action, key: str, payload: dict[str, Any], et: str
 ) -> None:
+    """§18.2/§18.3 (T6.4): structured synthesis with FULL validation.
+
+    The synthesis is validated against the run's authoritative claim
+    snapshot INSIDE the mutation transaction (the same transaction that
+    would persist the artifact, so the check is race-free): every claim ref
+    must resolve to a real, same-room, same-run claim at its CURRENT
+    version; a supported finding must be grounded in a SUPPORTED claim
+    (T-SYN-1: a contested/unresolved claim can never back a supported
+    finding); and a material unresolved objection on a supported claim must
+    be represented. Any violation rejects the action with stable machine
+    reasons (``validation_error``) — no artifact is persisted. The artifact
+    state is ``complete`` on acceptance (the validator guarantees it is not
+    a false "supported"); the §18.3 partial closure (no synthesis artifact
+    by the time the run exits synthesis) is persisted separately by the
+    phase-exit driver and is ALWAYS labeled partial."""
     assert isinstance(a, SubmitSynthesis)
     ids: dict[str, Any] = {}
 
@@ -1134,6 +1160,54 @@ async def _apply_synthesis(
         role_db = RoleForDB.get(c.role, c.role.value)
         if member is None and role_db != "synthesizer":
             raise not_found("run_member")
+        # §18.2 snapshot: the run's claims at CURRENT version + their
+        # material (open/accepted) objections on the current version.
+        claims_rows = (await session.execute(select(Claim).where(Claim.run_id == c.run_id))).scalars().all()
+        facts: dict[str, ClaimFact] = {}
+        for claim in claims_rows:
+            cv = (
+                await session.execute(
+                    select(ClaimVersion).where(
+                        ClaimVersion.claim_id == claim.id,
+                        ClaimVersion.version == claim.current_version,
+                    )
+                )
+            ).scalar_one_or_none()
+            if cv is None:
+                continue
+            objections = (
+                (
+                    await session.execute(
+                        select(Objection).where(
+                            Objection.target_claim_id == claim.id,
+                            Objection.disposition.in_(("open", "accepted")),
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            # Only objections ON THE CURRENT version are material for it
+            # (§13.2: old-version objections do not contest a new version).
+            material = frozenset(
+                o.id
+                for o in objections
+                if o.target_claim_version_id == cv.id
+                and o.disposition.value in _MATERIAL_OBJECTION_DISPOSITIONS
+            )
+            facts[claim.id] = ClaimFact(
+                claim_id=claim.id,
+                room_id=claim.room_id,
+                run_id=claim.run_id,
+                current_version=claim.current_version,
+                status=cv.computed_status.value
+                if hasattr(cv.computed_status, "value")
+                else str(cv.computed_status),
+                material_objection_ids=material,
+            )
+        verdict = validate_synthesis(a.synthesis, room_id=c.room_id, run_id=c.run_id, claims=facts)
+        if not verdict.ok:
+            raise validation_error("synthesis rejected by §18.2 validation", details=verdict.detail())
         last_seq = (
             await session.execute(select(func.max(Event.room_seq)).where(Event.run_id == c.run_id))
         ).scalar()
@@ -1143,7 +1217,7 @@ async def _apply_synthesis(
             run_id=c.run_id,
             payload=a.synthesis.model_dump(mode="json"),
             rendered_markdown=markdown,
-            validation_version=1,
+            validation_version=SYNTHESIS_VALIDATION_VERSION,
             state="complete",
             referenced_seq=anchor,
         )
