@@ -10,6 +10,7 @@ identity used by recovery (T3.5) to dedupe replays.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import select
@@ -48,6 +49,8 @@ def make_db_recorder(
         finish_reason: str | None = None,
         raw_response: str | None = None,
         elapsed_ms: int = 0,
+        gpu_started: dict[str, Any] | None = None,
+        gpu_ended: dict[str, Any] | None = None,
     ) -> None:
         async with session_factory() as session:
             existing = (
@@ -63,6 +66,12 @@ def make_db_recorder(
                 existing.usage = usage
                 existing.finish_reason = finish_reason
                 existing.raw_response = raw_response
+                # §19.2: refresh the per-attempt GPU snapshots too (a replay
+                # re-dispatches the attempt, so its snapshots are new reads).
+                existing.gpu_started = gpu_started
+                existing.gpu_ended = gpu_ended
+                if existing.ended_at is None:
+                    existing.ended_at = datetime.now(UTC)
             else:
                 session.add(
                     ModelCall(
@@ -75,6 +84,8 @@ def make_db_recorder(
                         usage=usage,
                         finish_reason=finish_reason,
                         raw_response=raw_response,
+                        gpu_started=gpu_started,
+                        gpu_ended=gpu_ended,
                     )
                 )
             await session.commit()

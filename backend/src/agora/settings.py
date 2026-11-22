@@ -110,6 +110,16 @@ class AgoraSettings(BaseSettings):
     AGORA_OTLP_ENDPOINT: str = "http://127.0.0.1:4317"
     AGORA_OTEL_ENABLED: bool = True
 
+    # --- GPU telemetry and thermal guard (§19.2/§19.3, T7.2) ---
+    AGORA_GPU_SAMPLER: bool = True
+    AGORA_GPU_SAMPLE_S: float = Field(default=2.0, gt=0)
+    #: Policy defaults, not certified device limits (§19.3): hold new
+    #: inference after three consecutive samples at/above the pause temp;
+    #: resume below the resume temp. Missing samples never count as cool.
+    AGORA_GPU_PAUSE_TEMP_C: float = 87.0
+    AGORA_GPU_RESUME_TEMP_C: float = 80.0
+    AGORA_GPU_RETENTION_DAYS: int = Field(default=14, ge=1)
+
     # --- operator session token (dev convenience) ---
     AGORA_OPERATOR_TOKEN: str = Field(default="", min_length=0)
     #: Dev loopback auto-login (user policy): in dev with no configured token,
@@ -192,6 +202,12 @@ class AgoraSettings(BaseSettings):
             )
         if self.AGORA_FETCH_MAX_COMPRESSED_BYTES < self.AGORA_FETCH_MAX_BYTES:
             problems.append("SEC-4: AGORA_FETCH_MAX_COMPRESSED_BYTES must be >= AGORA_FETCH_MAX_BYTES")
+        # §19.3: the thermal guard's hysteresis band must be positive.
+        if self.AGORA_GPU_PAUSE_TEMP_C <= self.AGORA_GPU_RESUME_TEMP_C:
+            problems.append(
+                "SEC-4: AGORA_GPU_PAUSE_TEMP_C must be above AGORA_GPU_RESUME_TEMP_C "
+                "(thermal hysteresis, §19.3)"
+            )
         self._token_policy_ok(problems)
         if problems:
             raise UnsafeSettingsError("; ".join(problems))

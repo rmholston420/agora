@@ -256,6 +256,7 @@ class AttemptRunner:
         recorder: Callable[..., Awaitable[None]],
         *,
         max_invalid: int = DEFAULT_MAX_INVALID,
+        gpu_snapshot: Callable[[], Any] | None = None,
     ) -> None:
         if max_invalid < 1:
             raise ValueError("max_invalid must be >= 1")
@@ -264,6 +265,9 @@ class AttemptRunner:
         self._recorder = recorder
         self._max_invalid = max_invalid
         self._cancel = asyncio.Event()
+        #: §19.2: optional sync reader returning the device snapshot dict
+        #: (``None`` when unavailable) — read around every physical attempt.
+        self._gpu_snapshot = gpu_snapshot
 
     def cancel(self) -> None:
         """Cancellation interface (T3.2): prompt, idempotent."""
@@ -280,7 +284,10 @@ class AttemptRunner:
         for attempt in range(1, self._max_invalid + 1):
             if attempt == 1:
                 self._cancel.clear()
+            # §19.2: attach a start/end GPU snapshot to this physical attempt.
+            gpu_started = self._gpu_snapshot() if self._gpu_snapshot is not None else None
             result = await self._gateway.complete(req, cancel=self._cancel)
+            gpu_ended = self._gpu_snapshot() if self._gpu_snapshot is not None else None
             outcome = result.outcome
             if outcome == ModelOutcome.ok:
                 try:
@@ -298,6 +305,8 @@ class AttemptRunner:
                 finish_reason=result.finish_reason,
                 raw_response=result.raw,
                 elapsed_ms=result.elapsed_ms,
+                gpu_started=gpu_started,
+                gpu_ended=gpu_ended,
             )
             if outcome == ModelOutcome.ok:
                 return result

@@ -902,10 +902,10 @@ class ModelCall(Base):
         ForeignKey("model_profile_versions.id"), nullable=True
     )
     context_bundle_id: Mapped[str | None] = mapped_column(ForeignKey("context_bundles.id"), nullable=True)
-    started_at: Mapped[str] = mapped_column(
+    started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
-    ended_at: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     outcome: Mapped[ModelOutcome] = mapped_column(
         SAEnum(ModelOutcome, name="model_outcome"), nullable=False, default=ModelOutcome.ok
     )

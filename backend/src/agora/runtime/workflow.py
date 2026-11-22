@@ -94,6 +94,7 @@ def configure(
     gate: InferenceGate | None = None,
     tool_gate: InferenceGate | None = None,
     budget_ledger: BudgetLedger | None = None,
+    gpu_snapshot: Callable[[], Any] | None = None,
 ) -> None:
     """Inject the DB-bound collaborators the steps use (worker + tests)."""
     _config["session_factory"] = session_factory
@@ -103,6 +104,7 @@ def configure(
     _config["gate"] = gate
     _config["tool_gate"] = tool_gate
     _config["budget_ledger"] = budget_ledger
+    _config["gpu_snapshot"] = gpu_snapshot
 
 
 def _require(key: str) -> Any:
@@ -400,6 +402,7 @@ async def run_model_step(
             profile_version_id=None,
             context_bundle_id=context.bundle_id,
         ),
+        gpu_snapshot=_config.get("gpu_snapshot"),
     )
     req = ModelRequest(
         logical_key=logical_key,

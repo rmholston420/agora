@@ -101,6 +101,7 @@ class Worker:
         gateway: ModelGateway,
         *,
         executor_id: str | None = None,
+        gpu_snapshot: Callable[[], Any] | None = None,
     ) -> None:
         self._settings = settings
         self._session_factory = session_factory
@@ -111,6 +112,9 @@ class Worker:
         self._dispatcher: ActivationDispatcher | None = None
         self._gate = InferenceGate(settings)
         self._tool_gate = tool_gate_for(settings)
+        #: §19.2: per-attempt GPU snapshot reader (the T7.2 sampler), or None
+        #: when GPU telemetry is disabled/unavailable.
+        self._gpu_snapshot = gpu_snapshot
         self._started = False
 
     @property
@@ -134,6 +138,7 @@ class Worker:
             gate=self._gate,
             tool_gate=self._tool_gate,
             budget_ledger=BudgetLedger(),
+            gpu_snapshot=self._gpu_snapshot,
         )
         DBOS(
             config={
@@ -688,11 +693,30 @@ async def _worker_main() -> None:
         settings=settings,
         api_key=settings.AGORA_MODEL_API_KEY,
     )
+    # T7.2 / §19.2: GPU monitoring starts BEFORE inference — the sampler
+    # loop (default 2s) records device samples and drives the §19.3 thermal
+    # guard (persist + audit hold/resume on system_state). NVML unavailable
+    # → reported once, sampling disabled, no crash (§19.2); live acceptance
+    # must then state missing coverage.
+    from agora.llm import gpu_sampler
+
+    gpu_sam = None
+    if settings.AGORA_GPU_SAMPLER:
+        # Fake mode: no physical inference touches the GPU, so no sample rows
+        # (telemetry stays honest — nothing to cover); the guard still steps.
+        _persist = None
+        if not settings.AGORA_MODEL_FAKE:
+            _persist = lambda row, transitions: gpu_sampler.persist_sample(  # noqa: E731
+                session_factory, settings, row, transitions
+            )
+        gpu_sam = gpu_sampler.GpuSampler(settings, persist=_persist)
+        gpu_sam.start()
     worker = Worker(
         settings,
         session_factory,
         mutation_service,
         _make_gateway(settings),
+        gpu_snapshot=gpu_sam.snapshot if gpu_sam is not None else None,
     )
     log = logging.getLogger("agora.worker")
     report = await worker.start(reconcile=True)
@@ -769,6 +793,8 @@ async def _worker_main() -> None:
             await asyncio.wait_for(stop.wait(), timeout=max(0.05, tick - (time.monotonic() - started)))
     if _fixture_server is not None:
         _fixture_server.stop()
+    if gpu_sam is not None:
+        await gpu_sam.stop()
     await worker.stop()
     await engine.dispose()
     log.info("worker stopped cleanly")

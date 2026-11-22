@@ -127,6 +127,7 @@ P2_SCOPE: set[tuple[str, str]] = {
     ("POST", "/api/global/kill"),  # T2.4
     ("GET", "/api/global/state"),  # T2.4
     ("POST", "/api/global/clear-hold"),  # T2.4
+    ("GET", "/api/telemetry/gpu"),  # T7.2
     ("GET", "/api/health/live"),
     ("GET", "/api/health"),
 }

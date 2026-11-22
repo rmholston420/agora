@@ -690,8 +690,130 @@ async def get_run(run_id: str, request: Request) -> Any:
 
 @router.get("/api/runs/{run_id}/summary")
 async def run_summary(run_id: str, request: Request) -> Any:
-    # Resources/failures/GPU/outcome require the runtime (T3.x+) to exist.
-    raise common.unavailable_http("run summary (pending T3.x runtime)")
+    """§16.2/§19.2 run summary: resources, failures, GPU, outcome.
+
+    404 unknown run; 503 `resource_unavailable` while the run is not
+    terminal (no final accounting/outcome yet — the T2.2 pending
+    contract); 200 with the aggregation once the run reached a terminal
+    state. GPU block (§19.2): peaks, mean power with sampling coverage,
+    throttle events, thermal holds, tool calls/failures, invalid outputs,
+    and interrupted/uncertain usage — measured from rows, missing
+    coverage reported as `available: false`, never fabricated.
+    """
+    from agora.db.models import ActionOutcome, Activation, GlobalAuditEvent, GpuSample, ModelCall
+    from agora.llm.gpu_guard import gpu_summary
+    from agora.services.mutations import SYSTEM_STATE_ID
+
+    async with session_scope(request.app.state.session_factory) as session:
+        run = (await session.execute(select(Run).where(Run.id == run_id))).scalar_one_or_none()
+        if run is None:
+            raise _not_found("run")
+        if run.state not in (RunState.completed, RunState.failed):
+            raise common.unavailable_http("run summary (run has not reached a terminal state)")
+        activation_ids = (
+            (await session.execute(select(Activation.id).where(Activation.run_id == run.id))).scalars().all()
+        )
+        calls: list[Any] = []
+        for activation_id in activation_ids:
+            calls.extend(
+                (
+                    await session.execute(
+                        select(ModelCall).where(ModelCall.logical_key.like(f"act:{activation_id}:%"))
+                    )
+                )
+                .scalars()
+                .all()
+            )
+        outcomes = (
+            (
+                await session.execute(
+                    select(ActionOutcome).where(ActionOutcome.activation_id.in_(activation_ids))
+                )
+            )
+            .scalars()
+            .all()
+        )
+        since = run.started_at if run.started_at is not None else datetime.now(UTC)
+        end = run.ended_at if run.ended_at is not None else datetime.now(UTC)
+        gpu_rows = (
+            (
+                await session.execute(
+                    select(GpuSample).where(GpuSample.timestamp >= since, GpuSample.timestamp <= end)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        hold_events = (
+            (
+                await session.execute(
+                    select(GlobalAuditEvent)
+                    .where(GlobalAuditEvent.event_type.in_(("gpu.thermal_hold", "gpu.thermal_resume")))
+                    .where(GlobalAuditEvent.created_at >= since, GlobalAuditEvent.created_at <= end)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        system = (
+            (await session.execute(select(SystemState).where(SystemState.id == SYSTEM_STATE_ID)))
+            .scalars()
+            .first()
+        )
+
+    outcomes_counter: dict[str, int] = {}
+    for call in calls:
+        key = call.outcome.value if hasattr(call.outcome, "value") else str(call.outcome)
+        outcomes_counter[key] = outcomes_counter.get(key, 0) + 1
+    rows = [
+        {
+            "timestamp": r.timestamp,
+            "available": r.available,
+            "temperature": r.temperature,
+            "used_memory": r.used_memory,
+            "power": r.power,
+            "throttle_reasons": r.throttle_reasons,
+        }
+        for r in gpu_rows
+    ]
+    gpu = gpu_summary(rows, expected_interval_s=2.0)
+    gpu["thermal_holds"] = [
+        {
+            "timestamp": e.created_at.isoformat()
+            if hasattr(e.created_at, "isoformat")
+            else str(e.created_at),
+            "transition": "hold" if e.event_type == "gpu.thermal_hold" else "resume",
+        }
+        for e in hold_events
+    ]
+    return {
+        "run_id": run.id,
+        "room_id": run.room_id,
+        "state": run.state.value if hasattr(run.state, "value") else str(run.state),
+        "phase": run.phase,
+        "stop_reason": run.stop_reason,
+        "started_at": run.started_at.isoformat() if run.started_at is not None else None,
+        "ended_at": run.ended_at.isoformat() if run.ended_at is not None else None,
+        "budget": run.budget,
+        "spent": run.spent,
+        "reserved": run.reserved,
+        "attempts": {"total": len(calls), "outcomes": outcomes_counter},
+        "tools": {
+            "accepted": sum(1 for o in outcomes if o.state == "accepted"),
+            "rejected": sum(1 for o in outcomes if o.state == "rejected"),
+        },
+        "gpu": gpu,
+        "thermal_hold_active": bool(system.thermal_hold) if system is not None else False,
+        "interrupted_usage": {
+            "interrupted_or_cancelled": outcomes_counter.get("interrupted", 0)
+            + outcomes_counter.get("cancelled", 0),
+            "timeout": outcomes_counter.get("timeout", 0),
+            "http_error": outcomes_counter.get("http_error", 0),
+            "invalid_output": outcomes_counter.get("invalid_output", 0),
+            "ok": outcomes_counter.get("ok", 0),
+            "uncertain_budget": run.uncertain or {},
+        },
+    }
 
 
 @router.get("/api/runs/{run_id}/synthesis")
