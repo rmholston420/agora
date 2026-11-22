@@ -8,6 +8,7 @@ actions; the whole batch parses before any action executes (§8.3).
 
 from __future__ import annotations
 
+import json
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Discriminator, Field, model_validator
@@ -228,6 +229,12 @@ _ActionUnion = (
 
 Action = Annotated[_ActionUnion, Discriminator("type")]
 
+#: The 12 valid action discriminator values, in union order (§8.2). Each
+#: action class sets `type: Literal["..."]` with a matching default, so the
+#: discriminator string is the field default (the class attribute itself is
+#: not exposed on Pydantic models).
+ACTION_TYPES = tuple(model_cls.model_fields["type"].default for model_cls in _ActionUnion.__args__)
+
 
 class ActionBatch(BaseModel):
     """§8.3: summary <=600, 1-4 actions, structural constraints validated here."""
@@ -262,3 +269,41 @@ def stable_key(action: Action, decision_number: int, index: int) -> str:
     """§7.2 action stable key: `act:<activation_id>:decision:<n>:action:<m>`
     (activation_id filled in at controller call time)."""
     return f"decision:{decision_number}:action:{index}"
+
+
+#: The full action-batch JSON schema as text — computed once at import. This is
+#: the exact grammar the capability probe carries (§21.5); production dispatch
+#: embeds it via :func:`action_schema_text` so probe and production never drift.
+_BATCH_JSON_SCHEMA = json.dumps(ActionBatch.model_json_schema())
+
+
+def action_schema_text() -> str:
+    """The production action-batch grammar (§21.5, T7.4).
+
+    SINGLE source of the action grammar the model is told about in production
+    dispatch. The capability probe (§21.5) MUST carry the same text — a
+    divergence between what the probe teaches and what production sends is the
+    exact fidelity defect class §21.5 exists to prevent. The T7.4 live soak
+    caught the real instance: production had only sent a one-line schema
+    ("actions: [action, ...]") that named no action types and no tool_request
+    convention, so the model emitted the run frame's permitted tool names as
+    action ``type`` values ("web_search") and every batch was rejected
+    ``union_tag_invalid`` — while the probe, carrying the full schema, passed
+    19/20 structural. Keep this and the probe's system prompt in lockstep.
+    """
+    types = ", ".join(ACTION_TYPES)
+    return (
+        "Emit exactly ONE JSON object per turn: an action batch matching "
+        "this JSON schema, and nothing else (no prose, no markdown fences).\n"
+        f"SCHEMA: {_BATCH_JSON_SCHEMA}\n"
+        f"Rules: 1 to 4 actions; each action's 'type' MUST be exactly one of: {types}; "
+        "keep 'summary' under 600 chars. "
+        "Tools (web_search, fetch_url, library_search, read_passages) are NOT action types: "
+        "invoke one with a single tool_request action, e.g. "
+        '{"type": "tool_request", "tool": "web_search", "args": {"query": "..."}} — '
+        "at most one tool_request per batch, and it must be the last action. "
+        "A 'yield' ends your turn; 'submit_synthesis' must be the sole action in its batch. "
+        "The response MUST be a single valid JSON object: escape every double quote inside "
+        'string values (use \\"), never emit raw control characters. '
+        "'publish_post' requires EXACTLY one of 'thread_id' or 'new_thread_title'."
+    )

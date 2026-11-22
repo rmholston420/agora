@@ -39,7 +39,7 @@ from opentelemetry import trace
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from agora.core.actions import ToolRequest
+from agora.core.actions import ToolRequest, action_schema_text
 from agora.core.budgets import TOKEN_DIM
 from agora.core.context import build_context_bundle
 from agora.core.errors import DomainError, ErrorCode
@@ -79,7 +79,10 @@ SAFETY_MARGIN_TOKENS = 512
 PLATFORM_INSTRUCTIONS = (
     "You are an agent in an Agora research debate room. Act per your role instructions and the action schema."
 )
-ACTION_SCHEMA_TEXT = 'Emit a JSON action batch: {"summary": str<=600, "actions": [action, ...] (1-4)}'
+
+# The action grammar is the shared :func:`agora.core.actions.action_schema_text`
+# (T7.4 / §21.5) — the exact schema the capability probe carries. It is passed
+# to build_context_step at dispatch time so probe and production never drift.
 
 # Module-level collaborators, injected by configure(). DBOS step/workflow
 # registration requires the same function objects across DBOS instances, so
@@ -255,7 +258,7 @@ async def build_context_step(activation_id: str, decision_number: int, repair_nu
                 agent_id=activation.agent_id,
                 role=role,
                 platform_instructions=PLATFORM_INSTRUCTIONS,
-                action_schema=ACTION_SCHEMA_TEXT,
+                action_schema=action_schema_text(),
             )
 
     bundle = build_context_bundle(

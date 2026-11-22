@@ -290,3 +290,31 @@ def test_extract_batch_truncated_is_not_a_batch():
     batch, err = ct.extract_batch(res, "prompted")
     assert batch is None
     assert err is not None
+
+
+# --- §21.5 (T7.4): probe/production action-grammar lockstep --------------------
+
+
+def test_probe_prompt_is_production_grammar():
+    """The probe MUST carry the exact action grammar production dispatch sends.
+
+    T7.4 live soak regression: production had sent a one-line schema naming no
+    action types and no tool_request convention, so the model emitted tool
+    names (web_search) as action ``type`` values and every batch was rejected
+    ``union_tag_invalid`` — while the probe, carrying the full JSON schema,
+    passed 19/20 structural. A divergence between the two is the fidelity
+    defect class §21.5 exists to prevent, so pin lockstep here.
+    """
+    from agora.core.actions import ACTION_TYPES, action_schema_text
+
+    grammar = action_schema_text()
+    assert ct._system_prompt() == grammar
+    # The grammar is the FULL schema — not a one-liner — and names every valid
+    # action type so the model cannot invent one.
+    assert "SCHEMA:" in grammar
+    for t in ACTION_TYPES:
+        assert f'"{t}"' in grammar
+    # Tools are explicitly taught as NON-action-types, invoked via tool_request
+    # (the exact convention the failing scenario needed).
+    assert "are NOT action types" in grammar
+    assert "tool_request" in grammar

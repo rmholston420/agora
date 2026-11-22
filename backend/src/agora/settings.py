@@ -46,6 +46,15 @@ class AgoraSettings(BaseSettings):
 
     # --- model gateway (fake by default; live requires explicit opt-in) ---
     AGORA_MODEL_FAKE: bool = True
+    #: P7 / §21.5: when live (``AGORA_MODEL_FAKE=False``), the worker opens
+    #: the live gateway's capability tripwire at boot ONLY if this flag is set
+    #: AND a profile version targeting ``AGORA_MODEL_BASE_URL`` has a USABLE
+    #: capability report (``_endpoint_capability_demonstrated``). Off by
+    #: default so a live worker still refuses every call until the operator
+    #: has both demonstrated capability and explicitly authorized dispatch.
+    #: The per-profile-version gate (``workflow._profile_capability_ok``)
+    #: re-checks the live report on every activation regardless of this flag.
+    AGORA_LIVE_DISPATCH: bool = False
     AGORA_MODEL_BASE_URL: str = "http://127.0.0.1:8090/v1"
     AGORA_MODEL_API_KEY: str = "EMPTY"
     AGORA_GLOBAL_ACTIVATION_SLOTS: int = Field(default=4, ge=1)
@@ -109,6 +118,10 @@ class AgoraSettings(BaseSettings):
     # --- OTel (Phoenix, loopback) ---
     AGORA_OTLP_ENDPOINT: str = "http://127.0.0.1:4317"
     AGORA_OTEL_ENABLED: bool = True
+    #: Phoenix 20+ enables API-key auth (auto-generated admin key at first
+    #: boot; stored hashed). When this is set, the OTLP gRPC exporter sends it
+    #: as a Bearer token; when empty, no auth header (pre-auth Phoenix).
+    AGORA_OTLP_API_KEY: str = ""
 
     # --- GPU telemetry and thermal guard (§19.2/§19.3, T7.2) ---
     AGORA_GPU_SAMPLER: bool = True

@@ -32,7 +32,7 @@ from typing import Any
 
 from dbos import DBOS, Queue, SetWorkflowID
 from sqlalchemy import select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from agora.db.models import (
     Activation,
@@ -631,19 +631,64 @@ class _DevPhaseGateway(FakeGateway):
         )
 
 
-def _make_gateway(settings: AgoraSettings) -> ModelGateway:
+def _make_gateway(settings: AgoraSettings, *, live_capability_ok: bool) -> ModelGateway:
     """Fake by default; live is opt-in AND capability-gated.
 
-    Capability reports are pending T7.x, so the live gate is honestly
-    closed until then (a refusing gate dispatches zero live calls).
+    The live gateway's zero-arg tripwire is the deployment-level capability
+    switch (P7 wiring, §21.5): open only when this deployment has a USABLE
+    capability report for a profile version targeting the live endpoint
+    (resolved at boot by ``_endpoint_capability_demonstrated``). The
+    authoritative per-profile-version gate (``workflow._profile_capability_ok``,
+    §21.5) still runs on every activation, so this tripwire is coarse
+    defense-in-depth, not the precise gate.
     """
     if settings.model_is_fake:
         return _dev_fake_gateway(settings)
     return LiveGateway(
         settings.AGORA_MODEL_BASE_URL,
         settings.AGORA_MODEL_API_KEY,
-        capability_ok=lambda: False,  # no passing capability report (T7.x)
+        capability_ok=lambda: live_capability_ok,
     )
+
+
+async def _endpoint_capability_demonstrated(
+    session_factory: async_sessionmaker[AsyncSession], settings: AgoraSettings
+) -> bool:
+    """§21.5 deployment-level capability tripwire.
+
+    True iff some profile version whose endpoint matches the configured live
+    endpoint has a USABLE capability report (existence check — "capability
+    demonstrated on this endpoint"). A later failing probe on a *different*
+    version must not close the deployment; the precise per-version gate
+    (``workflow._profile_capability_ok``) re-checks each agent's own version
+    on every activation, so a stale/failed report still blocks that version.
+    """
+    from sqlalchemy import func, select
+
+    from agora.db.models import CapabilityReport, ModelProfileVersion
+    from agora.db.session import session_scope
+
+    endpoint = settings.AGORA_MODEL_BASE_URL.rstrip("/")
+    async with session_scope(session_factory) as session:
+        demonstrated = (
+            (
+                await session.execute(
+                    select(CapabilityReport.id)
+                    .where(
+                        CapabilityReport.usable.is_(True),
+                        CapabilityReport.profile_version_id.in_(
+                            select(ModelProfileVersion.id).where(
+                                func.rtrim(ModelProfileVersion.endpoint, "/") == endpoint
+                            )
+                        ),
+                    )
+                    .limit(1)
+                )
+            )
+            .scalars()
+            .first()
+        )
+    return demonstrated is not None
 
 
 async def _worker_main() -> None:
@@ -719,11 +764,26 @@ async def _worker_main() -> None:
             )
         gpu_sam = gpu_sampler.GpuSampler(settings, persist=_persist)
         gpu_sam.start()
+    # P7 / §21.5: the live gateway tripwire is opened at boot only when this
+    # deployment has a USABLE capability report for the live endpoint. The
+    # precise per-version gate (workflow._profile_capability_ok) re-checks on
+    # every activation; this switch is the deployment-level capability check
+    # the LiveGateway contract defers to P7.
+    live_capability_ok = False
+    if not settings.model_is_fake and settings.AGORA_LIVE_DISPATCH:
+        live_capability_ok = await _endpoint_capability_demonstrated(session_factory, settings)
+    log = logging.getLogger("agora.worker")
+    if not settings.model_is_fake:
+        log.info(
+            "live capability tripwire: open=%s (endpoint=%s)",
+            live_capability_ok,
+            settings.AGORA_MODEL_BASE_URL,
+        )
     worker = Worker(
         settings,
         session_factory,
         mutation_service,
-        _make_gateway(settings),
+        _make_gateway(settings, live_capability_ok=live_capability_ok),
         gpu_snapshot=gpu_sam.snapshot if gpu_sam is not None else None,
     )
     log = logging.getLogger("agora.worker")

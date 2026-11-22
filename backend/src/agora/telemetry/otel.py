@@ -66,13 +66,24 @@ def build_provider(settings: Any) -> TracerProvider:
     from opentelemetry.sdk.trace.export import BatchSpanProcessor
 
     provider = TracerProvider(resource=Resource.create({"service.name": A_NS}))
+    # OTLP gRPC endpoint = base scheme://host:port (no /v1/traces path — that is
+    # the OTLP *HTTP* route; the gRPC SDK appends its own TraceService/Export
+    # service path to the base). Appending /v1/traces to a gRPC endpoint 404s.
     endpoint = str(settings.AGORA_OTLP_ENDPOINT).rstrip("/")
-    # Phoenix's OTLP gRPC endpoint carries the /v1/traces path (it is not
-    # auto-appended for an explicit-path endpoint; gRPC export appends it only
-    # when the base has no path).
-    if not endpoint.endswith("/v1/traces"):
-        endpoint = f"{endpoint}/v1/traces"
-    exporter = OTLPSpanExporter(endpoint=endpoint, insecure=True, timeout=5)
+    # gRPC metadata keys are lowercase; a capitalized "Authorization" is an
+    # INVALID metadata key (Illegal header key) and the export is silently
+    # dropped. Phoenix 20+ enforces API-key auth, so send it as a Bearer token.
+    headers = (
+        {"authorization": f"Bearer {settings.AGORA_OTLP_API_KEY}"}
+        if getattr(settings, "AGORA_OTLP_API_KEY", "")
+        else None
+    )
+    exporter = OTLPSpanExporter(
+        endpoint=endpoint,
+        insecure=True,
+        timeout=5,
+        headers=headers,
+    )
     processor = BatchSpanProcessor(
         exporter,
         max_queue_size=512,  # bounded: a stalled exporter cannot grow unboundedly

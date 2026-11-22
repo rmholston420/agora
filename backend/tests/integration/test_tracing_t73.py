@@ -382,6 +382,92 @@ def test_build_provider_disabled_is_noop() -> None:
         otel.set_provider(prev)
 
 
+class _DummyExporter:
+    """Stand-in exporter with the no-op lifecycle the SDK expects."""
+
+    def export(self, *a: object, **k: object) -> object:
+        return object()
+
+    def force_flush(self, *a: object, **k: object) -> bool:
+        return True
+
+    def shutdown(self) -> None:
+        return None
+
+
+class _ExporterCapture:
+    """Records OTLPSpanExporter constructor args (endpoint + headers)."""
+
+    def __init__(self) -> None:
+        self.calls: list[dict[str, object]] = []
+
+    def __call__(self, **kwargs: object) -> _DummyExporter:  # type: ignore[no-untyped-def]
+        self.calls.append(kwargs)
+        return _DummyExporter()
+
+
+def test_build_provider_grpc_endpoint_not_http_path(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regression (T7.4): the OTLP gRPC endpoint must stay the bare base
+    (scheme://host:port). The old code appended /v1/traces — the OTLP *HTTP*
+    route — which 404s on the gRPC collector and silently dropped every batch."""
+    import opentelemetry.exporter.otlp.proto.grpc.trace_exporter as grpc_mod
+
+    capture = _ExporterCapture()
+    monkeypatch.setattr(grpc_mod, "OTLPSpanExporter", capture)
+    settings = AgoraSettings(
+        _env_file=None, AGORA_OTEL_ENABLED=True, AGORA_OTLP_ENDPOINT="http://127.0.0.1:4317"
+    )  # type: ignore[call-arg]
+    provider = otel.build_provider(settings)
+    try:
+        assert len(capture.calls) == 1
+        assert capture.calls[0]["endpoint"] == "http://127.0.0.1:4317"
+        # A base with a trailing slash is normalized; no path is ever added.
+        capture.calls.clear()
+        settings2 = AgoraSettings(
+            _env_file=None,
+            AGORA_OTEL_ENABLED=True,
+            AGORA_OTLP_ENDPOINT="http://127.0.0.1:4317/",
+        )  # type: ignore[call-arg]
+        otel.build_provider(settings2)
+        assert capture.calls[0]["endpoint"] == "http://127.0.0.1:4317"
+    finally:
+        provider.shutdown()
+
+
+def test_build_provider_bearer_key_lowercased(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regression (T7.4): the API key must ride as a lowercase `authorization`
+    gRPC metadata header. A capitalized `Authorization` is an INVALID gRPC
+    metadata key (Illegal header key) and the export is silently dropped."""
+    import opentelemetry.exporter.otlp.proto.grpc.trace_exporter as grpc_mod
+
+    capture = _ExporterCapture()
+    monkeypatch.setattr(grpc_mod, "OTLPSpanExporter", capture)
+    key = "phx-test-key"
+    settings = AgoraSettings(
+        _env_file=None,
+        AGORA_OTEL_ENABLED=True,
+        AGORA_OTLP_ENDPOINT="http://127.0.0.1:4317",
+        AGORA_OTLP_API_KEY=key,
+    )  # type: ignore[call-arg]
+    provider = otel.build_provider(settings)
+    try:
+        assert len(capture.calls) == 1
+        assert capture.calls[0]["headers"] == {"authorization": f"Bearer {key}"}
+
+        # No key configured -> no auth header at all (pre-auth Phoenix).
+        capture.calls.clear()
+        settings2 = AgoraSettings(
+            _env_file=None,
+            AGORA_OTEL_ENABLED=True,
+            AGORA_OTLP_ENDPOINT="http://127.0.0.1:4317",
+            AGORA_OTLP_API_KEY="",
+        )  # type: ignore[call-arg]
+        otel.build_provider(settings2)
+        assert capture.calls[0]["headers"] is None
+    finally:
+        provider.shutdown()
+
+
 def test_span_error_status_sets_error() -> None:
     """The span() helper records a span-level error status (outcome code
     only)."""

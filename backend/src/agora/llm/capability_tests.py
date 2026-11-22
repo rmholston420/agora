@@ -117,14 +117,13 @@ def batch_json_schema() -> dict[str, Any]:
 
 
 def _system_prompt() -> str:
-    schema = json.dumps(batch_json_schema())
-    return (
-        "You emit exactly ONE JSON object per turn: an action batch matching "
-        "this JSON schema, and nothing else (no prose, no markdown fences).\n"
-        f"SCHEMA: {schema}\n"
-        "Rules: 1 to 4 actions; each action's 'type' must be one of the "
-        "discriminator values; keep 'summary' under 600 chars."
-    )
+    # §21.5 (T7.4): the probe MUST carry the same action grammar as production
+    # dispatch. Both now derive from the single source
+    # agora.core.actions.action_schema_text() — a divergence here is the
+    # fidelity defect class §21.5 exists to prevent.
+    from agora.core.actions import action_schema_text
+
+    return action_schema_text()
 
 
 @dataclass(frozen=True)
