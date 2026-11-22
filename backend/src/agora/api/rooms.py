@@ -26,6 +26,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 from typing import Any, cast
 
 from fastapi import APIRouter, Request
@@ -43,6 +44,7 @@ from agora.api.schemas import (
     RunStart,
     normalize_role,
 )
+from agora.core.budgets import derive_deadlines
 from agora.core.errors import DomainError, ErrorCode
 from agora.core.errors import not_found as _not_found
 from agora.core.ids import new_id
@@ -559,7 +561,13 @@ async def start_run(room_id: str, body: RunStart, request: Request) -> Any:
                 "composition_issues": [],
             },
             budget=body.budget,
+            # §11.6: the active wall timer + research/hard deadlines start at
+            # run start (deadlines derived from the frozen budget, §11.6).
+            started_at=datetime.now(UTC),
         )
+        research_deadline, hard_deadline = derive_deadlines(body.budget)
+        run.research_deadline = research_deadline
+        run.hard_deadline = hard_deadline
         session.add(run)
         await session.flush()
         run_id["id"] = run.id
@@ -673,6 +681,7 @@ async def get_run(run_id: str, request: Request) -> Any:
             budget=run.budget,
             spent=run.spent,
             reserved=run.reserved,
+            uncertain=run.uncertain,
             started_at=run.started_at,
             stop_reason=run.stop_reason,
             members=member_rows,

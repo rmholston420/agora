@@ -39,6 +39,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agora.core.actions import ToolRequest
+from agora.core.budgets import TOKEN_DIM
 from agora.core.context import build_context_bundle
 from agora.core.errors import DomainError, ErrorCode
 from agora.core.ids import new_id
@@ -47,6 +48,7 @@ from agora.db.models import (
     Activation,
     ActivationState,
     ContextBundle,
+    ModelOutcome,
     ModelResponse,
     Room,
     Run,
@@ -57,6 +59,7 @@ from agora.llm.gateway import AttemptRunner, GatewayResult, ModelRequest
 from agora.runtime.context_loader import load_context_inputs, model_settings_for
 from agora.runtime.gate import DEFAULT_ACQUIRE_TIMEOUT_S, InferenceGate
 from agora.runtime.tools import execute_tool_step
+from agora.services.budgets import BudgetLedger, model_reservation_key, research_exhausted
 from agora.services.controller import ActionController
 from agora.services.mutations import MutationService
 from agora.settings import AgoraSettings
@@ -90,6 +93,7 @@ def configure(
     settings: AgoraSettings,
     gate: InferenceGate | None = None,
     tool_gate: InferenceGate | None = None,
+    budget_ledger: BudgetLedger | None = None,
 ) -> None:
     """Inject the DB-bound collaborators the steps use (worker + tests)."""
     _config["session_factory"] = session_factory
@@ -98,6 +102,7 @@ def configure(
     _config["settings"] = settings
     _config["gate"] = gate
     _config["tool_gate"] = tool_gate
+    _config["budget_ledger"] = budget_ledger
 
 
 def _require(key: str) -> Any:
@@ -136,6 +141,10 @@ class ModelStepOut:
     #: no inference was dispatched and the workflow must route the
     #: activation through the restricted §7.6 finalization.
     rejected_epoch: bool = False
+    #: True when the token reservation was denied (T-BUD-1/§11.5): no
+    #: inference is dispatched and the activation finalizes cleanly — the
+    #: phase-exit driver then moves the exhausted research to SYNTHESIS.
+    rejected_budget: bool = False
 
 
 @dataclass
@@ -291,6 +300,7 @@ async def run_model_step(
     session_factory = _require("session_factory")
     settings: AgoraSettings = _require("settings")
     gateway = _require("gateway")
+    ledger: BudgetLedger | None = _config.get("budget_ledger")
 
     async with session_factory() as session:
         activation = await _load_activation(session, activation_id)
@@ -310,6 +320,34 @@ async def run_model_step(
         ).scalar_one_or_none()
         if existing is not None:
             return ModelStepOut(request_id=existing.logical_key, batch_json=existing.batch_json, reused=True)
+        if ledger is not None:
+            # §11.5: reserve input + bounded output tokens BEFORE inference
+            # (locked/current accounting, room locked above). A replay sees
+            # the existing reservation row and re-reservation is a no-op.
+            run = (await session.execute(select(Run).where(Run.id == activation.run_id))).scalar_one()
+            if research_exhausted(run) is not None:
+                # §11.6: a hard cap (research tokens / active wall / research
+                # deadline) forbids ANOTHER request — no inference, no new
+                # reservation. The activation finalizes cleanly and the
+                # phase-exit driver moves the exhausted research to SYNTHESIS
+                # (T-BUD-3). In-flight prior requests are not forgiven — they
+                # settle on completion (pause does not stop them, §11.6).
+                return ModelStepOut(request_id="", batch_json="", reused=False, rejected_budget=True)
+            input_estimate = int(context.token_estimate or 0)
+            output_limit = int(context.settings.get("max_tokens") or 0)
+            decision = await ledger.reserve(
+                session,
+                room=room,
+                run=run,
+                reservation_key=model_reservation_key(activation_id, decision_number, repair_number),
+                quantities={TOKEN_DIM: float(input_estimate + output_limit)},
+            )
+            await session.commit()
+            if not decision.reserved:
+                # §11.6: the cap forbids this request — no inference, the
+                # activation finalizes cleanly and the phase-exit driver
+                # moves the exhausted research to SYNTHESIS (T-BUD-3).
+                return ModelStepOut(request_id="", batch_json="", reused=False, rejected_budget=True)
 
     logical_key = logical_key_for(activation_id, decision_number, repair_number)
     runner = AttemptRunner(
@@ -345,6 +383,9 @@ async def run_model_step(
         batch_json = batch_raw
 
     async with session_factory() as session:
+        room2 = (
+            await session.execute(select(Room).where(Room.id == activation.room_id).with_for_update())
+        ).scalar_one()
         session.add(
             ModelResponse(
                 id=new_id(),
@@ -357,6 +398,20 @@ async def run_model_step(
                 content_hash=context.content_hash,
             )
         )
+        if ledger is not None:
+            # §11.5: settle with actual provider usage; missing/interrupted
+            # usage charges the reserved amount, flagged uncertain. Replays
+            # are no-ops (the row is already settled).
+            run2 = (await session.execute(select(Run).where(Run.id == activation.run_id))).scalar_one()
+            interrupted = result.outcome is not ModelOutcome.ok
+            await ledger.settle(
+                session,
+                room=room2,
+                run=run2,
+                reservation_key=model_reservation_key(activation_id, decision_number, repair_number),
+                usage=None if interrupted else result.usage,
+                uncertain=interrupted,
+            )
         await session.commit()
     return ModelStepOut(request_id=logical_key, batch_json=batch_json, reused=False)
 
@@ -457,6 +512,7 @@ async def run_activation(activation_id: str) -> dict[str, Any]:
 
     final: dict[str, Any] = {"activation_id": activation_id, "decisions": []}
     rejected = False
+    budget_denied = False
     for decision in range(1, max_decisions + 1):
         ctx = await build_context_step(activation_id, decision, 0)
         model = await run_model_step(activation_id, decision, 0, ctx)
@@ -465,6 +521,13 @@ async def run_activation(activation_id: str) -> dict[str, Any]:
             # commit. NO inference dispatched, NO batch committed — route
             # through the restricted §7.6 finalizer (no publication).
             rejected = True
+            break
+        if model.rejected_budget:
+            # T-BUD-1/§11.6: the token reservation was denied — NO inference,
+            # NO batch. The activation stops cleanly (a budget stop is not an
+            # epoch fence); the phase-exit driver then moves the exhausted
+            # research to SYNTHESIS with its reserved allowance.
+            budget_denied = True
             break
         out = await commit_batch_step(activation_id, decision, model.batch_json, "domain_committed")
         final["decisions"].append(
@@ -503,6 +566,12 @@ async def run_activation(activation_id: str) -> dict[str, Any]:
 
     if rejected:
         result = await finalize_rejected_epoch_step(activation_id, len(final["decisions"]) + 1)
+    elif budget_denied:
+        # T-BUD-3: a hard budget stop is a clean completion, not an error —
+        # record the machine reason on the run for the partial-artifact path.
+        result = await finalize_activation_step(
+            activation_id, ActivationState.completed.value, "budget_exhausted", len(final["decisions"])
+        )
     else:
         result = await finalize_activation_step(
             activation_id, ActivationState.completed.value, None, len(final["decisions"])

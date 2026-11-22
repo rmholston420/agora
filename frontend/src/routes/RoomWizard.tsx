@@ -247,8 +247,10 @@ export function RoomWizard() {
 
       {issues.length > 0 && (
         <ul className="issues" role="alert" data-testid="composition-issues">
-          {issues.map((it) => (
-            <li key={it}>{it}</li>
+          {issues.map((it, i) => (
+            // Issue strings are display text, not identity — the same string
+            // can appear twice (e.g. two un-picked agents), so key by index.
+            <li key={`${i}:${it}`}>{it}</li>
           ))}
         </ul>
       )}

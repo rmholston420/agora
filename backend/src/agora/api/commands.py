@@ -46,6 +46,7 @@ from agora.db.models import (
 )
 from agora.db.session import session_scope
 from agora.runtime.fault import arm_if_armed
+from agora.services.budgets import active_wall, sync_pause_state
 from agora.services.mutations import (
     SYSTEM_STATE_ID,
     MutationRequest,
@@ -124,6 +125,8 @@ async def room_command(room_id: str, command: str, request: Request, response: R
             )
         room.status = RoomStatus.paused
         room.control_epoch += 1
+        # §11.6: the active wall timer suspends for the room's active run.
+        await sync_pause_state(session, room, paused=True)
         # §15.1: invalidate any unused step permit.
         room.step_permit = None
         room.step_activation = None
@@ -150,6 +153,8 @@ async def room_command(room_id: str, command: str, request: Request, response: R
             raise _kill_in_progress()
         room.status = RoomStatus.running
         room.control_epoch += 1
+        # §11.6: the active wall timer resumes for the room's active run.
+        await sync_pause_state(session, room, paused=False)
         outcome.update({"room_id": room.id, "status": "running", "control_epoch": room.control_epoch})
         await common.store_command_receipt(
             session,
@@ -174,6 +179,8 @@ async def room_command(room_id: str, command: str, request: Request, response: R
         permit_id = new_id()
         room.status = RoomStatus.stepping
         room.control_epoch += 1
+        # §11.6: stepping executes agent work — the active wall timer resumes.
+        await sync_pause_state(session, room, paused=False)
         room.step_permit = {"id": permit_id, "epoch": room.control_epoch, "consumed": False}
         outcome.update(
             {
@@ -207,6 +214,11 @@ async def room_command(room_id: str, command: str, request: Request, response: R
                 await session.execute(select(Run).where(Run.id == room.active_run_id))
             ).scalar_one_or_none()
             if run is not None and run.state in (RunState.active, RunState.awaiting_operator):
+                # §11.6: close any open pause span and record the pause-aware
+                # active wall time before the run leaves the active set.
+                await sync_pause_state(session, room, paused=False)
+                if run.started_at is not None:
+                    run.wall_elapsed_seconds = active_wall(run)
                 run.state = RunState.completed
                 run.stop_reason = "operator_stop"
                 room.active_run_id = None

@@ -203,6 +203,7 @@ class RunOut(BaseModel):
     budget: dict[str, Any]
     spent: dict[str, Any]
     reserved: dict[str, Any]
+    uncertain: dict[str, Any]
     started_at: datetime | None
     stop_reason: str | None
     members: list[dict[str, Any]] = []

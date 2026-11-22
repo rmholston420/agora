@@ -21,6 +21,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
@@ -379,10 +380,19 @@ class Run(Base):
     budget: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     spent: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     reserved: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    # §11.5/§11.6 (T6.3): per-dimension UNCERTAIN charge (missing/interrupted
+    # usage, conservatively charged) + pause-aware wall timing. The default
+    # wall budget counts ACTIVE execution only; operator pause suspends that
+    # timer but does not forgive in-flight requests. ``wall_elapsed_seconds``
+    # is the raw elapsed wall time, recorded separately for observability.
+    uncertain: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    paused_seconds_total: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    wall_elapsed_seconds: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    research_deadline: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    hard_deadline: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    research_deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    hard_deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     stop_reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

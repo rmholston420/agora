@@ -1,10 +1,12 @@
 /**
- * Budget bars (T4.5, spec §17.2).
+ * Budget bars (T4.5, spec §17.2; T6.3 adds the `uncertain` projection).
  *
  * Spent/reserved/remaining for the run's numeric budget dimensions, with the
- * research-vs-reserve split. Non-numeric dimensions (and any unknown ones)
- * are shown in the raw JSON — never dropped. Bars are simple divs (no chart
- * dependency); the fill width is the spent share.
+ * research-vs-reserve split. `uncertain` (T6.3, §11.5) shows the portion of
+ * settled spend whose usage was never confirmed (interrupted requests) — it
+ * is informational and does not change the bar math. Non-numeric dimensions
+ * (and any unknown ones) are shown in the raw JSON — never dropped. Bars are
+ * simple divs (no chart dependency); the fill width is the spent share.
  */
 import { budgetBar, BUDGET_DIMENSIONS, type BudgetBar as Bar } from "../lib/controls";
 
@@ -26,10 +28,15 @@ function bars(run: { budget: NumMap; spent: NumMap; reserved: NumMap }): Bar[] {
     .map((k) => budgetBar(k, asNum(run.budget[k]), asNum(run.spent?.[k] ?? 0), asNum(run.reserved?.[k] ?? 0)));
 }
 
-export function BudgetBars({ run }: { run: { budget: NumMap; spent: NumMap; reserved: NumMap } }) {
+export function BudgetBars({
+  run,
+}: {
+  run: { budget: NumMap; spent: NumMap; reserved: NumMap; uncertain?: NumMap };
+}) {
   const list = bars(run);
   const numericKeys = new Set(list.map((b) => b.key));
   const rest = Object.fromEntries(Object.entries(run.budget).filter(([k]) => !numericKeys.has(k)));
+  const uncertain = (k: string): number => asNum(run.uncertain?.[k] ?? 0);
   return (
     <section aria-label="budgets" className="budgets">
       <h2>Budgets</h2>
@@ -43,6 +50,7 @@ export function BudgetBars({ run }: { run: { budget: NumMap; spent: NumMap; rese
             </span>
             <span className="budget-nums" data-testid={`budget-${b.key}-nums`}>
               spent {b.spent} · reserved {b.reserved} · remaining {b.remaining} / {b.budget}
+              {uncertain(b.key) > 0 ? ` · uncertain ${uncertain(b.key)}` : ""}
             </span>
           </li>
         ))}

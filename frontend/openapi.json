@@ -1470,6 +1470,204 @@
           }
         }
       }
+    },
+    "/api/rooms/{room_id}/claims": {
+      "get": {
+        "tags": [
+          "claims"
+        ],
+        "summary": "List Claims",
+        "description": "The room's claim ledger (\u00a716.2): one row per claim with its current\nversion's status. Cursor = the claim id AFTER which to resume; omit for\nthe first page. Defaults 50, max 500.",
+        "operationId": "list_claims_api_rooms__room_id__claims_get",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response List Claims Api Rooms  Room Id  Claims Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/claims/{claim_id}": {
+      "get": {
+        "tags": [
+          "claims"
+        ],
+        "summary": "Get Claim",
+        "description": "One claim's full detail (\u00a716.2): all versions, evidence links (with\nverification), objections, and assessments. Missing or cross-room claims\nare a stable 404 (no existence leak for agents \u2014 operators read all).",
+        "operationId": "get_claim_api_claims__claim_id__get",
+        "parameters": [
+          {
+            "name": "claim_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Claim Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Get Claim Api Claims  Claim Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/passages/{passage_id}": {
+      "get": {
+        "tags": [
+          "claims"
+        ],
+        "summary": "Get Passage",
+        "description": "One passage: text + char offsets + provenance (source URL/title) +\nneighbors (prev/next ordinal in the same source version) + the citations\nthat reference it. Denied/missing passages are a stable 404 (\u00a76.6:\nknowing an ID does not authorize access).",
+        "operationId": "get_passage_api_passages__passage_id__get",
+        "parameters": [
+          {
+            "name": "passage_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Passage Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Get Passage Api Passages  Passage Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sources/{source_id}": {
+      "get": {
+        "tags": [
+          "claims"
+        ],
+        "summary": "Get Source",
+        "description": "A source's identity + all its versions (\u00a716.2). Missing/unknown\nsources are a stable 404.",
+        "operationId": "get_source_api_sources__source_id__get",
+        "parameters": [
+          {
+            "name": "source_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Source Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Get Source Api Sources  Source Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2268,6 +2466,11 @@
             "type": "object",
             "title": "Reserved"
           },
+          "uncertain": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Uncertain"
+          },
           "started_at": {
             "anyOf": [
               {
@@ -2312,6 +2515,7 @@
           "budget",
           "spent",
           "reserved",
+          "uncertain",
           "started_at",
           "stop_reason"
         ],

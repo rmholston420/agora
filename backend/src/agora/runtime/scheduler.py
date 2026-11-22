@@ -53,6 +53,7 @@ from agora.db.models import (
     WakeItem,
     WakeState,
 )
+from agora.services.budgets import hard_deadline_crossed, research_exhausted
 from agora.services.mutations import SYSTEM_STATE_ID
 from agora.settings import AgoraSettings
 
@@ -191,6 +192,14 @@ class Scheduler:
             ).scalar_one_or_none()
         if run is None or run.state not in (RunState.active, RunState.awaiting_operator):
             return False  # no eligible run: wakes stay pending
+        # §11.6: a hard cap that forbids another request — research budget
+        # exhausted (tokens / active wall / research deadline) or the hard
+        # deadline crossed — schedules NO new activations. The wakes stay
+        # pending; the phase-exit driver owns the transition (research ->
+        # SYNTHESIS on ``research_exhaustion``; the driver's hard-deadline
+        # path completes the chain).
+        if research_exhausted(run) is not None or hard_deadline_crossed(run):
+            return False
         # Frozen run budget: the runs.budget column is the authoritative
         # operator-supplied limit (run-start stores it there); config_snapshot
         # may carry the same under "budget" for older rows — prefer the column.

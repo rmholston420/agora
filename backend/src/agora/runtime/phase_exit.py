@@ -57,6 +57,7 @@ from agora.db.models import (
 )
 from agora.protocol import transitions as T
 from agora.protocol.transitions import TransitionReason
+from agora.services.budgets import hard_deadline_crossed, research_exhausted
 from agora.services.protocol import ProtocolCoordinator
 
 
@@ -82,7 +83,7 @@ class PhaseExitDriver:
         advance at most one step per run. Never raises: a per-run failure
         is a skip retried on the next tick."""
         report = PhaseExitReport()
-        candidates: list[tuple[str, str, str, bool]] = []
+        candidates: list[tuple[str, str, str, bool, str]] = []
         async with self._session_factory() as session:
             rows = (await session.execute(select(Run).where(Run.state == RunState.active))).scalars().all()
             for run in rows:
@@ -119,19 +120,40 @@ class PhaseExitDriver:
                         )
                     )
                 ).scalar_one()
+                if hard_deadline_crossed(run) and not in_flight:
+                    # §11.6: the run's absolute hard deadline has been
+                    # crossed — no further inference is allowed anywhere.
+                    # In-flight work is not forgiven (it settles on
+                    # completion); once it drains, the driver fast-forwards
+                    # the run through the transition chain with reserved
+                    # resources (§15.4) and the closure may only be labeled
+                    # partial (§18.3).
+                    candidates.append((run.id, room.id, phase, False, "hard_deadline"))
+                    continue
                 if pending_wakes or in_flight:
+                    # §11.6 hard-exhaustion exception (T-BUD-3): if a research
+                    # budget is exhausted (tokens / active wall / research
+                    # deadline), the run moves to SYNTHESIS even with pending
+                    # wakes — no further inference is allowed for research, so
+                    # the driver transitions (and the coordinator fences the
+                    # leftover research wakes) instead of parking forever.
+                    if in_flight:
+                        continue  # in-flight work settles first; retry next tick
+                    if research_exhausted(run) is not None:
+                        candidates.append((run.id, room.id, phase, False, "exhausted"))
+                        continue
                     continue  # phase not exhausted — the scheduler owns it
                 has_frame = (
                     await session.execute(
                         select(Post.id).where(Post.room_id == room.id, Post.kind == PostKind.framing).limit(1)
                     )
                 ).first() is not None
-                candidates.append((run.id, room.id, phase, has_frame))
+                candidates.append((run.id, room.id, phase, has_frame, "complete"))
 
-        for run_id, room_id, phase, has_frame in candidates:
+        for run_id, room_id, phase, has_frame, mode in candidates:
             report.considered += 1
             try:
-                outcome = await self._advance(room_id, run_id, phase, has_frame)
+                outcome = await self._advance(room_id, run_id, phase, has_frame, mode)
             except Exception:  # noqa: BLE001 — one run's failure must not kill the loop
                 log_exc = logging.getLogger("agora.phase_exit")
                 log_exc.exception("phase-exit pass: advancing %s failed (retry next tick)", run_id)
@@ -144,12 +166,42 @@ class PhaseExitDriver:
                 report.advanced += 1
         return report
 
-    async def _advance(self, room_id: str, run_id: str, phase: str, has_frame: bool) -> str | None:
+    async def _advance(self, room_id: str, run_id: str, phase: str, has_frame: bool, mode: str) -> str | None:
         """Advance one run one step. Returns ``"advanced"``, ``"closed"``,
         or ``None`` (skip this tick — a race or validation the next tick
         retries)."""
         if phase == T.SYNTHESIS:
             return await self._close(room_id, run_id)
+        if mode == "hard_deadline":
+            # §11.6: the absolute hard deadline has been crossed — no more
+            # inference anywhere in the run. A research phase moves to
+            # SYNTHESIS on the exhaustion reason (fencing the leftover
+            # research wakes); an exhausted SYNTHESIS closes through the
+            # normal chain — the closure is explicitly labeled partial
+            # (§18.3) because it was built from stored state, not synthesis
+            # inference.
+            if phase == T.SYNTHESIS:
+                return await self._close(room_id, run_id)
+            moved = await self._coord.transition(
+                room_id=room_id,
+                run_id=run_id,
+                reason=TransitionReason.research_exhaustion,
+                fence_wakes=True,
+            )
+            return None if isinstance(moved, DomainError) else "advanced"
+        if mode == "exhausted":
+            # §11.6 / T-BUD-3: a research budget (tokens / active wall /
+            # research deadline) is exhausted — no further research inference
+            # is allowed, so the run moves to SYNTHESIS on
+            # ``research_exhaustion`` (the coordinator fences the leftover
+            # research wakes inside the transition).
+            moved = await self._coord.transition(
+                room_id=room_id,
+                run_id=run_id,
+                reason=TransitionReason.research_exhaustion,
+                fence_wakes=True,
+            )
+            return None if isinstance(moved, DomainError) else "advanced"
         if phase == T.FRAMING:
             if not has_frame:
                 return None  # the operator/chair frames — not the driver's call

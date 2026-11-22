@@ -280,7 +280,15 @@ async def _reservation_count(session_factory, run_id: str) -> int:
     async with session_factory() as session:
         return (
             await session.execute(
-                select(func.count()).select_from(BudgetReservation).where(BudgetReservation.run_id == run_id)
+                select(func.count())
+                .select_from(BudgetReservation)
+                .where(
+                    BudgetReservation.run_id == run_id,
+                    # T6.3: the ledger also records model/activation
+                    # reservations (budget:<kind>:...); T5.5 asserts TOOL
+                    # units only — tools write the raw tool logical key.
+                    BudgetReservation.logical_operation.like("%:tool"),
+                )
             )
         ).scalar_one()
 
@@ -379,7 +387,7 @@ async def test_tool_execute_persist_continue(session_factory, settings) -> None:
             )
             assert len(reservations) == 1
             assert reservations[0].state.value == "settled"
-            assert reservations[0].actual == {"tool_calls": 1}
+            assert reservations[0].actual == {"max_tool_calls": 1}
 
         counts = await _event_counts(session_factory, room_id, activation_id)
         assert counts.get("tool.completed") == 1

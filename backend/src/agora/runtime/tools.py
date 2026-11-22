@@ -273,9 +273,9 @@ async def _execute_and_persist(
                 BudgetReservation(
                     run_id=run_id,
                     logical_operation=logical_key,
-                    quantities={"tool_calls": 1},
+                    quantities={"max_tool_calls": 1},
                     state=BudgetReservationState.settled,
-                    actual={"tool_calls": 1},
+                    actual={"max_tool_calls": 1},
                     uncertain=False,
                 )
             )

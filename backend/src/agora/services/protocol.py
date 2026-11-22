@@ -53,6 +53,7 @@ from agora.db.models import (
     SourceVersion,
     Visibility,
     WakeItem,
+    WakeState,
 )
 from agora.protocol import transitions as T
 from agora.protocol.transitions import (
@@ -242,12 +243,19 @@ class ProtocolCoordinator:
         run_id: str,
         reason: TransitionReason | None = None,
         snapshot: dict[str, Any] | None = None,
+        fence_wakes: bool = False,
     ) -> TransitionResult | DomainError:
         """Evaluate ``reason`` against the run's current phase and apply the
         §14.5 transition atomically (fence + generation bump + assignments +
         entry wakes). When ``reason`` is omitted, a FOLLOWUP run is
         classified from ``snapshot`` via §14.6 (``classify_round``).
-        Idempotent by §7.2 key: a replay returns the original result."""
+        Idempotent by §7.2 key: a replay returns the original result.
+
+        ``fence_wakes=True`` (§11.6 / T-BUD-3): the transition was forced by
+        budget exhaustion with research wakes still PENDING — the scheduler
+        would otherwise dispatch them as new-phase work — so they are dropped
+        atomically with the transition (claimed wakes are already bound to
+        the fenced queued activations)."""
         # Pre-read (advisory): resolve the target + payload before the tx.
         async with self._session_factory() as session:
             run = (await session.execute(select(Run).where(Run.id == run_id))).scalar_one_or_none()
@@ -321,6 +329,18 @@ class ProtocolCoordinator:
                 )
                 .values(state=ActivationState.cancelled)
             )
+            if fence_wakes:
+                # §11.6 / T-BUD-3: budget exhaustion forced this transition
+                # with research wakes still pending — drop them so the
+                # scheduler cannot dispatch them against the new phase.
+                await session.execute(
+                    update(WakeItem)
+                    .where(
+                        WakeItem.run_id == run_id,
+                        WakeItem.state == WakeState.pending,
+                    )
+                    .values(state=WakeState.dropped)
+                )
             if target in (T.DONE, T.AWAITING_OPERATOR):
                 run.state = RunState.completed if target == T.DONE else RunState.awaiting_operator
                 run.stop_reason = "operator_stop" if target == T.AWAITING_OPERATOR else "synthesis_complete"

@@ -61,6 +61,7 @@ from agora.runtime.reconcile_dead import make_live_status_reader, reconcile_dead
 from agora.runtime.scheduler import Scheduler
 from agora.runtime.tools import tool_gate_for
 from agora.runtime.workflow import WORKFLOW_VERSION, run_activation
+from agora.services.budgets import BudgetLedger
 from agora.services.evidence_injection import EvidenceInjectionProcessor
 from agora.services.mutations import SYSTEM_STATE_ID, MutationService
 from agora.settings import AgoraSettings, load_settings
@@ -130,6 +131,7 @@ class Worker:
             settings=self._settings,
             gate=self._gate,
             tool_gate=self._tool_gate,
+            budget_ledger=BudgetLedger(),
         )
         DBOS(
             config={
