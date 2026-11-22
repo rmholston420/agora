@@ -28,5 +28,7 @@ out = Path(__file__).resolve().parent.parent.parent / "frontend" / "openapi.json
 app = create_app(load_settings())
 doc = app.openapi()
 out.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
-print(f"exported {len(doc.get('components', {}).get('schemas', {}))} schemas, "
-      f"{len(doc.get('paths', {}))} paths -> {out}")
+print(
+    f"exported {len(doc.get('components', {}).get('schemas', {}))} schemas, "
+    f"{len(doc.get('paths', {}))} paths -> {out}"
+)

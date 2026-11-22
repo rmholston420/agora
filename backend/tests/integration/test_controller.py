@@ -633,9 +633,7 @@ async def _set_claim_status(session_factory, claim_id: str, version: str, status
     async with session_factory() as session:
         cv = (
             await session.execute(
-                select(ClaimVersion).where(
-                    ClaimVersion.claim_id == claim_id, ClaimVersion.version == version
-                )
+                select(ClaimVersion).where(ClaimVersion.claim_id == claim_id, ClaimVersion.version == version)
             )
         ).scalar_one()
         cv.computed_status = status
@@ -734,10 +732,10 @@ async def test_synthesis_rejects_unsupported_claim(session_factory) -> None:
     assert ex.outcomes[0].machine_reason is not None
     async with session_factory() as session:
         n = (
-            await session.execute(
-                select(SynthesisArtifact).where(SynthesisArtifact.run_id == run_id)
-            )
-        ).scalars().all()
+            (await session.execute(select(SynthesisArtifact).where(SynthesisArtifact.run_id == run_id)))
+            .scalars()
+            .all()
+        )
         assert n == []
 
 
@@ -780,10 +778,10 @@ async def test_synthesis_rejects_missing_claim_ref(session_factory) -> None:
     assert [o.state for o in ex.outcomes] == ["rejected"]
     async with session_factory() as session:
         n = (
-            await session.execute(
-                select(SynthesisArtifact).where(SynthesisArtifact.run_id == run_id)
-            )
-        ).scalars().all()
+            (await session.execute(select(SynthesisArtifact).where(SynthesisArtifact.run_id == run_id)))
+            .scalars()
+            .all()
+        )
         assert n == []
 
 
