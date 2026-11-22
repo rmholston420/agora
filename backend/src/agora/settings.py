@@ -133,6 +133,20 @@ class AgoraSettings(BaseSettings):
     AGORA_GPU_RESUME_TEMP_C: float = 80.0
     AGORA_GPU_RETENTION_DAYS: int = Field(default=14, ge=1)
 
+    # --- packaged deployment (T8.2 / ADR-0035) ---
+    #: Directory of the built frontend (Vite `dist`). When set and it contains
+    #: index.html, the API serves the SPA from itself (§20.3: "Serve production
+    #: frontend from API"). Empty (default) = no static mount; development
+    #: serves the UI through the Vite dev server instead.
+    AGORA_FRONTEND_DIR: str = ""
+    #: Comma-separated hostnames the operator EXPLICITLY admits into the
+    #: SEC-1/SEC-4 local trust domain for a container deployment: same-compose
+    #: service names (e.g. `postgres`) and the validated container-to-host
+    #: bridge (`host.docker.internal`, §2.3). Default empty = fail-closed
+    #: (loopback only), so dev behavior and every existing check is unchanged;
+    #: a packaged compose file sets this deliberately (ADR-0035).
+    AGORA_TRUSTED_LOCAL_HOSTS: str = ""
+
     # --- operator session token (dev convenience) ---
     AGORA_OPERATOR_TOKEN: str = Field(default="", min_length=0)
     #: Dev loopback auto-login (user policy): in dev with no configured token,
@@ -162,6 +176,16 @@ class AgoraSettings(BaseSettings):
 
     def extra_origin_entries(self) -> list[str]:
         return _split_csv(self.AGORA_ALLOWED_ORIGINS)
+
+    def trusted_local_hosts(self) -> frozenset[str]:
+        """Operator-explicit SEC-1/SEC-4 trust domain (ADR-0035).
+
+        Hostnames admitted as "local" for the packaged container deployment —
+        same-compose service names and the validated host bridge — beyond
+        loopback. Empty (the default) means the trust domain is loopback-only
+        and the packaged gate fails closed.
+        """
+        return frozenset(h.lower() for h in _split_csv(self.AGORA_TRUSTED_LOCAL_HOSTS))
 
     def search_service_pin(self) -> tuple[str, int] | None:
         """§12.2 `fixed_search_service` pin: the operator-configured SearXNG
@@ -195,18 +219,29 @@ class AgoraSettings(BaseSettings):
         problems: list[str] = []
         if not _is_loopback(self.AGORA_API_HOST):
             problems.append(f"SEC-1: AGORA_API_HOST must be loopback (got {self.AGORA_API_HOST!r})")
+
+        # SEC-1/SEC-4 local trust domain: loopback plus the operator's explicit
+        # AGORA_TRUSTED_LOCAL_HOSTS (ADR-0035). The API *publication* above stays
+        # loopback-only in every mode — only container-to-container and
+        # container-to-host *destinations* may be admitted, and only by name.
+        def _local_trust(host: str) -> bool:
+            return _is_loopback(host) or host.lower() in self.trusted_local_hosts()
+
         for name in ("AGORA_DATABASE_URL", "DBOS_SYSTEM_DATABASE_URL"):
             host = _url_host(getattr(self, name))
-            if not _is_loopback(host):
-                problems.append(f"SEC-1: {name} host must be loopback (got {host!r})")
+            if not _local_trust(host):
+                problems.append(f"SEC-1: {name} host must be loopback or explicitly trusted (got {host!r})")
         if self.AGORA_SEARCH_PROVIDER == "searxng":
             host = _url_host(self.AGORA_SEARXNG_URL)
-            if not _is_loopback(host):
-                problems.append(f"SEC-4: SearXNG must be an internal loopback service (got {host!r})")
+            if not _local_trust(host):
+                problems.append(f"SEC-4: SearXNG must be internal loopback or trusted (got {host!r})")
         if not self.AGORA_MODEL_FAKE:
             host = _url_host(self.AGORA_MODEL_BASE_URL)
-            if not _is_loopback(host):
-                problems.append(f"SEC-4: live model endpoint must be loopback (got {host!r})")
+            if not _local_trust(host):
+                problems.append(
+                    f"SEC-4: live model endpoint must be loopback or the operator-validated "
+                    f"host route (got {host!r}; §2.3)"
+                )
         # §12.3 note: the loopback fetch fixture exemption is test-only.
         if self.AGORA_FETCH_ALLOW_LOCAL_FIXTURES and self.AGORA_ENV != "dev":
             problems.append(

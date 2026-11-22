@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import logging
 import time
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -69,6 +70,12 @@ def _needs_auth(path: str, method: str) -> bool:
     if path in _UNAUTH_PATHS:
         return False
     if path.startswith("/api/docs") or path.startswith("/api/openapi"):
+        return False
+    # Packaged SPA (§20.3): non-API paths are static UI (index.html, /assets,
+    # client-side routes) — public, exactly like the Vite dev server serves them
+    # in development. All /api/* paths (including the SSE stream) still require
+    # an authenticated session.
+    if not path.startswith("/api/"):
         return False
     # POST /api/session is the session-creation endpoint: it authenticates at
     # the route level (bearer, or dev loopback auto-login) because no session
@@ -238,6 +245,35 @@ def create_app(settings: AgoraSettings | None = None) -> FastAPI:
         if invalidated:
             response.delete_cookie("agora_session", path="/")
         return response
+
+    # --- packaged frontend (§20.3: serve the production SPA from the API) -------
+    # Only active when AGORA_FRONTEND_DIR points at a built frontend (index.html).
+    # Development (empty setting) is unchanged — the Vite dev server serves the UI.
+    # These routes are registered LAST so every /api route above wins; and only
+    # non-API paths reach them, so no authenticated endpoint is shadowed.
+    _frontend_dir = Path(settings.AGORA_FRONTEND_DIR) if settings.AGORA_FRONTEND_DIR else None
+    if _frontend_dir is not None and (_frontend_dir / "index.html").is_file():
+        from starlette.responses import FileResponse as _FileResponse  # noqa: PLC0415
+        from starlette.staticfiles import StaticFiles  # noqa: PLC0415
+
+        _index = _frontend_dir / "index.html"
+        _assets = _frontend_dir / "assets"
+        if _assets.is_dir():
+            app.mount("/assets", StaticFiles(directory=_assets), name="spa-assets")
+
+        @app.get("/", include_in_schema=False)
+        async def _spa_index() -> _FileResponse:
+            return _FileResponse(_index)
+
+        @app.get("/{spa_path:path}", include_in_schema=False)
+        async def _spa_fallback(spa_path: str) -> _FileResponse:
+            # Client-side-routing fallback (§20.3): any non-API, non-asset GET
+            # returns index.html; the SPA router resolves the rest. A real file
+            # that exists (e.g. favicon, robots) is served verbatim.
+            candidate = (_frontend_dir / spa_path).resolve()
+            if candidate.is_file() and _frontend_dir.resolve() in candidate.parents:
+                return _FileResponse(candidate)
+            return _FileResponse(_index)
 
     return app
 

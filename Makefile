@@ -42,5 +42,20 @@ dev-web:
 verify-spec:
 	./scripts/check-instructions.sh
 
+# --- T8.2: packaged app stack (§20.3) -----------------------------------------
+# Separate project (agora-app) from dev (agora-dev): disjoint ports/volumes/names.
+
+app-token:
+	@bash scripts/app-token.sh
+
+app-up:
+	docker compose -f deploy/compose.app.yaml up --build -d
+
+app-down:
+	docker compose -f deploy/compose.app.yaml down
+
+test-restore:
+	cd $(BACKEND_DIR) && uv run pytest -m restore -q
+
 help:
-	@echo "Targets: check check-backend check-frontend test-backend test-fault e2e migrate dev-api dev-worker dev-web verify-spec"
+	@echo "Targets: check check-backend check-frontend test-backend test-fault e2e migrate seed dev-api dev-worker dev-web verify-spec app-token app-up app-down test-restore"

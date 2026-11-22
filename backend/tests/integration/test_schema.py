@@ -271,5 +271,5 @@ def test_make_migrate_idempotent() -> None:
     """`make migrate` (alembic upgrade head) succeeds when already at head."""
     _alembic("upgrade", "head")
     cur = _alembic("current")
-    assert "j8e5f7a9c1d3" in cur  # T7.1 head: capability_test_jobs + selected_mode->varchar
+    assert "k1f5a6b7c8d9" in cur  # T8.2 head: system_state singleton seeded (§6.2)
     assert "head" in cur

@@ -1,0 +1,157 @@
+# Agora packaged deployment (spec §20.3, T8.2) — the `app` stack.
+#
+# This file is separate from dev compose.yaml so the two stacks never share
+# project names, container names, volumes, or host ports:
+#   dev     (compose.yaml)      : 5435 / 6006 / 4317 / 8889, loopback dev data
+#   packaged(compose.app.yaml)  : 15435 / 18400, generated secrets, prod env
+#
+# Launch:  AGORA_APP_OPERATOR_TOKEN=<token> AGORA_APP_PG_PASSWORD=<pw> \
+#              docker compose -f deploy/compose.app.yaml up --build
+# (or `make app-up`; both tokens are generated into an ignored .env.local by
+# `make app-token` when absent).
+#
+# NETWORKS (SEC-13) — stated rules, which traffic each constrains:
+#   * agora-app-net (internal, NO default egress): postgres + api + worker.
+#     The database is reachable ONLY from the two application containers by
+#     compose service name; it has no published port and no route to the
+#     outside. This is the defense that a research fetch can never use the DB
+#     path as an egress channel.
+#   * agora-egress (default egress): api + worker ONLY. This is the single
+#     outbound path for the public research fetch (§12.3) and the validated
+#     host-inference bridge host.docker.internal:8090 (§2.3). PostgreSQL is
+#     NOT a member, so it cannot initiate any outbound connection.
+#   * The app container's egress is additionally constrained by the application
+#     fetch destination policy (tools/ssrf.py): private/CGNAT/metadata/loopback
+#     destinations are rejected before any socket is opened. Network membership
+#     alone is not an egress firewall (SEC-13) — the tests in
+#     tests/integration/test_network_policy_t82.py assert BOTH layers.
+#   * No package-registry access is needed at runtime (SEC-13): the egress
+#     network carries only research traffic + the model endpoint, and the image
+#     build (build-time only) is where dependencies are fetched.
+
+name: agora-app
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: agora-app-postgres
+    environment:
+      POSTGRES_USER: agora
+      # Packaged deployment: generated secret, never a dev example (§20.1).
+      POSTGRES_PASSWORD: ${AGORA_APP_PG_PASSWORD:?set AGORA_APP_PG_PASSWORD (make app-token)}
+      POSTGRES_DB: agora
+    # No `ports:` at all — the database is reachable only over agora-app-net.
+    volumes:
+      - agora-app-pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agora -d agora && pg_isready -U agora -d agora_dbos"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+    networks: [agora-app-net]
+
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: agora-app:latest
+    container_name: agora-app-api
+    environment:
+      AGORA_ENV: prod
+      # SEC-1: the API binds loopback INSIDE the container; the container port
+      # is published to the host's loopback only (127.0.0.1:18400).
+      AGORA_API_HOST: 127.0.0.1
+      AGORA_API_PORT: "8400"
+      AGORA_DATABASE_URL: postgresql+asyncpg://agora:${AGORA_APP_PG_PASSWORD:?}@postgres:5432/agora
+      DBOS_SYSTEM_DATABASE_URL: postgresql://agora:${AGORA_APP_PG_PASSWORD:?}@postgres:5432/agora_dbos
+      # Packaged deployment: a real operator token is mandatory (prod rejects
+      # autologin and empty tokens, §16.1).
+      AGORA_OPERATOR_TOKEN: ${AGORA_APP_OPERATOR_TOKEN:?set AGORA_APP_OPERATOR_TOKEN (make app-token)}
+      AGORA_DEV_AUTOLOGIN: "false"
+      # SEC-1/SEC-4 trust domain (ADR-0035): admit the same-compose DB service
+      # and the validated host-inference bridge, and NOTHING else. Fail-closed
+      # default otherwise.
+      AGORA_TRUSTED_LOCAL_HOSTS: "postgres,host.docker.internal"
+      # §2.3 host inference route: inside the container the host GPU server is
+      # host.docker.internal:8090, NOT 127.0.0.1:8090 (that would be the
+      # container's own loopback).
+      AGORA_MODEL_FAKE: "false"
+      AGORA_MODEL_BASE_URL: http://host.docker.internal:8090/v1
+      AGORA_MODEL_API_KEY: EMPTY
+      AGORA_SEARCH_PROVIDER: fake
+      # Host-header domain: the published UI port (18400) is the operator's
+      # intended user-facing route; the internal 8400 is admitted by default.
+      AGORA_ALLOWED_HOSTS: "127.0.0.1:18400,localhost:18400"
+      # OTLP tracing: no Phoenix in the packaged core (bounded no-op export
+      # when AGORA_OTEL_ENABLED=false, §19.1). Enable + add phoenix if wanted.
+      AGORA_OTEL_ENABLED: "false"
+      AGORA_GPU_SAMPLER: "true"
+    # host.docker.internal must resolve in podman (it does not in plain docker
+    # without this); the model endpoint depends on it (§2.3).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:18400:8400" # host loopback only (SEC-1); dev API stays 8400
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8400/api/health/live', timeout=5)"]
+      interval: 10s
+      timeout: 8s
+      retries: 30
+    networks: [agora-app-net, agora-egress]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: agora-app:latest
+    container_name: agora-app-worker
+    command: ["python", "-m", "agora.runtime.worker"]
+    environment:
+      AGORA_ENV: prod
+      AGORA_DATABASE_URL: postgresql+asyncpg://agora:${AGORA_APP_PG_PASSWORD:?}@postgres:5432/agora
+      DBOS_SYSTEM_DATABASE_URL: postgresql://agora:${AGORA_APP_PG_PASSWORD:?}@postgres:5432/agora_dbos
+      AGORA_OPERATOR_TOKEN: ${AGORA_APP_OPERATOR_TOKEN:?set AGORA_APP_OPERATOR_TOKEN (make app-token)}
+      AGORA_DEV_AUTOLOGIN: "false"
+      AGORA_TRUSTED_LOCAL_HOSTS: "postgres,host.docker.internal"
+      AGORA_MODEL_FAKE: "false"
+      AGORA_MODEL_BASE_URL: http://host.docker.internal:8090/v1
+      AGORA_MODEL_API_KEY: EMPTY
+      AGORA_SEARCH_PROVIDER: fake
+      AGORA_OTEL_ENABLED: "false"
+      AGORA_GPU_SAMPLER: "true"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # §19.2: NVML access. pynvml dlopens libnvidia-ml.so.1 (shipped in the
+    # image). Mounting the host GPU control nodes is what lets nvmlInit()
+    # succeed when the host driver version matches the image library; when it
+    # cannot (no GPU host, or a lib/driver version mismatch) the sampler
+    # degrades to "unavailable" and reports missing coverage (T7.2) — never
+    # crashing. GPU-less deployments run the api container only (the worker's
+    # device mounts already imply a GPU host by design).
+    devices:
+      - /dev/nvidia0:/dev/nvidia0
+      - /dev/nvidiactl:/dev/nvidiactl
+      - /dev/nvidia-uvm:/dev/nvidia-uvm
+      - /dev/nvidia-uvm-tools:/dev/nvidia-uvm-tools
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f 'agora.runtime.worker' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+    networks: [agora-app-net, agora-egress]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  agora-app-pgdata:
+
+networks:
+  agora-app-net:
+    internal: true # no egress; DB isolated from the outside world
+  agora-egress: {} # api/worker outbound only (research fetch + host model)

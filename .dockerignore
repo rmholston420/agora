@@ -1,0 +1,20 @@
+# Keep the build context lean and free of host secrets/build artifacts.
+**/node_modules
+**/.venv
+frontend/dist
+**/__pycache__
+**/*.pyc
+.git
+.env.local
+.env
+docs
+e2e
+eval
+**/tsconfig.*.tsbuildinfo
+**/*.egg-info
+deploy/postgres/init/*.sql
+# Local dev DB / scratch — never ship.
+**/*.dump
+**/.pytest_cache
+**/mypy_cache
+**/.ruff_cache

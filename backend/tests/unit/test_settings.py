@@ -159,3 +159,89 @@ def test_from_settings_wires_pin_and_caps():
     assert f._user_agent == "AgoraResearchBot/1.0 (+local)"
     assert f._connect_timeout_s == 10.0
     assert f._total_deadline_s == 30.0
+
+
+# ----------------- T8.2 / ADR-0035: operator trust domain (container deploy) ---
+
+
+def test_untrusted_nonloopback_db_host_fails_closed() -> None:
+    s = _settings(AGORA_DATABASE_URL="postgresql+asyncpg://agora:agora@postgres:5432/agora")
+    try:
+        s.validate_safety()
+    except UnsafeSettingsError as e:
+        assert "SEC-1" in str(e)
+    else:
+        raise AssertionError("expected UnsafeSettingsError for untrusted container service host")
+
+
+def test_trusted_db_host_admitted() -> None:
+    s = _settings(
+        AGORA_DATABASE_URL="postgresql+asyncpg://agora:agora@postgres:5432/agora",
+        DBOS_SYSTEM_DATABASE_URL="postgresql://agora:***@postgres:5432/agora_dbos",
+        AGORA_TRUSTED_LOCAL_HOSTS="postgres",
+    )
+    s.validate_safety()  # must not raise
+    assert s.trusted_local_hosts() == frozenset({"postgres"})
+
+
+def test_untrusted_live_model_host_fails_closed() -> None:
+    s = _settings(AGORA_MODEL_FAKE=False, AGORA_MODEL_BASE_URL="http://host.docker.internal:8090/v1")
+    try:
+        s.validate_safety()
+    except UnsafeSettingsError as e:
+        assert "SEC-4" in str(e)
+    else:
+        raise AssertionError("expected UnsafeSettingsError for unvalidated host bridge")
+
+
+def test_validated_host_bridge_admitted_for_live_model() -> None:
+    # §2.3: container-to-host inference routing must be the explicit validated
+    # host route — admitted only through the operator's trust domain.
+    s = _settings(
+        AGORA_MODEL_FAKE=False,
+        AGORA_MODEL_BASE_URL="http://host.docker.internal:8090/v1",
+        AGORA_TRUSTED_LOCAL_HOSTS="host.docker.internal",
+    )
+    s.validate_safety()
+
+
+def test_untrusted_sixxng_host_fails_closed() -> None:
+    s = _settings(AGORA_SEARCH_PROVIDER="searxng", AGORA_SEARXNG_URL="http://searxng:8080")
+    try:
+        s.validate_safety()
+    except UnsafeSettingsError as e:
+        assert "SEC-4" in str(e)
+    else:
+        raise AssertionError("expected UnsafeSettingsError for untrusted SearXNG service")
+
+
+def test_trusted_sixxng_host_admitted() -> None:
+    s = _settings(
+        AGORA_SEARCH_PROVIDER="searxng",
+        AGORA_SEARXNG_URL="http://searxng:8080",
+        AGORA_TRUSTED_LOCAL_HOSTS="searxng",
+    )
+    s.validate_safety()
+
+
+def test_api_publication_stays_loopback_only_despite_trust_domain() -> None:
+    s = _settings(AGORA_API_HOST="10.0.0.1", AGORA_TRUSTED_LOCAL_HOSTS="10.0.0.1,postgres")
+    try:
+        s.validate_safety()
+    except UnsafeSettingsError as e:
+        assert "AGORA_API_HOST must be loopback" in str(e)
+    else:
+        raise AssertionError("API publication must never leave loopback via the trust domain")
+
+
+def test_trust_domain_is_trimmed_lowercased_and_loopback_needs_no_entry() -> None:
+    s = _settings(
+        AGORA_TRUSTED_LOCAL_HOSTS="  Postgres , host.docker.internal ",
+        AGORA_DATABASE_URL="postgresql+asyncpg://agora:agora@POSTGRES:5432/agora",
+    )
+    s.validate_safety()
+    assert s.trusted_local_hosts() == frozenset({"postgres", "host.docker.internal"})
+
+
+def test_trust_domain_default_is_empty() -> None:
+    assert _settings().trusted_local_hosts() == frozenset()

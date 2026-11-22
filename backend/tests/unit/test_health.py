@@ -64,3 +64,50 @@ def test_unsafe_settings_refuse_to_build() -> None:
             os.environ.pop("AGORA_API_HOST", None)
         else:
             os.environ["AGORA_API_HOST"] = old
+
+
+# ------------------- T8.2 / §20.3: packaged SPA served from the API ----------
+
+
+def _spa_settings(tmp_path) -> AgoraSettings:
+    index = tmp_path / "index.html"
+    index.write_text("<!doctype html><title>Agora</title><div id=root></div>")
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / "app.js").write_text("console.log('agora')")
+    return AgoraSettings(_env_file=None, AGORA_FRONTEND_DIR=str(tmp_path))  # type: ignore[arg-type]
+
+
+def test_spa_index_served_publicly(tmp_path) -> None:
+    c = TestClient(create_app(_spa_settings(tmp_path)), headers={"Host": "127.0.0.1:8400"})
+    r = c.get("/")
+    assert r.status_code == 200
+    assert "Agora" in r.text
+
+
+def test_spa_client_route_falls_back_to_index(tmp_path) -> None:
+    c = TestClient(create_app(_spa_settings(tmp_path)), headers={"Host": "127.0.0.1:8400"})
+    r = c.get("/rooms/deadbeef")
+    assert r.status_code == 200
+    assert "Agora" in r.text
+
+
+def test_spa_asset_served_verbatim(tmp_path) -> None:
+    c = TestClient(create_app(_spa_settings(tmp_path)), headers={"Host": "127.0.0.1:8400"})
+    r = c.get("/assets/app.js")
+    assert r.status_code == 200
+    assert "console.log" in r.text
+
+
+def test_spa_does_not_shadow_api_auth(tmp_path) -> None:
+    # An authenticated /api path must still 401 anonymously — the catch-all
+    # serves only non-API paths, so no endpoint is shadowed.
+    c = TestClient(create_app(_spa_settings(tmp_path)), headers={"Host": "127.0.0.1:8400"})
+    assert c.get("/api/health").status_code == 401
+    assert c.get("/api/health/live").status_code == 200
+
+
+def test_no_frontend_dir_means_no_spa_mount(tmp_path) -> None:
+    c = TestClient(create_app(_fake_settings()), headers={"Host": "127.0.0.1:8400"})
+    r = c.get("/")
+    # No SPA configured: the root is not a UI route (404), development uses Vite.
+    assert r.status_code == 404

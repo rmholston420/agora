@@ -53,10 +53,12 @@ markers = [
     "api: HTTP-level tests against a live fake-mode app",
     "live_model: require explicit operator authorization + AGORA_LIVE=1 (excluded from ordinary checks)",
     "live_net: require public network + explicit authorization (excluded)",
+    "restore: §19.5 backup/restore round-trip against live dev DBs (make test-restore only)",
+    "net_policy: SEC-13 live egress/isolation proofs; require the packaged stack up (make app-up) — compose topology is also asserted offline",
     "fault: real-process crash/recovery suite (make test-fault only)",
     "security: SEC-invariant tests (SEC-1..SEC-13)",
 ]
-addopts = "-m 'not live_model and not live_net and not fault'"
+addopts = "-m 'not live_model and not live_net and not fault and not restore and not net_policy'"
 
 [tool.ruff]
 line-length = 110
