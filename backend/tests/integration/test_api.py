@@ -174,11 +174,17 @@ def test_profile_patch_no_change_is_422(client: TestClient) -> None:
     assert r.json()["code"] == "validation_error"
 
 
-def test_profile_capability_test_is_503_pending(client: TestClient) -> None:
+def test_profile_capability_test_is_202_accepted(client: TestClient) -> None:
+    """T7.1: the capability run is authorized-async (202 + durable job
+    reference) — full acceptance lives in test_capability_t71.py."""
     created = mk_profile(client)
-    r = client.post(f"/api/model-profiles/{created['id']}/capability-test")
-    assert r.status_code == 503, r.text
-    assert r.json()["code"] == "resource_unavailable"
+    r = client.post(
+        f"/api/model-profiles/{created['id']}/capability-test",
+        headers={"Idempotency-Key": f"api503-{runid()}"},
+    )
+    assert r.status_code == 202, r.text
+    assert r.json()["accepted"] is True
+    assert r.json()["job_ref"]
 
 
 # --- agents -----------------------------------------------------------------------

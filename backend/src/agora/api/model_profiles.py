@@ -18,6 +18,7 @@ receipt can never commit without its domain row.
 from __future__ import annotations
 
 import hashlib
+import uuid
 from typing import Any, cast
 
 from fastapi import APIRouter, Request
@@ -27,7 +28,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from agora.api import common
 from agora.api.schemas import ModelProfileCreate, ModelProfileOut, ModelProfilePatch
 from agora.core.errors import DomainError, version_conflict
-from agora.db.models import ModelProfile, ModelProfileVersion
+from agora.db.models import (
+    CapabilityReport,
+    CapabilityTestJob,
+    CommandReceipt,
+    CommandState,
+    ModelProfile,
+    ModelProfileVersion,
+)
 from agora.db.session import session_scope
 from agora.services.mutations import MutationRequest, MutationService
 
@@ -76,6 +84,40 @@ async def _profile_out(session: AsyncSession, profile_id: str) -> dict[str, Any]
     return d
 
 
+def _ts(value: Any) -> str | None:
+    return value.isoformat() if hasattr(value, "isoformat") else (str(value) if value is not None else None)
+
+
+async def _latest_report(session: AsyncSession, profile_version_id: str) -> dict[str, Any] | None:
+    """Most recent fingerprinted capability report for a profile version
+    (T7.1). Carries the usability + per-test results so failing/unknown
+    states are visible on the profile (spec §21.5 acceptance)."""
+    row = (
+        (
+            await session.execute(
+                select(CapabilityReport)
+                .where(CapabilityReport.profile_version_id == profile_version_id)
+                .order_by(CapabilityReport.tested_at.desc(), CapabilityReport.created_at.desc())
+                .limit(1)
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if row is None:
+        return None
+    return {
+        "id": row.id,
+        "selected_mode": row.selected_mode,
+        "usable": row.usable,
+        "suite_version": row.suite_version,
+        "server_fingerprint": row.server_fingerprint,
+        "runtime_fingerprint": row.runtime_fingerprint,
+        "tested_at": _ts(row.tested_at),
+        "test_results": row.test_results,
+    }
+
+
 async def _full_profile(session: AsyncSession, profile_id: str) -> dict[str, Any] | None:
     """Full ModelProfileOut-shaped dict for one profile (None if absent).
 
@@ -94,6 +136,7 @@ async def _full_profile(session: AsyncSession, profile_id: str) -> dict[str, Any
         "current_version": None,
         "current_version_id": None,
         "current_config": None,
+        "latest_capability_report": None,
     }
     if p.current_version is not None:
         v = (
@@ -105,6 +148,7 @@ async def _full_profile(session: AsyncSession, profile_id: str) -> dict[str, Any
             d["current_version"] = v.version
             d["current_version_id"] = v.id
             d["current_config"] = _version_config(v)
+            d["latest_capability_report"] = await _latest_report(session, v.id)
     return d
 
 
@@ -121,6 +165,7 @@ async def list_profiles(request: Request) -> Any:
                 "current_version": None,
                 "current_version_id": None,
                 "current_config": None,
+                "latest_capability_report": None,
             }
             if p.current_version is not None:
                 v = (
@@ -132,6 +177,7 @@ async def list_profiles(request: Request) -> Any:
                     d["current_version"] = v.version
                     d["current_version_id"] = v.id
                     d["current_config"] = _version_config(v)
+                    d["latest_capability_report"] = await _latest_report(session, v.id)
             out.append(d)
         return out
 
@@ -319,12 +365,116 @@ async def patch_profile(profile_id: str, body: ModelProfilePatch, request: Reque
 
 @router.post("/{profile_id}/capability-test", status_code=202)
 async def capability_test(profile_id: str, request: Request) -> Any:
-    # T2.2: run execution pending until T7.x runtime; stable 503 machine code.
-    raise common.unavailable_http("capability test runtime (pending T7.x)")
+    """§16.2: authorized asynchronous capability run.
+
+    Creates a durable ``capability_test_jobs`` row in the SAME transaction
+    as the command receipt (202 + job reference); the worker leases the
+    job and runs the fingerprinted §21.5 suite against the profile's live
+    endpoint. The operator's HTTP response never waits on ~70 model calls.
+    Live authorization is enforced at execution time (§21.5): a worker that
+    is not running with AGORA_LIVE=1 + AGORA_LIVE_AUTH terminal-denies the
+    job with ``live_not_authorized`` — the stable machine error."""
+    key = common.require_idempotency_key(request)
+    req_hash = common.canonical_json_hash({})  # bodyless command: key-scoped
+    existing = await common.guard_idempotent(
+        request.app.state.session_factory,
+        command_kind="model_profile.capability-test",
+        idempotency_key=key,
+        request_hash=req_hash,
+    )
+    replay = common.resolve_idempotency(existing, req_hash)
+    if replay is not None:
+        return replay
+
+    job_id = str(uuid.uuid4())
+    captured: list[dict[str, Any]] = []
+
+    async def apply(session: AsyncSession) -> None:
+        p = (
+            await session.execute(select(ModelProfile).where(ModelProfile.id == profile_id).with_for_update())
+        ).scalar_one_or_none()
+        if p is None:
+            raise common.not_found_http("model profile")
+        if p.current_version is None:
+            raise common.validation_http("profile has no configuration version to test")
+        # §16.2: the accepted 202 body carries the command id — the receipt's
+        # own id. The receipt id is the PK, so build the receipt FIRST (flush
+        # assigns the id), then create the job row in the SAME transaction:
+        # job + receipt commit atomically (a job exists iff the command was
+        # accepted), and the stored original_response is byte-identical to
+        # the first response (replays replay it).
+        receipt = CommandReceipt(
+            authenticated_scope="operator",
+            idempotency_key=key,
+            request_hash=req_hash,
+            command_kind="model_profile.capability-test",
+            state=CommandState.accepted,
+            original_response={},  # filled below after the flush
+            job_ref=job_id,
+        )
+        session.add(receipt)
+        await session.flush()
+        body = {
+            "profile_id": p.id,
+            "profile_version_id": p.current_version,
+            "job_ref": job_id,
+            "command_id": receipt.id,
+            "accepted": True,
+            "state": "accepted",
+        }
+        receipt.original_response = {"status_code": 202, "body": body}
+        session.add(
+            CapabilityTestJob(
+                id=job_id,
+                profile_version_id=p.current_version,
+                idempotency_key=key,
+                state="pending",
+                attempts=0,
+            )
+        )
+        captured.append(body)
+
+    result = await _mutation_service(request).execute(
+        MutationRequest(
+            room_id="",  # config-scoped: no room involved
+            effect_key=common.command_effect_key("model_profile.capability-test", key),
+            input={"model_profile.capability-test": profile_id},
+            actor_type="operator",
+            actor_id="operator",
+            event_type="config.capability_test_accepted",
+            payload={"profile_id": profile_id, "job_ref": job_id},
+            apply=apply,
+            config_scope=True,
+        )
+    )
+    if isinstance(result, DomainError):
+        raise result
+    assert captured, "apply committed but did not capture the 202 body"
+    return captured[0]
 
 
 @capability_reports_router.get("/{report_id}")
 async def get_capability_report(report_id: str, request: Request) -> Any:
-    # T2.2: report reads pending until the T7.x capability suite writes rows;
-    # stable 503 machine code until then (spec §16.2 route shape preserved).
-    raise common.unavailable_http("capability reports (pending T7.x)")
+    """§16.2: report and fingerprint.
+
+    Returns the fingerprinted §21.5 result — selected mode, per-test
+    results (with the honest unknowns), usability, and the block reason —
+    so failing/unknown states are visible (spec T7.1 acceptance)."""
+    async with session_scope(request.app.state.session_factory) as session:
+        row = (
+            await session.execute(select(CapabilityReport).where(CapabilityReport.id == report_id))
+        ).scalar_one_or_none()
+        if row is None:
+            raise common.not_found_http("capability report")
+        return {
+            "id": row.id,
+            "profile_version_id": row.profile_version_id,
+            "selected_mode": row.selected_mode,
+            "usable": row.usable,
+            "suite_version": row.suite_version,
+            "server_fingerprint": row.server_fingerprint,
+            "runtime_fingerprint": row.runtime_fingerprint,
+            "tested_at": _ts(row.tested_at),
+            "created_at": _ts(row.created_at),
+            "test_results": row.test_results,
+        }

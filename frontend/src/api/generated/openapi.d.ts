@@ -141,7 +141,18 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Capability Test */
+        /**
+         * Capability Test
+         * @description §16.2: authorized asynchronous capability run.
+         *
+         *     Creates a durable ``capability_test_jobs`` row in the SAME transaction
+         *     as the command receipt (202 + job reference); the worker leases the
+         *     job and runs the fingerprinted §21.5 suite against the profile's live
+         *     endpoint. The operator's HTTP response never waits on ~70 model calls.
+         *     Live authorization is enforced at execution time (§21.5): a worker that
+         *     is not running with AGORA_LIVE=1 + AGORA_LIVE_AUTH terminal-denies the
+         *     job with ``live_not_authorized`` — the stable machine error.
+         */
         post: operations["capability_test_api_model_profiles__profile_id__capability_test_post"];
         delete?: never;
         options?: never;
@@ -156,7 +167,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Capability Report */
+        /**
+         * Get Capability Report
+         * @description §16.2: report and fingerprint.
+         *
+         *     Returns the fingerprinted §21.5 result — selected mode, per-test
+         *     results (with the honest unknowns), usability, and the block reason —
+         *     so failing/unknown states are visible (spec T7.1 acceptance).
+         */
         get: operations["get_capability_report_api_capability_reports__report_id__get"];
         put?: never;
         post?: never;
@@ -791,6 +809,10 @@ export interface components {
             current_version_id?: string | null;
             /** Current Config */
             current_config?: {
+                [key: string]: unknown;
+            } | null;
+            /** Latest Capability Report */
+            latest_capability_report?: {
                 [key: string]: unknown;
             } | null;
         };

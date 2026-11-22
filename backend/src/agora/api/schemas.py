@@ -73,6 +73,10 @@ class ModelProfileOut(BaseModel):
     current_version: str | None
     current_version_id: str | None = None
     current_config: dict[str, Any] | None = None
+    # §21.5: capability state (usable/failing/absent) is VISIBLE on the
+    # profile itself — the latest fingerprinted report for the current
+    # version, or None when no run has completed for this version yet.
+    latest_capability_report: dict[str, Any] | None = None
 
 
 # --- agents ------------------------------------------------------------------------

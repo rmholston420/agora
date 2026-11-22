@@ -268,6 +268,8 @@ class ModelProfileVersion(Base):
 
 
 class CapabilityReport(Base):
+    """Fingerprinted §21.5 live capability acceptance result (T7.1)."""
+
     __tablename__ = "capability_reports"
     id: Mapped[str] = _uuid()
     profile_version_id: Mapped[str] = mapped_column(ForeignKey("model_profile_versions.id"), nullable=False)
@@ -275,9 +277,52 @@ class CapabilityReport(Base):
     runtime_fingerprint: Mapped[str] = mapped_column(String(128), nullable=False)
     suite_version: Mapped[str] = mapped_column(String(64), nullable=False)
     test_results: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
-    selected_mode: Mapped[RoomMode | None] = mapped_column(SAEnum(RoomMode, name="room_mode"), nullable=True)
+    # §21.5: the selected OUTPUT mode (json_schema | tool_call | prompted) —
+    # NOT a room protocol mode. VARCHAR after the T7.1 re-type migration
+    # (j8e5f7a9c1d3); the T1.1 room_mode typing predates the suite.
+    selected_mode: Mapped[str | None] = mapped_column(String(32), nullable=True)
     usable: Mapped[bool] = mapped_column(Boolean, nullable=False)
     tested_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class CapabilityTestJob(Base):
+    """Durable work row for an authorized asynchronous capability run (T7.1).
+
+    §16.2: POST ``/api/model-profiles/{id}/capability-test`` returns 202 +
+    this job reference; the worker leases due jobs (FOR UPDATE SKIP LOCKED),
+    runs the fingerprinted §21.5 suite against the profile's LIVE endpoint,
+    stores the ``capability_reports`` row, and advances the command receipt.
+    Same leasing semantics as ``evidence_injection_jobs``."""
+
+    __tablename__ = "capability_test_jobs"
+    __table_args__ = (
+        # One durable job per operator idempotency key (replay-safe by the
+        # command idempotency guard + this unique key).
+        UniqueConstraint("idempotency_key", name="uq_capability_test_idempotency"),
+        Index("ix_capability_test_state", "state", "created_at"),
+        CheckConstraint(
+            "state IN ('pending','processing','completed','failed')",
+            name="ck_capability_test_state",
+        ),
+    )
+    id: Mapped[str] = _uuid()
+    profile_version_id: Mapped[str] = mapped_column(
+        ForeignKey("model_profile_versions.id", ondelete="CASCADE"), nullable=False
+    )
+    idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    state: Mapped[str] = mapped_column(String(32), nullable=False, default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    outcome: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    detail: Mapped[str | None] = mapped_column(Text, nullable=True)
+    report_id: Mapped[str | None] = mapped_column(
+        ForeignKey("capability_reports.id", ondelete="SET NULL"), nullable=True
+    )
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

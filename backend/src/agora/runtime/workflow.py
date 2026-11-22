@@ -130,6 +130,11 @@ class ContextStepOut:
     messages: list[dict[str, str]]
     settings: dict[str, Any]
     profile_model: str
+    #: T7.1/§21.5: the frozen profile version id — the run-model step checks
+    #: the live capability gate for EXACTLY this version (a report can land
+    #: between context build and dispatch, so the gate is re-evaluated at
+    #: dispatch time, in the run-model step's own session).
+    profile_version_id: str
 
 
 @dataclass
@@ -145,6 +150,11 @@ class ModelStepOut:
     #: inference is dispatched and the activation finalizes cleanly — the
     #: phase-exit driver then moves the exhausted research to SYNTHESIS.
     rejected_budget: bool = False
+    #: True when the profile's live capability gate is closed (T7.1/§21.5:
+    #: "If none pass, block live runs"): the frozen profile version has no
+    #: passing capability report — NO inference is dispatched; the
+    #: activation stops with the machine reason and stays visible.
+    rejected_capability: bool = False
 
 
 @dataclass
@@ -280,7 +290,33 @@ async def build_context_step(activation_id: str, decision_number: int, repair_nu
         messages=list(bundle.messages),
         settings=model_settings_for(profile),
         profile_model=profile.model_id,
+        profile_version_id=profile.id,
     )
+
+
+async def _profile_capability_ok(session: AsyncSession, profile_version_id: str) -> bool:
+    """§21.5: True iff the profile version has a USABLE capability report
+    (the latest fingerprinted result for exactly this version)."""
+    from agora.db.models import CapabilityReport
+
+    settings: AgoraSettings = _require("settings")
+    if settings.model_is_fake:
+        # Hermetic mode: the fake gateway is always admitted (it is not a
+        # live dispatch); the §21.5 gate applies to LIVE inference only.
+        return True
+    row = (
+        (
+            await session.execute(
+                select(CapabilityReport)
+                .where(CapabilityReport.profile_version_id == profile_version_id)
+                .order_by(CapabilityReport.tested_at.desc(), CapabilityReport.created_at.desc())
+                .limit(1)
+            )
+        )
+        .scalars()
+        .first()
+    )
+    return row is not None and row.usable
 
 
 @DBOS.step()
@@ -320,6 +356,12 @@ async def run_model_step(
         ).scalar_one_or_none()
         if existing is not None:
             return ModelStepOut(request_id=existing.logical_key, batch_json=existing.batch_json, reused=True)
+        if not await _profile_capability_ok(session, context.profile_version_id):
+            # T7.1/§21.5: the live capability gate is closed for this
+            # profile version — NO inference is dispatched (the reuse path
+            # above already returned for decided requests; replaying an
+            # already-decided request is not a live dispatch).
+            return ModelStepOut(request_id="", batch_json="", reused=False, rejected_capability=True)
         if ledger is not None:
             # §11.5: reserve input + bounded output tokens BEFORE inference
             # (locked/current accounting, room locked above). A replay sees
@@ -513,6 +555,7 @@ async def run_activation(activation_id: str) -> dict[str, Any]:
     final: dict[str, Any] = {"activation_id": activation_id, "decisions": []}
     rejected = False
     budget_denied = False
+    capability_blocked = False
     for decision in range(1, max_decisions + 1):
         ctx = await build_context_step(activation_id, decision, 0)
         model = await run_model_step(activation_id, decision, 0, ctx)
@@ -528,6 +571,13 @@ async def run_activation(activation_id: str) -> dict[str, Any]:
             # epoch fence); the phase-exit driver then moves the exhausted
             # research to SYNTHESIS with its reserved allowance.
             budget_denied = True
+            break
+        if model.rejected_capability:
+            # T7.1/§21.5: the profile's capability gate is closed — NO
+            # inference. The activation stops with the machine reason (the
+            # run stays visible; the operator re-runs the capability suite
+            # after fixing the endpoint/model).
+            capability_blocked = True
             break
         out = await commit_batch_step(activation_id, decision, model.batch_json, "domain_committed")
         final["decisions"].append(
@@ -571,6 +621,16 @@ async def run_activation(activation_id: str) -> dict[str, Any]:
         # record the machine reason on the run for the partial-artifact path.
         result = await finalize_activation_step(
             activation_id, ActivationState.completed.value, "budget_exhausted", len(final["decisions"])
+        )
+    elif capability_blocked:
+        # T7.1/§21.5: capability-blocked is a clean, VISIBLE stop — the
+        # reason stays on the run so the operator can see WHY no inference
+        # happened and re-run the capability suite after a fix.
+        result = await finalize_activation_step(
+            activation_id,
+            ActivationState.completed.value,
+            "capability_blocked",
+            len(final["decisions"]),
         )
     else:
         result = await finalize_activation_step(

@@ -434,7 +434,13 @@ def build_context_bundle(
     remaining = max(0, available - fixed_tokens)
 
     # §10.3 allocation + deterministic reallocation of unused budget.
-    budgets = {name: int(ratio * remaining) for name, ratio in SECTION_RATIOS.items()}
+    # `remaining` is a TOKEN budget (estimate_tokens uses a 4 chars/token
+    # ceiling), but the section renderers consume CHARACTER budgets — convert
+    # here so allocation and consumption share one unit. The final
+    # `token_count + max_output + margin <= capacity` check below stays
+    # conservative (it re-estimates the rendered text in tokens).
+    _CH_PER_TOK = 4
+    budgets = {name: int(ratio * remaining * _CH_PER_TOK) for name, ratio in SECTION_RATIOS.items()}
     # Two passes: sections that under-use their budget give the remainder
     # to the next section in fixed order (tools are never reallocated).
     needs = {

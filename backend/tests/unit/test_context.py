@@ -268,7 +268,7 @@ def test_reserved_tool_result_overflow_is_hard_error():
 def test_passage_truncation_preserves_focus():
     """Passage truncation preserves the referenced (focus) portion when
     possible (§10.4)."""
-    body = "HEAD" + "." * 1000 + "FOCUS-WORD" + "." * 1000 + "TAIL"
+    body = "HEAD" + "." * 12000 + "FOCUS-WORD" + "." * 12000 + "TAIL"
     focus_offset = body.index("FOCUS-WORD")
     i = _inputs(
         passages=[

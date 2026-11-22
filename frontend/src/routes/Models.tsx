@@ -1,0 +1,225 @@
+/**
+ * Models (T7.1 UI, spec §21.5): model profiles with their capability state.
+ *
+ * The §21.5 acceptance requires failing/unknown states to be VISIBLE to the
+ * operator — this page surfaces the fingerprinted capability report on each
+ * profile: selected output mode, per-test pass/fail (with metrics + honest
+ * unknowns), the per-mode selection outcome (unsupported modes are reported
+ * as unsupported, not failed), the usability verdict, and the block reason.
+ *
+ * A capability run is an authorized-ASYNC command (202 + durable job
+ * reference): the operator's worker picks it up only when it is authorized
+ * to run live (AGORA_LIVE=1 + matching AGORA_LIVE_AUTH). The page polls the
+ * profile so the new report appears when the run completes.
+ */
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, type CapabilityReport } from "../api/client";
+import type { components } from "../api/generated/openapi";
+
+type ProfileOut = components["schemas"]["ModelProfileOut"];
+
+/** The report rides the profile as an untyped dict on the wire. */
+type ReportOnProfile = Partial<CapabilityReport> | null | undefined;
+
+const TEST_ORDER = [
+  "structural_compliance",
+  "repair_recovery",
+  "tool_selection",
+  "argument_validity",
+  "discriminators",
+  "long_context",
+  "truncation",
+  "cancellation",
+  "timeout",
+  "injection_policy",
+];
+
+function fmtWhen(iso: string | null): string {
+  if (!iso) return "—";
+  try {
+    return new Date(iso).toLocaleString();
+  } catch {
+    return iso;
+  }
+}
+
+function ModeOutcome({ mode, value }: { mode: string; value: string }) {
+  const unsupported = value.startsWith("unsupported:");
+  return (
+    <tr>
+      <td>{mode}</td>
+      <td className={unsupported ? "cap-unsupported" : "cap-ok"}>
+        {unsupported ? `unsupported (${value.slice("unsupported:".length)})` : value}
+      </td>
+    </tr>
+  );
+}
+
+function ReportView({ report }: { report: CapabilityReport }) {
+  const tr = report.test_results ?? ({} as CapabilityReport["test_results"]);
+  const tests = tr.tests ?? {};
+  const modes = tr.mode_selection ?? {};
+  const fp = (tr.fingerprint ?? {}) as Record<string, unknown>;
+  const runtime = (fp.runtime_settings ?? {}) as Record<string, unknown>;
+
+  return (
+    <div className="cap-report" data-testid="capability-report">
+      <p>
+        <span className={report.usable ? "cap-badge-ok" : "cap-badge-bad"}>
+          {report.usable ? "USABLE" : "BLOCKED"}
+        </span>{" "}
+        selected mode: <strong>{report.selected_mode ?? "none"}</strong> · suite{" "}
+        {report.suite_version} · {fmtWhen(report.tested_at)}
+      </p>
+      {tr.block_reason && (
+        <p className="cap-block" data-testid="capability-block-reason" role="note">
+          {tr.block_reason}
+        </p>
+      )}
+      {Object.keys(modes).length > 0 && (
+        <details className="cap-section" open>
+          <summary>Mode selection</summary>
+          <table className="list">
+            <thead>
+              <tr>
+                <th>mode</th>
+                <th>outcome</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(["json_schema", "tool_call", "prompted"] as const)
+                .filter((m) => modes[m] !== undefined)
+                .map((m) => (
+                  <ModeOutcome key={m} mode={m} value={modes[m]} />
+                ))}
+            </tbody>
+          </table>
+        </details>
+      )}
+      {Object.keys(tests).length > 0 && (
+        <details className="cap-section" open>
+          <summary>Acceptance tests ({TEST_ORDER.filter((t) => tests[t]).length})</summary>
+          <table className="list" data-testid="capability-tests">
+            <thead>
+              <tr>
+                <th>test</th>
+                <th>result</th>
+                <th>metric</th>
+              </tr>
+            </thead>
+            <tbody>
+              {TEST_ORDER.filter((t) => tests[t]).map((t) => (
+                <tr key={t} className={tests[t].passed ? "cap-row-ok" : "cap-row-bad"}>
+                  <td>{t}</td>
+                  <td data-testid={`cap-test-${t}`}>{tests[t].passed ? "pass" : "FAIL"}</td>
+                  <td>{tests[t].metric ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      )}
+      <details className="cap-section">
+        <summary>Fingerprint</summary>
+        <p className="cap-fp">
+          {String(fp.endpoint ?? "—")} · model {String(fp.model_id ?? "—")} · server{" "}
+          {String(fp.server_fingerprint ?? "unknown")}
+        </p>
+        <p className="muted cap-fp">
+          context_window={String(runtime.context_window ?? "unknown")} · chat_template=
+          {String(runtime.chat_template ?? "unknown")} · parser={String(runtime.parser ?? "unknown")}
+        </p>
+      </details>
+    </div>
+  );
+}
+
+function ProfileRow({ profile }: { profile: ProfileOut }) {
+  const qc = useQueryClient();
+  const report = profile.latest_capability_report as ReportOnProfile;
+  const [jobRef, setJobRef] = useState<string | null>(null);
+
+  const runMut = useMutation({
+    mutationFn: () => api.runCapabilityTest(profile.id),
+    onSuccess: (res) => {
+      setJobRef(res.job_ref);
+      // The run is durable + async: poll the profile list for the report.
+      void qc.invalidateQueries({ queryKey: ["model-profiles"] });
+    },
+  });
+
+  // While a job is in flight, refresh the list periodically so the completed
+  // report surfaces without a manual reload.
+  useQuery({
+    queryKey: ["model-profiles"],
+    queryFn: ({ signal }) => api.listProfiles(signal),
+    enabled: jobRef !== null,
+    refetchInterval: 5000,
+  });
+
+  return (
+    <div className="cap-profile" data-testid={`profile-${profile.id}`}>
+      <div className="cap-profile-head">
+        <strong>{profile.name}</strong>{" "}
+        <span className="muted">
+          v{profile.current_version ?? "?"} · {String(profile.current_config?.model_id ?? "—")}
+        </span>
+        {report ? (
+          <span className={report.usable ? "cap-badge-ok" : "cap-badge-bad"}>
+            {report.usable ? "usable" : "blocked"} · {report.selected_mode ?? "no mode"}
+          </span>
+        ) : (
+          <span className="cap-badge-none" data-testid="no-report">
+            no capability report
+          </span>
+        )}
+        <button
+          type="button"
+          className="cap-run"
+          data-testid={`run-cap-${profile.id}`}
+          onClick={() => runMut.mutate()}
+          disabled={runMut.isPending}
+        >
+          {runMut.isPending ? "submitting…" : "Run capability test"}
+        </button>
+      </div>
+      {runMut.data && (
+        <p className="cap-accepted" data-testid="capability-accepted" role="status">
+          Accepted (202) — durable job {runMut.data.job_ref} · command {runMut.data.command_id}.
+          The run executes only from an operator-authorized live worker.
+        </p>
+      )}
+      {runMut.error && (
+        <p role="alert" className="cap-error">
+          {runMut.error instanceof Error ? runMut.error.message : String(runMut.error)}
+        </p>
+      )}
+      {report && "id" in report && <ReportView report={report as CapabilityReport} />}
+    </div>
+  );
+}
+
+export function Models() {
+  const profiles = useQuery({
+    queryKey: ["model-profiles"],
+    queryFn: ({ signal }) => api.listProfiles(signal),
+  });
+
+  return (
+    <main className="card cap-page" data-testid="models-page">
+      <h1>Models</h1>
+      <p className="muted">
+        Capability state per model profile (spec §21.5). A capability run is
+        operator-authorized and asynchronous; unsupported output modes are
+        reported as unsupported, and a profile without a usable report is
+        blocked from live runs.
+      </p>
+      {profiles.isError ? (
+        <p role="alert">Failed to load model profiles.</p>
+      ) : (
+        (profiles.data ?? []).map((p) => <ProfileRow key={p.id} profile={p} />)
+      )}
+    </main>
+  );
+}

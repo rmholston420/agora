@@ -29,6 +29,9 @@ export function AppLayout() {
         <NavLink to="/agents" data-testid="nav-agents">
           Agents
         </NavLink>
+        <NavLink to="/models" data-testid="nav-models">
+          Models
+        </NavLink>
         {authed && <GlobalControls />}
       </nav>
       {authed === null ? (

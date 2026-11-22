@@ -285,6 +285,7 @@
           "model-profiles"
         ],
         "summary": "Capability Test",
+        "description": "\u00a716.2: authorized asynchronous capability run.\n\nCreates a durable ``capability_test_jobs`` row in the SAME transaction\nas the command receipt (202 + job reference); the worker leases the\njob and runs the fingerprinted \u00a721.5 suite against the profile's live\nendpoint. The operator's HTTP response never waits on ~70 model calls.\nLive authorization is enforced at execution time (\u00a721.5): a worker that\nis not running with AGORA_LIVE=1 + AGORA_LIVE_AUTH terminal-denies the\njob with ``live_not_authorized`` \u2014 the stable machine error.",
         "operationId": "capability_test_api_model_profiles__profile_id__capability_test_post",
         "parameters": [
           {
@@ -327,6 +328,7 @@
           "model-profiles"
         ],
         "summary": "Get Capability Report",
+        "description": "\u00a716.2: report and fingerprint.\n\nReturns the fingerprinted \u00a721.5 result \u2014 selected mode, per-test\nresults (with the honest unknowns), usability, and the block reason \u2014\nso failing/unknown states are visible (spec T7.1 acceptance).",
         "operationId": "get_capability_report_api_capability_reports__report_id__get",
         "parameters": [
           {
@@ -2035,6 +2037,18 @@
               }
             ],
             "title": "Current Config"
+          },
+          "latest_capability_report": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Capability Report"
           }
         },
         "type": "object",

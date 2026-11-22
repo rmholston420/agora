@@ -130,6 +130,47 @@ export interface RunBudget {
   [key: string]: unknown;
 }
 
+// --- capability reports (T7.1, §21.5) ---
+// The report endpoint returns a dict (no response_model), so the wire shape
+// is declared here. `test_results` carries the honest per-test detail, the
+// per-mode selection outcome, and the fingerprint (unknowns stay "unknown").
+export interface CapabilityTestResult {
+  passed: boolean;
+  metric: string | null;
+  detail?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+export interface CapabilityReport {
+  id: string;
+  profile_version_id: string;
+  selected_mode: string | null;
+  usable: boolean;
+  suite_version: string;
+  server_fingerprint: string;
+  runtime_fingerprint: string | null;
+  tested_at: string | null;
+  created_at: string | null;
+  test_results: {
+    usable: boolean;
+    selected_mode: string | null;
+    block_reason?: string | null;
+    mode_selection?: Record<string, string>;
+    fingerprint?: Record<string, unknown>;
+    tests?: Record<string, CapabilityTestResult>;
+    [key: string]: unknown;
+  };
+  [key: string]: unknown;
+}
+
+export interface CapabilityTestAccepted {
+  accepted: boolean;
+  state: string;
+  profile_id: string;
+  job_ref: string;
+  command_id: string;
+}
+
 // --- forum (T4.3) ---
 export interface ForumThread {
   id: string;
@@ -345,6 +386,17 @@ export const api = {
 
   // --- model profiles ---
   listProfiles: (signal?: AbortSignal) => getJson<Schemas["ModelProfileOut"][]>("/api/model-profiles", signal),
+
+  // --- capability reports (T7.1, §21.5) ---
+  // The routes return untyped (202 receipt / report dict) payloads, so the
+  // wire shapes live here.
+  runCapabilityTest: (profileId: string, opts: { signal?: AbortSignal } = {}) =>
+    postJson<null, CapabilityTestAccepted>(`/api/model-profiles/${encodeURIComponent(profileId)}/capability-test`, null, {
+      signal: opts.signal,
+      idempotencyKey: newIdempotencyKey(),
+    }),
+  getCapabilityReport: (reportId: string, signal?: AbortSignal) =>
+    getJson<CapabilityReport>(`/api/capability-reports/${encodeURIComponent(reportId)}`, signal),
 
   // --- rooms ---
   listRooms: (signal?: AbortSignal) => getJson<Schemas["RoomDetail"][]>("/api/rooms", signal),

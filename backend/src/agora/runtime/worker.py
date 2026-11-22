@@ -62,6 +62,7 @@ from agora.runtime.scheduler import Scheduler
 from agora.runtime.tools import tool_gate_for
 from agora.runtime.workflow import WORKFLOW_VERSION, run_activation
 from agora.services.budgets import BudgetLedger
+from agora.services.capability_test import CapabilityTestProcessor
 from agora.services.evidence_injection import EvidenceInjectionProcessor
 from agora.services.mutations import SYSTEM_STATE_ID, MutationService
 from agora.settings import AgoraSettings, load_settings
@@ -678,6 +679,15 @@ async def _worker_main() -> None:
         session_factory,
         fetcher=HardenedFetcher.from_settings(settings),
     )
+    # T7.1 / §21.5: authorized asynchronous capability runs. The processor
+    # terminal-denies unless the worker runs with AGORA_LIVE=1 +
+    # AGORA_LIVE_AUTH (operator authorization) — fake mode is an impossible
+    # target by definition, so those jobs are stable typed denials.
+    capability = CapabilityTestProcessor(
+        session_factory,
+        settings=settings,
+        api_key=settings.AGORA_MODEL_API_KEY,
+    )
     worker = Worker(
         settings,
         session_factory,
@@ -709,6 +719,14 @@ async def _worker_main() -> None:
         if inj.processed:
             log.info(
                 "injection: processed=%d completed=%d failed=%d", inj.processed, inj.completed, inj.failed
+            )
+        # T7.1 / §21.5: process due authorized capability-test jobs. The
+        # suite saturates the single :8090 slot, so at most one runs per
+        # tick; a no-op when nothing is due (like the other passes).
+        cap = await capability.run_pass()
+        if cap.processed:
+            log.info(
+                "capability: processed=%d completed=%d failed=%d", cap.processed, cap.completed, cap.failed
             )
         # T4.6 / §14.5: advance opt-in runs whose phase is exhausted. After
         # the dispatch pass, so a just-enqueued activation is already counted

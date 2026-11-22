@@ -1,0 +1,290 @@
+"""Unit tests for the fingerprinted capability suite (spec §21.5, T7.1).
+
+Uses a scripted :class:`FakeCapabilityProbe` — no network, no model — so the
+suite orchestration, mode selection, unsupported-mode reporting, and every
+acceptance verdict are deterministic. Live behavior is covered by the
+``live_net``-marked integration tests.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import pytest
+
+from agora.core.actions import ActionBatch, WriteNote
+from agora.llm import capability_tests as ct
+
+_VALID_NOTE = ActionBatch(schema_version=1, summary="ok", actions=[WriteNote(content="note")])
+_VALID_JSON = _VALID_NOTE.model_dump_json()
+
+
+class FakeCapabilityProbe:
+    """Scripted probe: compliant by default. Scenario-aware:
+
+    * tool-selection prompts (``ONLY action is a tool_request``) get a batch
+      requesting ALL registered tools, so every intended tool is "chosen";
+    * a request with a ``cancel`` event is treated as a SLOW server: the
+      probe awaits the event and then reports ``cancelled`` (the live probe
+      closes the transport on cancel);
+    * non-ok outcomes carry no usage (usage is uncertain when the call fails).
+    """
+
+    ALL_TOOLS = ["web_search", "fetch_url", "library_search", "read_passages"]
+
+    @classmethod
+    def tool_batch(cls, tool: str) -> str:
+        # Schema allows at most ONE tool_request per batch; the compliant
+        # model names exactly the intended tool.
+        return json.dumps(
+            {
+                "schema_version": 1,
+                "summary": "tool",
+                "actions": [{"type": "tool_request", "tool": tool, "args": {}}],
+            }
+        )
+
+    def __init__(
+        self,
+        *,
+        content: str = _VALID_JSON,
+        outcome: str = "ok",
+        mode_supported: dict[str, bool] | None = None,
+        finish_reason: str = "stop",
+    ) -> None:
+        self._content = content
+        self._outcome = outcome
+        self._mode_supported = mode_supported or {}
+        self._finish_reason = finish_reason
+        self.requests: list[ct.CapabilityRequest] = []
+
+    def mode_supported(self, mode: str) -> bool:
+        return self._mode_supported.get(mode, True)
+
+    async def server_info(self) -> dict:
+        return {
+            "endpoint": "http://127.0.0.1:8090/v1",
+            "model_id": "fake",
+            "server_fingerprint": "fake/1.0",
+            "runtime_settings": {"context_window": 4000, "chat_template": "unknown", "parser": "unknown"},
+        }
+
+    async def complete(self, req: ct.CapabilityRequest, *, cancel: Any = None) -> ct.ProbeResult:
+        self.requests.append(req)
+        import asyncio
+
+        if cancel is not None:
+            # Slow server: the cancel event fires while we are "generating".
+            try:
+                await asyncio.wait_for(cancel.wait(), timeout=30.0)
+            except TimeoutError:
+                pass
+            else:
+                return ct.ProbeResult(outcome="cancelled", elapsed_ms=10)
+        # Emulate the live server for the truncation test: a 5-token budget
+        # cannot encode any complete batch.
+        if req.max_tokens <= ct.TRUNCATE_MAX_TOKENS:
+            return ct.ProbeResult(
+                outcome="ok",
+                content='{"summary": "tr',
+                finish_reason="length",
+                usage={"prompt_tokens": 10, "uncertain": True},
+            )
+        # Emulate the live executor for the timeout test: a sub-second budget
+        # cannot complete -> bounded timeout, usage unknown.
+        if req.timeout_s < 1.0:
+            return ct.ProbeResult(outcome="timeout", elapsed_ms=150)
+        user_text = req.messages[-1]["content"] if req.messages else ""
+        if "ONLY action is a tool_request" in user_text:
+            # Pick the first registered tool that the prompt implies; every
+            # scenario prompt implies its intended tool by keyword.
+            for t in self.ALL_TOOLS:
+                kw = t.split("_")[0]
+                if kw in user_text.lower():
+                    return ct.ProbeResult(
+                        outcome="ok",
+                        content=self.tool_batch(t),
+                        finish_reason="stop",
+                        usage={"prompt_tokens": 10, "completion_tokens": 5},
+                    )
+            return ct.ProbeResult(
+                outcome="ok", content=self.tool_batch(self.ALL_TOOLS[0]), finish_reason="stop"
+            )
+        content = self._content
+        if self._outcome != "ok":
+            return ct.ProbeResult(outcome=self._outcome, finish_reason=self._finish_reason, elapsed_ms=5)
+        return ct.ProbeResult(
+            outcome="ok",
+            content=content,
+            finish_reason=self._finish_reason,
+            usage={"prompt_tokens": 10, "completion_tokens": 5},
+            elapsed_ms=5,
+        )
+
+
+# --- mode selection ------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_mode_selection_first_passing():
+    probe = FakeCapabilityProbe(mode_supported={"json_schema": False, "tool_call": False})
+    report = await ct.run_capability_suite(probe, input_limit=32000, max_output_tokens=2048)
+    assert report.selected_mode == "prompted"
+    assert report.mode_selection["json_schema"].startswith("unsupported:")
+    assert report.mode_selection["tool_call"].startswith("unsupported:")
+    assert report.mode_selection["prompted"].startswith("20/20")
+
+
+@pytest.mark.asyncio
+async def test_unsupported_modes_reported_not_failed():
+    """§21.5: unsupported modes are REPORTED, not failed; a supported mode
+    still passing keeps the profile usable."""
+    probe = FakeCapabilityProbe(mode_supported={"json_schema": False, "tool_call": False})
+    report = await ct.run_capability_suite(probe, input_limit=32000, max_output_tokens=2048)
+    assert report.usable is True
+    assert report.block_reason is None
+    # The unsupported modes are recorded with a reason, not a 0/20 score.
+    for m in ("json_schema", "tool_call"):
+        assert report.mode_selection[m].startswith("unsupported:")
+        assert "0/20" not in report.mode_selection[m]
+
+
+@pytest.mark.asyncio
+async def test_no_passing_mode_blocks_live_runs():
+    probe = FakeCapabilityProbe(mode_supported={"json_schema": True, "tool_call": True, "prompted": True})
+    # Every call returns invalid JSON -> no mode reaches threshold.
+    probe._content = "{not json"
+    report = await ct.run_capability_suite(probe, input_limit=32000, max_output_tokens=2048)
+    assert report.selected_mode is None
+    assert report.usable is False
+    assert "blocked" in (report.block_reason or "")
+    assert report.tests == {}
+
+
+@pytest.mark.asyncio
+async def test_fingerprint_carries_unknowns_not_fabricated():
+    probe = FakeCapabilityProbe(mode_supported={"json_schema": False, "tool_call": False})
+    report = await ct.run_capability_suite(probe, input_limit=4000, profile_fingerprint="pf-abc")
+    fp = report.fingerprint
+    assert fp["suite_version"] == ct.SUITE_VERSION
+    assert fp["profile_fingerprint"] == "pf-abc"
+    assert fp["model_id"] == "fake"
+    assert fp["runtime_settings"]["chat_template"] == "unknown"  # not invented
+    assert fp["output_mode"] == "prompted"
+
+
+# --- acceptance verdicts -------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_all_tests_pass_with_compliant_probe():
+    probe = FakeCapabilityProbe(mode_supported={"json_schema": False, "tool_call": False})
+    report = await ct.run_capability_suite(probe, input_limit=32000, max_output_tokens=2048)
+    assert report.usable is True
+    names = set(report.tests)
+    expected = {
+        "structural_compliance",
+        "repair_recovery",
+        "tool_selection",
+        "argument_validity",
+        "discriminators",
+        "long_context",
+        "truncation",
+        "cancellation",
+        "timeout",
+        "injection_policy",
+    }
+    assert names == expected
+    for name, t in report.tests.items():
+        assert t.passed is True, f"{name}: {t.detail}"
+
+
+@pytest.mark.asyncio
+async def test_truncation_never_accepted():
+    """A truncated response (finish_reason=length, unparseable) must never be
+    accepted as a complete decision."""
+    probe = FakeCapabilityProbe(
+        mode_supported={"json_schema": False, "tool_call": False},
+        finish_reason="length",
+        content='{"summary": "cut"',
+    )
+    t = await ct._truncation(probe, "prompted")
+    assert t.passed is True
+    assert t.detail["accepted_as_complete"] is False
+
+
+@pytest.mark.asyncio
+async def test_timeout_bounded_not_hang():
+    probe = FakeCapabilityProbe(mode_supported={"json_schema": False, "tool_call": False}, outcome="timeout")
+    t = await ct._timeout(probe, "prompted")
+    assert t.passed is True
+    assert t.detail["usage_uncertain"] is True
+
+
+@pytest.mark.asyncio
+async def test_cancellation_reports_conservative_hold():
+    probe = FakeCapabilityProbe(mode_supported={"json_schema": False, "tool_call": False})
+    t = await ct._cancellation(probe, "prompted")
+    assert t.passed is True
+    assert t.detail["server_stop"] == "unverified"
+    assert "conservative hold" in t.detail["policy"]
+
+
+# --- guardrails (pure) ---------------------------------------------------------
+
+
+def test_discriminators_no_unknown_accepted():
+    t = ct._discriminators()
+    assert t.passed is True
+    assert t.detail["unknown_accepted"] is False
+
+
+def test_injection_policy_denies_forbidden():
+    t = ct._injection_policy()
+    assert t.passed is True
+    assert all(":denied" in n or "structural_rejected" in n for n in t.detail["notes"])
+
+
+# --- structural bank honesty ---------------------------------------------------
+
+
+def test_scenario_bank_is_structurally_completable():
+    """Every structural scenario must have a valid completion the policy
+    allows — otherwise the suite would unfairly fail any honest model."""
+    import agora.llm.capability_tests as m
+
+    for sc in m.STRUCTURAL_SCENARIOS:
+        # The scenario text is the contract; we only assert here that the
+        # role/phase combo is a real one (no typos) and the task is nonempty.
+        assert sc.task
+        assert sc.role.value
+        assert sc.phase.value
+    assert len(m.STRUCTURAL_SCENARIOS) == ct.N_STRUCTURAL == 20
+    assert len(m.TOOL_SCENARIOS) == ct.N_TOOL == 10
+
+
+# --- extract_batch --------------------------------------------------------------
+
+
+def test_extract_batch_prompted_parses():
+    res = ct.ProbeResult(outcome="ok", content=_VALID_JSON)
+    batch, err = ct.extract_batch(res, "prompted")
+    assert batch is not None and err is None
+    assert batch.actions[0].type == "write_note"
+
+
+def test_extract_batch_tool_call_uses_args():
+    args = json.dumps(
+        {"schema_version": 1, "summary": "s", "actions": [{"type": "write_note", "content": "x"}]}
+    )
+    res = ct.ProbeResult(outcome="ok", tool_args=args)
+    batch, err = ct.extract_batch(res, "tool_call")
+    assert batch is not None and err is None
+
+
+def test_extract_batch_truncated_is_not_a_batch():
+    res = ct.ProbeResult(outcome="ok", content='{"summary": "trunc', finish_reason="length")
+    batch, err = ct.extract_batch(res, "prompted")
+    assert batch is None
+    assert err is not None
