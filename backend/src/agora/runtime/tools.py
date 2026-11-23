@@ -50,6 +50,7 @@ from agora.db.models import (
     ToolCall,
     ToolOutcome,
 )
+from agora.llm.embedder import make_embedder
 from agora.runtime.fault import arm_if_armed
 from agora.runtime.gate import DEFAULT_ACQUIRE_TIMEOUT_S, InferenceGate
 from agora.services.mutations import MutationService
@@ -176,6 +177,11 @@ async def execute_tool_step(
         search_provider=build_search_provider(settings),
         # Fake mode has no network: fetch_url returns a typed denial.
         fetcher=None if settings.AGORA_MODEL_FAKE else HardenedFetcher.from_settings(settings),
+        # P9.1 / ADR-0036: the effective library-search mode is operator
+        # config (never a model argument); the embedder is None when
+        # embeddings are disabled (the default) → fts behavior unchanged.
+        embedder=make_embedder(settings),
+        search_mode=settings.AGORA_LIBRARY_SEARCH_MODE,
     )
 
     # --- execute + persist (one transaction under the tool slot) -----------

@@ -93,6 +93,26 @@ class AgoraSettings(BaseSettings):
     AGORA_MAX_DECISIONS: int = Field(default=4, ge=1)
     AGORA_MODEL_TIMEOUT_S: int = Field(default=180, ge=1)
 
+    # --- embeddings / hybrid library search (P9.1 / ADR-0036) ---
+    #: Local-only embedding endpoint (OpenAI `/v1/embeddings` shape). Empty
+    #: (default) = embeddings DISABLED: no embedder is constructed and
+    #: `library_search` behaves exactly as the T5.4 FTS-only path. §10.6:
+    #: no cloud fallback for future embeddings — the URL is operator-pinned
+    #: and non-loopback hosts are rejected outside the trust domain.
+    AGORA_EMBED_BASE_URL: str = ""
+    #: Operator-supplied live embedding model ID (required when enabled —
+    #: the same discipline as §10.6's requirement for a live model ID).
+    AGORA_EMBED_MODEL: str = ""
+    AGORA_EMBED_API_KEY: str = "EMPTY"
+    #: Expected embedding dimension. 0 = take it from the first live
+    #: response and validate every later vector against it; a positive
+    #: value is enforced on every response (mismatch = failed call).
+    AGORA_EMBED_DIM: int = Field(default=0, ge=0)
+    #: Effective `library_search` mode. `fts` (default) never calls the
+    #: embedder. `hybrid`/`vector` require an enabled embedder and degrade
+    #: to FTS per call when it fails (ADR-0036 §4).
+    AGORA_LIBRARY_SEARCH_MODE: str = Field(default="fts", pattern="^(fts|hybrid|vector)$")
+
     # --- search & fetch (SEC-4: distinct destination policies) ---
     AGORA_SEARCH_PROVIDER: str = Field(default="fake", pattern="^(fake|searxng)$")
     AGORA_SEARXNG_URL: str = "http://127.0.0.1:8889"
@@ -242,6 +262,18 @@ class AgoraSettings(BaseSettings):
                     f"SEC-4: live model endpoint must be loopback or the operator-validated "
                     f"host route (got {host!r}; §2.3)"
                 )
+        # P9.1 / ADR-0036: the embedding endpoint is local-only (no cloud
+        # fallback for future embeddings, §10.6). When enabled it must sit
+        # inside the same trust domain as the model endpoint.
+        if self.AGORA_EMBED_BASE_URL:
+            host = _url_host(self.AGORA_EMBED_BASE_URL)
+            if not host or not _local_trust(host):
+                problems.append(
+                    f"SEC-4: embedding endpoint must be loopback or explicitly trusted "
+                    f"(got {host!r}; §10.6 no cloud embeddings)"
+                )
+            if not self.AGORA_EMBED_MODEL:
+                problems.append("SEC-4: AGORA_EMBED_MODEL is required when AGORA_EMBED_BASE_URL is set")
         # §12.3 note: the loopback fetch fixture exemption is test-only.
         if self.AGORA_FETCH_ALLOW_LOCAL_FIXTURES and self.AGORA_ENV != "dev":
             problems.append(

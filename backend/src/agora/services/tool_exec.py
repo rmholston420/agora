@@ -60,6 +60,11 @@ class ToolDeps:
 
     search_provider: SearchProvider
     fetcher: HardenedFetcher | None = None  # None in fake mode: fetch_url is a typed denial
+    # P9.1 / ADR-0036: hybrid-search collaborators. `embedder` is None when
+    # embeddings are disabled (the default) and `search_mode` is the
+    # operator-configured effective mode (default "fts" = T5.4 behavior).
+    embedder: Any = None
+    search_mode: str = "fts"
 
 
 async def execute_tool(
@@ -77,7 +82,7 @@ async def execute_tool(
     if isinstance(args, FetchUrlArgs):
         return await _fetch_url(session, principal, deps, args)
     if isinstance(args, LibrarySearchArgs):
-        return await _library_search(session, principal, args)
+        return await _library_search(session, principal, args, deps)
     if isinstance(args, ReadPassagesArgs):
         return await _read_passages(session, principal, args)
     # Unreachable: parse_tool_args only yields registered models.
@@ -148,9 +153,16 @@ async def _fetch_url(
 
 
 async def _library_search(
-    session: AsyncSession, principal: Principal, args: LibrarySearchArgs
+    session: AsyncSession, principal: Principal, args: LibrarySearchArgs, deps: ToolDeps
 ) -> ToolExecResult:
-    hits = await library.library_search(session, principal, args.query, limit=args.limit)
+    hits = await library.library_search(
+        session,
+        principal,
+        args.query,
+        limit=args.limit,
+        mode=deps.search_mode,
+        embedder=deps.embedder,
+    )
     return ToolExecResult(ok=True, result={"outcome": "ok", "hits": hits})
 
 

@@ -26,15 +26,18 @@ principal holds a grant for.
 from __future__ import annotations
 
 import hashlib
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agora.core.errors import DomainError, ErrorCode
 from agora.db.models import Activation, Passage, Source, SourceAccessGrant, SourceVersion
 from agora.services import visibility
 from agora.services.visibility import Principal
+
+if TYPE_CHECKING:
+    from agora.llm.embedder import Embedder, EmbedderResult
 
 #: §12.1: library_search limit 1–20.
 LIBRARY_MIN_LIMIT = 1
@@ -45,6 +48,18 @@ READ_MAX_IDS = 10
 
 #: §12.1 library_search query bound (chars, after strip).
 MAX_LIBRARY_QUERY_CHARS = 200
+
+#: P9.1 / ADR-0036: RRF constant (the standard reciprocal-rank-fusion k) and
+#: the per-leg candidate pool fed into the fusion. The pool is bounded so a
+#: large library never makes the fusion O(corpus); both legs apply the same
+#: visibility filter, so the pool never contains invisible passages.
+RRF_K = 60
+HYBRID_LEG_POOL = 100
+#: Effective search modes (ADR-0036 §3).
+MODE_FTS = "fts"
+MODE_HYBRID = "hybrid"
+MODE_VECTOR = "vector"
+MODE_FTS_FALLBACK = "fts_fallback"
 
 
 def _clamp_limit(limit: int) -> int:
@@ -85,37 +100,17 @@ def _principal_visible_version_ids(principal: Principal) -> Select[Any]:
     return visibility._grant_join_query(principal).with_only_columns(SourceVersion.id)
 
 
-async def library_search(
-    session: AsyncSession,
-    principal: Principal,
-    query: str,
-    *,
-    limit: int = LIBRARY_MAX_LIMIT,
+async def _fts_leg(
+    session: AsyncSession, principal: Principal, q_text: str, limit: int
 ) -> list[dict[str, object]]:
-    """Access-filtered, ranked full-text search over visible passages.
-
-    Visibility is applied BEFORE ranking: the tsquery only ever runs
-    against the principal's grant-filtered row set (INDEPENDENT: the
-    independent set), so a term unique to a peer's passage returns
-    nothing — not a lower-ranked, not a truncated, not a shadowed row.
-    Ranking is `ts_rank_cd` DESC with a deterministic tie-break (passage
-    ID) so identical scores never produce order-dependent output.
-    """
-    q_text = (query or "").strip()
-    if not q_text:
-        return []
-    if len(q_text) > MAX_LIBRARY_QUERY_CHARS:
-        return []
-    n = _clamp_limit(limit)
-
+    """The T5.4 full-text leg, unchanged: tsquery match, ts_rank_cd DESC,
+    visibility BEFORE ranking, deterministic tie-break (passage ID)."""
     tsq = func.websearch_to_tsquery("english", q_text)
     rank = func.ts_rank_cd(Passage.tsv, tsq).label("rank")
     q = select(Passage.id, Passage.source_version_id, Passage.ordinal, Passage.text, rank)
     q = q.where(Passage.tsv.op("@@")(tsq))
-    vis = _principal_visible_version_ids(principal)
-    if vis is not None:
-        q = q.where(Passage.source_version_id.in_(vis))
-    q = q.order_by(rank.desc(), Passage.id).limit(n)
+    q = q.where(Passage.source_version_id.in_(_principal_visible_version_ids(principal)))
+    q = q.order_by(rank.desc(), Passage.id).limit(limit)
     rows = (await session.execute(q)).all()
     return [
         {
@@ -127,6 +122,128 @@ async def library_search(
         }
         for r in rows
     ]
+
+
+async def _vector_leg(
+    session: AsyncSession,
+    principal: Principal,
+    q_text: str,
+    embedder: Embedder,
+    limit: int,
+) -> tuple[list[dict[str, object]] | None, EmbedderResult | None]:
+    """The P9.1 vector leg (ADR-0036 §3). Returns (hits, embed_result);
+    hits is None when the leg could not run (embed failed or the visible
+    set has no vectors) — the caller degrades to FTS.
+
+    Visibility is applied with the SAME `_principal_visible_version_ids`
+    subquery the FTS leg uses (§10.3): the vector leg cannot rank what the
+    FTS leg cannot see. Distance is pgvector's `<=>` (cosine) via a CAST
+    bind; the tie-break is passage ID (deterministic).
+    """
+    res = await embedder.embed([q_text])
+    if res.outcome != "ok" or not res.vectors or res.dim is None:
+        return None, res
+    # Build a real Core select that COMPOSES the SAME visibility subquery the
+    # FTS leg uses via `.in_(...)` (§10.3: one code path, no drift). The cosine
+    # distance is a raw `text()` fragment (pgvector `<=>`); the tie-break is
+    # passage ID (deterministic). Embedding is accessed via raw SQL because the
+    # vector column is intentionally NOT in the ORM model (ADR-0036 §4).
+    dist = text("passages.embedding <=> CAST(:qv AS vector)")
+    q = (
+        select(Passage.id, Passage.source_version_id, Passage.ordinal, Passage.text)
+        .where(text("passages.embedding IS NOT NULL"))
+        .where(Passage.source_version_id.in_(_principal_visible_version_ids(principal)))
+        .order_by(dist, Passage.id)
+        .limit(limit)
+    )
+    rows = (await session.execute(q, {"qv": _vec_literal(res.vectors[0])})).all()
+    return (
+        [
+            {
+                "passage_id": r.id,
+                "source_version_id": r.source_version_id,
+                "ordinal": r.ordinal,
+                "text": r.text,
+            }
+            for r in rows
+        ],
+        res,
+    )
+
+
+def _vec_literal(v: list[float]) -> str:
+    """Render a vector as a pgvector literal ('[a,b,c]') — numbers only,
+    never operator-controlled text (the embedder output is floats)."""
+    return "[" + ",".join(repr(float(x)) for x in v) + "]"
+
+
+def _fuse_rrf(*legs: list[dict[str, object]]) -> list[dict[str, object]]:
+    """Reciprocal Rank Fusion (ADR-0036 §3): score = Σ 1/(k + rank) over the
+    legs in which each passage appears (1-based rank). Deterministic
+    tie-break on passage ID. Empty legs contribute nothing."""
+    scores: dict[str, float] = {}
+    rows_by_id: dict[str, dict[str, object]] = {}
+    for leg in legs:
+        for rank, hit in enumerate(leg, start=1):
+            pid = str(hit["passage_id"])
+            scores[pid] = scores.get(pid, 0.0) + 1.0 / (RRF_K + rank)
+            rows_by_id.setdefault(pid, hit)
+    ordered = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
+    return [{**rows_by_id[pid], "rank": score, "rrf_score": score} for pid, score in ordered]
+
+
+async def library_search(
+    session: AsyncSession,
+    principal: Principal,
+    query: str,
+    *,
+    limit: int = LIBRARY_MAX_LIMIT,
+    mode: str = MODE_FTS,
+    embedder: Embedder | None = None,
+) -> list[dict[str, object]]:
+    """Access-filtered library search.
+
+    `mode` (ADR-0036 §3, chosen by operator config — NOT a model
+    argument): `fts` (default, the T5.4 behavior, unchanged), `hybrid`
+    (RRF of the FTS leg + the vector leg), `vector` (vector leg only).
+    `hybrid`/`vector` require `embedder`; when it is missing, fails, or
+    the visible set has no vectors, the call degrades to FTS and tags
+    every hit `mode: "fts_fallback"`. In `hybrid`/`vector` success every
+    hit carries the effective `mode`.
+    """
+    q_text = (query or "").strip()
+    if not q_text:
+        return []
+    if len(q_text) > MAX_LIBRARY_QUERY_CHARS:
+        return []
+    n = _clamp_limit(limit)
+
+    if mode == MODE_FTS:
+        hits = await _fts_leg(session, principal, q_text, n)
+        return hits
+
+    if embedder is None:
+        hits = await _fts_leg(session, principal, q_text, n)
+        return [{**h, "mode": MODE_FTS_FALLBACK} for h in hits]
+
+    if mode == MODE_VECTOR:
+        vec_hits, _embed = await _vector_leg(session, principal, q_text, embedder, n)
+        if vec_hits is None:
+            hits = await _fts_leg(session, principal, q_text, n)
+            return [{**h, "mode": MODE_FTS_FALLBACK} for h in hits]
+        return [{**h, "mode": MODE_VECTOR} for h in vec_hits]
+
+    # MODE_HYBRID: both legs over the same visibility-filtered pool, fused.
+    # The legs run SEQUENTIALLY: one AsyncSession is single-flight (a
+    # concurrent `gather` over the same session raises IllegalStateChangeError).
+    pool = max(n, HYBRID_LEG_POOL)
+    fts_hits = await _fts_leg(session, principal, q_text, pool)
+    v_hits, _ = await _vector_leg(session, principal, q_text, embedder, pool)
+    if v_hits is None:
+        hits = fts_hits[:n]
+        return [{**h, "mode": MODE_FTS_FALLBACK} for h in hits]
+    fused = _fuse_rrf(fts_hits, v_hits)[:n]
+    return [{**h, "mode": MODE_HYBRID} for h in fused]
 
 
 async def read_passages(
@@ -184,13 +301,20 @@ async def read_passages(
     ]
 
 
-def library_cache_key(principal: Principal, query: str, limit: int) -> str:
+def library_cache_key(
+    principal: Principal,
+    query: str,
+    limit: int,
+    mode: str = MODE_FTS,
+    embedder_fp: str = "",
+) -> str:
     """§12.5/§10.3: the library-search cache key carries the isolation
-    generation (role/agent/run/phase/activation) plus the exact query and
-    clamped limit. Two principals that differ in ANY isolation dimension
-    never share a key, so a cached result can never leak across agent,
-    run, phase, or activation boundaries; a grant change in a new phase
-    misses every old entry by construction."""
+    generation (role/agent/run/phase/activation) plus the exact query, the
+    clamped limit, the effective MODE, and the embedder fingerprint (host +
+    model + dim). Two principals that differ in ANY isolation dimension
+    never share a key; `fts` and `hybrid`/`vector` results never share an
+    entry; and an embedder config change is a visible cache miss, never a
+    silent re-rank (ADR-0036 §3)."""
     canon = "|".join(
         [
             principal.role,
@@ -200,6 +324,8 @@ def library_cache_key(principal: Principal, query: str, limit: int) -> str:
             principal.activation_id or "-",
             (query or "").strip().lower()[:MAX_LIBRARY_QUERY_CHARS],
             str(_clamp_limit(limit)),
+            mode,
+            embedder_fp,
         ]
     )
     return "lib|" + hashlib.sha256(canon.encode("utf-8")).hexdigest()
