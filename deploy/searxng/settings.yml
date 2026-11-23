@@ -1,7 +1,10 @@
 # Agora SearXNG settings — internal, single-operator, loopback-only.
 use_default_settings: true
 server:
-  secret_key: "agora-dev-searxng-not-a-secret" # dev-only; override in deployment
+  # Shared by dev + packaged (single-operator, internal, limiter disabled —
+  # this key only signs the limiter/session cookies, which are off; there is
+  # no user-facing auth on this internal service and it is not host-published).
+  secret_key: "agora-internal-searxng-not-a-secret"
   limiter: false
   image_proxy: false
 search:

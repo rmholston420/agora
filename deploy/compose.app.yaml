@@ -71,15 +71,26 @@ services:
       AGORA_DEV_AUTOLOGIN: "false"
       # SEC-1/SEC-4 trust domain (ADR-0035): admit the same-compose DB service
       # and the validated host-inference bridge, and NOTHING else. Fail-closed
-      # default otherwise.
-      AGORA_TRUSTED_LOCAL_HOSTS: "postgres,host.docker.internal"
+      # default otherwise. `searxng` is this stack's own same-network search
+      # service — admitting it lets the SearXNG provider (and only it, the
+      # fetcher admits exactly the derived (host, port) of AGORA_SEARXNG_URL)
+      # reach it; it has no route to agora-app-net, so it cannot be used as a
+      # DB/egress channel (SEC-13).
+      AGORA_TRUSTED_LOCAL_HOSTS: "postgres,host.docker.internal,searxng"
       # §2.3 host inference route: inside the container the host GPU server is
       # host.docker.internal:8090, NOT 127.0.0.1:8090 (that would be the
       # container's own loopback).
       AGORA_MODEL_FAKE: "false"
       AGORA_MODEL_BASE_URL: http://host.docker.internal:8090/v1
       AGORA_MODEL_API_KEY: EMPTY
-      AGORA_SEARCH_PROVIDER: fake
+      # Real research search (§12.1): the packaged stack's OWN SearXNG
+      # service (below), reached by service name over agora-egress. The
+      # packaged app is self-contained — it does not depend on the dev
+      # stack's loopback-only SearXNG (127.0.0.1:8889 is unreachable from
+      # host.docker.internal by design). The fetcher admits exactly this
+      # derived (host, port) destination and nothing else (SEC-4).
+      AGORA_SEARCH_PROVIDER: searxng
+      AGORA_SEARXNG_URL: http://searxng:8080
       # Host-header domain: the published UI port (18400) is the operator's
       # intended user-facing route; the internal 8400 is admitted by default.
       AGORA_ALLOWED_HOSTS: "127.0.0.1:18400,localhost:18400"
@@ -116,11 +127,18 @@ services:
       DBOS_SYSTEM_DATABASE_URL: postgresql://agora:${AGORA_APP_PG_PASSWORD:?}@postgres:5432/agora_dbos
       AGORA_OPERATOR_TOKEN: ${AGORA_APP_OPERATOR_TOKEN:?set AGORA_APP_OPERATOR_TOKEN (make app-token)}
       AGORA_DEV_AUTOLOGIN: "false"
-      AGORA_TRUSTED_LOCAL_HOSTS: "postgres,host.docker.internal"
+      AGORA_TRUSTED_LOCAL_HOSTS: "postgres,host.docker.internal,searxng"
       AGORA_MODEL_FAKE: "false"
       AGORA_MODEL_BASE_URL: http://host.docker.internal:8090/v1
       AGORA_MODEL_API_KEY: EMPTY
-      AGORA_SEARCH_PROVIDER: fake
+      # Real research search (§12.1): the packaged stack's OWN SearXNG
+      # service (below), reached by service name over agora-egress. The
+      # packaged app is self-contained — it does not depend on the dev
+      # stack's loopback-only SearXNG (127.0.0.1:8889 is unreachable from
+      # host.docker.internal by design). The fetcher admits exactly this
+      # derived (host, port) destination and nothing else (SEC-4).
+      AGORA_SEARCH_PROVIDER: searxng
+      AGORA_SEARXNG_URL: http://searxng:8080
       AGORA_OTEL_ENABLED: "false"
       AGORA_GPU_SAMPLER: "true"
     extra_hosts:
@@ -146,6 +164,34 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    restart: unless-stopped
+
+  # §12.1 real research search for the packaged app (T8.2 + P9.7 live path).
+  # Self-contained: the packaged stack runs its OWN SearXNG rather than
+  # depending on the dev stack's loopback-only instance (127.0.0.1:8889 is
+  # unreachable from host.docker.internal by design).
+  #
+  # NETWORK (SEC-13): searxng is on agora-egress ONLY. It needs default egress
+  # (it queries public search engines). It is NOT on agora-app-net, so it can
+  # never reach the internal PostgreSQL — it cannot be used as a DB/egress
+  # channel. The api/worker reach it by service name (they sit on both
+  # networks), and the app's fetch destination policy admits exactly this
+  # (host, port) and nothing else.
+  searxng:
+    image: searxng/searxng:latest
+    container_name: agora-app-searxng
+    environment:
+      # SearXNG serves on 8080 in-container; keep its base URL internal.
+      SEARXNG_BASE_URL: http://searxng:8080/
+    # Shared internal SearXNG config: enables the `json` output format the
+    # app's §12.2 provider queries and disables the bot-detection limiter
+    # (single-operator, internal, loopback-only). Same file the dev stack
+    # uses (deploy/compose.searxng.yaml).
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+    # No `ports:` — internal to the packaged stack only (SEC-1: no host
+    # publication). The api/worker are the sole consumers, by service name.
+    networks: [agora-egress]
     restart: unless-stopped
 
 volumes:
