@@ -39,7 +39,7 @@ from agora.services import library
 from agora.services.evidence import record_fetch_result
 from agora.services.visibility import Principal
 from agora.tools.search import SearchProvider
-from agora.tools.transport import HardenedFetcher
+from agora.tools.transport import Fetcher
 
 
 @dataclass(frozen=True)
@@ -59,7 +59,10 @@ class ToolDeps:
     """Collaborators the executor needs (injected by the execution seam)."""
 
     search_provider: SearchProvider
-    fetcher: HardenedFetcher | None = None  # None in fake mode: fetch_url is a typed denial
+    # ADR-0040 (P9.5): the web-extraction transport is the operator's choice
+    # (protocol, not a concrete class — HardenedFetcher or BrowserFetcher).
+    # None in fake mode: fetch_url is a typed denial.
+    fetcher: Fetcher | None = None
     # P9.1 / ADR-0036: hybrid-search collaborators. `embedder` is None when
     # embeddings are disabled (the default) and `search_mode` is the
     # operator-configured effective mode (default "fts" = T5.4 behavior).

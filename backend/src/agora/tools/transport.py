@@ -25,7 +25,7 @@ import time
 import zlib
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 from urllib.parse import urlsplit
 
 from .ssrf import (
@@ -100,10 +100,35 @@ class FetchResult:
     elapsed_s: float = 0.0
     """Response headers of the final hop, for the extraction handoff."""
     headers: dict[str, str] = field(default_factory=dict, compare=False)
+    """ADR-0040 (P9.5): True when this body was produced by the isolated
+    browser transport (rendered DOM) rather than the raw socket fetch. The
+    evidence seam records ``SourceVersion.fetch_type = "browser"`` for it —
+    a rendered page is visible as such in the source read (§16.2), never
+    masquerading as a plain HTTP fetch."""
+    browser: bool = False
 
     @property
     def ok(self) -> bool:
         return self.outcome is FetchOutcome.OK
+
+
+class Fetcher(Protocol):
+    """ADR-0040 (P9.5) — the web-extraction transport contract.
+
+    Both ``HardenedFetcher`` (raw socket, the §12.3 baseline) and
+    ``BrowserFetcher`` (isolated Chromium render, operator-gated) satisfy
+    this structurally, so ``ToolDeps.fetcher`` is typed against the
+    protocol, not the raw class — the executor is agnostic to which
+    transport the operator chose. Both return a typed ``FetchResult`` and
+    never raise on policy denial.
+    """
+
+    def fetch(
+        self,
+        url: str,
+        *,
+        resolver: Resolver | None = None,
+    ) -> FetchResult: ...
 
 
 class HardenedFetcher:

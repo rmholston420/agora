@@ -50,7 +50,7 @@ from agora.db.models import (
     Room,
 )
 from agora.services.evidence import record_fetch_result
-from agora.tools.transport import FetchResult, HardenedFetcher
+from agora.tools.transport import Fetcher, FetchResult
 
 log = logging.getLogger("agora.evidence_injection")
 
@@ -79,7 +79,7 @@ class EvidenceInjectionProcessor:
         self,
         session_factory: Callable[[], AsyncSession],
         *,
-        fetcher: HardenedFetcher | None,
+        fetcher: Fetcher | None,
         lease_ttl: timedelta = timedelta(seconds=120),
         pdf_max_pages: int = 200,
     ) -> None:

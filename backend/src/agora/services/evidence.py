@@ -103,7 +103,10 @@ async def record_fetch_result(
             detail=fetch.detail,
         )
     is_pdf = fetch.content_type == PDF_CONTENT_TYPE
-    fetch_type = "pdf" if is_pdf else "http"
+    # ADR-0040 (P9.5): the rendering class is visible in the source read. A
+    # browser-produced body is recorded as fetch_type="browser" (never
+    # masquerading as a plain HTTP fetch); a raw fetch is "http" or "pdf".
+    fetch_type = "browser" if fetch.browser else ("pdf" if is_pdf else "http")
     if is_pdf:
         from agora.tools.pdf_extract import extract_pdf_text  # local: pypdf import
 

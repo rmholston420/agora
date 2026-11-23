@@ -145,6 +145,21 @@ class AgoraSettings(BaseSettings):
     #: linear in pages parsed; the decoded body cap (§12.3(10)) bounds the
     #: memory. Documents with more pages are indexed for their first N.
     AGORA_FETCH_PDF_MAX_PAGES: int = Field(default=200, ge=1)
+    #: ADR-0040 (P9.5): operator-gated isolated-browser rendering for the
+    #: web-extraction fetcher. False (default) = the raw ``HardenedFetcher``
+    #: path is unchanged and no Chromium is ever launched. True routes
+    #: ``fetch_url`` (and the operator's inject-evidence) through
+    #: ``BrowserFetcher``: a disposable Chromium renders the page and the
+    #: RENDERED DOM is the body — fed through the SAME §12.4 pipeline. The
+    #: §12.3 SSRF gate still runs in-process BEFORE any renderer starts, and
+    #: the §12.3(10) body cap + (12) content-type admission are re-applied to
+    #: the rendered output. (Same SEC-4 sibling posture as AGORA_FETCH_ALLOW_PDF.)
+    AGORA_FETCH_ALLOW_BROWSER: bool = False
+    #: ADR-0040 (P9.5): §12.3(11)-class total wall deadline for the RENDER
+    #: (navigation + settle), in seconds. A page that does not settle in
+    #: time is a typed `timeout` and its renderer is torn down. Default 20 s
+    #: (JS settle headroom) within the AGORA_FETCH_TOTAL_DEADLINE_S envelope.
+    AGORA_FETCH_BROWSER_DEADLINE_S: float = Field(default=20.0, gt=0)
 
     # --- open forum (P9.4 / ADR-0039) ---
     #: ADR-0039: the open-forum cadence — seconds between a member's open-forum
@@ -293,6 +308,14 @@ class AgoraSettings(BaseSettings):
                 )
             if not self.AGORA_EMBED_MODEL:
                 problems.append("SEC-4: AGORA_EMBED_MODEL is required when AGORA_EMBED_BASE_URL is set")
+        # ADR-0040 (P9.5): the render deadline must fit the §12.3(11)
+        # fetch-deadline envelope the operator configured (defense in depth:
+        # a misconfigured render budget cannot outlive the total deadline).
+        if self.AGORA_FETCH_BROWSER_DEADLINE_S > self.AGORA_FETCH_TOTAL_DEADLINE_S:
+            problems.append(
+                "SEC-4: AGORA_FETCH_BROWSER_DEADLINE_S must be <= AGORA_FETCH_TOTAL_DEADLINE_S "
+                "(the render budget fits the fetch-deadline envelope)"
+            )
         # §12.3 note: the loopback fetch fixture exemption is test-only.
         if self.AGORA_FETCH_ALLOW_LOCAL_FIXTURES and self.AGORA_ENV != "dev":
             problems.append(

@@ -57,8 +57,9 @@ from agora.services.mutations import MutationService
 from agora.services.tool_exec import ToolDeps, ToolExecResult, execute_tool
 from agora.services.visibility import resolve_principal
 from agora.settings import AgoraSettings
+from agora.tools.browser_fetch import build_web_fetcher
 from agora.tools.search import build_search_provider
-from agora.tools.transport import FetchResult, HardenedFetcher, web_extract_content_types
+from agora.tools.transport import FetchResult, web_extract_content_types
 
 #: Distinct advisory-lock base for tool capacity (§11.1: tool and
 #: inference capacities are distinct resources).
@@ -177,11 +178,11 @@ async def execute_tool_step(
         search_provider=build_search_provider(settings),
         # Fake mode has no network: fetch_url returns a typed denial.
         # P9.3 / ADR-0038: PDF admission is operator-gated (flag, default
-        # off = the §12.3(13) baseline), per-use content_types policy from
-        # composition (settings), never the model.
-        fetcher=None
-        if settings.AGORA_MODEL_FAKE
-        else HardenedFetcher.from_settings(
+        # off = the §12.3(13) baseline); P9.5 / ADR-0040: isolated-browser
+        # rendering is operator-gated the same way. Both are composition
+        # (settings), never the model — build_web_fetcher is the single
+        # selection point so the tool path and inject-evidence cannot drift.
+        fetcher=build_web_fetcher(
             settings,
             content_types=web_extract_content_types(allow_pdf=settings.AGORA_FETCH_ALLOW_PDF),
         ),

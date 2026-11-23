@@ -67,6 +67,7 @@ from agora.services.capability_test import CapabilityTestProcessor
 from agora.services.evidence_injection import EvidenceInjectionProcessor
 from agora.services.mutations import SYSTEM_STATE_ID, MutationService
 from agora.settings import AgoraSettings, load_settings
+from agora.tools.browser_fetch import build_web_fetcher
 from agora.tools.dev_fixture import DevEvidenceFixtureServer
 from agora.tools.transport import HardenedFetcher, web_extract_content_types
 
@@ -731,12 +732,23 @@ async def _worker_main() -> None:
         _fixture_server.start()  # busy port -> OSError -> startup failure (visible)
     injection = EvidenceInjectionProcessor(
         session_factory,
-        # P9.3 / ADR-0038: the operator's injection fetcher is the same
-        # web-extraction policy as the tool path — operator-gated PDF
-        # admission (default off = §12.3(13) baseline).
-        fetcher=HardenedFetcher.from_settings(
-            settings,
-            content_types=web_extract_content_types(allow_pdf=settings.AGORA_FETCH_ALLOW_PDF),
+        # P9.3 / ADR-0038 + P9.5 / ADR-0040: the operator's injection fetcher
+        # is the SAME web-extraction policy as the tool path. In fake mode the
+        # processor is NOT hermetic w.r.t. the fixture (§21.2: a fake run has
+        # citable passages), so it always gets a real fetcher against the
+        # loopback fixture — never a renderer. In live mode the operator's
+        # transport choice (raw fetch vs isolated browser) applies, via the
+        # single build_web_fetcher seam.
+        fetcher=(
+            HardenedFetcher.from_settings(
+                settings,
+                content_types=web_extract_content_types(allow_pdf=settings.AGORA_FETCH_ALLOW_PDF),
+            )
+            if settings.AGORA_MODEL_FAKE
+            else build_web_fetcher(
+                settings,
+                content_types=web_extract_content_types(allow_pdf=settings.AGORA_FETCH_ALLOW_PDF),
+            )
         ),
         pdf_max_pages=settings.AGORA_FETCH_PDF_MAX_PAGES,
     )
