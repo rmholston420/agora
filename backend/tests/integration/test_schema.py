@@ -89,8 +89,8 @@ async def test_all_42_tables_present() -> None:
     actual = await _tables()
     missing = expected - actual
     assert not missing, f"missing tables: {sorted(missing)}"
-    # 42 (T7.1: +capability_test_jobs).
-    assert len(expected) == 42
+    # 45 (P9.7: +consequential_actions/approvals/invocations, ADR-0042).
+    assert len(expected) == 45
 
 
 @pytest.mark.parametrize(
@@ -197,7 +197,7 @@ def test_disposable_downgrade_upgrade() -> None:
             "AND table_name <> 'alembic_version'",
             db=dbname,
         )
-        assert tables == "42", f"disposable db table count {tables}"
+        assert tables == "45", f"disposable db table count {tables}"
         _alembic("downgrade", "base", env=env)
         tables = _psql(
             "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'agora' "
@@ -271,5 +271,5 @@ def test_make_migrate_idempotent() -> None:
     """`make migrate` (alembic upgrade head) succeeds when already at head."""
     _alembic("upgrade", "head")
     cur = _alembic("current")
-    assert "p96ext" in cur  # P9.6 head: model_responses.endpoint (ADR-0041)
+    assert "p97cons" in cur  # P9.7 head: consequential actions tables (ADR-0042)
     assert "head" in cur

@@ -403,3 +403,23 @@ def test_operator_never_acts_through_schema() -> None:
         for family in FAMILIES + ["write_note", "yield"]:
             d = check_action(Role.operator, phase, _action(family))
             assert not d.allowed and d.reason is Denial.operator_not_agent
+
+
+def test_consequential_action_default_deny_matrix() -> None:
+    """P9.7 / ADR-0042 acceptance 1: ``consequential_action`` is excluded from
+    EVERY phase and EVERY role by default (default-deny, SEC-7/SEC-8). In an
+    agent phase the stable reason is ``consequential_not_authorized`` (the
+    operator's exact-call approval — not the matrix — is the only authority);
+    in a system phase the earlier ``system_phase`` rule (or the operator rule)
+    fires first, which is also a denial."""
+    act = A.ConsequentialAction(action_handle="@file_ticket", args={"subject": "hi"})
+    for role in ALL_ROLES:
+        for phase in ALL_PHASES:
+            d = check_action(role, phase, act)
+            assert not d.allowed, (role, phase)
+            if role is Role.operator:
+                assert d.reason is Denial.operator_not_agent, (role, phase)
+            elif phase in (Phase.PUBLISH, Phase.DONE, Phase.AWAITING_OPERATOR):
+                assert d.reason is Denial.system_phase, (role, phase)
+            else:
+                assert d.reason is Denial.consequential_not_authorized, (role, phase)

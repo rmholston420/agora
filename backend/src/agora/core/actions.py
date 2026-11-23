@@ -199,6 +199,19 @@ class SynthesisRef(BaseModel):
         return self
 
 
+class ConsequentialAction(_Action):
+    """P9.7 / ADR-0042: a PROPOSAL to perform an operator-registered
+    external consequential action. The agent names only an `action_handle`
+    (from the operator catalog) + `args` — never an endpoint, method, or key.
+    It is denied by default (no phase authorizes it); execution requires a
+    pending exact-call approval for this handle+args+run+agent, consumed
+    atomically (SEC-7). No approval, no effect."""
+
+    type: Literal["consequential_action"] = "consequential_action"
+    action_handle: Handle
+    args: dict[str, object] = Field(default_factory=dict)
+
+
 class SubmitSynthesis(_Action):
     type: Literal["submit_synthesis"] = "submit_synthesis"
     synthesis: SynthesisRef
@@ -221,6 +234,7 @@ _ActionUnion = (
     | Assess
     | RequestObjectionResolution
     | ToolRequest
+    | ConsequentialAction
     | WriteNote
     | SubmitSynthesis
     | Yield

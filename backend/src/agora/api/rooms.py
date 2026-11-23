@@ -36,6 +36,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from agora.api import common
 from agora.api.schemas import (
+    ConsequentialActionOut,
+    ConsequentialApprovalOut,
+    ConsequentialInvocationOut,
+    RoomConsequential,
     RoomCreate,
     RoomDetail,
     RoomMemberIn,
@@ -50,6 +54,9 @@ from agora.core.errors import not_found as _not_found
 from agora.core.ids import new_id
 from agora.db.models import (
     Agent,
+    ConsequentialApproval,
+    ConsequentialCatalogAction,
+    ConsequentialInvocation,
     Event,
     ModelProfileVersion,
     Post,
@@ -288,6 +295,87 @@ async def get_room(room_id: str, request: Request) -> Any:
         if fp is not None:
             frame = {"body": fp.body, "post_id": fp.id, "created_at": fp.created_at}
             frame_by = fp.author
+        # P9.7 / ADR-0042: fold the external-consequential surface into the
+        # room detail (no off-table route). ``actions`` is the global
+        # operator allowlist; approvals/invocations are this room's.
+        action_rows = (
+            (
+                await session.execute(
+                    select(ConsequentialCatalogAction).order_by(ConsequentialCatalogAction.handle)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        approval_rows = (
+            (
+                await session.execute(
+                    select(ConsequentialApproval)
+                    .where(ConsequentialApproval.room_id == room_id)
+                    .order_by(ConsequentialApproval.created_at.desc())
+                    .limit(200)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        invocation_rows = (
+            (
+                await session.execute(
+                    select(ConsequentialInvocation)
+                    .where(ConsequentialInvocation.room_id == room_id)
+                    .order_by(ConsequentialInvocation.created_at.desc())
+                    .limit(200)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        consequential = RoomConsequential(
+            actions=[
+                ConsequentialActionOut(
+                    id=a.id,
+                    handle=a.handle,
+                    description=a.description,
+                    method=a.method,
+                    base_url=a.base_url,
+                    path=a.path,
+                    arg_schema=a.arg_schema,
+                    created_at=cast("datetime | None", a.created_at),
+                )
+                for a in action_rows
+            ],
+            approvals=[
+                ConsequentialApprovalOut(
+                    id=p.id,
+                    action_handle=p.action_handle,
+                    args_fingerprint=p.args_fingerprint,
+                    run_id=p.run_id,
+                    agent_id=p.agent_id,
+                    state=p.state.value,
+                    expires_at=p.expires_at,
+                    issued_by=p.issued_by,
+                    created_at=cast("datetime | None", p.created_at),
+                )
+                for p in approval_rows
+            ],
+            invocations=[
+                ConsequentialInvocationOut(
+                    id=i.id,
+                    action_handle=i.action_handle,
+                    args_fingerprint=i.args_fingerprint,
+                    args=i.args,
+                    run_id=i.run_id,
+                    agent_id=i.agent_id,
+                    approval_id=i.approval_id,
+                    outcome=i.outcome,
+                    denial_code=i.denial_code,
+                    external_status=i.external_status,
+                    created_at=cast("datetime | None", i.created_at),
+                )
+                for i in invocation_rows
+            ],
+        )
         return RoomDetail(
             id=r.id,
             title=r.title,
@@ -302,6 +390,7 @@ async def get_room(room_id: str, request: Request) -> Any:
             members=member_out,
             frame=frame,
             frame_by=frame_by,
+            consequential=consequential,
         )
 
 

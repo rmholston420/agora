@@ -64,7 +64,9 @@ class OutboxService:
 
     # --- leasing ---------------------------------------------------------------
 
-    async def claim_eligible(self, owner: str, *, limit: int = 10) -> list[OutboxItem]:
+    async def claim_eligible(
+        self, owner: str, *, limit: int = 10, kind: str | None = None
+    ) -> list[OutboxItem]:
         """Lease up to ``limit`` due pending rows for ``owner``.
 
         Duplicate-safe: the SELECT is ``FOR UPDATE SKIP LOCKED`` and the
@@ -72,25 +74,31 @@ class OutboxService:
         concurrent claimers can never lease the same row (T1.4 acceptance).
         Rows in ``leased`` with an expired lease are NOT eligible here; they
         must first be reclaimed via :meth:`reclaim_expired`.
+
+        ``kind`` (P9.7 / ADR-0042): when set, only rows of that outbox kind
+        are claimed. Each dispatcher claims ONLY its own kind (the activation
+        dispatcher and the consequential dispatcher share one outbox table and
+        one ``reclaim_expired`` pass but must not steal each other's rows).
         """
         now = _utcnow()
         expires = now + self._lease_ttl
         items: list[OutboxItem] = []
         async with self._session_factory() as session:
             try:
+                predicate = and_(
+                    Outbox.state == OutboxState.pending,
+                    or_(
+                        Outbox.next_attempt_at.is_(None),
+                        Outbox.next_attempt_at <= now,
+                    ),
+                )
+                if kind is not None:
+                    predicate = and_(predicate, Outbox.kind == kind)
                 rows = (
                     (
                         await session.execute(
                             select(Outbox)
-                            .where(
-                                and_(
-                                    Outbox.state == OutboxState.pending,
-                                    or_(
-                                        Outbox.next_attempt_at.is_(None),
-                                        Outbox.next_attempt_at <= now,
-                                    ),
-                                )
-                            )
+                            .where(predicate)
                             .order_by(Outbox.created_at, Outbox.id)
                             .limit(limit)
                             .with_for_update(skip_locked=True)

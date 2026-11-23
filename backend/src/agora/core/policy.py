@@ -89,6 +89,11 @@ class Denial(enum.StrEnum):
     role_forbidden = "role_forbidden"
     #: tool_request names a tool outside the role/phase authorization set.
     tool_not_authorized = "tool_not_authorized"
+    #: P9.7 / ADR-0042: consequential_action is NEVER allowed by the matrix —
+    #: default-deny (SEC-7/SEC-8). Execution is possible only via the
+    #: operator's exact-call approval, consumed atomically at the §7.1 seam
+    #: (the controller intercepts this denial, like tool_not_authorized).
+    consequential_not_authorized = "consequential_not_authorized"
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,6 +118,9 @@ _DENIAL_MESSAGES: dict[Denial, str] = {
     Denial.phase_forbidden: "this action family is not valid in the current phase",
     Denial.role_forbidden: "the frozen run role is not permitted this action in the current phase",
     Denial.tool_not_authorized: "the requested tool is not authorized for this role and phase",
+    Denial.consequential_not_authorized: (
+        "consequential actions are not authorized; operator pre-approval is required"
+    ),
 }
 
 
@@ -239,6 +247,11 @@ def check_action(role: Role, phase: Phase, action: Action) -> PolicyDecision:
     if action.type in ("write_note", "yield"):
         # §14.4 "Activated role": any activated role in an agent phase.
         return ALLOWED
+    if action.type == "consequential_action":
+        # P9.7 / ADR-0042: NOT in the §14.4 matrix — default-DENY (SEC-7/SEC-8).
+        # The controller intercepts this specific denial (like tool_not_authorized)
+        # and runs the exact-call approval check; no phase/role authorizes it.
+        return _deny(Denial.consequential_not_authorized)
     if action.type == "tool_request":
         if action.tool not in authorized_tools(role, phase):
             return _deny(Denial.tool_not_authorized)

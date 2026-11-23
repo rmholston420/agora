@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 from fastapi import APIRouter, Request, Response
@@ -28,17 +29,22 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agora.api import common
+from agora.core.consequential import args_fingerprint
 from agora.core.errors import DomainError, ErrorCode
 from agora.core.ids import new_id
 from agora.db.models import (
     CommandReceipt,
     CommandState,
+    ConsequentialApproval,
+    ConsequentialApprovalState,
+    ConsequentialCatalogAction,
     EvidenceInjectionJob,
     Post,
     PostKind,
     Room,
     RoomStatus,
     Run,
+    RunMember,
     RunState,
     SystemState,
     Thread,
@@ -52,6 +58,7 @@ from agora.services.mutations import (
     MutationRequest,
     MutationService,
 )
+from agora.settings import AgoraSettings, endpoint_in_trust_domain
 
 router = APIRouter(tags=["commands"])
 
@@ -304,6 +311,227 @@ async def room_command(room_id: str, command: str, request: Request, response: R
             job_ref=job_ref,
         )
 
+    # --- P9.7 / ADR-0042: external consequential actions --------------------------
+
+    async def apply_consequential_register(session: AsyncSession) -> None:
+        # SEC-8: the operator's allowlist. The agent may later NAME this handle;
+        # it can never supply the endpoint/method/path (fixed by this row).
+        handle = str(raw.get("handle", "") or "").strip()
+        if not handle or len(handle) > 64:
+            raise _validation("consequential-register requires 'handle' (1-64 chars)")
+        method = str(raw.get("method", "POST") or "POST").strip().upper()
+        if method not in ("GET", "POST"):
+            raise _validation("consequential-register 'method' must be GET or POST")
+        base_url = str(raw.get("base_url", "") or "").strip()
+        path = str(raw.get("path", "") or "").strip()
+        if not base_url or not path:
+            raise _validation("consequential-register requires 'base_url' and 'path'")
+        # SEC-4 / SEC-8: a public host is rejected at the operator surface —
+        # an egress vector must never persist in the catalog (ADR-0042 §1).
+        settings = cast(AgoraSettings, request.app.state.settings)
+        if not endpoint_in_trust_domain(settings, base_url):
+            raise _validation(
+                f"consequential-register base_url must be a trust-domain URL "
+                f"(loopback or AGORA_TRUSTED_LOCAL_HOSTS): {base_url!r} is not admitted"
+            )
+        description = raw.get("description")
+        arg_schema = raw.get("arg_schema") or {}
+        if not isinstance(arg_schema, dict):
+            raise _validation("consequential-register 'arg_schema' must be an object")
+        existing = (
+            await session.execute(
+                select(ConsequentialCatalogAction).where(ConsequentialCatalogAction.handle == handle)
+            )
+        ).scalar_one_or_none()
+        if existing is not None:
+            raise _validation(f"consequential action handle already registered: {handle}")
+        session.add(
+            ConsequentialCatalogAction(
+                handle=handle,
+                description=str(description) if description is not None else None,
+                method=method,
+                base_url=base_url,
+                path=path,
+                arg_schema=arg_schema,
+            )
+        )
+        await session.flush()
+        # The room event payload is extra-forbid (handle + method only) — the
+        # receipt body carries the full row for the operator.
+        outcome.update({"handle": handle, "method": method})
+        event_payload.update({"handle": handle, "method": method})
+        await common.store_command_receipt(
+            session,
+            effect_key=effect_key,
+            idempotency_key=key,
+            request_hash=req_hash,
+            command_kind=command_kind,
+            original_response={"status_code": 200, "body": dict(outcome)},
+        )
+
+    async def apply_consequential_approve(session: AsyncSession) -> None:
+        # SEC-7: operator consent to ONE exact invocation, scoped to
+        # run + agent. The approval is inert until the agent proposes the
+        # exact same (handle, args) in that scope — and single-use by
+        # construction (the consumption CAS is atomic with the outbox enqueue).
+        handle = str(raw.get("handle", "") or "").strip()
+        args = raw.get("args")
+        if args is None:
+            args = {}
+        if not isinstance(args, dict):
+            raise _validation("consequential-approve 'args' must be an object")
+        run_id = raw.get("run_id")
+        agent_id = raw.get("agent_id")
+        run_id = str(run_id) if run_id else None
+        agent_id = str(agent_id) if agent_id else None
+        if not run_id or not agent_id:
+            raise _validation("consequential-approve requires 'run_id' and 'agent_id' (the scope)")
+        run_row = (await session.execute(select(Run).where(Run.id == run_id))).scalar_one_or_none()
+        if run_row is None:
+            raise _not_found("run")
+        member = (
+            await session.execute(
+                select(RunMember).where(RunMember.run_id == run_id, RunMember.agent_id == agent_id)
+            )
+        ).scalar_one_or_none()
+        if member is None:
+            raise _validation(f"agent {agent_id!r} is not a member of run {run_id!r}")
+        catalog = (
+            await session.execute(
+                select(ConsequentialCatalogAction).where(ConsequentialCatalogAction.handle == handle)
+            )
+        ).scalar_one_or_none()
+        if catalog is None:
+            raise _not_found(f"consequential action {handle!r}")
+        fingerprint = args_fingerprint(args)
+        # The unique (handle, fingerprint, run, agent) constraint caps ONE
+        # approval per exact call per scope — pre-check for a clear message.
+        dup = (
+            await session.execute(
+                select(ConsequentialApproval).where(
+                    ConsequentialApproval.action_handle == handle,
+                    ConsequentialApproval.args_fingerprint == fingerprint,
+                    ConsequentialApproval.run_id == run_id,
+                    ConsequentialApproval.agent_id == agent_id,
+                )
+            )
+        ).scalar_one_or_none()
+        if dup is not None:
+            raise _control_conflict(
+                "an approval for this exact call already exists in this scope",
+                details={"approval_id": dup.id, "state": dup.state.value},
+            )
+        expires_at: datetime | None = None
+        ttl = raw.get("ttl_seconds")
+        if ttl is not None:
+            if not isinstance(ttl, (int, float)) or isinstance(ttl, bool) or ttl <= 0:
+                raise _validation("consequential-approve 'ttl_seconds' must be a positive number")
+            expires_at = datetime.now(UTC) + timedelta(seconds=float(ttl))
+        approval = ConsequentialApproval(
+            action_handle=handle,
+            args_fingerprint=fingerprint,
+            run_id=run_id,
+            agent_id=agent_id,
+            room_id=room_id,
+            state=ConsequentialApprovalState.pending,
+            expires_at=expires_at,
+            issued_by="operator",
+        )
+        session.add(approval)
+        await session.flush()
+        outcome.update(
+            {
+                "approval_id": approval.id,
+                "handle": handle,
+                "args_fingerprint": fingerprint,
+                "run_id": run_id,
+                "agent_id": agent_id,
+                "state": "pending",
+                "expires_at": expires_at.isoformat() if expires_at is not None else None,
+            }
+        )
+        # Extra-forbid event payload: handle + fingerprint + approval id.
+        event_payload.update({"handle": handle, "args_fingerprint": fingerprint, "approval_id": approval.id})
+        await common.store_command_receipt(
+            session,
+            effect_key=effect_key,
+            idempotency_key=key,
+            request_hash=req_hash,
+            command_kind=command_kind,
+            original_response={"status_code": 200, "body": dict(outcome)},
+        )
+
+    async def apply_consequential_revoke(session: AsyncSession) -> None:
+        # Revoke a PENDING approval so a proposed exact call can never
+        # consume it. Only pending approvals are revocable: a consumed
+        # approval already executed its external effect (revoking it would
+        # pretend the effect never happened); an expired/revoked one needs
+        # no action.
+        run_id = raw.get("run_id")
+        agent_id = raw.get("agent_id")
+        run_id = str(run_id) if run_id else None
+        agent_id = str(agent_id) if agent_id else None
+        approval = None
+        if raw.get("approval_id"):
+            approval = (
+                await session.execute(
+                    select(ConsequentialApproval).where(
+                        ConsequentialApproval.id == str(raw["approval_id"]),
+                        ConsequentialApproval.room_id == room_id,
+                    )
+                )
+            ).scalar_one_or_none()
+            if approval is None:
+                raise _not_found("consequential approval")
+        elif run_id and agent_id and raw.get("handle"):
+            handle = str(raw["handle"]).strip()
+            args = raw.get("args") or {}
+            if not isinstance(args, dict):
+                raise _validation("consequential-revoke 'args' must be an object")
+            fingerprint = args_fingerprint(args)
+            approval = (
+                await session.execute(
+                    select(ConsequentialApproval).where(
+                        ConsequentialApproval.action_handle == handle,
+                        ConsequentialApproval.args_fingerprint == fingerprint,
+                        ConsequentialApproval.run_id == run_id,
+                        ConsequentialApproval.agent_id == agent_id,
+                        ConsequentialApproval.room_id == room_id,
+                    )
+                )
+            ).scalar_one_or_none()
+            if approval is None:
+                raise _not_found("consequential approval")
+        else:
+            raise _validation(
+                "consequential-revoke requires 'approval_id' or ('handle' + 'args' + 'run_id' + 'agent_id')"
+            )
+        if approval is None:  # pragma: no cover — unreachable (raised above)
+            raise _not_found("consequential approval")
+        if approval.state != ConsequentialApprovalState.pending:
+            raise _control_conflict(
+                f"only a pending approval can be revoked (it is {approval.state.value})",
+                details={"approval_id": approval.id, "state": approval.state.value},
+            )
+        approval.state = ConsequentialApprovalState.revoked
+        await session.flush()
+        outcome.update({"approval_id": approval.id, "handle": approval.action_handle, "state": "revoked"})
+        event_payload.update(
+            {
+                "handle": approval.action_handle,
+                "args_fingerprint": approval.args_fingerprint,
+                "approval_id": approval.id,
+            }
+        )
+        await common.store_command_receipt(
+            session,
+            effect_key=effect_key,
+            idempotency_key=key,
+            request_hash=req_hash,
+            command_kind=command_kind,
+            original_response={"status_code": 200, "body": dict(outcome)},
+        )
+
     handlers = {
         "pause": (apply_pause, "run.paused"),
         "resume": (apply_resume, "run.resumed"),
@@ -312,6 +540,10 @@ async def room_command(room_id: str, command: str, request: Request, response: R
         "message": (apply_content, "operator.message"),
         "nudge": (apply_content, "operator.message"),
         "inject-evidence": (apply_inject_evidence, "operator.evidence_injected"),
+        # P9.7 / ADR-0042: operator consequential-action commands (SEC-7/SEC-8).
+        "consequential-register": (apply_consequential_register, "operator.consequential.registered"),
+        "consequential-approve": (apply_consequential_approve, "operator.consequential.approved"),
+        "consequential-revoke": (apply_consequential_revoke, "operator.consequential.revoked"),
     }
     if command not in handlers:
         raise _validation(f"unknown command {command!r}", details={"allowed": sorted(handlers)})
@@ -327,6 +559,13 @@ async def room_command(room_id: str, command: str, request: Request, response: R
             "job_ref": inject_job_ref,
             "url": str(raw.get("source", raw.get("url", "") or "")),
         }
+    elif command in ("consequential-register", "consequential-approve", "consequential-revoke"):
+        # P9.7 / ADR-0042: the consequential event payloads are extra-forbid
+        # (handle / args_fingerprint / approval_id / method). apply() updates
+        # THIS SAME dict (the skill's dynamic-payload rule — the receipt stores
+        # req.payload as result), so it must start EMPTY here; a generic
+        # room/command/result envelope would leak keys the payload forbids.
+        event_payload = {}
     else:
         event_payload = {"room_id": room_id, "command": command, "result": dict(outcome)}
 

@@ -1194,3 +1194,136 @@ class GpuSample(Base):
     sm_clock: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     throttle_reasons: Mapped[str | None] = mapped_column(String(256), nullable=True)
     available: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
+# ---------------------------------------------------------------------------
+# P9.7 / ADR-0042: external consequential actions
+# ---------------------------------------------------------------------------
+
+
+class ConsequentialCatalogAction(Base):
+    """P9.7 / ADR-0042: operator-registered external action catalog (SEC-8).
+
+    Each row is a named external action the agent may *name* by `handle` and
+    fill `args` for — but never supply the endpoint, method, or path for. The
+    `base_url` host is trust-domain-validated (loopback / trusted_local_hosts)
+    at registration and re-checked at dispatch; a public host is a
+    validation_error and never persists.
+    """
+
+    __tablename__ = "consequential_actions"
+    __table_args__ = (
+        UniqueConstraint("handle", name="uq_consequential_action_handle"),
+        CheckConstraint("method IN ('GET', 'POST')", name="ck_consequential_action_method"),
+    )
+    id: Mapped[str] = _uuid()
+    handle: Mapped[str] = mapped_column(String(64), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    method: Mapped[str] = mapped_column(String(8), nullable=False)
+    base_url: Mapped[str] = mapped_column(String(512), nullable=False)
+    path: Mapped[str] = mapped_column(String(512), nullable=False)
+    arg_schema: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class ConsequentialApprovalState(enum.StrEnum):
+    """P9.7 / ADR-0042: consequential_approvals.state.
+
+    `pending` is the only spendable state; `pending -> consumed` is the sole
+    consumption transition and is applied atomically at the §7.1 mutation seam
+    (one approval can never be spent twice, SEC-7).
+    """
+
+    pending = "pending"
+    consumed = "consumed"
+    expired = "expired"
+    revoked = "revoked"
+
+
+class ConsequentialApproval(Base):
+    """P9.7 / ADR-0042: exact-call approval ledger (SEC-7 — the core).
+
+    One row = operator consent to ONE exact invocation: a catalog `handle` +
+    canonical `args_fingerprint`, scoped to a `run_id` + `agent_id`. Unique
+    (handle, fingerprint, run, agent) caps one pending approval per exact call
+    per scope. Single-use by construction: consumption is the only
+    pending -> consumed transition and it commits atomically with the outbox
+    enqueue (§4 at-most-once, §7.1).
+    """
+
+    __tablename__ = "consequential_approvals"
+    __table_args__ = (
+        UniqueConstraint(
+            "action_handle",
+            "args_fingerprint",
+            "run_id",
+            "agent_id",
+            name="uq_consequential_approval_exact",
+        ),
+        CheckConstraint(
+            "state IN ('pending', 'consumed', 'expired', 'revoked')",
+            name="ck_consequential_approval_state",
+        ),
+        Index(
+            "ix_consequential_approval_scope",
+            "action_handle",
+            "args_fingerprint",
+            "run_id",
+            "agent_id",
+            "state",
+        ),
+    )
+    id: Mapped[str] = _uuid()
+    action_handle: Mapped[str] = mapped_column(
+        ForeignKey("consequential_actions.handle", ondelete="CASCADE"), nullable=False
+    )
+    args_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id", ondelete="SET NULL"), nullable=True)
+    agent_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    room_id: Mapped[str | None] = mapped_column(ForeignKey("rooms.id", ondelete="SET NULL"), nullable=True)
+    state: Mapped[ConsequentialApprovalState] = mapped_column(
+        SAEnum(ConsequentialApprovalState, name="consequential_approval_state"),
+        nullable=False,
+        default=ConsequentialApprovalState.pending,
+    )
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    consumed_effect_key: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    consumed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    issued_by: Mapped[str] = mapped_column(String(128), nullable=False)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class ConsequentialInvocation(Base):
+    """P9.7 / ADR-0042: audit log of consequential action attempts (SEC-10).
+
+    Every attempt — executed OR denied — writes one row: the decision (or the
+    typed denial code) and, when dispatched, the external HTTP status. This is
+    the durable audit trail that external effects actually occurred (or did
+    not).
+    """
+
+    __tablename__ = "consequential_invocations"
+    __table_args__ = (
+        Index("ix_consequential_invocation_run", "run_id", "created_at"),
+        Index("ix_consequential_invocation_handle", "action_handle"),
+    )
+    id: Mapped[str] = _uuid()
+    action_handle: Mapped[str] = mapped_column(String(64), nullable=False)
+    args_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    args: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    room_id: Mapped[str | None] = mapped_column(ForeignKey("rooms.id", ondelete="SET NULL"), nullable=True)
+    run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id", ondelete="SET NULL"), nullable=True)
+    agent_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    approval_id: Mapped[str | None] = mapped_column(
+        ForeignKey("consequential_approvals.id", ondelete="SET NULL"), nullable=True
+    )
+    outcome: Mapped[str] = mapped_column(String(32), nullable=False)
+    denial_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    external_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

@@ -34,7 +34,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import UTC
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import func, select
@@ -44,6 +44,7 @@ from agora.core.actions import (
     Action,
     Assess,
     ChallengeClaim,
+    ConsequentialAction,
     ProposeClaim,
     PublishPost,
     RequestObjectionResolution,
@@ -55,6 +56,12 @@ from agora.core.actions import (
     WriteNote,
     Yield,
 )
+from agora.core.consequential import (
+    CONSEQUENTIAL_DISPATCH_KIND,
+    ApprovalFacts,
+    args_fingerprint,
+    consumption_decision,
+)
 from agora.core.errors import (
     DomainError,
     ErrorCode,
@@ -63,6 +70,7 @@ from agora.core.errors import (
     validation_error,
     version_conflict,
 )
+from agora.core.ids import new_id
 from agora.core.policy import BatchVerdict, Phase, Role, check_action, parse_batch
 from agora.core.synthesis import (
     _MATERIAL_OBJECTION_DISPOSITIONS,
@@ -77,11 +85,15 @@ from agora.db.models import (
     ClaimStatus,
     ClaimVersion,
     Confidence,
+    ConsequentialApproval,
+    ConsequentialApprovalState,
+    ConsequentialInvocation,
     Event,
     EvidenceLink,
     EvidenceRelation,
     Objection,
     ObjectionDisposition,
+    Outbox,
     Passage,
     Post,
     PostCitation,
@@ -225,6 +237,18 @@ class ActionController:
                     await self._record_tool_denial(
                         action, index, key, decision.reason.value, decision.message
                     )
+                elif (
+                    decision.reason is not None
+                    and decision.reason.value == "consequential_not_authorized"
+                    and action.type == "consequential_action"
+                ):
+                    # P9.7 / ADR-0042: consequential_action is ALWAYS denied by
+                    # the policy matrix (default-deny, SEC-7/SEC-8). This
+                    # intercept routes to the exact-call approval check — the
+                    # only authority to spend an external effect. A matched
+                    # pending approval is consumed ATOMICALLY here (§7.1 seam);
+                    # otherwise a typed denial + audit row, no external effect.
+                    await self._apply_consequential(action, index, key, exec_)
                 else:
                     await self._record_rejection(action, index, key, decision.message, exec_)
                 continue
@@ -532,6 +556,182 @@ class ActionController:
             outcome_event_id = outcome.primary_event_id
         await self._record_outcome_row(
             action, index, key, "rejected", message, None, event_id=outcome_event_id
+        )
+
+    async def _apply_consequential(self, action: Action, index: int, key: str, exec_: BatchExecution) -> None:
+        """P9.7 / ADR-0042: the exact-call approval gate for a
+        ``consequential_action`` proposal (SEC-7 "no approval, no effect").
+
+        The §7.1 seam: the atomic consumption (CAS the approval
+        ``pending -> consumed``), the outbox enqueue (``consequential.
+        dispatch``), the room event (``consequential.proposed``), and the SEC-10
+        ``consequential_invocations`` audit row all commit in ONE transaction
+        (``MutationService.execute`` step 5 ``apply`` + step 6 event + step 8
+        outbox). A crash after the commit re-dispatches from the outbox
+        (at-most-once, §4); a crash before it rolls the approval back to
+        ``pending``. A DBOS replay re-enters through the §7.2 effect receipt and
+        returns the original result without re-consuming (the effect key is the
+        stable action key, and the approval is already ``consumed`` so the pure
+        decision would deny a second consume).
+
+        Both CONSUME and DENY are committed outcomes -- never a raised error
+        (``execute`` propagates an ``apply``-raised ``DomainError`` with full
+        rollback, which would erase the very audit row SEC-10 requires). The
+        denial path writes the audit row + a ``consequential.proposed`` event
+        carrying the stable denial code and enqueues NO outbox intent, so
+        "no approval, no effect" holds while the attempt is still audited.
+        """
+        assert isinstance(action, ConsequentialAction)
+        handle = action.action_handle
+        args = dict(action.args or {})
+        fingerprint = args_fingerprint(args)
+        now = datetime.now(UTC)
+
+        # The SAME payload dict is mutated inside apply() and read by step 6
+        # (event) + step 7 (receipt) -- skill rule for dynamic payloads.
+        payload: dict[str, Any] = {
+            "activation_id": self.activation_id,
+            "decision_number": self.decision_number,
+            "action_handle": handle,
+            "args_fingerprint": fingerprint,
+            "outcome": "denied",
+            "denial_code": "approval_required",
+            "approval_id": None,
+        }
+
+        async def apply(session: AsyncSession) -> None:
+            # §19.4 SEC-7: SELECT ... FOR UPDATE the EXACT matching pending
+            # approval (handle + fingerprint + run + agent). The unique
+            # constraint caps one such row; the approval's FK to the catalog
+            # already guarantees the handle is operator-registered, so the
+            # approval row is the single authority (no separate catalog check).
+            approval = (
+                await session.execute(
+                    select(ConsequentialApproval)
+                    .where(
+                        ConsequentialApproval.action_handle == handle,
+                        ConsequentialApproval.args_fingerprint == fingerprint,
+                        ConsequentialApproval.run_id == self.run_id,
+                        ConsequentialApproval.agent_id == self.agent_id,
+                        ConsequentialApproval.state == ConsequentialApprovalState.pending,
+                    )
+                    .with_for_update()
+                )
+            ).scalar_one_or_none()
+            facts: ApprovalFacts | None = (
+                None
+                if approval is None
+                else ApprovalFacts(
+                    approval_id=approval.id,
+                    state=approval.state.value,
+                    run_id=approval.run_id,
+                    agent_id=approval.agent_id,
+                    expires_at=approval.expires_at,
+                )
+            )
+            decision = consumption_decision(facts, run_id=self.run_id, agent_id=self.agent_id, now=now)
+            inv_id = new_id()
+            if decision.consume:
+                # ATOMIC consumption (SEC-7): CAS pending -> consumed in THIS
+                # transaction, alongside the audit row + outbox enqueue.
+                assert approval is not None
+                approval.state = ConsequentialApprovalState.consumed
+                approval.consumed_effect_key = key
+                approval.consumed_at = now
+                session.add(
+                    ConsequentialInvocation(
+                        id=inv_id,
+                        action_handle=handle,
+                        args_fingerprint=fingerprint,
+                        args=args,
+                        room_id=self.room_id,
+                        run_id=self.run_id,
+                        agent_id=self.agent_id,
+                        approval_id=decision.approval_id,
+                        outcome="consumed",
+                        denial_code=None,
+                        external_status=None,
+                    )
+                )
+                # Outbox enqueue in the SAME tx (atomic with the CAS). The
+                # ConsequentialDispatcher re-issues the external HTTP call from
+                # the invocation row (at-most-once, §4).
+                session.add(
+                    Outbox(
+                        kind=CONSEQUENTIAL_DISPATCH_KIND,
+                        payload={
+                            "invocation_id": inv_id,
+                            "action_handle": handle,
+                            "args_fingerprint": fingerprint,
+                            "args": args,
+                            "run_id": self.run_id,
+                            "agent_id": self.agent_id,
+                        },
+                        deduplication_key=key,
+                    )
+                )
+                payload["outcome"] = "consumed"
+                payload["denial_code"] = None
+                payload["approval_id"] = decision.approval_id
+            else:
+                # No approval, no effect -- a COMMITTED typed denial (SEC-10).
+                session.add(
+                    ConsequentialInvocation(
+                        id=inv_id,
+                        action_handle=handle,
+                        args_fingerprint=fingerprint,
+                        args=args,
+                        room_id=self.room_id,
+                        run_id=self.run_id,
+                        agent_id=self.agent_id,
+                        approval_id=decision.approval_id,
+                        outcome="denied",
+                        denial_code=decision.denial_code,
+                        external_status=None,
+                    )
+                )
+                payload["outcome"] = "denied"
+                payload["denial_code"] = decision.denial_code
+                payload["approval_id"] = decision.approval_id
+
+        await self._svc.execute(
+            MutationRequest(
+                room_id=self.room_id,
+                effect_key=key,
+                input={"type": "consequential_action", "action_handle": handle, "args": args},
+                actor_type="agent",
+                actor_id=self.agent_id,
+                event_type="consequential.proposed",
+                payload=payload,
+                apply=apply,
+                run_id=self.run_id,
+                activation_id=self.activation_id,
+            )
+        )
+        consumed = payload["outcome"] == "consumed"
+        state = "accepted" if consumed else "rejected"
+        await self._record_outcome_row(
+            action,
+            index,
+            key,
+            state,
+            None if consumed else payload["denial_code"],
+            {
+                "outcome": payload["outcome"],
+                "denial_code": payload["denial_code"],
+                "approval_id": payload["approval_id"],
+            },
+        )
+        exec_.outcomes.append(
+            ActionOutcomeInfo(
+                index=index,
+                action_type="consequential_action",
+                action_key=key,
+                state=state,
+                machine_reason=None if consumed else payload["denial_code"],
+                result=dict(payload),
+                replayed=False,
+            )
         )
 
     async def _record_outcome_row(

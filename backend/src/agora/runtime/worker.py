@@ -54,6 +54,10 @@ from agora.llm.gateway import (
     ModelGateway,
     ModelRequest,
 )
+from agora.runtime.consequential_dispatcher import (
+    ConsequentialDispatcher,
+    ConsequentialDispatchReport,
+)
 from agora.runtime.dispatcher import ActivationDispatcher, DispatchReport
 from agora.runtime.gate import InferenceGate
 from agora.runtime.open_forum import OpenForumScheduler
@@ -117,6 +121,7 @@ class Worker:
         self._live_capability_ok = live_capability_ok
         self._queue: Queue | None = None
         self._dispatcher: ActivationDispatcher | None = None
+        self._consequential_dispatcher: ConsequentialDispatcher | None = None
         self._gate = InferenceGate(settings)
         self._tool_gate = tool_gate_for(settings)
         #: §19.2: per-attempt GPU snapshot reader (the T7.2 sampler), or None
@@ -230,6 +235,23 @@ class Worker:
                 owner=self._executor_id,
             )
         return self._dispatcher
+
+    def _require_consequential_dispatcher(self) -> ConsequentialDispatcher:
+        if self._consequential_dispatcher is None:
+            self._consequential_dispatcher = ConsequentialDispatcher(
+                self._settings,
+                self._session_factory,
+                self._mutation,
+                owner=f"{self._executor_id}-conseq",
+            )
+        return self._consequential_dispatcher
+
+    async def dispatch_consequential(self, *, limit: int | None = None) -> ConsequentialDispatchReport:
+        """P9.7 / ADR-0042: one consequential outbox pass — re-issue the
+        trust-domain external HTTP calls for consumed consequential actions.
+        No-op (claimed=0) when nothing is due; honors a global hold like the
+        activation dispatcher."""
+        return await self._require_consequential_dispatcher().run_pass(limit=limit)
 
     async def stop(self) -> None:
         """Tear down the DBOS instance and the gate connection (crash
@@ -841,6 +863,18 @@ async def _worker_main() -> None:
         if of.scheduled:
             log.info("open-forum: rooms=%d scheduled=%d", of.rooms, of.scheduled)
         dispatch = await worker.dispatch_outbox()
+        # P9.7 / ADR-0042: re-issue trust-domain external HTTP calls for
+        # consumed consequential actions. Separate kind-scoped pass; no-op when
+        # nothing is due. Runs after the activation dispatch so both outbox
+        # kinds are drained within one tick.
+        conseq = await worker.dispatch_consequential()
+        if conseq.claimed:
+            log.info(
+                "consequential: claimed=%d dispatched=%d failed=%d",
+                conseq.claimed,
+                conseq.dispatched,
+                conseq.failed,
+            )
         # §15.6: process due operator evidence-injection jobs (fetch ->
         # version + grant + event). Idempotent, no-op when nothing is due.
         inj = await injection.run_pass()

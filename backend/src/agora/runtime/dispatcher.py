@@ -103,7 +103,11 @@ class ActivationDispatcher:
         if held_row is not None and held_row.scheduling_hold:
             return report
         await self._outbox.reclaim_expired(owner=self._owner)
-        items = await self._outbox.claim_eligible(self._owner, limit=limit)
+        # P9.7 / ADR-0042: claim ONLY activation intents — the outbox table is
+        # shared with the consequential dispatcher, which owns
+        # ``consequential.dispatch`` rows. Without the kind filter this pass
+        # would claim + ``fail`` a consequential row ("unsupported kind").
+        items = await self._outbox.claim_eligible(self._owner, limit=limit, kind=ACTIVATION_KIND)
         report.claimed = len(items)
         for item in items:
             activation_id = str(item.payload.get("activation_id", ""))

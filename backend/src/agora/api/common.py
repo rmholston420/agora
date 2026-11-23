@@ -44,6 +44,10 @@ _CODE_STATUS: dict[ErrorCode, int] = {
     # families that arrive as 400/502-style today
     ErrorCode.model_error: 502,
     ErrorCode.model_cancelled: 409,
+    # P9.7 / ADR-0042: consequential approvals (state conflicts)
+    ErrorCode.consequential_approval_required: 409,
+    ErrorCode.consequential_approval_expired: 409,
+    ErrorCode.consequential_approval_revoked: 409,
     ErrorCode.tool_denied: 403,
     ErrorCode.tool_unsupported_content_type: 422,
     ErrorCode.tool_policy_error: 400,

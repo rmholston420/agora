@@ -43,6 +43,10 @@ class ErrorCode(enum.StrEnum):
     # §10 model gateway
     model_error = "model_error"
     model_cancelled = "model_cancelled"
+    # P9.7 / ADR-0042: consequential actions (SEC-7 exact-call approvals)
+    consequential_approval_required = "consequential_approval_required"
+    consequential_approval_expired = "consequential_approval_expired"
+    consequential_approval_revoked = "consequential_approval_revoked"
     # §12 tools
     tool_denied = "tool_denied"
     tool_unsupported_content_type = "tool_unsupported_content_type"
@@ -135,3 +139,34 @@ def validation_error(message: str, *, details: dict[str, Any] | None = None) -> 
     integrity): the effect is denied before commit, with stable machine
     reasons in ``details``."""
     return DomainError(ErrorCode.validation_error, message, details=details)
+
+
+# --- P9.7 / ADR-0042: consequential approval denials (SEC-7) ---------------
+
+
+def consequential_approval_required(handle: str) -> DomainError:
+    """No pending exact-call approval for this handle+args+run+agent. No
+    approval, no effect — the proposal is a typed denial, never an effect."""
+    return DomainError(
+        ErrorCode.consequential_approval_required,
+        "no pending approval for this consequential action",
+        details={"action_handle": handle},
+    )
+
+
+def consequential_approval_expired(handle: str) -> DomainError:
+    """The matching approval is past its expiry (or already spent)."""
+    return DomainError(
+        ErrorCode.consequential_approval_expired,
+        "this consequential action approval is no longer valid",
+        details={"action_handle": handle},
+    )
+
+
+def consequential_approval_revoked(handle: str) -> DomainError:
+    """The operator revoked the matching approval before it was consumed."""
+    return DomainError(
+        ErrorCode.consequential_approval_revoked,
+        "this consequential action approval was revoked",
+        details={"action_handle": handle},
+    )

@@ -233,6 +233,52 @@ class ToolFailedPayload(_Payload):
     machine_reason: BoundedText
 
 
+# --- P9.7 / ADR-0042: consequential actions ---------------------------------
+# Wire payloads carry the catalog handle + canonical fingerprint (never raw
+# args) and the stable outcome / denial code. `consequential.proposed` records
+# the agent's proposal AND its resolution in one atomic decision (SEC-10 audit
+# is the ``consequential_invocations`` row; this is the room-stream event):
+# outcome=consumed (approval atomically spent + dispatch queued) or
+# outcome=denied (typed denial code, no external effect). The worker's external
+# HTTP call result is a separate `consequential.dispatched` event. Operator
+# commands (register/approve/revoke) each record one room-scoped event.
+
+
+class ConsequentialProposedPayload(_Payload):
+    activation_id: Uuid7
+    decision_number: int = Field(ge=0)
+    action_handle: BoundedText
+    args_fingerprint: BoundedText
+    outcome: str = Field(pattern="^(consumed|denied)$")
+    denial_code: BoundedText | None = None
+    approval_id: Uuid7 | None = None
+
+
+class ConsequentialDispatchedPayload(_Payload):
+    action_handle: BoundedText
+    args_fingerprint: BoundedText
+    approval_id: Uuid7
+    outcome: str = Field(pattern="^(dispatched|failed)$")
+    external_status: int | None = Field(default=None, ge=100, le=599)
+
+
+class ConsequentialRegisteredPayload(_Payload):
+    handle: BoundedText
+    method: str = Field(pattern="^(GET|POST)$")
+
+
+class ConsequentialApprovedPayload(_Payload):
+    handle: BoundedText
+    args_fingerprint: BoundedText
+    approval_id: Uuid7
+
+
+class ConsequentialRevokedPayload(_Payload):
+    handle: BoundedText
+    args_fingerprint: BoundedText
+    approval_id: Uuid7
+
+
 # --- Discussion -----------------------------------------------------------------
 
 
@@ -491,6 +537,13 @@ EVENT_PAYLOAD_MODELS: dict[str, type[_Payload]] = {
     "tool.denied": ToolDeniedPayload,
     "tool.completed": ToolCompletedPayload,
     "tool.failed": ToolFailedPayload,
+    # P9.7 / ADR-0042: consequential actions (SEC-7/SEC-8/SEC-10)
+    "consequential.proposed": ConsequentialProposedPayload,
+    "consequential.dispatched": ConsequentialDispatchedPayload,
+    # P9.7 / ADR-0042: operator commands on the consequential catalog/approvals
+    "operator.consequential.registered": ConsequentialRegisteredPayload,
+    "operator.consequential.approved": ConsequentialApprovedPayload,
+    "operator.consequential.revoked": ConsequentialRevokedPayload,
     # Discussion
     "thread.created": ThreadCreatedPayload,
     "post.created": PostCreatedPayload,

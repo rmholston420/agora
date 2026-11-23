@@ -156,6 +156,68 @@ class RoomMemberOut(BaseModel):
     handle: str | None = None
 
 
+# --- P9.7 / ADR-0042: external consequential actions (read folds into GET room) ---
+
+
+class ConsequentialActionOut(BaseModel):
+    """One row of the operator's external-action catalog (SEC-8 allowlist)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    handle: str
+    description: str | None
+    method: str
+    base_url: str
+    path: str
+    arg_schema: dict[str, Any] = {}
+    created_at: datetime | None = None
+
+
+class ConsequentialApprovalOut(BaseModel):
+    """One exact-call approval (SEC-7) for this room."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    action_handle: str
+    args_fingerprint: str
+    run_id: str | None
+    agent_id: str
+    state: str
+    expires_at: datetime | None
+    issued_by: str
+    created_at: datetime | None = None
+
+
+class ConsequentialInvocationOut(BaseModel):
+    """One audited consequential attempt (SEC-10): executed or denied."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    action_handle: str
+    args_fingerprint: str
+    args: dict[str, Any] = {}
+    run_id: str | None
+    agent_id: str
+    approval_id: str | None
+    outcome: str
+    denial_code: str | None
+    external_status: int | None
+    created_at: datetime | None = None
+
+
+class RoomConsequential(BaseModel):
+    """The consequential surface read from ``GET /api/rooms/{id}``."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    actions: list[ConsequentialActionOut] = []
+    approvals: list[ConsequentialApprovalOut] = []
+    invocations: list[ConsequentialInvocationOut] = []
+
+
 class RoomDetail(BaseModel):
     """Consistent room detail (T2.3).
 
@@ -179,6 +241,12 @@ class RoomDetail(BaseModel):
     members: list[RoomMemberOut] = []
     frame: dict[str, Any] | None = None
     frame_by: str | None = None
+    # P9.7 / ADR-0042: the external-consequential surface for this room.
+    # ``actions`` is the global operator allowlist (SEC-8); ``approvals`` and
+    # ``invocations`` are room-scoped. Empty by default — pre-P9.7 rooms and
+    # runs never see a consequential row, so this is an additive, optional
+    # field (no off-table route; the read folds into the existing GET).
+    consequential: RoomConsequential = RoomConsequential()
 
 
 # --- runs -----------------------------------------------------------------------------
