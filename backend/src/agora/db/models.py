@@ -952,6 +952,9 @@ class ModelResponse(Base):
     content: Mapped[str] = mapped_column(Text, nullable=False)
     batch_json: Mapped[str] = mapped_column(Text, nullable=False)
     content_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    #: P9.6/ADR-0041: the endpoint the request was physically dispatched to
+    #: (audit provenance). NULL on pre-P9.6 rows (= boot-time endpoint).
+    endpoint: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

@@ -38,6 +38,7 @@ from agora.db.models import (
 )
 from agora.db.session import session_scope
 from agora.services.mutations import MutationRequest, MutationService
+from agora.settings import AgoraSettings, endpoint_in_trust_domain
 
 router = APIRouter(prefix="/api/model-profiles", tags=["model-profiles"])
 
@@ -75,6 +76,19 @@ def _version_config(v: ModelProfileVersion) -> dict[str, Any]:
 def _fingerprint(fields: dict[str, Any]) -> str:
     raw = ":".join(f"{k}={fields[k]}" for k in sorted(fields))
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
+
+
+def _validate_endpoint_trust(request: Request, endpoint: str) -> None:
+    """ADR-0041 (P9.6): the profile endpoint is a DISPATCH target, so it is
+    SEC-4-gated at the operator surface — http(s) to a loopback or
+    operator-trusted host. Dispatch re-validates (defense in depth), but
+    rejecting here keeps an egress vector out of the table at all."""
+    settings = cast("AgoraSettings", request.app.state.settings)
+    if not endpoint_in_trust_domain(settings, endpoint):
+        raise common.validation_http(
+            f"profile endpoint must be a trust-domain URL (loopback or "
+            f"AGORA_TRUSTED_LOCAL_HOSTS): {endpoint!r} is not admitted"
+        )
 
 
 async def _profile_out(session: AsyncSession, profile_id: str) -> dict[str, Any]:
@@ -184,6 +198,10 @@ async def list_profiles(request: Request) -> Any:
 
 @router.post("", status_code=201, response_model=ModelProfileOut)
 async def create_profile(body: ModelProfileCreate, request: Request) -> Any:
+    # P9.6/ADR-0041: SEC-4 at the operator surface — the endpoint is a
+    # dispatch target, so a non-trust-domain URL is rejected before it is
+    # stored (and before any receipt/idempotency state is written).
+    _validate_endpoint_trust(request, body.endpoint)
     key = common.require_idempotency_key(request)
     req_hash = common.canonical_json_hash(body.model_dump(mode="json"))
     existing = await common.guard_idempotent(
@@ -265,6 +283,11 @@ async def get_profile(profile_id: str, request: Request) -> Any:
 
 @router.patch("/{profile_id}", response_model=ModelProfileOut)
 async def patch_profile(profile_id: str, body: ModelProfilePatch, request: Request) -> Any:
+    # P9.6/ADR-0041: SEC-4 at the operator surface — a NEW version carrying a
+    # changed endpoint is a dispatch target; reject non-trust-domain URLs
+    # before it is stored (or any receipt/idempotency state is written).
+    if body.endpoint is not None:
+        _validate_endpoint_trust(request, body.endpoint)
     key = common.require_idempotency_key(request)
     req_hash = common.canonical_json_hash(body.model_dump(mode="json"))
     existing = await common.guard_idempotent(

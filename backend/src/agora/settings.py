@@ -357,6 +357,22 @@ def _url_host(url: str) -> str:
     return parsed.hostname or ""
 
 
+def endpoint_in_trust_domain(settings: AgoraSettings, endpoint: str) -> bool:
+    """ADR-0041 (P9.6): is a profile model endpoint inside the trust domain?
+
+    The same SEC-4 rule the model/search/embed endpoints get in
+    ``validate_safety`` — ``http(s)`` only, host loopback or in the
+    operator's explicit ``AGORA_TRUSTED_LOCAL_HOSTS`` — applied at the
+    profile surface (create/PATCH) and re-applied at dispatch (defense in
+    depth: a row predating the gate or a mis-edit cannot egress).
+    """
+    parsed = urlparse(endpoint)
+    host = parsed.hostname or ""
+    if parsed.scheme not in ("http", "https") or not host:
+        return False
+    return _is_loopback(host) or host.lower() in settings.trusted_local_hosts()
+
+
 def _split_csv(value: str) -> list[str]:
     """Split a comma-separated settings list; trims blanks, preserves order."""
     return [part.strip() for part in value.split(",") if part.strip()]

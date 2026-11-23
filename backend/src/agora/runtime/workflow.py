@@ -56,14 +56,19 @@ from agora.db.models import (
     RunMember,
 )
 from agora.llm.attempts import logical_key_for, make_db_recorder
-from agora.llm.gateway import AttemptRunner, GatewayResult, ModelRequest
+from agora.llm.gateway import (
+    AttemptRunner,
+    GatewayResult,
+    LiveGateway,
+    ModelRequest,
+)
 from agora.runtime.context_loader import load_context_inputs, model_settings_for
 from agora.runtime.gate import DEFAULT_ACQUIRE_TIMEOUT_S, InferenceGate
 from agora.runtime.tools import execute_tool_step
 from agora.services.budgets import BudgetLedger, model_reservation_key, research_exhausted
 from agora.services.controller import ActionController
 from agora.services.mutations import MutationService
-from agora.settings import AgoraSettings
+from agora.settings import AgoraSettings, endpoint_in_trust_domain
 from agora.telemetry import otel
 
 #: Pinned workflow compatibility version (spec §9.6): a breaking change to
@@ -100,6 +105,7 @@ def configure(
     tool_gate: InferenceGate | None = None,
     budget_ledger: BudgetLedger | None = None,
     gpu_snapshot: Callable[[], Any] | None = None,
+    live_capability_ok: bool = False,
 ) -> None:
     """Inject the DB-bound collaborators the steps use (worker + tests)."""
     _config["session_factory"] = session_factory
@@ -110,6 +116,11 @@ def configure(
     _config["tool_gate"] = tool_gate
     _config["budget_ledger"] = budget_ledger
     _config["gpu_snapshot"] = gpu_snapshot
+    # P9.6/ADR-0041: the deployment-level live-authorization tripwire —
+    # an EXTERNAL endpoint's per-call gateway inherits it (identical opt-in
+    # posture to the shared boot-time gateway; the §21.5 per-version gate
+    # in the step is the precise gate).
+    _config["live_capability_ok"] = live_capability_ok
 
 
 def _require(key: str) -> Any:
@@ -142,6 +153,11 @@ class ContextStepOut:
     #: between context build and dispatch, so the gate is re-evaluated at
     #: dispatch time, in the run-model step's own session).
     profile_version_id: str
+    #: P9.6/ADR-0041: the frozen profile version's endpoint — dispatch
+    #: targets a run member at its EXTERNAL endpoint (a differently-served
+    #: trust-domain runtime) instead of the boot-time default when it
+    #: differs. The reuse path already returned before any dispatch.
+    profile_endpoint: str
 
 
 @dataclass
@@ -162,6 +178,12 @@ class ModelStepOut:
     #: passing capability report — NO inference is dispatched; the
     #: activation stops with the machine reason and stays visible.
     rejected_capability: bool = False
+    #: P9.6/ADR-0041: True when dispatch was refused because the frozen
+    #: profile version's endpoint is outside the trust domain (defense in
+    #: depth at dispatch; profile create/PATCH rejects the same condition
+    #: before it is stored). NO inference is dispatched; the activation
+    #: stops with the machine reason and stays visible.
+    rejected_endpoint: bool = False
 
 
 @dataclass
@@ -312,6 +334,7 @@ async def build_context_step(activation_id: str, decision_number: int, repair_nu
         settings=model_settings_for(profile),
         profile_model=profile.model_id,
         profile_version_id=profile.id,
+        profile_endpoint=profile.endpoint,
     )
 
 
@@ -340,6 +363,54 @@ async def _profile_capability_ok(session: AsyncSession, profile_version_id: str)
     return row is not None and row.usable
 
 
+def dispatch_target(
+    profile_endpoint: str,
+    settings: AgoraSettings,
+    *,
+    live_capability_ok: bool = False,
+) -> tuple[LiveGateway | None, str, bool]:
+    """P9.6/ADR-0041: resolve the dispatch target for one activation (PURE).
+
+    Returns ``(gateway, dispatch_endpoint, untrusted)``:
+
+    * **Default** — the profile endpoint equals ``AGORA_MODEL_BASE_URL``
+      (rtrimmed ``/``): ``gateway`` is None (the caller keeps its shared
+      boot-time gateway) and the recorded endpoint is the default.
+    * **External** — a different trust-domain endpoint: a fresh per-call
+      ``LiveGateway`` for exactly that endpoint, the shared trust-domain
+      API key, and the same per-call timeout as the deployment. Its
+      capability gate inherits ``live_capability_ok`` (the deployment
+      tripwire — external dispatch is live dispatch, same opt-in posture
+      as the shared gateway; the §21.5 per-version gate in the step is the
+      precise gate and has already run).
+    * **Untrusted** — the endpoint fails ``endpoint_in_trust_domain`` at
+      dispatch (defense in depth; profile create/PATCH reject it too):
+      ``untrusted`` is True and the caller must NOT dispatch.
+
+    Fake mode is resolved by the caller (the fake gateway is always used —
+    fake mode makes no HTTP calls by definition, so its "endpoint" is the
+    default).
+    """
+    default = settings.AGORA_MODEL_BASE_URL.rstrip("/")
+    if profile_endpoint.rstrip("/") == default:
+        return None, default, False
+    if not endpoint_in_trust_domain(settings, profile_endpoint):
+        # §10.6 "never cloud fallback" / SEC-4: refuse before any client
+        # is constructed — a mis-edited or pre-gate profile row cannot
+        # egress.
+        return None, default, True
+    return (
+        LiveGateway(
+            profile_endpoint,
+            settings.AGORA_MODEL_API_KEY,
+            capability_ok=lambda: live_capability_ok,
+            timeout_s=float(settings.AGORA_MODEL_TIMEOUT_S),
+        ),
+        profile_endpoint.rstrip("/"),
+        False,
+    )
+
+
 @DBOS.step()
 async def run_model_step(
     activation_id: str, decision_number: int, repair_number: int, context: ContextStepOut
@@ -358,6 +429,10 @@ async def run_model_step(
     settings: AgoraSettings = _require("settings")
     gateway = _require("gateway")
     ledger: BudgetLedger | None = _config.get("budget_ledger")
+    # P9.6/ADR-0041: the endpoint the request is physically dispatched to —
+    # recorded on the ModelResponse for provenance. Defaults to the boot-time
+    # endpoint; an EXTERNAL profile endpoint replaces the shared gateway.
+    dispatch_endpoint = settings.AGORA_MODEL_BASE_URL.rstrip("/")
 
     async with session_factory() as session:
         activation = await _load_activation(session, activation_id)
@@ -383,6 +458,24 @@ async def run_model_step(
             # above already returned for decided requests; replaying an
             # already-decided request is not a live dispatch).
             return ModelStepOut(request_id="", batch_json="", reused=False, rejected_capability=True)
+        # P9.6/ADR-0041: defense in depth at dispatch — the frozen profile
+        # endpoint is re-validated against the trust domain (profile
+        # create/PATCH reject it too; a pre-gate or mis-edited row cannot
+        # egress). Fake mode is hermetic: no HTTP is made, so the endpoint
+        # is irrelevant and the shared fake gateway is always used.
+        if not settings.model_is_fake:
+            target, dispatch_endpoint, untrusted = dispatch_target(
+                context.profile_endpoint,
+                settings,
+                live_capability_ok=bool(_config.get("live_capability_ok", False)),
+            )
+            if untrusted:
+                return ModelStepOut(request_id="", batch_json="", reused=False, rejected_endpoint=True)
+            if target is not None:
+                # EXTERNAL endpoint: this activation dispatches to a
+                # freshly-constructed per-call LiveGateway for that
+                # endpoint (shared trust-domain key + per-call timeout).
+                gateway = target
         if ledger is not None:
             # §11.5: reserve input + bounded output tokens BEFORE inference
             # (locked/current accounting, room locked above). A replay sees
@@ -472,6 +565,7 @@ async def run_model_step(
                 content=batch_raw,
                 batch_json=batch_json,
                 content_hash=context.content_hash,
+                endpoint=dispatch_endpoint,
             )
         )
         if ledger is not None:
@@ -605,6 +699,7 @@ async def run_activation(activation_id: str) -> dict[str, Any]:
         rejected = False
         budget_denied = False
         capability_blocked = False
+        endpoint_rejected = False
         for decision in range(1, max_decisions + 1):
             ctx = await build_context_step(activation_id, decision, 0)
             model = await run_model_step(activation_id, decision, 0, ctx)
@@ -627,6 +722,12 @@ async def run_activation(activation_id: str) -> dict[str, Any]:
                 # run stays visible; the operator re-runs the capability suite
                 # after fixing the endpoint/model).
                 capability_blocked = True
+                break
+            if model.rejected_endpoint:
+                # P9.6/ADR-0041: the frozen profile endpoint is outside the
+                # trust domain — NO inference. The activation stops with the
+                # machine reason (visible; the operator fixes the profile).
+                endpoint_rejected = True
                 break
             out = await commit_batch_step(activation_id, decision, model.batch_json, "domain_committed")
             final["decisions"].append(
@@ -686,6 +787,15 @@ async def run_activation(activation_id: str) -> dict[str, Any]:
                 activation_id,
                 ActivationState.completed.value,
                 "capability_blocked",
+                len(final["decisions"]),
+            )
+        elif endpoint_rejected:
+            # P9.6/ADR-0041: endpoint outside the trust domain — clean,
+            # VISIBLE stop; the operator fixes the profile's endpoint.
+            result = await finalize_activation_step(
+                activation_id,
+                ActivationState.completed.value,
+                "endpoint_rejected",
                 len(final["decisions"]),
             )
         else:

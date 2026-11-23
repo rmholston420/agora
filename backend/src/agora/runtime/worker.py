@@ -104,12 +104,17 @@ class Worker:
         *,
         executor_id: str | None = None,
         gpu_snapshot: Callable[[], Any] | None = None,
+        live_capability_ok: bool = False,
     ) -> None:
         self._settings = settings
         self._session_factory = session_factory
         self._mutation = mutation_service
         self._gateway = gateway
         self._executor_id = executor_id or f"agora-worker-{uuid.uuid4().hex[:12]}"
+        # P9.6/ADR-0041: the deployment live-authorization tripwire — shared
+        # by the boot-time gateway (P7) and every EXTERNAL endpoint gateway
+        # resolved at dispatch (external dispatch is live dispatch).
+        self._live_capability_ok = live_capability_ok
         self._queue: Queue | None = None
         self._dispatcher: ActivationDispatcher | None = None
         self._gate = InferenceGate(settings)
@@ -141,6 +146,7 @@ class Worker:
             tool_gate=self._tool_gate,
             budget_ledger=BudgetLedger(),
             gpu_snapshot=self._gpu_snapshot,
+            live_capability_ok=self._live_capability_ok,
         )
         DBOS(
             config={
@@ -808,6 +814,7 @@ async def _worker_main() -> None:
         mutation_service,
         _make_gateway(settings, live_capability_ok=live_capability_ok),
         gpu_snapshot=gpu_sam.snapshot if gpu_sam is not None else None,
+        live_capability_ok=live_capability_ok,
     )
     log = logging.getLogger("agora.worker")
     report = await worker.start(reconcile=True)
