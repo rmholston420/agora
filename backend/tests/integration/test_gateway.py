@@ -28,6 +28,7 @@ from agora.llm.attempts import logical_key_for, make_db_recorder
 from agora.llm.gateway import (
     AttemptRunner,
     FakeGateway,
+    GatewayResult,
     LiveGateway,
     ModelRequest,
 )
@@ -258,3 +259,71 @@ async def test_recorder_replay_dedupes(session_factory):
             )
         ).scalar_one()
     assert n == 1  # no double-count on replay
+
+
+# --- T8.2 live-run defect: informed repair (repair_feedback) ---------------------
+
+
+class _CapturingGateway(FakeGateway):
+    """A FakeGateway that records the message list of every dispatch, so a
+    test can assert what the model actually saw on each attempt."""
+
+    def __init__(self, *a, **k) -> None:
+        super().__init__(*a, **k)
+        self.seen_messages: list[list[dict]] = []
+
+    async def complete(self, req: ModelRequest, *, cancel: asyncio.Event | None = None) -> GatewayResult:  # type: ignore[override]
+        self.seen_messages.append([dict(m) for m in req.messages])
+        return await super().complete(req, cancel=cancel)
+
+
+async def test_repair_sees_validation_diagnosis():
+    """An invalid attempt's diagnosis is appended to the NEXT attempt's
+    request — the repair is informed, not a blind identical re-send (the
+    run-2 submit_synthesis failure mode)."""
+    gw = _CapturingGateway({"k": [{"content": "bad"}, {"content": "good"}]})
+    log, record = _recorder()
+    runner = AttemptRunner(
+        gw,
+        validator=lambda c: c == "good",
+        recorder=record,
+        repair_feedback=lambda c: f"Your output was invalid: {c!r}. Fix it.",
+    )
+    result = await runner.run(_req("k"))
+    assert result.outcome.value == "ok"
+    assert len(gw.seen_messages) == 2
+    # Attempt 1: the original request, untouched.
+    assert gw.seen_messages[0] == [{"role": "user", "content": "hi"}]
+    # Attempt 2: original + the diagnosis of attempt 1's broken output.
+    assert gw.seen_messages[2 - 1][0] == {"role": "user", "content": "hi"}
+    assert gw.seen_messages[1][1]["role"] == "user"
+    assert "bad" in gw.seen_messages[1][1]["content"]  # the exact broken output
+    assert "invalid" in gw.seen_messages[1][1]["content"]
+
+
+async def test_repair_accumulates_latest_failure():
+    """A second invalid attempt appends ITS diagnosis too (context accumulates,
+    which is what lets the model converge over the bounded budget)."""
+    gw = _CapturingGateway({"k": [{"content": "bad1"}, {"content": "bad2"}, {"content": "good"}]})
+    log, record = _recorder()
+    runner = AttemptRunner(
+        gw,
+        validator=lambda c: c == "good",
+        recorder=record,
+        repair_feedback=lambda c: f"fix {c}",
+    )
+    result = await runner.run(_req("k"))
+    assert result.outcome.value == "ok"
+    assert len(gw.seen_messages) == 3
+    assert [m["content"] for m in gw.seen_messages[2]] == ["hi", "fix bad1", "fix bad2"]
+
+
+async def test_no_feedback_preserves_blind_retry():
+    """Default (no repair_feedback): the request is byte-identical across
+    attempts — the legacy behavior is unchanged."""
+    gw = _CapturingGateway({"k": [{"content": "bad"}, {"content": "good"}]})
+    log, record = _recorder()
+    runner = AttemptRunner(gw, validator=lambda c: c == "good", recorder=record)
+    await runner.run(_req("k"))
+    assert gw.seen_messages[0] == gw.seen_messages[1]
+    assert len(gw.seen_messages[1]) == 1  # no appended message

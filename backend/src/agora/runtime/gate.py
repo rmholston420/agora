@@ -40,8 +40,11 @@ class GateTimeoutError(RuntimeError):
     """The inference gate could not be acquired within the bound."""
 
 
-#: Default slot acquisition bound: well beyond a single 180 s model timeout
-#: so a queued request waits for a slot rather than failing.
+#: Default slot acquisition bound (fallback only). The operative default is
+#: ``settings.AGORA_GATE_ACQUIRE_TIMEOUT_S`` — see :meth:`InferenceGate.acquire`
+#: — which reads it when no explicit ``timeout_s`` is passed. Kept as a
+#: module constant so tests that build a gate without a full settings object
+#: still have a sensible bound, and so the §11.3 bound stays importable.
 DEFAULT_ACQUIRE_TIMEOUT_S = 600.0
 
 
@@ -61,6 +64,14 @@ class InferenceGate:
         # (one InferenceGate == one dedicated connection == one process's
         # capacity, so in-memory tracking is accurate for this gate).
         self._held: set[int] = set()
+        # T8.2 live-run defect fix: the slot-acquire bound is operator-configurable
+        # (settings.AGORA_GATE_ACQUIRE_TIMEOUT_S) so single-slot endpoints with
+        # slow concurrent generations can wait long enough instead of dying at
+        # the old hardcoded 600 s. The module constant stays as the fallback
+        # for gate objects built from a settings-like without the field.
+        self._default_timeout_s = float(
+            getattr(settings, "AGORA_GATE_ACQUIRE_TIMEOUT_S", DEFAULT_ACQUIRE_TIMEOUT_S)
+        )
         # A tiny lock serializes acquire/release around the shared dedicated
         # connection (asyncpg connections are not safe for concurrent command
         # execution on one connection).
@@ -81,14 +92,17 @@ class InferenceGate:
             self._conn = conn
         return conn
 
-    async def acquire(self, *, timeout_s: float = DEFAULT_ACQUIRE_TIMEOUT_S) -> int:
+    async def acquire(self, *, timeout_s: float | None = None) -> int:
         """Acquire one capacity slot. Returns the slot index (advisory key).
 
         Polls the free slot keys until one is held or the bound is reached
         (Postgres has no "lock any of N keys" primitive). Raises
-        :class:`GateTimeoutError` if no slot frees within ``timeout_s``.
+        :class:`GateTimeoutError` if no slot frees within the bound. When
+        ``timeout_s`` is omitted, the operator-configured
+        ``AGORA_GATE_ACQUIRE_TIMEOUT_S`` default (instance field) applies.
         """
-        deadline = time.monotonic() + max(0.0, timeout_s)
+        bound = self._default_timeout_s if timeout_s is None else timeout_s
+        deadline = time.monotonic() + max(0.0, bound)
         async with self._lock:
             while True:
                 conn = await self._ensure_conn()
@@ -102,7 +116,7 @@ class InferenceGate:
                         return i
                 if time.monotonic() >= deadline:
                     raise GateTimeoutError(
-                        f"inference gate: no slot freed within {timeout_s:.1f}s "
+                        f"inference gate: no slot freed within {bound:.1f}s "
                         f"({self._slots} slot(s), base_key={self._base_key:#x})"
                     )
                 await asyncio.sleep(0.05)
@@ -116,8 +130,11 @@ class InferenceGate:
             self._held.discard(slot_index)
 
     @asynccontextmanager
-    async def slot(self, *, timeout_s: float = DEFAULT_ACQUIRE_TIMEOUT_S) -> AsyncIterator[int]:
-        """Context manager holding one inference slot for its body."""
+    async def slot(self, *, timeout_s: float | None = None) -> AsyncIterator[int]:
+        """Context manager holding one inference slot for its body.
+
+        ``timeout_s=None`` (default) uses the operator-configured
+        ``AGORA_GATE_ACQUIRE_TIMEOUT_S`` default."""
         index = await self.acquire(timeout_s=timeout_s)
         try:
             yield index

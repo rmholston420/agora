@@ -92,6 +92,16 @@ class AgoraSettings(BaseSettings):
     AGORA_AGENT_COOLDOWN_S: int = Field(default=5, ge=0)
     AGORA_MAX_DECISIONS: int = Field(default=4, ge=1)
     AGORA_MODEL_TIMEOUT_S: int = Field(default=180, ge=1)
+    #: §11.3 inference-gate slot-acquire bound: how long a queued model
+    #: request waits for a free inference slot before failing with
+    #: GateTimeoutError. Must comfortably exceed the worst case of N
+    #: concurrent activations each holding the single slot for one full
+    #: AGORA_MODEL_TIMEOUT_S — on a single-slot endpoint a 27B generation
+    #: under concurrent load routinely exceeds 600 s of queueing, so the
+    #: default is 3600 s (10x the model timeout). T8.2 live-run defect fix:
+    #: the hardcoded 600 s killed activations that would otherwise have
+    #: completed. Operators on faster endpoints can lower it.
+    AGORA_GATE_ACQUIRE_TIMEOUT_S: float = Field(default=3600.0, gt=0)
 
     # --- embeddings / hybrid library search (P9.1 / ADR-0036) ---
     #: Local-only embedding endpoint (OpenAI `/v1/embeddings` shape). Empty

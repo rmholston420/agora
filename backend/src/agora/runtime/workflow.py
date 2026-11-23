@@ -44,7 +44,7 @@ from agora.core.budgets import TOKEN_DIM
 from agora.core.context import build_context_bundle
 from agora.core.errors import DomainError, ErrorCode
 from agora.core.ids import new_id
-from agora.core.policy import Role, parse_batch
+from agora.core.policy import Role, format_batch_error, parse_batch
 from agora.db.models import (
     Activation,
     ActivationState,
@@ -63,7 +63,7 @@ from agora.llm.gateway import (
     ModelRequest,
 )
 from agora.runtime.context_loader import load_context_inputs, model_settings_for
-from agora.runtime.gate import DEFAULT_ACQUIRE_TIMEOUT_S, InferenceGate
+from agora.runtime.gate import InferenceGate
 from agora.runtime.tools import execute_tool_step
 from agora.services.budgets import BudgetLedger, model_reservation_key, research_exhausted
 from agora.services.controller import ActionController
@@ -520,6 +520,12 @@ async def run_model_step(
             context_bundle_id=context.bundle_id,
         ),
         gpu_snapshot=_config.get("gpu_snapshot"),
+        # T8.2 live-run defect fix: on invalid output, feed the EXACT structural
+        # error (JSON parse offset / per-field schema rejection) back to the
+        # model instead of re-sending the identical request. The live 27B run
+        # closed partial because submit_synthesis's malformed JSON repair was
+        # blind — the model repeated the same error until the budget ran out.
+        repair_feedback=format_batch_error,
     )
     req = ModelRequest(
         logical_key=logical_key,
@@ -537,7 +543,9 @@ async def run_model_step(
             # §11.3: the physical dispatch holds an inference slot for its
             # duration. The §9.3 reuse path above already returned without a
             # dispatch, so replay never re-acquires for a decided request.
-            async with gate.slot(timeout_s=DEFAULT_ACQUIRE_TIMEOUT_S):
+            # No explicit timeout_s: inherits the operator-configured
+            # AGORA_GATE_ACQUIRE_TIMEOUT_S default (T8.2 defect fix).
+            async with gate.slot():
                 result: GatewayResult = await runner.run(req)
         else:
             result = await runner.run(req)

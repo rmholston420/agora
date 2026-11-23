@@ -257,6 +257,7 @@ class AttemptRunner:
         *,
         max_invalid: int = DEFAULT_MAX_INVALID,
         gpu_snapshot: Callable[[], Any] | None = None,
+        repair_feedback: Callable[[str], str | None] | None = None,
     ) -> None:
         if max_invalid < 1:
             raise ValueError("max_invalid must be >= 1")
@@ -268,6 +269,12 @@ class AttemptRunner:
         #: §19.2: optional sync reader returning the device snapshot dict
         #: (``None`` when unavailable) — read around every physical attempt.
         self._gpu_snapshot = gpu_snapshot
+        #: T8.2 live-run defect fix: optional ``content -> diagnosis`` callable.
+        #: When present and the attempt is invalid, its return (a model-readable
+        #: error description) is appended as a user message to the NEXT attempt's
+        #: request, so the repair is informed rather than a blind identical
+        #: re-send. ``None`` (default) preserves the legacy blind-retry behavior.
+        self._repair_feedback = repair_feedback
 
     def cancel(self) -> None:
         """Cancellation interface (T3.2): prompt, idempotent."""
@@ -280,13 +287,29 @@ class AttemptRunner:
     async def run(self, req: ModelRequest) -> GatewayResult:
         """Execute the bounded attempt loop. Returns the final ok result;
         raises :class:`DomainError` (``model_error``) when the budget is
-        exhausted or the attempt was cancelled/errored terminally."""
+        exhausted or the attempt was cancelled/errored terminally.
+
+        When ``repair_feedback`` is configured (T8.2 live-run defect fix), an
+        ``invalid_output`` attempt appends the validator's diagnosis of that
+        exact output to the request's message list, so the repair attempt sees
+        WHAT was wrong rather than repeating the identical request. The
+        enrichment is local to this logical request: it mutates a copy of the
+        message list and only accumulates the latest failure (the prior
+        diagnosis + its broken output stay in context, which is what lets the
+        model converge)."""
+        current = ModelRequest(
+            logical_key=req.logical_key,
+            profile_model=req.profile_model,
+            messages=list(req.messages),
+            settings=dict(req.settings),
+            timeout_s=req.timeout_s,
+        )
         for attempt in range(1, self._max_invalid + 1):
             if attempt == 1:
                 self._cancel.clear()
             # §19.2: attach a start/end GPU snapshot to this physical attempt.
             gpu_started = self._gpu_snapshot() if self._gpu_snapshot is not None else None
-            result = await self._gateway.complete(req, cancel=self._cancel)
+            result = await self._gateway.complete(current, cancel=self._cancel)
             gpu_ended = self._gpu_snapshot() if self._gpu_snapshot is not None else None
             outcome = result.outcome
             if outcome == ModelOutcome.ok:
@@ -297,9 +320,9 @@ class AttemptRunner:
                 if not valid:
                     outcome = ModelOutcome.invalid_output
             await self._recorder(
-                logical_key=req.logical_key,
+                logical_key=current.logical_key,
                 attempt=attempt,
-                profile_model=req.profile_model,
+                profile_model=current.profile_model,
                 outcome=outcome,
                 usage=result.usage,
                 finish_reason=result.finish_reason,
@@ -312,5 +335,18 @@ class AttemptRunner:
                 return result
             if outcome in (ModelOutcome.cancelled, ModelOutcome.timeout, ModelOutcome.http_error):
                 raise model_error(f"model attempt failed: {outcome.value}")
-            # invalid_output: explicit repair attempt follows (next loop).
+            # invalid_output: informed repair attempt follows (next loop).
+            if self._repair_feedback is not None:
+                try:
+                    diagnosis = self._repair_feedback(result.content or "")
+                except Exception:  # noqa: BLE001 — feedback is caller code
+                    diagnosis = None
+                if diagnosis:
+                    current = ModelRequest(
+                        logical_key=current.logical_key,
+                        profile_model=current.profile_model,
+                        messages=[*current.messages, {"role": "user", "content": diagnosis}],
+                        settings=dict(current.settings),
+                        timeout_s=current.timeout_s,
+                    )
         raise model_error(f"model output invalid after {self._max_invalid} attempts")

@@ -52,7 +52,7 @@ from agora.db.models import (
 )
 from agora.llm.embedder import make_embedder
 from agora.runtime.fault import arm_if_armed
-from agora.runtime.gate import DEFAULT_ACQUIRE_TIMEOUT_S, InferenceGate
+from agora.runtime.gate import InferenceGate
 from agora.services.mutations import MutationService
 from agora.services.tool_exec import ToolDeps, ToolExecResult, execute_tool
 from agora.services.visibility import resolve_principal
@@ -197,7 +197,9 @@ async def execute_tool_step(
     # --- execute + persist (one transaction under the tool slot) -----------
     gate: InferenceGate | None = _config_get("tool_gate")
     if gate is not None:
-        async with gate.slot(timeout_s=DEFAULT_ACQUIRE_TIMEOUT_S):
+        # No explicit timeout_s: inherits the operator-configured
+        # AGORA_GATE_ACQUIRE_TIMEOUT_S default (T8.2 defect fix).
+        async with gate.slot():
             return await _execute_and_persist(
                 session_factory,
                 deps,

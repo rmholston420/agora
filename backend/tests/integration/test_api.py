@@ -565,3 +565,46 @@ def test_unknown_run_is_404_stable_body(client: TestClient) -> None:
     body = r.json()
     assert body["code"] == "not_found"
     assert "dead" not in body["message"]  # no ID leak
+
+
+# --- T8.2 live-run defect: idempotent REPLAY of POST /runs -----------------------
+
+
+def test_run_start_replay_returns_202_not_500(client: TestClient) -> None:
+    """T8.2 packaged-live defect: a re-POST of the run-start with the SAME
+    Idempotency-Key + body used to 500 (KeyError 'id'). start_run stores only
+    the MutationService EffectReceipt (no CommandReceipt), so the common-layer
+    guard never intercepts the replay — it falls to the receipt pre-check,
+    where apply() is skipped and the closure-local run id is empty. The fix
+    recovers the id from the stored receipt result and returns the run's
+    CURRENT state (the FRAMING seed + frame-accepted transition already
+    fired), so the replay is 202 with the same run_id — never a 500 and
+    never a double dispatch."""
+    agents = research_agents(client)
+    room = _create_room(client, "research", research_members(agents)).json()
+    client.post(
+        f"/api/rooms/{room['id']}/frame",
+        headers={"Idempotency-Key": f"t22-{runid()}"},
+        json={"frame": {"objective": "Does X hold?"}},
+    )
+    key = f"t22-replay-{runid()}"
+    body = {"budget": {"max_tokens": 50_000}, "phase_caps": {"independent": 4}}
+    first = client.post(f"/api/rooms/{room['id']}/runs", headers={"Idempotency-Key": key}, json=body)
+    assert first.status_code == 202, first.text
+    first_body = first.json()
+    assert first_body["accepted"] is True
+    run_id = first_body["run_id"]
+    # The identical re-POST: the exact shape that returned 500 pre-fix.
+    second = client.post(f"/api/rooms/{room['id']}/runs", headers={"Idempotency-Key": key}, json=body)
+    assert second.status_code == 202, second.text
+    second_body = second.json()
+    assert second_body["accepted"] is True
+    assert second_body["run_id"] == run_id  # same run — no double start
+    assert second_body["phase"] in ("FRAMING", "INDEPENDENT", "OPEN_FORUM")
+    # The run is still the ONE original (room detail + run read agree).
+    detail = client.get(f"/api/rooms/{room['id']}").json()
+    assert detail["active_run_id"] == run_id
+    run = client.get(f"/api/runs/{run_id}").json()
+    assert run["state"] == "active"
+    # Exactly one run exists for the room (no duplicate from the replay).
+    assert detail["status"] == "running"

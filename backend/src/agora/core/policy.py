@@ -278,6 +278,49 @@ def parse_batch(raw: object) -> tuple[ActionBatch | None, str | None]:
         return None, "structural_rejection"
 
 
+def format_batch_error(batch_json: str) -> str | None:
+    """A compact, model-readable diagnosis of why ``batch_json`` failed
+    structural validation (T8.2 live-run defect fix).
+
+    The live 27B run closed partial when ``submit_synthesis`` emitted
+    malformed JSON: the bounded repair loop re-sent the IDENTICAL request,
+    so the model repeated the same error until the budget exhausted. This
+    formatter turns the exact failure into the repair message: a JSON parse
+    error gets the decoder's offset + context; a Pydantic rejection gets the
+    per-field error lines. Returns ``None`` when the batch IS valid (nothing
+    to feed back) — the caller must only use it on an invalid result.
+    """
+    import json
+
+    from pydantic import ValidationError
+
+    try:
+        raw = json.loads(batch_json)
+    except (TypeError, ValueError) as exc:
+        # JSONDecodeError carries the offset + a 30-char context window —
+        # exactly what the model needs to find the broken character.
+        head = batch_json[:600] if len(batch_json) > 600 else batch_json
+        return (
+            "Your previous response was NOT valid JSON and could not be parsed. "
+            f"Parse error: {exc}. "
+            f"Start of the broken output (first {len(head)} chars): {head!r}. "
+            "Emit ONE valid JSON object only — no markdown fences, no prose — "
+            "that matches the required action-batch schema."
+        )
+    try:
+        ActionBatch.model_validate(raw)
+        return None
+    except ValidationError as exc:
+        errs = exc.errors()[:8]
+        lines = [f"{'.'.join(str(x) for x in e['loc'])}: {e['msg']}" for e in errs]
+        detail = "; ".join(lines) if lines else "invalid action batch"
+        return (
+            "Your previous response parsed as JSON but failed the action-batch schema: "
+            f"{detail}. Fix those exact fields and re-emit the whole batch as one "
+            "valid JSON object."
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class BatchVerdict:
     """T-ACT-1 contract: structural failure -> rejected, NO per-action

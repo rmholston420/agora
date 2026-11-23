@@ -603,6 +603,12 @@ async def start_run(room_id: str, body: RunStart, request: Request) -> Any:
     svc = _mutation_service(request)
     effect_key = f"cmd:operator:room.run.start:{room_id}:{key}"
     run_id: dict[str, str] = {}
+    # The SAME dict object apply() mutates is passed as the receipt payload, so
+    # the stored receipt carries the created run id. On an idempotent replay
+    # apply() never runs (receipt found -> execute returns the stored result),
+    # so the closure-local run_id is empty; the receipt result is the durable
+    # source to recover it from (T3.7 replay-500 fix).
+    start_payload: dict[str, Any] = {"room_id": room_id, "phase": "FRAMING"}
 
     async def apply(session: AsyncSession) -> None:
         room = (await session.execute(select(Room).where(Room.id == room_id).with_for_update())).scalar_one()
@@ -697,6 +703,10 @@ async def start_run(room_id: str, body: RunStart, request: Request) -> Any:
         session.add(run)
         await session.flush()
         run_id["id"] = run.id
+        # Mirror into the receipt payload so an idempotent REPLAY (where apply()
+        # is skipped) can still recover the created run id from the stored
+        # receipt result. Same dict object -> the receipt carries this value.
+        start_payload["run_id"] = run.id
         for m in members:
             role = next(s.role for s in specs if s.agent_id == m["agent_id"])
             session.add(
@@ -722,12 +732,34 @@ async def start_run(room_id: str, body: RunStart, request: Request) -> Any:
             actor_type="operator",
             actor_id="operator",
             event_type="run.started",
-            payload={"room_id": room_id, "phase": "FRAMING"},
+            payload=start_payload,
             apply=apply,
         )
     )
     if isinstance(result, DomainError):
         raise result
+    # T3.7 replay-500 fix: on an idempotent replay at the MutationService
+    # receipt layer, apply() never runs, so the closure-local run_id dict is
+    # empty. Recover the id from the stored receipt result (the same dict
+    # object apply() populated before the original commit). The FRAMING seed
+    # and the frame-accepted transition are ALREADY applied for that run —
+    # re-dispatching the transition against an advanced phase would validate
+    # against the new phase and return a spurious error — so the replay
+    # returns the run's CURRENT state/phase directly.
+    if not run_id:
+        recovered = (result.result or {}).get("run_id")
+        if recovered is None:
+            raise validation_error("run start replay is missing its stored run id")
+        async with session_scope(request.app.state.session_factory) as session:
+            state, phase = (
+                await session.execute(select(Run.state, Run.phase).where(Run.id == recovered))
+            ).one()
+        return {
+            "run_id": recovered,
+            "state": state.value if hasattr(state, "value") else state,
+            "phase": phase,
+            "accepted": True,
+        }
     # T3.7: run-start dispatch — seed the FRAMING phase (generation 1):
     # framing assignment + phase_entry wake for the framing actor. The seed
     # is itself an idempotent mutation effect, so a retried run start cannot

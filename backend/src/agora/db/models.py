@@ -663,7 +663,13 @@ class Objection(Base):
     author: Mapped[str] = mapped_column(String(64), nullable=False)
     typed_issue: Mapped[str] = mapped_column(String(64), nullable=False)
     rationale: Mapped[str | None] = mapped_column(Text, nullable=True)
-    requested_resolution: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # T8.2 live-run defect fix: the action schema (ChallengeClaim.requested_resolution)
+    # permits up to 1000 chars, but the column was String(64) — a legitimate
+    # 100-char model resolution text then failed the INSERT with
+    # "value too long for character varying(64)", killing the activation
+    # (run 2 gens 4-5 "workflow dead"). Widen to 1000 to match the schema the
+    # model is actually validated against.
+    requested_resolution: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     disposition: Mapped[ObjectionDisposition] = mapped_column(
         SAEnum(ObjectionDisposition, name="objection_disposition"),
         nullable=False,

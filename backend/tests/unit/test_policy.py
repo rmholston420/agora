@@ -29,6 +29,7 @@ from agora.core.policy import (
     authorized_tools,
     check_action,
     decide_batch,
+    format_batch_error,
 )
 
 CLAIM_ID = uuid.uuid4().hex[:28] + "abcd1234"  # exactly 36 chars (field min=max=36)
@@ -423,3 +424,34 @@ def test_consequential_action_default_deny_matrix() -> None:
                 assert d.reason is Denial.system_phase, (role, phase)
             else:
                 assert d.reason is Denial.consequential_not_authorized, (role, phase)
+
+
+# --- T8.2 live-run defect: format_batch_error (repair feedback) -----------------
+
+
+def test_format_batch_error_invalid_json() -> None:
+    # The exact run-2 failure class: submit_synthesis emitted truncated JSON
+    # (finish_reason=stop but "expected , or ]"). The diagnosis must carry the
+    # JSON decoder's offset + context so the repair can fix the real char.
+    broken = '{"summary": "ok", "actions": [{"type": "submit_synthesis", "title": "X"'
+    msg = format_batch_error(broken)
+    assert msg is not None
+    assert "NOT valid JSON" in msg
+    assert "Expecting" in msg or "," in msg  # decoder's specific complaint
+    assert broken[:40] in msg  # the broken head is shown back to the model
+
+
+def test_format_batch_error_schema_rejection() -> None:
+    # Valid JSON, but an action with a field the schema rejects -> the exact
+    # field path must appear in the diagnosis.
+    bad = '{"actions": [{"type": "write_note", "body": "short"}]}'
+    msg = format_batch_error(bad)
+    assert msg is not None
+    assert "action-batch schema" in msg
+    assert "write_note" in msg or "actions" in msg
+
+
+def test_format_batch_error_valid_batch_returns_none() -> None:
+    # A structurally valid batch has nothing to feed back.
+    good = '{"actions": [{"type": "yield"}]}'
+    assert format_batch_error(good) is None
