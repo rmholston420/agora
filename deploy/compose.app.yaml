@@ -202,7 +202,9 @@ services:
   # through the worker's agora-egress interface (search needs the public web);
   # binding inbound to 127.0.0.1 keeps it off the worker's routable iface.
   searxng:
-    image: searxng/searxng:latest
+    # Pinned to the newest STABLE release tag (2026-11-23); `latest` was
+    # 2026.5.26 (6 months stale). Bump this tag when a newer stable lands.
+    image: searxng/searxng:2026.11.23-a7163d091
     container_name: agora-app-searxng
     environment:
       SEARXNG_BASE_URL: http://127.0.0.1:8080/
