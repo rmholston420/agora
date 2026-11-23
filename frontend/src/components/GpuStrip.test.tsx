@@ -13,7 +13,7 @@ function wrap(ui: React.ReactElement) {
   return render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>);
 }
 
-const baseSample = {
+const baseSample: import("../api/client").GpuSampleOut = {
   timestamp: "2026-01-01T00:00:00Z",
   device_key: "0",
   temperature: 70,

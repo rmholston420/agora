@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ClaimLedger } from "./ClaimLedger";
-import { api } from "../api/client";
+import { api, type ClaimDetail } from "../api/client";
 
 afterEach(() => {
   cleanup();
@@ -27,7 +27,7 @@ const item = (id: string, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const detail = (id: string) => ({
+const detail = (id: string): ClaimDetail => ({
   id,
   room_id: "r1",
   run_id: "run1",
@@ -36,17 +36,32 @@ const detail = (id: string) => ({
   withdrawn: false,
   created_at: "2026-01-01T00:00:00Z",
   versions: [
-    { id: `${id}-v1`, claim_id: id, version: 1, status: "challenged", confidence: null, statement: "old", rationale: null },
-    { id: `${id}-v2`, claim_id: id, version: 2, status: "supported", confidence: "high", statement: "The sky is blue…", rationale: "physics" },
+    {
+      id: `${id}-v1`, version: 1, status: "challenged", confidence: null,
+      statement: "old", rationale: null, scope: null, visibility: null, created_at: "2026-01-01T00:00:00Z",
+    },
+    {
+      id: `${id}-v2`, version: 2, status: "supported", confidence: "high",
+      statement: "The sky is blue…", rationale: "physics", scope: null, visibility: null, created_at: "2026-01-01T00:00:00Z",
+    },
   ],
   evidence: [
-    { id: `${id}-e1`, passage_id: "p12345678", quote: "scattering cross section", relation: "supports", verification: "verified" },
+    {
+      id: `${id}-e1`, claim_version: 2, passage_id: "p12345678", quote: "scattering cross section",
+      relation: "supports", verification: "verified", added_by: null, created_at: "2026-01-01T00:00:00Z",
+    },
   ],
   objections: [
-    { id: `${id}-o1`, typed_issue: "overgeneralization", rationale: "night sky differs", requested_resolution: "qualify", disposition: "upheld" },
+    {
+      id: `${id}-o1`, target_claim_version_id: `${id}-v1`, author: "act:9", typed_issue: "overgeneralization",
+      rationale: "night sky differs", requested_resolution: "qualify", disposition: "upheld", created_at: "2026-01-01T00:00:00Z",
+    },
   ],
   assessments: [
-    { id: `${id}-a1`, target_version: 2, reviewer: "act:9", verdict: "supported", rationale: "consensus" },
+    {
+      id: `${id}-a1`, target_version: 2, reviewer: "act:9", verdict: "supported",
+      rationale: "consensus", created_at: "2026-01-01T00:00:00Z",
+    },
   ],
 });
 

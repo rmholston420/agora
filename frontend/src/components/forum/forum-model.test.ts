@@ -27,13 +27,14 @@ describe("forum model keys", () => {
       expect(FORUM_INVALIDATING_EVENTS.has(e)).toBe(true);
     }
     // claim/objection/synthesis events must NOT invalidate the forum
+    const forumEvents: string[] = [
+      EVENT_TYPES.THREAD_CREATED,
+      EVENT_TYPES.POST_CREATED,
+      EVENT_TYPES.POST_PUBLISHED,
+      EVENT_TYPES.OPERATOR_MESSAGE,
+    ];
     for (const e of Object.values(EVENT_TYPES)) {
-      if (![
-        EVENT_TYPES.THREAD_CREATED,
-        EVENT_TYPES.POST_CREATED,
-        EVENT_TYPES.POST_PUBLISHED,
-        EVENT_TYPES.OPERATOR_MESSAGE,
-      ].includes(e)) {
+      if (!forumEvents.includes(e)) {
         expect(FORUM_INVALIDATING_EVENTS.has(e)).toBe(false);
       }
     }
