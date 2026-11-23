@@ -17,6 +17,8 @@ import { Forum } from "../components/forum/Forum";
 import { ControlRail } from "../components/ControlRail";
 import { BudgetBars } from "../components/BudgetBars";
 import { SynthesisNotebook } from "../components/SynthesisNotebook";
+import { ClaimLedger } from "../components/ClaimLedger";
+import { MemberManager, MemberRemove } from "../components/MemberManager";
 
 export function RoomDetail() {
   const { roomId = "" } = useParams();
@@ -33,6 +35,12 @@ export function RoomDetail() {
     void qc.invalidateQueries({ queryKey: ["room", roomId] });
     void qc.invalidateQueries({ queryKey: ["run"] });
   }, [qc, roomId]);
+  // Claim ledger: claim/objection events are the live invalidation signal
+  // (same pattern as the forum — event triggers, REST stays authoritative).
+  const onClaim = useCallback(() => {
+    void qc.invalidateQueries({ queryKey: ["claims", roomId] });
+    void qc.invalidateQueries({ queryKey: ["claim"] });
+  }, [qc, roomId]);
   const handlers = useCallback(
     () => ({
       [EVENT_TYPES.RUN_PAUSED]: onLifecycle,
@@ -46,8 +54,15 @@ export function RoomDetail() {
       [EVENT_TYPES.ACTIVATION_COMPLETED]: onLifecycle,
       [EVENT_TYPES.ACTIVATION_FAILED]: onLifecycle,
       [EVENT_TYPES.ACTIVATION_CANCELLED]: onLifecycle,
+      [EVENT_TYPES.CLAIM_PROPOSED]: onClaim,
+      [EVENT_TYPES.CLAIM_REVISED]: onClaim,
+      [EVENT_TYPES.CLAIM_WITHDRAWN]: onClaim,
+      [EVENT_TYPES.CLAIM_STATUS_CHANGED]: onClaim,
+      [EVENT_TYPES.OBJECTION_RAISED]: onClaim,
+      [EVENT_TYPES.OBJECTION_RESOLVED]: onClaim,
+      [EVENT_TYPES.OBJECTION_RESOLUTION_REQUESTED]: onClaim,
     }),
-    [onLifecycle],
+    [onLifecycle, onClaim],
   );
   const stream = useRoomStream(roomId, {
     enabled: room.data !== undefined,
@@ -127,10 +142,12 @@ export function RoomDetail() {
           {(room.data?.members ?? []).map((m) => (
             <li key={m.id} data-testid={`member-${m.protocol_role}`}>
               {m.handle ?? m.agent_id} <span className="muted">· {m.protocol_role}</span>
-              {m.initial_stance ? <em> · {m.initial_stance}</em> : null}
+              {m.initial_stance ? <em> · {m.initial_stance}</em> : null}{" "}
+              <MemberRemove roomId={roomId} agentId={m.agent_id} idle={room.data?.status === "idle"} />
             </li>
           ))}
         </ul>
+        <MemberManager roomId={roomId} status={room.data?.status ?? "idle"} />
       </section>
 
       {room.data?.frame && (
@@ -142,6 +159,8 @@ export function RoomDetail() {
       )}
 
       {notebookRunId !== null && <SynthesisNotebook runId={notebookRunId} />}
+
+      <ClaimLedger roomId={roomId} />
 
       <Forum roomId={roomId} feed={{ events: latest }} />
 

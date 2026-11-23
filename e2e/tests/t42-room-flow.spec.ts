@@ -32,9 +32,9 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("dev session auto-authenticates the operator", async ({ page }) => {
-  // If the session were not minted, the shell would show the unauthenticated
-  // alert instead of the room list.
-  await expect(page.getByTestId("unauthenticated")).toHaveCount(0);
+  // If the session were not minted, the shell would show the operator
+  // sign-in card instead of the room list.
+  await expect(page.getByTestId("sign-in")).toHaveCount(0);
   await expect(page.getByTestId("rooms-list").or(page.getByText("No rooms yet"))).toBeVisible();
 });
 

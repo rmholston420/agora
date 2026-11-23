@@ -31,3 +31,4 @@ frontend/dist/
 /tmp/
 playwright-report/
 test-results/
+.coverage

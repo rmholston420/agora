@@ -150,3 +150,33 @@ pre { background: var(--bg); border: 1px solid #30363d; border-radius: 6px; padd
 .cap-row-ok td { color: #3fb950; }
 .cap-row-bad td { color: var(--danger); font-weight: 600; }
 .cap-fp { font-size: 0.85em; }
+
+/* --- Operator sign-in (§16.1) --- */
+.sign-in h1 { font-size: 1.1em; margin-bottom: 8px; }
+.sign-in label { display: block; margin: 10px 0; font-size: 0.9em; color: var(--muted); }
+.sign-in input { display: block; width: 100%; max-width: 420px; margin-top: 4px; padding: 8px 10px; font-size: 0.95em; background: #0d1117; color: var(--fg); border: 1px solid #30363d; border-radius: 6px; font-family: ui-monospace, monospace; }
+.sign-in input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+.sign-in button { margin-top: 6px; background: var(--accent); color: #06121f; border: none; border-radius: 6px; padding: 8px 16px; font-weight: 600; cursor: pointer; }
+.sign-in button:disabled { opacity: 0.5; cursor: default; }
+.sign-in [data-testid="sign-in-error"] { display: block; margin-top: 10px; color: var(--danger); font-size: 0.9em; }
+
+/* --- Claim ledger (§17.2) --- */
+.ledger { margin: 14px 0; }
+.ledger-list { list-style: none; padding: 0; margin: 8px 0; }
+.ledger-list > li { border: 1px solid #21262d; border-radius: 8px; padding: 8px 10px; margin: 6px 0; }
+.ledger-list .ledger-list { border: none; padding-left: 14px; margin: 4px 0; }
+.ledger-list .ledger-list > li { border-left: 2px solid #30363d; border-radius: 0; padding: 4px 8px; margin: 4px 0; }
+.ledger details { margin: 6px 0; font-size: 0.92em; }
+.ledger summary { cursor: pointer; color: var(--muted); font-weight: 600; font-size: 0.88em; }
+
+/* --- GPU strip (§17.2 / §19.2) --- */
+.gpu-strip { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-size: 0.8em; white-space: nowrap; }
+.gpu-strip .muted { white-space: nowrap; }
+
+/* --- Member management (§16.2) --- */
+.member-tools { margin: 8px 0 4px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.member-add { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; padding: 8px 10px; border: 1px dashed #30363d; border-radius: 8px; }
+.member-add label { font-size: 0.85em; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.member-add select, .member-add input { background: #0d1117; color: var(--fg); border: 1px solid #30363d; border-radius: 6px; padding: 4px 8px; font-size: 0.9em; }
+.member-remove button { font-size: 0.8em; color: var(--muted); background: none; border: 1px solid #30363d; border-radius: 999px; padding: 1px 8px; cursor: pointer; }
+.member-remove button:hover { color: #ff7b72; border-color: #6e2b2b; }

@@ -9,7 +9,7 @@
 import type { components } from "./generated/openapi";
 import type { HealthStatus, RunSynthesis, VersionInfo } from "../lib/types";
 
-type Schemas = components["schemas"];
+export type Schemas = components["schemas"];
 
 export class ApiError extends Error {
   constructor(
@@ -246,6 +246,110 @@ export interface PassageDetail {
   }[];
 }
 
+// --- claim ledger (T5.6, §16.2 / §17.2) ---
+export interface ClaimLedgerItem {
+  id: string;
+  room_id: string;
+  author: string;
+  current_version: number;
+  withdrawn: boolean;
+  status: string | null;
+  statement: string | null;
+  created_at: string;
+}
+
+export interface ClaimLedgerPage {
+  room_id: string;
+  items: ClaimLedgerItem[];
+  next_cursor: string | null;
+  has_more: boolean;
+}
+
+export interface ClaimVersionOut {
+  id: string;
+  version: number;
+  statement: string;
+  scope: string | null;
+  confidence: string | null;
+  rationale: string | null;
+  status: string | null;
+  visibility: string | null;
+  created_at: string;
+}
+
+export interface ClaimEvidenceOut {
+  id: string;
+  claim_version: number;
+  passage_id: string;
+  relation: string | null;
+  quote: string | null;
+  verification: string | null;
+  added_by: string | null;
+  created_at: string;
+}
+
+export interface ClaimObjectionOut {
+  id: string;
+  target_claim_version_id: string;
+  author: string;
+  typed_issue: string | null;
+  rationale: string | null;
+  requested_resolution: string | null;
+  disposition: string | null;
+  created_at: string;
+}
+
+export interface ClaimAssessmentOut {
+  id: string;
+  target_version: number | null;
+  reviewer: string | null;
+  verdict: string | null;
+  rationale: string | null;
+  created_at: string;
+}
+
+export interface ClaimDetail {
+  id: string;
+  room_id: string;
+  run_id: string | null;
+  author: string;
+  current_version: number;
+  withdrawn: boolean;
+  created_at: string;
+  versions: ClaimVersionOut[];
+  evidence: ClaimEvidenceOut[];
+  objections: ClaimObjectionOut[];
+  assessments: ClaimAssessmentOut[];
+}
+
+// --- gpu telemetry (T4.x, §16.2 / §17.2 / §19.2) ---
+export interface GpuSampleOut {
+  timestamp: string | null;
+  device_key: string;
+  temperature: number | null;
+  utilization: number | null;
+  used_memory: number | null;
+  total_memory: number | null;
+  power: number | null;
+  power_limit: number | null;
+  sm_clock: number | null;
+  throttle_reasons: string | null;
+  available: boolean;
+}
+
+export interface GpuTelemetry {
+  available: boolean;
+  since: string;
+  sample_count: number;
+  samples: GpuSampleOut[];
+  thermal_hold: boolean;
+  scheduling_hold: boolean;
+  sample_interval_s: number;
+  pause_temp_c: number;
+  resume_temp_c: number;
+  retention_days: number;
+}
+
 // --- activations / activity (T4.4, §16.2 / §17.2) ---
 export interface ActivationOut {
   id: string;
@@ -355,9 +459,17 @@ export const api = {
 
   // --- session (§16.2: dev loopback auto-login sets the HttpOnly cookie) ---
   inspectSession: (signal?: AbortSignal) => getJson<{ session: boolean; authenticated: boolean }>("/api/session", signal),
-  /** POST /api/session: dev loopback auto-login (or bearer). Idempotency-exempt. */
-  createSession: async (signal?: AbortSignal): Promise<void> => {
-    const r = await fetch("/api/session", { method: "POST", signal, headers: { accept: "application/json" } });
+  /**
+   * POST /api/session: dev loopback auto-login (no bearer) or explicit
+   * operator token (§16.1: bearer API clients + HttpOnly browser session
+   * cookies; the token is sent only in this request header and is never
+   * stored — the resulting session lives in the HttpOnly cookie).
+   * Idempotency-exempt.
+   */
+  createSession: async (opts: { token?: string; signal?: AbortSignal } = {}): Promise<void> => {
+    const headers: Record<string, string> = { accept: "application/json" };
+    if (opts.token) headers.authorization = `Bearer ${opts.token}`;
+    const r = await fetch("/api/session", { method: "POST", signal: opts.signal, headers });
     if (!r.ok) throw new ApiError(r.status, null, `POST /api/session -> ${r.status}`);
   },
   /**
@@ -472,6 +584,26 @@ export const api = {
     ),
   getPassage: (passageId: string, signal?: AbortSignal) =>
     getJson<PassageDetail>(`/api/passages/${encodeURIComponent(passageId)}`, signal),
+
+  // --- claim ledger (T5.6, §16.2 / §17.2) ---
+  // The ledger routes return untyped (dict) payloads; the wire shapes live here.
+  listClaims: (roomId: string, opts: { cursor?: string; limit?: number; signal?: AbortSignal } = {}) =>
+    getJson<ClaimLedgerPage>(
+      query(`/api/rooms/${encodeURIComponent(roomId)}/claims`, {
+        cursor: opts.cursor,
+        limit: opts.limit,
+      }),
+      opts.signal,
+    ),
+  getClaim: (claimId: string, signal?: AbortSignal) =>
+    getJson<ClaimDetail>(`/api/claims/${encodeURIComponent(claimId)}`, signal),
+
+  // --- gpu telemetry (T4.x, §16.2 / §17.2 / §19.2) ---
+  gpuTelemetry: (opts: { since?: string; signal?: AbortSignal } = {}) =>
+    getJson<GpuTelemetry>(
+      query(`/api/telemetry/gpu`, { since: opts.since }),
+      opts.signal,
+    ),
 
   // --- activations / activity (T4.4, §16.2 / §17.2) ---
   listActivations: (

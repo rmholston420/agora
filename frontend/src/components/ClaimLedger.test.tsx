@@ -1,0 +1,126 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ClaimLedger } from "./ClaimLedger";
+import { api } from "../api/client";
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+function wrap(ui: React.ReactElement) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return { qc, ...render(<QueryClientProvider client={qc}>{ui}</QueryClientProvider>) };
+}
+
+const item = (id: string, over: Record<string, unknown> = {}) => ({
+  id,
+  room_id: "r1",
+  author: "act:1",
+  current_version: 1,
+  withdrawn: false,
+  status: "supported",
+  statement: "The sky is blue because of Rayleigh scattering.",
+  created_at: "2026-01-01T00:00:00Z",
+  ...over,
+});
+
+const detail = (id: string) => ({
+  id,
+  room_id: "r1",
+  run_id: "run1",
+  author: "act:1",
+  current_version: 2,
+  withdrawn: false,
+  created_at: "2026-01-01T00:00:00Z",
+  versions: [
+    { id: `${id}-v1`, claim_id: id, version: 1, status: "challenged", confidence: null, statement: "old", rationale: null },
+    { id: `${id}-v2`, claim_id: id, version: 2, status: "supported", confidence: "high", statement: "The sky is blue…", rationale: "physics" },
+  ],
+  evidence: [
+    { id: `${id}-e1`, passage_id: "p12345678", quote: "scattering cross section", relation: "supports", verification: "verified" },
+  ],
+  objections: [
+    { id: `${id}-o1`, typed_issue: "overgeneralization", rationale: "night sky differs", requested_resolution: "qualify", disposition: "upheld" },
+  ],
+  assessments: [
+    { id: `${id}-a1`, target_version: 2, reviewer: "act:9", verdict: "supported", rationale: "consensus" },
+  ],
+});
+
+describe("ClaimLedger", () => {
+  it("renders the empty state", async () => {
+    vi.spyOn(api, "listClaims").mockResolvedValue({
+      room_id: "r1", items: [], next_cursor: null, has_more: false,
+    } as never);
+    wrap(<ClaimLedger roomId="r1" />);
+    expect(await screen.findByTestId("claim-empty")).toHaveTextContent("No claims yet.");
+  });
+
+  it("renders rows with status badges and a count", async () => {
+    vi.spyOn(api, "listClaims").mockResolvedValue({
+      room_id: "r1",
+      items: [item("c1"), item("c2", { status: "withdrawn", withdrawn: true, statement: null })],
+      next_cursor: null,
+      has_more: false,
+    } as never);
+    vi.spyOn(api, "getClaim").mockResolvedValue(detail("c1"));
+    wrap(<ClaimLedger roomId="r1" />);
+    await screen.findByTestId("claim-c1");
+    expect(screen.getByTestId("claim-count")).toHaveTextContent("(2)");
+    expect(screen.getByTestId("claim-status-c1")).toHaveTextContent("supported");
+    expect(screen.getByTestId("claim-c2").getAttribute("data-withdrawn")).toBe("true");
+    // null statement falls back to the short id
+    expect(screen.getByTestId("claim-c2").textContent).toContain("c2");
+  });
+
+  it("expanding a row loads the full detail", async () => {
+    vi.spyOn(api, "listClaims").mockResolvedValue({
+      room_id: "r1", items: [item("c1")], next_cursor: null, has_more: false,
+    } as never);
+    const getClaim = vi.spyOn(api, "getClaim").mockResolvedValue(detail("c1"));
+    wrap(<ClaimLedger roomId="r1" />);
+    const open = await screen.findByTestId("claim-open-c1");
+    expect(getClaim).not.toHaveBeenCalled();
+    await userEvent.click(open);
+    const body = await screen.findByTestId("claim-counts-c1");
+    expect(body).toHaveTextContent("1 objection(s) · 1 evidence link(s) · 1 assessment (s) · 2 version(s)");
+    // detail sections
+    expect(screen.getByText("Versions")).toBeTruthy();
+    expect(screen.getByText("Objections")).toBeTruthy();
+    expect(screen.getByText("Evidence")).toBeTruthy();
+    expect(screen.getByText("Assessments")).toBeTruthy();
+    expect(screen.getByText("physics")).toBeTruthy();
+    expect(screen.getByText("resolution: qualify")).toBeTruthy();
+    // collapsing stops further fetches
+    await userEvent.click(open);
+    expect(screen.queryByTestId("claim-detail-c1")).toBeNull();
+  });
+
+  it("surfaces list and detail failures without crashing", async () => {
+    vi.spyOn(api, "listClaims").mockRejectedValue(new Error("boom"));
+    wrap(<ClaimLedger roomId="r1" />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Claim ledger unavailable.");
+  });
+
+  it("loads the next page via the cursor", async () => {
+    const listClaims = vi
+      .spyOn(api, "listClaims")
+      .mockResolvedValueOnce({
+        room_id: "r1", items: [item("c1")], next_cursor: "CUR", has_more: true,
+      } as never)
+      .mockResolvedValue({
+        room_id: "r1", items: [item("c2")], next_cursor: null, has_more: false,
+      } as never);
+    wrap(<ClaimLedger roomId="r1" />);
+    const more = await screen.findByTestId("claim-more");
+    await userEvent.click(more);
+    await screen.findByTestId("claim-c2");
+    expect(listClaims).toHaveBeenLastCalledWith(
+      "r1",
+      expect.objectContaining({ cursor: "CUR", limit: 50 }),
+    );
+  });
+});

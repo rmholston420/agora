@@ -1,0 +1,177 @@
+/**
+ * Claim ledger (spec §17.2, §16.2). The room's claim ledger: one row per
+ * claim with current version, status, and objection/support counts; expanding
+ * a row loads the full detail (versions, evidence with verification,
+ * objections, assessment history). Operator principal sees all drafts at any
+ * time (§13).
+ */
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../api/client";
+import type { ClaimLedgerItem } from "../api/client";
+
+export function ClaimLedger({ roomId }: { roomId: string }) {
+  const [cursor, setCursor] = useState<string | null>(null);
+  const page = useQuery({
+    queryKey: ["claims", roomId, cursor],
+    queryFn: ({ signal }) => api.listClaims(roomId, { cursor: cursor ?? undefined, limit: 50, signal }),
+    placeholderData: (prev) => prev,
+  });
+  const items = page.data?.items ?? [];
+
+  return (
+    <section aria-label="claim-ledger" className="ledger">
+      <h2>
+        Claims{" "}
+        {items.length > 0 && (
+          <span className="muted" data-testid="claim-count">
+            ({items.length})
+          </span>
+        )}
+      </h2>
+      {page.isLoading && <p className="muted">Loading claim ledger…</p>}
+      {page.isError && <p role="alert">Claim ledger unavailable.</p>}
+      {items.length === 0 && !page.isLoading && (
+        <p className="muted" data-testid="claim-empty">
+          No claims yet.
+        </p>
+      )}
+      <ol className="ledger-list" data-testid="claim-list">
+        {items.map((c) => (
+          <ClaimRow key={c.id} claim={c} />
+        ))}
+      </ol>
+      {page.data?.has_more && (
+        <button type="button" data-testid="claim-more" onClick={() => setCursor(page.data?.next_cursor ?? null)}>
+          Load more
+        </button>
+      )}
+    </section>
+  );
+}
+
+function ClaimRow({ claim }: { claim: ClaimLedgerItem }) {
+  const [open, setOpen] = useState(false);
+  const detail = useQuery({
+    queryKey: ["claim", claim.id],
+    queryFn: ({ signal }) => api.getClaim(claim.id, signal),
+    enabled: open,
+    staleTime: 10_000,
+  });
+
+  return (
+    <li data-testid={`claim-${claim.id}`} data-status={claim.status ?? "unknown"} data-withdrawn={claim.withdrawn}>
+      <button
+        type="button"
+        className="citation-open"
+        data-testid={`claim-open-${claim.id}`}
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+      >
+        <span className="citation-badge citation-badge--unchecked">v{claim.current_version}</span>{" "}
+        <span className={`citation-badge citation-badge--${statusKind(claim.status)}`} data-testid={`claim-status-${claim.id}`}>
+          {claim.status ?? "unknown"}
+        </span>{" "}
+        {claim.withdrawn && <span className="citation-badge citation-badge--unverified">withdrawn</span>}{" "}
+        {claim.statement ? claim.statement.slice(0, 160) : <code>{claim.id.slice(0, 8)}</code>}
+      </button>
+      {open && (
+        <div className="passage-panel" data-testid={`claim-detail-${claim.id}`}>
+          {detail.isLoading && <p className="muted">Loading claim…</p>}
+          {detail.isError && <p role="alert">Claim detail unavailable.</p>}
+          {detail.data && <ClaimBody claimId={claim.id} d={detail.data} />}
+        </div>
+      )}
+    </li>
+  );
+}
+
+function ClaimBody({ claimId, d }: { claimId: string; d: import("../api/client").ClaimDetail }) {
+  return (
+    <>
+      <p className="muted" data-testid={`claim-counts-${claimId}`}>
+        {d.objections.length} objection(s) · {d.evidence.length} evidence link(s) · {d.assessments.length} assessment
+        (s) · {d.versions.length} version(s)
+      </p>
+      {d.versions.length > 0 && (
+        <details>
+          <summary>Versions</summary>
+          <ol className="ledger-list">
+            {d.versions.map((v) => (
+              <li key={v.id} data-version={v.version}>
+                <span className="citation-badge citation-badge--unchecked">v{v.version}</span>{" "}
+                <span className={`citation-badge citation-badge--${statusKind(v.status)}`}>{v.status ?? "unknown"}</span>
+                {v.confidence && <span className="muted"> · {v.confidence}</span>}
+                <div>{v.statement}</div>
+                {v.rationale && <p className="muted">{v.rationale}</p>}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+      {d.objections.length > 0 && (
+        <details>
+          <summary>Objections</summary>
+          <ol className="ledger-list">
+            {d.objections.map((o) => (
+              <li key={o.id} data-disposition={o.disposition ?? "pending"}>
+                <span className="citation-badge citation-badge--unverified">{o.typed_issue ?? "issue"}</span>{" "}
+                <span className={`citation-badge citation-badge--${statusKind(o.disposition)}`}>{o.disposition ?? "pending"}</span>
+                <div>{o.rationale}</div>
+                {o.requested_resolution && (
+                  <p className="muted">
+                    resolution: {o.requested_resolution}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+      {d.evidence.length > 0 && (
+        <details>
+          <summary>Evidence</summary>
+          <ol className="ledger-list">
+            {d.evidence.map((e) => (
+              <li key={e.id} data-verification={e.verification ?? "unchecked"}>
+                <span className={`citation-badge citation-badge--${e.verification ?? "unchecked"}`}>
+                  {e.verification ?? "unchecked"}
+                </span>{" "}
+                <span className="muted">
+                  {e.relation ?? "cites"} · passage {e.passage_id.slice(0, 8)}
+                </span>
+                {e.quote && <em> “{e.quote}”</em>}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+      {d.assessments.length > 0 && (
+        <details>
+          <summary>Assessments</summary>
+          <ol className="ledger-list">
+            {d.assessments.map((a) => (
+              <li key={a.id} data-verdict={a.verdict ?? "n/a"}>
+                <span className="muted">
+                  v{a.target_version ?? "?"} · {a.reviewer ?? "?"} ·{" "}
+                </span>
+                <span className={`citation-badge citation-badge--${statusKind(a.verdict)}`}>{a.verdict ?? "n/a"}</span>
+                {a.rationale && <div>{a.rationale}</div>}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+    </>
+  );
+}
+
+/** Map an arbitrary status string onto a badge kind (green/blue/red/gray). */
+function statusKind(s: string | null): string {
+  if (!s) return "unchecked";
+  const v = s.toLowerCase();
+  if (/(support|verified|upheld|confirmed|accepted|sustained)/.test(v)) return "verified";
+  if (/(challenge|object|disputed|normalized|revised)/.test(v)) return "normalized";
+  if (/(withdrawn|rejected|refuted|unsupported|dead)/.test(v)) return "unverified";
+  return "unchecked";
+}
