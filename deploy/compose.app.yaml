@@ -71,26 +71,29 @@ services:
       AGORA_DEV_AUTOLOGIN: "false"
       # SEC-1/SEC-4 trust domain (ADR-0035): admit the same-compose DB service
       # and the validated host-inference bridge, and NOTHING else. Fail-closed
-      # default otherwise. `searxng` is this stack's own same-network search
-      # service — admitting it lets the SearXNG provider (and only it, the
-      # fetcher admits exactly the derived (host, port) of AGORA_SEARXNG_URL)
-      # reach it; it has no route to agora-app-net, so it cannot be used as a
-      # DB/egress channel (SEC-13).
-      AGORA_TRUSTED_LOCAL_HOSTS: "postgres,host.docker.internal,searxng"
+      # default otherwise. (Loopback needs no entry: the worker's SearXNG
+      # sidecar binds the worker's OWN 127.0.0.1:8080 via shared netns, and
+      # agent activations run in the worker — the API only validates config,
+      # so the loopback pin is loopback-trusted by default.)
+      AGORA_TRUSTED_LOCAL_HOSTS: "postgres,host.docker.internal"
       # §2.3 host inference route: inside the container the host GPU server is
       # host.docker.internal:8090, NOT 127.0.0.1:8090 (that would be the
       # container's own loopback).
       AGORA_MODEL_FAKE: "false"
       AGORA_MODEL_BASE_URL: http://host.docker.internal:8090/v1
       AGORA_MODEL_API_KEY: EMPTY
-      # Real research search (§12.1): the packaged stack's OWN SearXNG
-      # service (below), reached by service name over agora-egress. The
-      # packaged app is self-contained — it does not depend on the dev
-      # stack's loopback-only SearXNG (127.0.0.1:8889 is unreachable from
-      # host.docker.internal by design). The fetcher admits exactly this
-      # derived (host, port) destination and nothing else (SEC-4).
+      # Real research search (§12.1): the packaged stack's OWN SearXNG, a
+      # sidecar sharing the WORKER's network namespace (below) so it binds the
+      # worker's own 127.0.0.1:8080. The packaged app is self-contained — it
+      # does not depend on the dev stack's loopback-only SearXNG
+      # (127.0.0.1:8889 is unreachable from host.docker.internal by design).
+      # The §12.2 pin is loopback-scoped, so the loopback bind is what makes it
+      # admissible at all; the fetcher admits exactly this (host, port).
       AGORA_SEARCH_PROVIDER: searxng
-      AGORA_SEARXNG_URL: http://searxng:8080
+      # The pin's host is loopback (the worker's OWN loopback, where the
+      # sidecar SearXNG binds via shared netns), so it is in the trust domain
+      # by default — no trust-domain entry needed for it.
+      AGORA_SEARXNG_URL: http://127.0.0.1:8080
       # Host-header domain: the published UI port (18400) is the operator's
       # intended user-facing route; the internal 8400 is admitted by default.
       AGORA_ALLOWED_HOSTS: "127.0.0.1:18400,localhost:18400"
@@ -127,7 +130,7 @@ services:
       DBOS_SYSTEM_DATABASE_URL: postgresql://agora:${AGORA_APP_PG_PASSWORD:?}@postgres:5432/agora_dbos
       AGORA_OPERATOR_TOKEN: ${AGORA_APP_OPERATOR_TOKEN:?set AGORA_APP_OPERATOR_TOKEN (make app-token)}
       AGORA_DEV_AUTOLOGIN: "false"
-      AGORA_TRUSTED_LOCAL_HOSTS: "postgres,host.docker.internal,searxng"
+      AGORA_TRUSTED_LOCAL_HOSTS: "postgres,host.docker.internal"
       # §21.5 operator-authorized live execution: this packaged deployment is
       # the operator's live inference deployment (the GPU model at
       # host.docker.internal:8090). AGORA_LIVE=1 is the operator's
@@ -145,14 +148,18 @@ services:
       AGORA_MODEL_FAKE: "false"
       AGORA_MODEL_BASE_URL: http://host.docker.internal:8090/v1
       AGORA_MODEL_API_KEY: EMPTY
-      # Real research search (§12.1): the packaged stack's OWN SearXNG
-      # service (below), reached by service name over agora-egress. The
-      # packaged app is self-contained — it does not depend on the dev
-      # stack's loopback-only SearXNG (127.0.0.1:8889 is unreachable from
-      # host.docker.internal by design). The fetcher admits exactly this
-      # derived (host, port) destination and nothing else (SEC-4).
+      # Real research search (§12.1): the packaged stack's OWN SearXNG, a
+      # sidecar sharing the WORKER's network namespace (below) so it binds the
+      # worker's own 127.0.0.1:8080. The packaged app is self-contained — it
+      # does not depend on the dev stack's loopback-only SearXNG
+      # (127.0.0.1:8889 is unreachable from host.docker.internal by design).
+      # The §12.2 pin is loopback-scoped, so the loopback bind is what makes it
+      # admissible at all; the fetcher admits exactly this (host, port).
       AGORA_SEARCH_PROVIDER: searxng
-      AGORA_SEARXNG_URL: http://searxng:8080
+      # The pin's host is loopback (the worker's OWN loopback, where the
+      # sidecar SearXNG binds via shared netns), so it is in the trust domain
+      # by default — no trust-domain entry needed for it.
+      AGORA_SEARXNG_URL: http://127.0.0.1:8080
       AGORA_OTEL_ENABLED: "false"
       AGORA_GPU_SAMPLER: "true"
     extra_hosts:
@@ -180,32 +187,39 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
-  # §12.1 real research search for the packaged app (T8.2 + P9.7 live path).
-  # Self-contained: the packaged stack runs its OWN SearXNG rather than
-  # depending on the dev stack's loopback-only instance (127.0.0.1:8889 is
-  # unreachable from host.docker.internal by design).
+  # SS-12.1 real research search for the packaged app (T8.2 + P9.7 live path).
+  # Self-contained: the packaged stack runs its OWN SearXNG (the dev stack's is
+  # loopback-only 127.0.0.1:8889, unreachable from a container).
   #
-  # NETWORK (SEC-13): searxng is on agora-egress ONLY. It needs default egress
-  # (it queries public search engines). It is NOT on agora-app-net, so it can
-  # never reach the internal PostgreSQL — it cannot be used as a DB/egress
-  # channel. The api/worker reach it by service name (they sit on both
-  # networks), and the app's fetch destination policy admits exactly this
-  # (host, port) and nothing else.
+  # WHY network_mode: service:worker (shared netns), NOT a compose network:
+  # the app's SS-12.2 fixed-search-service PIN is loopback-scoped (ssrf.py) —
+  # it admits the pinned (host, port) only if the RESOLVED address is loopback.
+  # A SearXNG on its own compose network (searxng -> 172.x) resolves PRIVATE
+  # and is denied (web_search -> private_address), no matter the trust domain.
+  # Sharing the worker's network namespace makes SearXNG bind the worker's OWN
+  # 127.0.0.1:8080, so the pin (127.0.0.1:8080) resolves loopback and SS-12.2
+  # passes EXACTLY as implemented — no SEC-4 weakening. Outbound egress flows
+  # through the worker's agora-egress interface (search needs the public web);
+  # binding inbound to 127.0.0.1 keeps it off the worker's routable iface.
   searxng:
     image: searxng/searxng:latest
     container_name: agora-app-searxng
     environment:
-      # SearXNG serves on 8080 in-container; keep its base URL internal.
-      SEARXNG_BASE_URL: http://searxng:8080/
+      SEARXNG_BASE_URL: http://127.0.0.1:8080/
+      # Bind the worker's loopback only (granian host override): the worker is
+      # the sole consumer, via its own 127.0.0.1:8080.
+      GRANIAN_HOST: 127.0.0.1
+      GRANIAN_PORT: "8080"
     # Shared internal SearXNG config: enables the `json` output format the
-    # app's §12.2 provider queries and disables the bot-detection limiter
-    # (single-operator, internal, loopback-only). Same file the dev stack
-    # uses (deploy/compose.searxng.yaml).
+    # SS-12.2 provider queries + disables the bot-detection limiter. Same file
+    # the dev stack uses (deploy/compose.searxng.yaml).
     volumes:
       - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
-    # No `ports:` — internal to the packaged stack only (SEC-1: no host
-    # publication). The api/worker are the sole consumers, by service name.
-    networks: [agora-egress]
+    # Shares the worker's netns (worker must start first). No `networks:` —
+    # it is not attached to any compose network; it rides the worker's lo +
+    # egress iface. SEC-1: no host publication.
+    network_mode: "service:worker"
+    depends_on: [worker]
     restart: unless-stopped
 
 volumes:
