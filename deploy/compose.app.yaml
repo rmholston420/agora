@@ -128,6 +128,20 @@ services:
       AGORA_OPERATOR_TOKEN: ${AGORA_APP_OPERATOR_TOKEN:?set AGORA_APP_OPERATOR_TOKEN (make app-token)}
       AGORA_DEV_AUTOLOGIN: "false"
       AGORA_TRUSTED_LOCAL_HOSTS: "postgres,host.docker.internal,searxng"
+      # §21.5 operator-authorized live execution: this packaged deployment is
+      # the operator's live inference deployment (the GPU model at
+      # host.docker.internal:8090). AGORA_LIVE=1 is the operator's
+      # acknowledgment that live mode is intended; AGORA_LIVE_AUTH must equal
+      # AGORA_OPERATOR_TOKEN (proof the command came from the operator, not
+      # code). Without both, live capability tests + live dispatch are
+      # fail-closed (live_not_authorized) and runs hold at FRAMING.
+      AGORA_LIVE: "1"
+      AGORA_LIVE_AUTH: ${AGORA_APP_OPERATOR_TOKEN}
+      # §21.5: opt in to live dispatch on this worker. Without it the boot
+      # probe is skipped entirely (tripwire stays closed) and no activation
+      # may make a live model call — runs hold at FRAMING forever. The
+      # per-profile-version capability gate still re-checks every activation.
+      AGORA_LIVE_DISPATCH: "true"
       AGORA_MODEL_FAKE: "false"
       AGORA_MODEL_BASE_URL: http://host.docker.internal:8090/v1
       AGORA_MODEL_API_KEY: EMPTY
