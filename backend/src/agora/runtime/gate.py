@@ -100,11 +100,26 @@ class InferenceGate:
         :class:`GateTimeoutError` if no slot frees within the bound. When
         ``timeout_s`` is omitted, the operator-configured
         ``AGORA_GATE_ACQUIRE_TIMEOUT_S`` default (instance field) applies.
+
+        T8.3 live-debate defect fix: the polling WAIT (deadline check +
+        sleep) happens OUTSIDE ``self._lock``. The original loop held the
+        lock for the entire polling lifetime, so a concurrent
+        ``release()`` — which also needs the lock — could never run while
+        another coroutine on this gate was polling. With
+        ``AGORA_GLOBAL_INFERENCE_SLOTS=1`` and two concurrent dispatches
+        (every live debate), the waiting acquirer therefore starved the
+        gate for a full acquire bound (3600 s) and died with
+        ``GateTimeoutError`` even though the holder had released in
+        minutes; the live debate 01a20a09 showed exactly this (slot held
+        20:11:43→21:11:43 while the 180 s model timeout can never explain
+        a 3600 s hold). The lock still serializes the try-lock +
+        ``_held.add`` pair (in-process double-count guard) and the
+        connection (re)open.
         """
         bound = self._default_timeout_s if timeout_s is None else timeout_s
         deadline = time.monotonic() + max(0.0, bound)
-        async with self._lock:
-            while True:
+        while True:
+            async with self._lock:
                 conn = await self._ensure_conn()
                 for i in range(self._slots):
                     if i in self._held:
@@ -114,12 +129,12 @@ class InferenceGate:
                     if got:
                         self._held.add(i)
                         return i
-                if time.monotonic() >= deadline:
-                    raise GateTimeoutError(
-                        f"inference gate: no slot freed within {bound:.1f}s "
-                        f"({self._slots} slot(s), base_key={self._base_key:#x})"
-                    )
-                await asyncio.sleep(0.05)
+            if time.monotonic() >= deadline:
+                raise GateTimeoutError(
+                    f"inference gate: no slot freed within {bound:.1f}s "
+                    f"({self._slots} slot(s), base_key={self._base_key:#x})"
+                )
+            await asyncio.sleep(0.05)
 
     async def release(self, slot_index: int) -> None:
         """Release one capacity slot (unlock its advisory key)."""
