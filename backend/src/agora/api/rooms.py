@@ -51,6 +51,7 @@ from agora.core.ids import new_id
 from agora.db.models import (
     Agent,
     Event,
+    ModelProfileVersion,
     Post,
     PostCitation,
     PostKind,
@@ -534,18 +535,50 @@ async def start_run(room_id: str, body: RunStart, request: Request) -> Any:
                 details={"issues": issues},
             )
         framing_actor_name = framing_actor(room.mode, specs)
+        # T9.2 / ADR-0037: validate the per-run profile override map BEFORE
+        # building any member row (a bad version rejects the whole run
+        # atomically; a bad handle is checked against the resolved member set
+        # after the loop). Key = member agent handle; value = a
+        # model_profile_versions.id to bind that member to for this run only.
+        ov_pvs = set(body.profile_overrides.values())
+        if ov_pvs:
+            pv_sel = select(ModelProfileVersion.id).where(ModelProfileVersion.id.in_(ov_pvs))
+            found_pvs = {r[0] for r in (await session.execute(pv_sel)).all()}
+            missing = ov_pvs - found_pvs
+            if missing:
+                raise validation_error(
+                    "profile_overrides references unknown model profile versions",
+                    details={"missing_profile_version_ids": sorted(missing)},
+                )
+        agents: dict[str, Agent] = {}
         members = []
         for s in specs:
-            agent = (await session.execute(select(Agent).where(Agent.id == s.agent_id))).scalar_one()
+            agent = agents.get(s.agent_id)
+            if agent is None:
+                agent = (await session.execute(select(Agent).where(Agent.id == s.agent_id))).scalar_one()
+                agents[s.agent_id] = agent
+            # ADR-0037: a per-run override (keyed by handle) wins over the
+            # agent's current profile version; no override = unchanged default.
+            override_pv = body.profile_overrides.get(agent.handle)
+            member_pv = override_pv if override_pv is not None else agent.current_profile_version
             members.append(
                 {
                     "agent_id": s.agent_id,
                     "handle": agent.handle,
                     "role": s.role.value,
                     "stance": s.stance,
-                    "profile_version_id": agent.current_profile_version,
+                    "profile_version_id": member_pv,
                     "instruction_version_id": agent.current_instruction_version,
                 }
+            )
+        # ADR-0037: an override keyed on a non-member handle is a command
+        # error (rejected atomically), never a silent per-member skip.
+        resolved_handles = {m["handle"] for m in members}
+        unknown = set(body.profile_overrides) - resolved_handles
+        if unknown:
+            raise validation_error(
+                "profile_overrides references unknown member handles",
+                details={"unknown_handles": sorted(unknown)},
             )
         run = Run(
             room_id=room_id,

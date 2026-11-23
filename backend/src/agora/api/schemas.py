@@ -193,6 +193,12 @@ class RunStart(BaseModel):
     #: phase-to-phase to an (explicitly partial) synthesis closure. Off by
     #: default — parked runs (pause/step/kill acceptance) stay where they are.
     auto_phase_exit: bool = False
+    #: T9.2 / ADR-0037 (P9.2): per-run profile override. Key = the member's
+    #: agent HANDLE (unique per room), value = a model_profile_versions.id to
+    #: bind THAT member to for this run only. Members without an override fall
+    #: back to the agent's current_profile_version (unchanged default). A run
+    #: may thus span multiple profile families.
+    profile_overrides: dict[str, str] = Field(default_factory=dict)
 
 
 class RunOut(BaseModel):
