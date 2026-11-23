@@ -65,6 +65,40 @@ invariant without an external coordination service.</p>
 #: source URL is ``http://127.0.0.1:<port>/dev-evidence.html``).
 FIXTURE_PATH = "/dev-evidence.html"
 
+#: ADR-0038 (P9.3): the PDF twin of the HTML fixture (§16.6 "fixtures
+#: cover normal documents"). A hand-rolled minimal single-page PDF (exact
+#: xref offsets verified against pypdf's strict parser) whose text layer
+#: is the constant below — the fixed bytes make the extraction
+#: deterministic, exactly like the HTML fixture. Served with
+#: ``Content-Type: application/pdf`` so the operator-gated PDF admission
+#: (``AGORA_FETCH_ALLOW_PDF``) can be exercised end to end via
+#: ``inject-evidence`` in fake mode.
+PDF_FIXTURE_PATH = "/dev-evidence.pdf"
+FIXTURE_PDF_TEXT = "Dev Evidence PDF"
+FIXTURE_PDF_BYTES = (
+    b"%PDF-1.4\n"
+    b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+    b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
+    b"3 0 obj\n"
+    b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+    b"/Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\n"
+    b"endobj\n"
+    b"4 0 obj\n<< /Length 47 >>\nstream\n"
+    b"BT /F1 12 Tf 72 720 Td (Dev Evidence PDF) Tj ET\n"
+    b"endstream\nendobj\n"
+    b"5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n"
+    b"xref\n0 6\n"
+    b"0000000000 65535 f \n"
+    b"0000000009 00000 n \n"
+    b"0000000058 00000 n \n"
+    b"0000000115 00000 n \n"
+    b"0000000241 00000 n \n"
+    b"0000000338 00000 n \n"
+    b"trailer\n<< /Size 6 /Root 1 0 R >>\n"
+    b"startxref\n408\n"
+    b"%%EOF\n"
+)
+
 
 class _Handler(BaseHTTPRequestHandler):
     """Serve the fixture document (200 text/html) or a stable 404."""
@@ -74,6 +108,15 @@ class _Handler(BaseHTTPRequestHandler):
             body = FIXTURE_DOCUMENT.encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(body)
+        elif self.path.split("?", 1)[0] == PDF_FIXTURE_PATH:
+            # ADR-0038 (P9.3): the PDF twin of the HTML fixture.
+            body = FIXTURE_PDF_BYTES
+            self.send_response(200)
+            self.send_header("Content-Type", "application/pdf")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Connection", "close")
             self.end_headers()

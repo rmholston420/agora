@@ -134,6 +134,17 @@ class AgoraSettings(BaseSettings):
     #: §12.3(4): additional explicit deny CIDRs (comma-separated) on top of
     #: the built-in private/CGNAT/metadata classes.
     AGORA_FETCH_DENY_NETWORKS: str = ""
+    #: ADR-0038 (P9.3): operator-gated PDF admission for the web-extraction
+    #: fetcher. False (default) = §12.3(13) baseline: PDF is
+    #: `unsupported_content_type`. True admits `application/pdf`; the body
+    #: still obeys the §12.3(10) caps and extraction is bounded by
+    #: AGORA_FETCH_PDF_MAX_PAGES.
+    AGORA_FETCH_ALLOW_PDF: bool = False
+    #: ADR-0038 (P9.3): §12.3(14) "bound extraction CPU/time" for the PDF
+    #: path — the maximum number of pages ever passed to pypdf. Work is
+    #: linear in pages parsed; the decoded body cap (§12.3(10)) bounds the
+    #: memory. Documents with more pages are indexed for their first N.
+    AGORA_FETCH_PDF_MAX_PAGES: int = Field(default=200, ge=1)
 
     # --- OTel (Phoenix, loopback) ---
     AGORA_OTLP_ENDPOINT: str = "http://127.0.0.1:4317"

@@ -58,7 +58,7 @@ from agora.services.tool_exec import ToolDeps, ToolExecResult, execute_tool
 from agora.services.visibility import resolve_principal
 from agora.settings import AgoraSettings
 from agora.tools.search import build_search_provider
-from agora.tools.transport import FetchResult, HardenedFetcher
+from agora.tools.transport import FetchResult, HardenedFetcher, web_extract_content_types
 
 #: Distinct advisory-lock base for tool capacity (§11.1: tool and
 #: inference capacities are distinct resources).
@@ -176,12 +176,21 @@ async def execute_tool_step(
     deps = ToolDeps(
         search_provider=build_search_provider(settings),
         # Fake mode has no network: fetch_url returns a typed denial.
-        fetcher=None if settings.AGORA_MODEL_FAKE else HardenedFetcher.from_settings(settings),
+        # P9.3 / ADR-0038: PDF admission is operator-gated (flag, default
+        # off = the §12.3(13) baseline), per-use content_types policy from
+        # composition (settings), never the model.
+        fetcher=None
+        if settings.AGORA_MODEL_FAKE
+        else HardenedFetcher.from_settings(
+            settings,
+            content_types=web_extract_content_types(allow_pdf=settings.AGORA_FETCH_ALLOW_PDF),
+        ),
         # P9.1 / ADR-0036: the effective library-search mode is operator
         # config (never a model argument); the embedder is None when
         # embeddings are disabled (the default) → fts behavior unchanged.
         embedder=make_embedder(settings),
         search_mode=settings.AGORA_LIBRARY_SEARCH_MODE,
+        pdf_max_pages=settings.AGORA_FETCH_PDF_MAX_PAGES,
     )
 
     # --- execute + persist (one transaction under the tool slot) -----------

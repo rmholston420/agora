@@ -301,6 +301,34 @@ def test_unsupported_content_type_pdf(fixture: _FixtureServer) -> None:
     assert res.body == b""
 
 
+def test_pdf_admitted_when_operator_opt_in(fixture: _FixtureServer) -> None:
+    # ADR-0038 (P9.3): with the PDF-admitting content-type set (the
+    # operator's AGORA_FETCH_ALLOW_PDF=true policy) the SAME transport
+    # admits application/pdf and RETAINS the body for the extraction
+    # handoff — the admission set is the only thing that changes.
+    from agora.tools.transport import web_extract_content_types
+
+    res = _fetcher(content_types=web_extract_content_types(allow_pdf=True)).fetch(
+        f"http://localhost:{fixture.port}/pdf", resolver=_resolve
+    )
+    assert res.ok
+    assert res.content_type == "application/pdf"
+    assert res.body == b"%PDF-1.4 fixture"
+    assert res.status == 200
+
+
+def test_web_extract_content_types_default_is_baseline() -> None:
+    # The default (flag off) is the §12.3(13) baseline set, unchanged —
+    # the existing test_unsupported_content_type_pdf pin depends on it.
+    from agora.tools.transport import ALLOWED_CONTENT_TYPES, web_extract_content_types
+
+    assert web_extract_content_types() is ALLOWED_CONTENT_TYPES
+    assert "application/pdf" not in web_extract_content_types()
+    assert "application/pdf" in web_extract_content_types(allow_pdf=True)
+    # the text types are always present
+    assert {"text/html", "application/xhtml+xml", "text/plain"} <= web_extract_content_types(allow_pdf=True)
+
+
 def test_plain_text_allowed(fixture: _FixtureServer) -> None:
     res = _fetcher().fetch(f"http://localhost:{fixture.port}/plain", resolver=_resolve)
     assert res.ok

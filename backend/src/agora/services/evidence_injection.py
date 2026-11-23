@@ -81,10 +81,13 @@ class EvidenceInjectionProcessor:
         *,
         fetcher: HardenedFetcher | None,
         lease_ttl: timedelta = timedelta(seconds=120),
+        pdf_max_pages: int = 200,
     ) -> None:
         self._session_factory = session_factory
         self._fetcher = fetcher
         self._lease_ttl = lease_ttl
+        # P9.3 / ADR-0038: §12.3(14) PDF page budget (operator-configured).
+        self._pdf_max_pages = pdf_max_pages
 
     # --- leasing ---------------------------------------------------------------
 
@@ -222,6 +225,7 @@ class EvidenceInjectionProcessor:
                         room_id=job.room_id,
                         granted_by="operator",
                         run_id=job.run_id,
+                        pdf_max_pages=self._pdf_max_pages,
                     )
                     job_row = (
                         await session.execute(

@@ -48,6 +48,25 @@ ALLOWED_CONTENT_TYPES: frozenset[str] = frozenset(
     }
 )
 
+#: ADR-0038 (P9.3): the content type admitted when the operator opts the
+#: web-extraction fetcher into PDF extraction.
+PDF_CONTENT_TYPE = "application/pdf"
+
+
+def web_extract_content_types(*, allow_pdf: bool = False) -> frozenset[str]:
+    """The §12.3(12) admission set for the web-extraction fetcher.
+
+    `allow_pdf` (ADR-0038, operator-gated via `AGORA_FETCH_ALLOW_PDF`) adds
+    `application/pdf`; the default set is the §12.3(13) baseline and is
+    returned unchanged when the flag is off. The search-service fetcher
+    (`tools/search.py`) uses its own `application/json`-only set and never
+    this helper.
+    """
+    if allow_pdf:
+        return ALLOWED_CONTENT_TYPES | frozenset({PDF_CONTENT_TYPE})
+    return ALLOWED_CONTENT_TYPES
+
+
 _REDIRECT_STATUSES = {301, 302, 303, 307, 308}
 
 

@@ -67,7 +67,7 @@ from agora.services.evidence_injection import EvidenceInjectionProcessor
 from agora.services.mutations import SYSTEM_STATE_ID, MutationService
 from agora.settings import AgoraSettings, load_settings
 from agora.tools.dev_fixture import DevEvidenceFixtureServer
-from agora.tools.transport import HardenedFetcher
+from agora.tools.transport import HardenedFetcher, web_extract_content_types
 
 QUEUE_NAME = "agora-activations"
 
@@ -727,7 +727,14 @@ async def _worker_main() -> None:
         _fixture_server.start()  # busy port -> OSError -> startup failure (visible)
     injection = EvidenceInjectionProcessor(
         session_factory,
-        fetcher=HardenedFetcher.from_settings(settings),
+        # P9.3 / ADR-0038: the operator's injection fetcher is the same
+        # web-extraction policy as the tool path — operator-gated PDF
+        # admission (default off = §12.3(13) baseline).
+        fetcher=HardenedFetcher.from_settings(
+            settings,
+            content_types=web_extract_content_types(allow_pdf=settings.AGORA_FETCH_ALLOW_PDF),
+        ),
+        pdf_max_pages=settings.AGORA_FETCH_PDF_MAX_PAGES,
     )
     # T7.1 / §21.5: authorized asynchronous capability runs. The processor
     # terminal-denies unless the worker runs with AGORA_LIVE=1 +

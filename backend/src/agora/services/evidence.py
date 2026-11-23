@@ -36,11 +36,13 @@ from agora.db.models import Passage, Source, SourceVersion
 from agora.services.visibility import make_grant
 from agora.tools.extract import (
     NORMALIZATION_VERSION,
+    Extraction,
     hash_normalized,
     normalize_text,
     segment,
 )
-from agora.tools.transport import FetchOutcome, FetchResult
+from agora.tools.pdf_extract import PdfFailure
+from agora.tools.transport import PDF_CONTENT_TYPE, FetchOutcome, FetchResult
 
 
 @dataclass(frozen=True)
@@ -86,6 +88,7 @@ async def record_fetch_result(
     owner_agent_id: str | None = None,
     scope: str = "room",
     fetching_activation_id: str | None = None,
+    pdf_max_pages: int = 200,
 ) -> EvidenceResult:
     """Persist one fetch result as a (possibly reused) source version.
 
@@ -99,10 +102,34 @@ async def record_fetch_result(
             code=fetch.code or fetch.outcome.value,
             detail=fetch.detail,
         )
-    from agora.tools.extract import extract_document  # local: trafilatura import
+    is_pdf = fetch.content_type == PDF_CONTENT_TYPE
+    fetch_type = "pdf" if is_pdf else "http"
+    if is_pdf:
+        from agora.tools.pdf_extract import extract_pdf_text  # local: pypdf import
 
-    extraction = extract_document(_decode(fetch.body))
-    if extraction is None:
+        pdf = extract_pdf_text(fetch.body, max_pages=pdf_max_pages)
+        if isinstance(pdf, PdfFailure):
+            # §12.3(13)/(14): unparseable / encrypted / empty-body PDFs are a
+            # TYPED refusal — never a crash, never a silent text index.
+            src = await _source_row(session, canonical_url, fetch, title=None)
+            return EvidenceResult(
+                outcome="pdf_error",
+                code=pdf.kind,
+                detail=pdf.detail,
+                source_id=src.id,
+            )
+        extraction: Extraction = pdf
+    else:
+        from agora.tools.extract import extract_document  # local: trafilatura import
+
+        html = extract_document(_decode(fetch.body))
+        if html is None:
+            src = await _source_row(session, canonical_url, fetch, title=None)
+            return EvidenceResult(outcome="empty", source_id=src.id)
+        extraction = html
+    if not extraction.text.strip():
+        # No extractable content (HTML with no body, or a text-less PDF):
+        # the honest `empty` outcome, never a zero-length version.
         src = await _source_row(session, canonical_url, fetch, title=None)
         return EvidenceResult(outcome="empty", source_id=src.id)
 
@@ -144,11 +171,14 @@ async def record_fetch_result(
     sv = SourceVersion(
         source_id=src.id,
         fetch_status="ok",
-        fetch_type="http",
+        fetch_type=fetch_type,
         normalized_hash=h,
         normalization_version=NORMALIZATION_VERSION,
         extracted_text=normalized,
-        original_length=len(_decode(fetch.body)),
+        # A PDF body is binary: its honest "original length" is the byte
+        # length (decoding it to text would count garbage). HTML keeps the
+        # decoded character length (T5.2 semantics).
+        original_length=len(fetch.body) if is_pdf else len(_decode(fetch.body)),
         normalized_length=len(normalized),
         raw_body_hash=hashlib.sha256(fetch.body).hexdigest(),
         fetching_activation_id=fetching_activation_id,

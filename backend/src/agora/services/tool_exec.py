@@ -65,6 +65,9 @@ class ToolDeps:
     # operator-configured effective mode (default "fts" = T5.4 behavior).
     embedder: Any = None
     search_mode: str = "fts"
+    # P9.3 / ADR-0038: §12.3(14) page budget for PDF extraction when the
+    # operator-gated fetcher admitted an application/pdf body.
+    pdf_max_pages: int = 200
 
 
 async def execute_tool(
@@ -127,6 +130,7 @@ async def _fetch_url(
         owner_agent_id=principal.agent_id,
         scope="room",
         fetching_activation_id=principal.activation_id,
+        pdf_max_pages=deps.pdf_max_pages,
     )
     if ev.outcome == "ok":
         return ToolExecResult(
@@ -147,8 +151,10 @@ async def _fetch_url(
         )
     if ev.outcome == "empty":
         return ToolExecResult(ok=False, code="empty")
-    if ev.outcome == "oversized":
+    if ev.outcome == "oversize":
         return ToolExecResult(ok=False, code="oversize")
+    if ev.outcome == "pdf_error":
+        return ToolExecResult(ok=False, code="pdf_error", detail=ev.detail)
     return ToolExecResult(ok=False, code="unsupported_content_type")
 
 
