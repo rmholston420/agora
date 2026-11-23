@@ -30,6 +30,9 @@ migrate:
 seed:
 	cd $(BACKEND_DIR) && uv run python ../scripts/seed-dev.py
 
+seed-app:
+	cd $(BACKEND_DIR) && uv run python ../scripts/seed-app.py
+
 dev-api:
 	cd $(BACKEND_DIR) && uv run uvicorn agora.main:app --host 127.0.0.1 --port 8400
 
