@@ -24,8 +24,10 @@ alone is insufficient") comes from:
   consumption (INV-18: one permit authorizes at most one activation) are
   decided under it.
 
-Phase-ineligible wakes (``scheduled`` is disabled until open-forum) stay
-``pending`` — they never cause an unauthorized activation (§11.2).
+P9.4 / ADR-0039: ``scheduled`` wakes are now eligible — the open-forum
+cadence pass (``runtime/open_forum.py``) is the producer that §11.2
+defers to. Only open-forum rooms create them, so they never cause an
+unauthorized activation in research/debate rooms (§11.2).
 """
 
 from __future__ import annotations
@@ -60,8 +62,13 @@ from agora.settings import AgoraSettings
 #: One global advisory key for the scheduling pass (xact-scoped).
 SCHEDULER_ADVISORY_KEY = 0xA7A7
 
-#: Wake reasons that are currently eligible (§11.2). ``scheduled`` is
-#: disabled until open-forum support.
+#: Wake reasons that are currently eligible (§11.2). P9.4 / ADR-0039:
+#: ``scheduled`` is now eligible — it was "disabled until open-forum
+#: support", and the open-forum scheduler is that support. Only
+#: open-forum rooms ever create ``scheduled`` wakes, so research/debate
+#: behavior is unchanged (§11.2 "they must not cause unauthorized
+#: activations" holds: OPEN_FORUM is an agent phase and nothing else
+#: produces these wakes).
 _ELIGIBLE_REASONS = (
     "phase_entry",
     "assignment",
@@ -69,6 +76,7 @@ _ELIGIBLE_REASONS = (
     "objection_received",
     "evidence_added",
     "operator",
+    "scheduled",
 )
 
 #: Outbox intent kind the dispatcher (T3.6 §11.4) turns into a workflow

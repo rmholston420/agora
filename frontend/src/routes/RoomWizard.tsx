@@ -11,7 +11,15 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
-import { framingActor, MIN_MEMBERS, MODES, ROLES, validateComposition, type MemberDraft } from "../lib/composition";
+import {
+  framingActor,
+  MIN_MEMBERS,
+  MODES,
+  ROLES,
+  validateComposition,
+  type MemberDraft,
+  type RoomMode,
+} from "../lib/composition";
 
 interface AgentRow {
   id: string;
@@ -25,7 +33,7 @@ export function RoomWizard() {
   const nav = useNavigate();
 
   // --- wizard state (client only) -------------------------------------------
-  const [mode, setMode] = useState<"research" | "debate">("research");
+  const [mode, setMode] = useState<RoomMode>("research");
   const [title, setTitle] = useState("");
   const [topic, setTopic] = useState("");
   const [members, setMembers] = useState<MemberDraft[]>(() =>
@@ -44,6 +52,10 @@ export function RoomWizard() {
   const [createdRoomId, setCreatedRoomId] = useState<string | null>(null);
   const [serverIssues, setServerIssues] = useState<string[] | null>(null);
 
+  // P9.4 / ADR-0039: an open forum has no framing phase — the wizard skips
+  // the operator-framing step and the run starts directly in OPEN_FORUM.
+  const isForum = mode === "open_forum";
+
   const agents = useQuery({ queryKey: ["agents"], queryFn: ({ signal }) => api.listAgents(signal) });
   const agentsList = useMemo<AgentRow[]>(() => agents.data ?? [], [agents.data]);
 
@@ -58,14 +70,18 @@ export function RoomWizard() {
   const setMember = (idx: number, patch: Partial<MemberDraft>): void =>
     setMembers((ms) => ms.map((m, i) => (i === idx ? { ...m, ...patch } : m)));
 
-  const changeMode = (next: "research" | "debate"): void => {
+  const changeMode = (next: RoomMode): void => {
     setMode(next);
     setServerIssues(null);
     // Re-baseline the member scaffolding to the new mode's minimal roles.
+    // ADR-0039: an open forum is open participation — no mandatory roles, so
+    // the default scaffold is a plain three investigators (operator may mix).
     const base =
       next === "research"
         ? ["investigator", "auditor", "synthesizer"]
-        : ["investigator", "investigator", "critic", "auditor", "synthesizer"];
+        : next === "open_forum"
+          ? ["investigator", "investigator", "investigator"]
+          : ["investigator", "investigator", "critic", "auditor", "synthesizer"];
     setMembers(base.map((role) => ({ agentId: "", role: role as MemberDraft["role"], stance: null })));
   };
 
@@ -264,7 +280,7 @@ export function RoomWizard() {
         {createMut.isPending ? "creating…" : "Create room"}
       </button>
 
-      {createdRoomId && (
+      {createdRoomId && !isForum && (
         <section aria-label="frame" className="wizard-next">
           <h2>4 · Operator framing</h2>
           <label>
@@ -307,9 +323,9 @@ export function RoomWizard() {
         </section>
       )}
 
-      {createdRoomId && frameMut.isSuccess && (
+      {createdRoomId && (isForum || frameMut.isSuccess) && (
         <section aria-label="run" className="wizard-next">
-          <h2>5 · Run budget and start</h2>
+          <h2>{isForum ? "4" : "5"} · Run budget and start</h2>
           <label>
             Max activations
             <input

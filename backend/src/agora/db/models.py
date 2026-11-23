@@ -95,6 +95,9 @@ class RoomMode(enum.StrEnum):
     debate = "debate"
     research = "research"
     independent = "independent"
+    #: P9.4 / ADR-0039: open forum — persistent cadence-driven discussion,
+    #: no structured phase chain (the §1.4 "Deferred" status is lifted).
+    open_forum = "open_forum"
 
 
 class PostKind(enum.StrEnum):

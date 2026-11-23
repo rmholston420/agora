@@ -260,6 +260,8 @@ MATRIX: dict[str, dict[Phase, set[Role]]] = {
         Phase.INDEPENDENT: {Role.investigator},
         Phase.CROSS_EXAM: {Role.investigator, Role.critic, Role.auditor},
         Phase.FOLLOWUP: {Role.investigator, Role.critic, Role.auditor},
+        # ADR-0039: open forum — free discussion, every member role may post.
+        Phase.OPEN_FORUM: {Role.investigator, Role.critic, Role.auditor, Role.chair, Role.synthesizer},
     },
     "propose_claim": {Phase.INDEPENDENT: {Role.investigator}, Phase.FOLLOWUP: {Role.investigator}},
     "revise_claim": {
@@ -298,12 +300,28 @@ TOOLS_MATRIX: dict[Phase, dict[Role, set[str]]] = {
         Role.auditor: set(ALL_TOOLS),
     },
     Phase.SYNTHESIS: {Role.synthesizer: set(LIBRARY_ONLY)},
+    # ADR-0039: open forum — open participation, every member role gets the
+    # research tools (a forum is discussion backed by evidence).
+    Phase.OPEN_FORUM: {
+        Role.investigator: set(ALL_TOOLS),
+        Role.critic: set(ALL_TOOLS),
+        Role.auditor: set(ALL_TOOLS),
+        Role.chair: set(ALL_TOOLS),
+        Role.synthesizer: set(ALL_TOOLS),
+    },
     Phase.PUBLISH: {},
     Phase.DONE: {},
     Phase.AWAITING_OPERATOR: {},
 }
 
-AGENT_PHASES = {Phase.FRAMING, Phase.INDEPENDENT, Phase.CROSS_EXAM, Phase.FOLLOWUP, Phase.SYNTHESIS}
+AGENT_PHASES = {
+    Phase.FRAMING,
+    Phase.INDEPENDENT,
+    Phase.CROSS_EXAM,
+    Phase.FOLLOWUP,
+    Phase.SYNTHESIS,
+    Phase.OPEN_FORUM,
+}
 NON_OPERATOR_ROLES = [r for r in ALL_ROLES if r is not Role.operator]
 
 

@@ -13,13 +13,14 @@
  * |             | synthesizer, no critic, no chair                     |
  * | debate      | 5-6: exactly 2 investigators, 1 critic, 1 auditor,   |
  * |             | 1 synthesizer, at most 1 chair                       |
+ * | open_forum  | 3-6, ANY role mix, no mandatory roles (ADR-0039)     |
  * | independent | NOT a valid room mode (§14 has no such composition)  |
  */
 
 export const ROLES = ["chair", "investigator", "critic", "auditor", "synthesizer", "operator"] as const;
 export type ProtocolRole = (typeof ROLES)[number];
 
-export const MODES = ["research", "debate"] as const;
+export const MODES = ["research", "debate", "open_forum"] as const;
 export type RoomMode = (typeof MODES)[number];
 
 export interface MemberDraft {
@@ -43,6 +44,11 @@ export function validateComposition(mode: RoomMode, members: readonly MemberDraf
     if (counts.get("synthesizer") !== 1) issues.push("research requires exactly one synthesizer");
     if ((counts.get("critic") ?? 0) > 0) issues.push("research has no critic role (critic is debate-only)");
     if ((counts.get("chair") ?? 0) > 0) issues.push("research has no moderator role (framing is the operator's)");
+  } else if (mode === "open_forum") {
+    // ADR-0039: an open forum is open participation — 3-6 members, any role
+    // mix, no mandatory roles (no framing obligation, no required
+    // auditor/synthesizer).
+    if (total < 3 || total > 6) issues.push(`open_forum requires 3-6 members (got ${total})`);
   } else {
     // debate
     if (total < 5 || total > 6) issues.push(`debate requires 5-6 members (got ${total})`);
@@ -73,10 +79,11 @@ export function validateComposition(mode: RoomMode, members: readonly MemberDraf
 /** §14.2 Framing column: research -> operator; debate -> moderator if a chair
  *  is present, else operator. */
 export function framingActor(mode: RoomMode, members: readonly MemberDraft[]): string {
+  if (mode === "open_forum") return "none (no framing phase)";
   if (mode === "research") return "operator";
   if (members.some((m) => m.role === "chair")) return "moderator";
   return "operator";
 }
 
 /** Minimal member count the wizard should pre-fill per mode. */
-export const MIN_MEMBERS: Record<RoomMode, number> = { research: 3, debate: 5 };
+export const MIN_MEMBERS: Record<RoomMode, number> = { research: 3, debate: 5, open_forum: 3 };

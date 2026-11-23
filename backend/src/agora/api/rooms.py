@@ -57,6 +57,7 @@ from agora.db.models import (
     PostKind,
     Room,
     RoomMember,
+    RoomMode,
     RoomStatus,
     Run,
     RunClosure,
@@ -580,10 +581,13 @@ async def start_run(room_id: str, body: RunStart, request: Request) -> Any:
                 "profile_overrides references unknown member handles",
                 details={"unknown_handles": sorted(unknown)},
             )
+        # P9.4 / ADR-0039: an open forum has no framing phase — the run
+        # starts (and stays) in OPEN_FORUM until the operator stops it.
+        forum = room.mode is RoomMode.open_forum
         run = Run(
             room_id=room_id,
             state=RunState.active,
-            phase="FRAMING",
+            phase="OPEN_FORUM" if forum else "FRAMING",
             config_snapshot={
                 "mode": room.mode.value,
                 "framing_actor": framing_actor_name,
@@ -639,40 +643,48 @@ async def start_run(room_id: str, body: RunStart, request: Request) -> Any:
     # framing assignment + phase_entry wake for the framing actor. The seed
     # is itself an idempotent mutation effect, so a retried run start cannot
     # double-seed; the scheduler (T3.6) consumes the wake.
+    # P9.4 / ADR-0039: an open forum has no framing — skip the FRAMING seed
+    # and the frame-accepted transition; the run stays OPEN_FORUM (the
+    # phase-exit driver does not advance it) and the OpenForumScheduler
+    # cadence pass supplies `scheduled` wakes.
     from agora.services.protocol import ProtocolCoordinator
 
-    seed = await ProtocolCoordinator(request.app.state.session_factory).dispatch_run_start(
-        room_id=room_id, run_id=run_id["id"]
-    )
-    if isinstance(seed, DomainError):
-        raise seed
-    # T4.5 / §14.3: FRAMING exit is "valid structured frame accepted". The
-    # wizard frames the room BEFORE starting the run (framing requires an
-    # idle room), so when an operator frame already exists the accepted-frame
-    # transition is dispatched at run start: FRAMING -> INDEPENDENT, seeding
-    # the investigator entry wakes the scheduler then consumes. Without this
-    # trigger nothing in production ever advances a run past FRAMING (the
-    # coordinator's transitions are service-level, ADR-0010), so a research
-    # run would park in FRAMING and never schedule an activation. A debate
-    # run has no operator frame at start (the chair frames), so this is a no-op
-    # there. The §7.2 stable key makes a retried run-start idempotent.
-    coordinator = ProtocolCoordinator(request.app.state.session_factory)
-    phase = "FRAMING"
     async with session_scope(request.app.state.session_factory) as session:
-        has_frame = (
-            await session.execute(
-                select(Post.id).where(Post.room_id == room_id, Post.kind == PostKind.framing).limit(1)
-            )
-        ).first() is not None
-    if has_frame:
-        from agora.protocol.transitions import TransitionReason
-
-        moved = await coordinator.transition(
-            room_id=room_id, run_id=run_id["id"], reason=TransitionReason.frame_accepted
+        room_mode = (await session.execute(select(Room.mode).where(Room.id == room_id))).scalar_one()
+    phase = "OPEN_FORUM"
+    if room_mode is not RoomMode.open_forum:
+        seed = await ProtocolCoordinator(request.app.state.session_factory).dispatch_run_start(
+            room_id=room_id, run_id=run_id["id"]
         )
-        if isinstance(moved, DomainError):
-            raise moved
-        phase = moved.to_phase
+        if isinstance(seed, DomainError):
+            raise seed
+        # T4.5 / §14.3: FRAMING exit is "valid structured frame accepted". The
+        # wizard frames the room BEFORE starting the run (framing requires an
+        # idle room), so when an operator frame already exists the accepted-frame
+        # transition is dispatched at run start: FRAMING -> INDEPENDENT, seeding
+        # the investigator entry wakes the scheduler then consumes. Without this
+        # trigger nothing in production ever advances a run past FRAMING (the
+        # coordinator's transitions are service-level, ADR-0010), so a research
+        # run would park in FRAMING and never schedule an activation. A debate
+        # run has no operator frame at start (the chair frames), so this is a no-op
+        # there. The §7.2 stable key makes a retried run-start idempotent.
+        coordinator = ProtocolCoordinator(request.app.state.session_factory)
+        phase = "FRAMING"
+        async with session_scope(request.app.state.session_factory) as session:
+            has_frame = (
+                await session.execute(
+                    select(Post.id).where(Post.room_id == room_id, Post.kind == PostKind.framing).limit(1)
+                )
+            ).first() is not None
+        if has_frame:
+            from agora.protocol.transitions import TransitionReason
+
+            moved = await coordinator.transition(
+                room_id=room_id, run_id=run_id["id"], reason=TransitionReason.frame_accepted
+            )
+            if isinstance(moved, DomainError):
+                raise moved
+            phase = moved.to_phase
     # Async acceptance: the run intent is durable; runtime execution lands in T3.x.
     return {"run_id": run_id["id"], "state": "active", "phase": phase, "accepted": True}
 

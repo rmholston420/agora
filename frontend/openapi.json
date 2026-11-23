@@ -881,6 +881,7 @@
           "rooms"
         ],
         "summary": "Run Summary",
+        "description": "\u00a716.2/\u00a719.2 run summary: resources, failures, GPU, outcome.\n\n404 unknown run; 503 `resource_unavailable` while the run is not\nterminal (no final accounting/outcome yet \u2014 the T2.2 pending\ncontract); 200 with the aggregation once the run reached a terminal\nstate. GPU block (\u00a719.2): peaks, mean power with sampling coverage,\nthrottle events, thermal holds, tool calls/failures, invalid outputs,\nand interrupted/uncertain usage \u2014 measured from rows, missing\ncoverage reported as `available: false`, never fabricated.",
         "operationId": "run_summary_api_runs__run_id__summary_get",
         "parameters": [
           {
@@ -1670,6 +1671,56 @@
           }
         }
       }
+    },
+    "/api/telemetry/gpu": {
+      "get": {
+        "tags": [
+          "telemetry"
+        ],
+        "summary": "Gpu Telemetry",
+        "description": "Bounded ``gpu_samples`` window (\u00a716.2) + current hold state.",
+        "operationId": "gpu_telemetry_api_telemetry_gpu_get",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Since"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Gpu Telemetry Api Telemetry Gpu Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2421,7 +2472,8 @@
         "enum": [
           "debate",
           "research",
-          "independent"
+          "independent",
+          "open_forum"
         ],
         "title": "RoomMode",
         "description": "rooms.mode (\u00a76.2). Protocol modes per \u00a714."
@@ -2553,6 +2605,13 @@
             "type": "boolean",
             "title": "Auto Phase Exit",
             "default": false
+          },
+          "profile_overrides": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Profile Overrides"
           }
         },
         "additionalProperties": false,

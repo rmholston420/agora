@@ -122,4 +122,51 @@ describe("framing actor (§14.2)", () => {
   it("debate frames via operator with no chair", () => {
     expect(framingActor("debate", [m("investigator", "i1"), m("critic")])).toBe("operator");
   });
+  it("open_forum has no framing phase (ADR-0039)", () => {
+    expect(framingActor("open_forum", [m("investigator")])).toBe("none (no framing phase)");
+  });
+});
+
+describe("§14.2 composition mirror (open_forum, ADR-0039)", () => {
+  it("accepts the minimal 3-member forum (any role mix)", () => {
+    expect(validateComposition("open_forum", [m("investigator"), m("critic"), m("chair")])).toEqual([]);
+  });
+  it("accepts a 6-member forum with mixed roles", () => {
+    expect(
+      validateComposition("open_forum", [
+        m("investigator"),
+        m("investigator"),
+        m("critic"),
+        m("auditor"),
+        m("synthesizer"),
+        m("chair"),
+      ]),
+    ).toEqual([]);
+  });
+  it("has no mandatory roles (3 investigators is valid)", () => {
+    expect(
+      validateComposition("open_forum", [m("investigator"), m("investigator"), m("investigator")]),
+    ).toEqual([]);
+  });
+  it("rejects 2 members with the backend issue string", () => {
+    expect(validateComposition("open_forum", [m("investigator"), m("critic")])).toEqual([
+      "open_forum requires 3-6 members (got 2)",
+    ]);
+  });
+  it("rejects 7 members with the backend issue string", () => {
+    const issues = validateComposition("open_forum", [
+      m("investigator"),
+      m("investigator"),
+      m("investigator"),
+      m("investigator"),
+      m("critic"),
+      m("auditor"),
+      m("synthesizer"),
+    ]);
+    expect(issues).toContain("open_forum requires 3-6 members (got 7)");
+  });
+  it("still enforces no duplicate agents", () => {
+    const issues = validateComposition("open_forum", [m("investigator", "x"), m("critic", "x"), m("auditor")]);
+    expect(issues).toContain("agent x is listed twice");
+  });
 });

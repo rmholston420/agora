@@ -271,5 +271,5 @@ def test_make_migrate_idempotent() -> None:
     """`make migrate` (alembic upgrade head) succeeds when already at head."""
     _alembic("upgrade", "head")
     cur = _alembic("current")
-    assert "p91emb" in cur  # P9.1 head: embeddings passage vectors (ADR-0036)
+    assert "p94of" in cur  # P9.4 head: open-forum mode enum value (ADR-0039)
     assert "head" in cur

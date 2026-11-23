@@ -46,6 +46,10 @@ class Phase(enum.StrEnum):
     SYNTHESIS = "SYNTHESIS"
     DONE = "DONE"
     AWAITING_OPERATOR = "AWAITING_OPERATOR"
+    #: P9.4 / ADR-0039: the open-forum phase — a persistent, cadence-driven
+    #: discussion phase with NO structured exit (deliberately absent from
+    #: the §14.1 transition table; the operator closes the forum).
+    OPEN_FORUM = "OPEN_FORUM"
 
 
 class Role(enum.StrEnum):
@@ -64,8 +68,11 @@ class Role(enum.StrEnum):
 SYSTEM_PHASES: frozenset[Phase] = frozenset({Phase.PUBLISH, Phase.DONE, Phase.AWAITING_OPERATOR})
 
 #: Phases where an activated role may act (§14.4 "Activated role" row).
+#: P9.4 / ADR-0039: OPEN_FORUM is an agent phase (members act on scheduled
+#: wakes) but is deliberately NOT in the §14.1 transition table, so the
+#: phase-exit driver never advances or closes it.
 AGENT_PHASES: frozenset[Phase] = frozenset(
-    {Phase.FRAMING, Phase.INDEPENDENT, Phase.CROSS_EXAM, Phase.FOLLOWUP, Phase.SYNTHESIS}
+    {Phase.FRAMING, Phase.INDEPENDENT, Phase.CROSS_EXAM, Phase.FOLLOWUP, Phase.SYNTHESIS, Phase.OPEN_FORUM}
 )
 
 
@@ -127,12 +134,17 @@ FRAME_SUBMISSION: dict[Phase, frozenset[Role]] = _table({Phase.FRAMING: frozense
 
 #: Generic posts. INDEPENDENT posts are private until §14.5 publication
 #: (visibility is system-controlled, not an action field).
+#: P9.4 / ADR-0039: OPEN_FORUM is free discussion — every member role may
+#: post (the structured-debate action surface does not apply to a forum).
 GENERIC_POSTS: dict[Phase, frozenset[Role]] = _table(
     {
         Phase.FRAMING: frozenset({Role.chair}),
         Phase.INDEPENDENT: frozenset({Role.investigator}),
         Phase.CROSS_EXAM: frozenset({Role.investigator, Role.critic, Role.auditor}),
         Phase.FOLLOWUP: frozenset({Role.investigator, Role.critic, Role.auditor}),
+        Phase.OPEN_FORUM: frozenset(
+            {Role.investigator, Role.critic, Role.auditor, Role.chair, Role.synthesizer}
+        ),
     }
 )
 
@@ -197,6 +209,8 @@ def authorized_tools(role: Role, phase: Phase) -> frozenset[str]:
     restrictions narrow those defaults; system phases authorize nothing."""
     if phase in SYSTEM_PHASES:
         return frozenset()
+    if role is Role.operator:
+        return frozenset()
     match phase:
         case Phase.FRAMING:
             return LIBRARY_ONLY if role is Role.chair else frozenset()
@@ -208,6 +222,10 @@ def authorized_tools(role: Role, phase: Phase) -> frozenset[str]:
             return frozenset()
         case Phase.SYNTHESIS:
             return LIBRARY_ONLY if role is Role.synthesizer else frozenset()
+        case Phase.OPEN_FORUM:
+            # ADR-0039: open participation — every member role may use the
+            # research tools (a forum is discussion backed by evidence).
+            return ALL_TOOLS
         case _:  # pragma: no cover - exhaustive by construction
             return frozenset()
 

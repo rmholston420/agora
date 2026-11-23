@@ -146,6 +146,14 @@ class AgoraSettings(BaseSettings):
     #: memory. Documents with more pages are indexed for their first N.
     AGORA_FETCH_PDF_MAX_PAGES: int = Field(default=200, ge=1)
 
+    # --- open forum (P9.4 / ADR-0039) ---
+    #: ADR-0039: the open-forum cadence — seconds between a member's open-forum
+    #: activities before the cadence producer schedules their next `scheduled`
+    #: wake. Bounds work per member; the run budget (max_activations, per-agent
+    #: cooldown, room/global capacity) still apply unchanged. ge=5 keeps the
+    #: wake-churn rate sane under the 0.5s worker tick.
+    AGORA_OPEN_FORUM_WAKE_INTERVAL_S: int = Field(default=60, ge=5)
+
     # --- OTel (Phoenix, loopback) ---
     AGORA_OTLP_ENDPOINT: str = "http://127.0.0.1:4317"
     AGORA_OTEL_ENABLED: bool = True

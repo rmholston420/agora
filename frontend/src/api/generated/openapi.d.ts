@@ -331,7 +331,18 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Run Summary */
+        /**
+         * Run Summary
+         * @description §16.2/§19.2 run summary: resources, failures, GPU, outcome.
+         *
+         *     404 unknown run; 503 `resource_unavailable` while the run is not
+         *     terminal (no final accounting/outcome yet — the T2.2 pending
+         *     contract); 200 with the aggregation once the run reached a terminal
+         *     state. GPU block (§19.2): peaks, mean power with sampling coverage,
+         *     throttle events, thermal holds, tool calls/failures, invalid outputs,
+         *     and interrupted/uncertain usage — measured from rows, missing
+         *     coverage reported as `available: false`, never fabricated.
+         */
         get: operations["run_summary_api_runs__run_id__summary_get"];
         put?: never;
         post?: never;
@@ -683,6 +694,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/telemetry/gpu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Gpu Telemetry
+         * @description Bounded ``gpu_samples`` window (§16.2) + current hold state.
+         */
+        get: operations["gpu_telemetry_api_telemetry_gpu_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -926,7 +957,7 @@ export interface components {
          * @description rooms.mode (§6.2). Protocol modes per §14.
          * @enum {string}
          */
-        RoomMode: "debate" | "research" | "independent";
+        RoomMode: "debate" | "research" | "independent" | "open_forum";
         /**
          * RoomStatus
          * @description rooms.status (§6.2).
@@ -991,6 +1022,10 @@ export interface components {
              * @default false
              */
             auto_phase_exit: boolean;
+            /** Profile Overrides */
+            profile_overrides?: {
+                [key: string]: string;
+            };
         };
         /**
          * RunState
@@ -2194,6 +2229,37 @@ export interface operations {
             path: {
                 source_id: string;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    gpu_telemetry_api_telemetry_gpu_get: {
+        parameters: {
+            query?: {
+                since?: string | null;
+            };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;

@@ -13,6 +13,7 @@ Role vocabulary (ADR-0003): `auditor` and `critic` are distinct roles.
 |             | 6: 4 inv, aud, syn  (investigators 1-4, exactly 1 auditor,  |
 |             | exactly 1 synthesizer, no critic, no chair)                |
 | debate      | 5: 2 inv, critic, aud, syn · 6: + chair (moderator)        |
+| open_forum  | 3-6 members, ANY role mix, no mandatory roles (ADR-0039)  |
 | independent | NOT a valid room mode (§14 has no such composition)        |
 """
 
@@ -64,6 +65,12 @@ def validate_composition(mode: RoomMode, members: list[MemberSpec]) -> list[str]
             issues.append("research has no critic role (critic is debate-only)")
         if counts.get(ProtocolRole.chair, 0) > 0:
             issues.append("research has no moderator role (framing is the operator's)")
+    elif mode is RoomMode.open_forum:
+        # P9.4 / ADR-0039: an open forum is open participation — 3-6 members,
+        # ANY role mix, no mandatory roles (no framing obligation, no
+        # required auditor/synthesizer).
+        if not 3 <= total <= 6:
+            issues.append(f"open_forum requires 3-6 members (got {total})")
     else:  # debate
         if not 5 <= total <= 6:
             issues.append(f"debate requires 5-6 members (got {total})")
