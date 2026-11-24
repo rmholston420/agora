@@ -35,15 +35,16 @@ reporting a fabricated 0. Verified: RERUN-7 → `wall_s=3233.6` (exact
 duration), solo arm → `wall_s=954.0` (exact 15m54s). Regression pin:
 `test_collect_run_wall_fallback_when_unrecorded`.
 
-**Root fix (IMPLEMENTED, commit f14d630; deploy DEFERRED until after the
-in-flight benchmark, since the running worker holds the old image anyway):**
+**Root fix (IMPLEMENTED, commit f14d630; DEPLOYED + VERIFIED LIVE 2026-11-24):**
 mirror the `apply_stop` close in the protocol.py natural-completion branch
 (`sync_pause_state(paused=False)` + `wall_elapsed_seconds = active_wall(run)`),
 with a regression pin (`test_natural_completion_records_wall_elapsed`: a
 synthesis-complete→DONE run with a backdated `started_at` records ≥40s wall
-time). Gates: ruff/mypy clean, protocol suite 6/6. After deploy, the
-collector fallback becomes a belt-and-suspenders path (it stays — it protects
-any run predating the fix).
+time). Gates: ruff/mypy clean, protocol suite 6/6. Deployed via the 2026-11-24
+image rebuild + worker/api/searxng recreate, and confirmed on a live solo
+smoke run (`01a20d8d-7faa`): natural completion → DONE recorded
+`wall_elapsed_seconds = 484.61` (previously 0.0). The collector fallback is
+now belt-and-suspenders (it stays — it protects any run predating the fix).
 
 ## Gap 2 — GPU telemetry disabled in the packaged worker (DEPLOYMENT)
 
