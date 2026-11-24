@@ -1,8 +1,10 @@
 # ADR-0049 — §11.6 run wall-time: natural-completion defect + collector fallback
 
 **Date:** 2026-11-24
-**Status:** Accepted (collector fallback committed); production root-fix and
-GPU-coverage follow-ups deferred past the in-flight §23.1 benchmark.
+**Status:** Accepted — collector fallback + production root-fix committed
+and deployed (2026-11-24, image rebuilt + worker/api/searxng recreated);
+GPU-coverage gap measured and closed as runtime-bound (reverted, §19.2
+degrade path is correct).
 
 ## Context
 
@@ -54,10 +56,30 @@ the version mismatch despite the device nodes being correctly mounted.
 Report impact: all `gpu_*` metrics are `None` → "not observed" per §23.2
 (the report states missing coverage honestly; §19.2 compliant).
 
-**Fix (DEFERRED):** use the host's NVML library (mount
-`/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.1` into the worker, or an nvidia
-container toolkit path) so `nvmlInit` succeeds; then re-verify coverage on a
-live run.
+**Fix (ATTEMPTED + MEASURED, 2026-11-24): does not work in this runtime —
+reverted, gap stands.** The image's NVML lib is pinned by the Debian pool
+(only 535.261.03 remains available — the 535-series is what the original
+image shipped), while the host driver is 615.71.09. Experiment:
+1. Bind-mount the host's own `libnvidia-ml.so.615.71.09` (real copy at
+   `~/.local/share/agora-gpu/libnvidia-ml.so.1`) over the image's copy,
+   with the same four device nodes the worker mounts: `nvmlInit_v2()`
+   returns **rc=999 (NVML_ERROR_UNKNOWN)** — and the same rc=999 occurs
+   with the image's 535 lib, device-only mounts, AND even with
+   `--privileged`. (`/proc/driver/nvidia` cannot be bind-mounted into this
+   snap-sandboxed Docker at all: runc proc-safety rejects it.)
+2. The worker container itself reports a *specific* "NVML/RM version
+   mismatch" — so the 535 lib DOES reach the kernel RM in the worker, but
+   the 615 lib in my test containers hits an earlier, sandbox-level
+   unknown error (the snap Docker seccomp/ioctl surface differs from the
+   worker's mount set). Either way, no working configuration was found.
+**Conclusion:** GPU telemetry is unavailable in this deployment due to the
+sandboxed (snap) Docker runtime, not just a lib version mismatch. The
+§19.2 degrade path is the correct behavior: reports state "not observed"
+with the coverage note. Fixing it properly requires the NVIDIA container
+toolkit (`nvidia-docker` runtime) or unsandboxed podman/docker with the
+matching NVML lib — out of scope until the runtime changes. Compose change
+reverted; stack restored healthy (worker/api healthy, sidecar co-recreated,
+SearXNG 200 from worker, :8090 200 from worker).
 
 ## Finding 3 — posts carry no citations (MODEL BEHAVIOR, not a bug)
 
