@@ -13,6 +13,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Discriminator, Field, model_validator
 
+from agora.core.tools import tool_args_contract_text
+
 WIRE_SCHEMA_VERSION = 1
 
 Bounded = Annotated[str, Field(min_length=1)]
@@ -316,6 +318,8 @@ def action_schema_text() -> str:
         "invoke one with a single tool_request action, e.g. "
         '{"type": "tool_request", "tool": "web_search", "args": {"query": "..."}} — '
         "at most one tool_request per batch, and it must be the last action. "
+        "Tool argument shapes (EXACT — no extra or invented keys): "
+        f"{tool_args_contract_text()} "
         "A 'yield' ends your turn; 'submit_synthesis' must be the sole action in its batch. "
         "The response MUST be a single valid JSON object: escape every double quote inside "
         'string values (use \\"), never emit raw control characters. '

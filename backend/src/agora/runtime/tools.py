@@ -40,7 +40,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agora.core.policy import Phase, Role, authorized_tools
-from agora.core.tools import FetchUrlArgs, parse_tool_args, tool_call_logical_key
+from agora.core.tools import FetchUrlArgs, parse_tool_args, tool_call_logical_key, tool_failure_feedback
 from agora.db.models import (
     Activation,
     BudgetReservation,
@@ -277,7 +277,13 @@ async def _execute_and_persist(
                 tool_name=tool,
                 args=dict(args_raw or {}),
                 outcome=outcome,
-                result=exec_result.result,
+                # On failure the executor carries no ``result`` — persist
+                # actionable recovery guidance instead so it renders into the
+                # model's next context (before this it was None and the model
+                # retried the identical broken call).
+                result=exec_result.result
+                if exec_result.ok
+                else tool_failure_feedback(tool, code or "failed"),
                 refs=exec_result.refs,
                 denial_reason=None if outcome is ToolOutcome.ok else (code or None),
                 started_at=now,
@@ -429,6 +435,10 @@ async def _persist_failure(
                 tool_name=tool,
                 args=dict(args_raw or {}),
                 outcome=ToolOutcome.failed,
+                # §12.1 recovery: persist actionable guidance so it renders
+                # into the model's next context (before this it was None and
+                # the model retried the identical broken call).
+                result=tool_failure_feedback(tool, code),
                 denial_reason=code,
                 started_at=now,
                 ended_at=now,

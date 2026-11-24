@@ -474,3 +474,53 @@ def test_uuid7_not_event_ordering() -> None:
     # Within one clock they are time-ordered, but the contract that matters is
     # room_seq, not UUID ordering (spec §6.1). This test just documents the set.
     assert len(set(ids)) == 50
+
+
+# --- §12.1 tool-args contract + failure feedback (T8.1 Finding 1) -------------
+
+
+def test_action_schema_teaches_tool_arg_shapes() -> None:
+    """The model is TOLD the exact arg shapes (it used to be told only tool
+    names, so it hallucinated max_chars / >10 ids — 5 of the §23.1 panel
+    arm's 13 tool failures)."""
+    text = act.action_schema_text()
+    assert "Tool argument shapes" in text
+    # every registered tool is named with its shape
+    for name in ("web_search", "fetch_url", "library_search", "read_passages"):
+        assert name in text
+    # the two specific hallucinations from the benchmark are now ruled out
+    assert "no other keys are accepted" in text
+    assert "never more than 10 per call" in text
+
+
+def test_tool_args_contract_single_source_matches_bounds() -> None:
+    """The teaching text must track the actual Pydantic bounds (no drift)."""
+    from agora.core import tools as tools_mod
+
+    text = tools_mod.tool_args_contract_text()
+    assert f"{tools_mod.WEB_SEARCH_QUERY_MAX}" in text
+    assert f"{tools_mod.READ_PASSAGES_MAX}" in text
+    assert f"{tools_mod.FETCH_URL_MAX}" in text
+    # and it is what production + the probe carry (probe delegates)
+    assert text in act.action_schema_text()
+
+
+def test_tool_failure_feedback_is_actionable_and_fixed_code() -> None:
+    """A failed call persists server guidance that tells the model HOW to
+    recover, with the §8.4 machine_reason preserved (no model-arg echo)."""
+    from agora.core import tools as tools_mod
+
+    fb = tools_mod.tool_failure_feedback("fetch_url", "invalid_arguments")
+    assert fb["machine_reason"] == "invalid_arguments"
+    assert "guidance" in fb and fb["guidance"]
+    # the guidance names the exact expected shape
+    assert tools_mod.tool_args_expected("fetch_url") in fb["guidance"]
+    # every known failure code yields guidance; unknown codes degrade safely
+    for code in (
+        "unsupported_content_type",
+        "http_error",
+        "budget_exhausted",
+        "unknown_tool",
+        "some_future_code",
+    ):
+        assert tools_mod.tool_failure_feedback("fetch_url", code)["guidance"]
