@@ -352,6 +352,29 @@ def test_probe_prompt_is_production_grammar():
     assert "evidence_link_ids" in grammar
     assert "passage" in grammar
     assert "claims section" in grammar
+    # T8.6 RERUN-6 (ADR-0048): the placement rule must be in the grammar — a
+    # supported finding only qualifies on a claim whose status is exactly
+    # 'supported'; supported_findings may be empty when none qualify.
+    assert "Placement rule" in grammar
+    assert "EXACTLY 'supported'" in grammar
+    assert "contested_or_unresolved" in grammar
+    assert "may be EMPTY" in grammar
+
+
+def test_synthesis_placement_repair_hint_not_misleading():
+    """The RERUN-6 failure mode: the contested_in_supported repair hint told the
+    model to 'reference a claim version without a material objection' — but a
+    'proposed' claim with ZERO open objections is still not 'supported', so the
+    model followed the hint and was rejected again. The hint must state the
+    actual validator rule instead (status must be exactly 'supported')."""
+    from agora.core.synthesis import SYNTHESIS_REPAIR_GUIDANCE, synthesis_repair_text
+
+    meaning, fix = SYNTHESIS_REPAIR_GUIDANCE["contested_in_supported"]
+    assert "without a material objection" not in fix
+    assert "'supported'" in fix
+    text = synthesis_repair_text(["contested_in_supported"])
+    assert text is not None
+    assert "exactly 'supported'" in text
 
 
 def test_synthesis_ref_shapes_validate():

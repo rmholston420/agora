@@ -126,3 +126,50 @@ artifact had already persisted; the run still closed `completed|DONE`.
 sidecar co-recreated) is the clean end-to-end confirmation — expect claims > 0
 and a substantively grounded artifact.
 
+## RERUN-6 measurement (2026-11-24, run `01a20cc0-a6e8`, room `01a20cc0-a680`)
+
+**The confound is resolved — the debate was real.** 27 calls, 4 invalid, 1 http
+(1× ReadTimeout, gateway-retried, non-terminal), **0 web_search failures**
+(RERUN-5: 30 `transfer_error`). 3 substantive claims (typed decision protocols /
+TDM first-week evidence), 2 open objections, 5 tool.completed. The SearXNG
+sidecar co-recreate fixed the evidence path.
+
+**But the run closed `synthesis_fallback` / 0 artifacts — on a NEW, still-unfixed
+rule, same class as ADR-0047 (contract gap).** The synthesizer parsed fine on
+every activation (attempt 1 invalid → attempt 2 **ok**; zero ref-shape or
+`evidence_link_ids` errors — ADR-0047's fix is holding). Both decisions were
+rejected by §18.2 `validate_synthesis`:
+
+- decision 1: `["contested_in_supported", "unrepresented_objection"]`
+- decision 2 (post-repair): `["contested_in_supported"]`
+
+Mechanism, proven from the R6 synthesizer context bundle + DB:
+1. **No claim in the run ever computed `supported`.** Ground truth
+   (`claim_versions.computed_status`): claim1 v1 `contested` (open scope
+   objection), claim2 v1 `proposed` (0 objections), claim3 v2 `proposed`.
+   `validate_synthesis` (synthesis.py:262, `_SUPPORTED_OK_STATUSES={"supported"}`)
+   requires every `supported_findings` entry to be backed by a claim whose
+   computed status is `supported`. With no supported claims, the ONLY passing
+   synthesis has an **empty** `supported_findings` — substance lives in
+   `contested_or_unresolved`.
+2. The model saw the statuses (context bundle status tokens = `contested`,
+   `proposed` only) yet placed its two strongest findings in
+   `supported_findings` citing the `contested` and `proposed` claims — the
+   schema text **never states the placement rule** (what "supported" means:
+   computed status `supported` + its live objections carried in
+   `objection_ids`; and that `supported_findings` may be empty). Same gap class
+   as ADR-0047: the wire schema demands a status-aware placement decision the
+   grammar never describes.
+3. **The T8.5 repair hint is affirmatively misleading for this case.**
+   `contested_in_supported` fix text: "move it to contested_or_unresolved, **or
+   reference a claim version without a material objection**" — but claim2 has
+   ZERO open objections yet computes `proposed`, not `supported`. Decision 2
+   shows the model followed exactly that (wrong) hint: it moved claim1 to
+   contested but kept claim2 (`proposed`, no objections) in
+   `supported_findings` → rejected again → `synthesis_fallback`.
+
+**Verdict:** ADR-0047 CONFIRMED end-to-end (ref-shape class stayed at 0 in a
+clean run). Next defect = synthesis **placement rule** (T-SYN-1 semantics) absent
+from the contract + misleading repair hint. Fix = ADR-0048 (schema-text placement
+rule + repair-hint correction, same single-source pattern).
+

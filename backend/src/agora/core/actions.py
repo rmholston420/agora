@@ -335,5 +335,13 @@ def action_schema_text() -> str:
         '"passage:" in the evidence section, "objection:" in the claims section) — NEVER '
         "invent or truncate an id; when a finding has no evidence link to cite, leave "
         "evidence_link_ids empty. "
+        "Placement rule (validated, §18.2): a 'supported_findings' entry is only accepted "
+        "if it cites at least one claim whose status= shown in the claims section is "
+        "EXACTLY 'supported' — claims with status 'contested' or 'proposed' do NOT "
+        "qualify, and a supported finding MUST list that claim's open objections in "
+        "objection_ids. Findings backed only by 'contested' or 'proposed' claims belong "
+        "in 'contested_or_unresolved'. 'supported_findings' may be EMPTY when no claim "
+        "computed status 'supported' — that is the correct synthesis for such a run, not "
+        "a failure. "
         "Do not emit bare-string claim refs or ids you cannot find in your context."
     )

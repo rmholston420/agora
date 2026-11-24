@@ -182,7 +182,10 @@ SYNTHESIS_REPAIR_GUIDANCE: dict[str, tuple[str, str]] = {
     ),
     "contested_in_supported": (
         "a supported finding is backed by a claim that has a material open objection on its current version",
-        "move it to contested_or_unresolved, or reference a claim version without a material objection",
+        "move it to contested_or_unresolved, or reference a claim whose status shown in "
+        "the claims section is exactly 'supported' (a 'contested' or 'proposed' claim "
+        "never qualifies, even if it has no open objections), with that claim's open "
+        "objection ids in objection_ids",
     ),
     "unrepresented_objection": (
         "a material open objection is not represented in the synthesis",
