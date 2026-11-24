@@ -147,8 +147,9 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
 
 
 class _Api:
-    def __init__(self, base: str) -> None:
+    def __init__(self, base: str, token: str | None = None) -> None:
         self.base = base
+        self.token = token
 
     def _req(
         self, method: str, path: str, body: dict[str, Any] | None = None, idem: bool = True
@@ -156,6 +157,8 @@ class _Api:
         data = json.dumps(body).encode() if body is not None else None
         r = urllib.request.Request(self.base + path, data=data, method=method)
         r.add_header("Content-Type", "application/json")
+        if self.token:
+            r.add_header("Authorization", f"Bearer {self.token}")
         if idem and method in ("POST", "PATCH", "DELETE"):
             r.add_header("Idempotency-Key", str(uuid.uuid4()))
         try:
@@ -178,12 +181,13 @@ class _Api:
 
 def _default_budget() -> dict[str, float]:
     # Identical ceilings across arms (§23.1) — the topic may override.
+    # Keys are the wire format the run-start API persists (same shape the
+    # RERUN launchers use): usd / llm_calls / wall_seconds / max_activations.
     return {
-        "max_tokens": 600_000,
-        "max_tool_calls": 80,
-        "max_activations": 30,
-        "max_wall_seconds": 5400,
-        "max_fetch_bytes": 5_242_880,
+        "usd": 100,
+        "llm_calls": 3000,
+        "wall_seconds": 14400,
+        "max_activations": 80,
     }
 
 
@@ -282,9 +286,14 @@ def _resolve_profile_version_id(api: _Api) -> str:
 
 
 def cmd_benchmark(args: argparse.Namespace) -> int:
+    import os
+
     doc = topics.load_topics(args.topics)
-    api = _Api(args.api)
-    pvid = _resolve_profile_version_id(api)
+    token = args.token or os.environ.get("AGORA_EVAL_TOKEN")
+    api = _Api(args.api, token=token)
+    # Profile pin: an explicit --profile-id skips the alias lookup entirely
+    # (no network call, no broken-alias mask).
+    pvid = args.profile_id or _resolve_profile_version_id(api)
     budget = _default_budget()
     requested = [a.strip() for a in args.arms.split(",")] if args.arms else None
 
@@ -384,6 +393,12 @@ def build_parser() -> argparse.ArgumentParser:
     bm.add_argument("--repeats", type=int, default=1)
     bm.add_argument("--arms", default=None, help="comma-separated arm keys (default: all for mode)")
     bm.add_argument("--api", default=_default_api(), help="API base URL")
+    bm.add_argument("--token", default=None, help="bearer token (prod API; env fallback AGORA_EVAL_TOKEN)")
+    bm.add_argument(
+        "--profile-id",
+        default=None,
+        help="pin a specific model profile id (default: resolve /model-profiles/dev-default)",
+    )
     bm.add_argument("--out", required=True, help="output directory")
     bm.set_defaults(func=cmd_benchmark)
     return p

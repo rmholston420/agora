@@ -1,0 +1,42 @@
+# §23.1 benchmark topics (research mode) — arms: solo, panel_no_discussion, full
+# §23.2: a real-work topic, not a toy. Open question, search-verifiable,
+# multiple defensible positions — good material for the arms to differentiate.
+# Topic version pinned (§23.3) so repeat runs are comparable.
+version: 1
+budget:
+  usd: 100
+  llm_calls: 3000
+  wall_seconds: 14400
+  max_activations: 80
+topics:
+  - id: agent-debate-value
+    mode: research
+    frame:
+      objective: >
+        Determine whether structured cross-examination and adversarial
+        follow-up in multi-agent LLM debate systems (a panel with discussion)
+        improves the factual accuracy and robustness of the final synthesis
+        compared to a single agent, or an independent panel that pools its
+        work without any discussion phase.
+      scope: >
+        Cover: (1) published or documented empirical evidence either way —
+        agent debate, societies of minds, multi-agent review, multi-agent
+        fact-checking; (2) the failure modes each design is uniquely exposed
+        to (sycophantic convergence, error amplification across rounds,
+        token/latency cost overhead, spurious confidence from apparent
+        consensus); (3) the conditions under which discussion is worth its
+        token cost, if any.
+      deliverable: >
+        A synthesis that lands on a defensible position with named evidence
+        for each load-bearing claim, explicit treatment of the strongest
+        counter-evidence, and a concrete statement of when (or whether)
+        discussion phases buy accuracy.
+      constraints: >
+        Cite real, checkable sources (papers, benchmarks, documented
+        systems). No fabricated citations. Where the literature is mixed or
+        thin, say so explicitly rather than smoothing it over.
+    budget:
+      usd: 100
+      llm_calls: 3000
+      wall_seconds: 14400
+      max_activations: 80
