@@ -91,3 +91,38 @@ re-run (RERUN-5)**: if the fix holds, synthesis should produce
 `synthesis_artifacts > 0` and the run should no longer close
 `synthesis_fallback` on the ref-shape class. N=4 pre-screen is strong but not a
 substitute for the live run.
+
+## RERUN-5 measurement (2026-11-24, run `01a20ca8-e65a`, room `01a20ca8-e5ed`)
+
+**Class-level verdict: the fix holds in production.** 57 calls, 19 invalid
+(33%), 0 http_error. Every invalid classified against `ActionBatch`:
+
+| class | count | note |
+|---|---|---|
+| `JSON_PARSE` (syntax corruption) | 11 | `Extra data` / missing delimiter, all `finish=stop` — the known `json_object` soft-mode ceiling, not decoder-fixable on llama.cpp 0.0.120.118 |
+| `PYDANTIC_SHAPE` cross-field | 8 | 7× `publish_post` XOR (`thread_id` vs `new_thread_title`), 1× missing `actions` |
+| **ref-shape (`claim_refs`/`evidence_link_ids`)** | **0** | R4 had 5; the ADR-0047 target class is gone, exactly as the 0/4→4/4 pre-screen predicted |
+
+Synthesis: **1 artifact persisted** (first non-zero in the R3/R4/R5 series) and
+`stop_reason=synthesis_complete` (vs `synthesis_fallback` on both prior runs).
+
+**Run-level caveat — RERUN-5 is NOT a clean end-to-end confirmation.** The
+artifact is a formally valid but *empty* synthesis (0 `supported_findings`, 5
+contested findings with empty refs; `method_notes` states "No claims were
+accepted into the record"). Root cause, proven: the redeploy force-recreated
+`worker`+`api` but **not** the SearXNG sidecar (`network_mode: service:worker`
+→ the sidecar stayed attached to the dead old worker's network namespace;
+nothing listened on the new worker's 127.0.0.1:8080). All **30 `web_search`
+calls → `transfer_error`** → no evidence gathered → **0 claims** (R3/R4 had 1
+each) → nothing to ground. This is an operator redeploy bug, not a model or
+schema defect. Fix verified: sidecar force-recreated alongside the worker →
+`SearXNG REACHABLE: 200` from the new worker.
+
+Secondary quirk: the synthesizer activation's 3rd decision failed 3× on
+`JSON_PARSE` → `workflow dead` marked the activation `failed` *after* the
+artifact had already persisted; the run still closed `completed|DONE`.
+
+**Conclusion:** ref-shape residual cleared at class level; RERUN-6 (fresh room,
+sidecar co-recreated) is the clean end-to-end confirmation — expect claims > 0
+and a substantively grounded artifact.
+
