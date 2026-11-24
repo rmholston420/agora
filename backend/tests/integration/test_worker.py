@@ -32,6 +32,7 @@ from agora.db.models import (
     ActivationState,
     Agent,
     AgentNote,
+    CapabilityReport,
     Event,
     ModelCall,
     ModelOutcome,
@@ -532,5 +533,97 @@ async def test_step_completion_returns_room_to_paused(session_factory, settings)
         counts = await _event_counts(session_factory, room_id, activation_id)
         assert counts.get("run.step_finished") == 1  # step finalize event appended
         assert counts.get("activation.completed") == 1
+    finally:
+        await worker.stop()
+
+
+# --- ADR-0046 wiring: the probe's SELECTED mode must reach the dispatched request ----
+
+
+class _CapturingGateway(FakeGateway):
+    """A FakeGateway that records the ACTUAL ``ModelRequest.settings`` each
+    dispatch carries — the seam ADR-0046's fix lives at. A unit test of
+    ``_model_settings_with_mode`` proves the helper; only THIS proves the
+    production dispatch path CALLS it (the exact T8.6 defect class: helper
+    defined, never invoked → mode silently dropped before the request)."""
+
+    def __init__(self, default: list[dict]) -> None:
+        super().__init__(default=default)
+        self.seen_settings: list[dict] = []
+
+    async def complete(self, req, *, cancel=None):  # type: ignore[override]
+        self.seen_settings.append(dict(req.settings))
+        return await super().complete(req, cancel=cancel)
+
+
+async def _profile_version_of(session_factory, activation_id: str) -> str:
+    async with session_factory() as session:
+        act = (await session.execute(select(Activation).where(Activation.id == activation_id))).scalar_one()
+        rm = (await session.execute(select(RunMember).where(RunMember.run_id == act.run_id))).scalar_one()
+        return str(rm.profile_version_id)
+
+
+async def _seed_report(session_factory, version_id: str, *, selected_mode: str, usable: bool) -> None:
+    async with session_factory() as session:
+        session.add(
+            CapabilityReport(
+                id=uid(),
+                profile_version_id=version_id,
+                server_fingerprint="srv-t86",
+                runtime_fingerprint="rt-t86",
+                suite_version="t7.1/5",
+                test_results={"selected_mode": selected_mode, "structural": "19/20"},
+                selected_mode=selected_mode,
+                usable=usable,
+            )
+        )
+        await session.commit()
+
+
+async def test_selected_mode_reaches_dispatched_request_settings(session_factory, settings) -> None:
+    """ADR-0046 / §21.5: when the capability probe SELECTED ``json_object``
+    for the run member's frozen profile version, the dispatched request's
+    settings must carry exactly that mode's ``response_format`` envelope —
+    production dispatches the SAME way it was probed."""
+    batch = _note_batch("t86 wiring note")
+    gateway = _CapturingGateway(default=[{"content": batch}])
+    room_id, activation_id = await _seed_full(session_factory, gateway)
+    vid = await _profile_version_of(session_factory, activation_id)
+    await _seed_report(session_factory, vid, selected_mode="json_object", usable=True)
+
+    worker = Worker(
+        settings, session_factory, MutationService(session_factory), gateway, executor_id="ex-t86-w"
+    )
+    try:
+        await worker.start()
+        await worker.enqueue_activation(activation_id)
+        await _wait_state(session_factory, activation_id, ActivationState.completed)
+        # The dispatched request(s) carried the probe-selected envelope.
+        assert gateway.seen_settings, "no model request was dispatched"
+        for s in gateway.seen_settings:
+            assert s.get("response_format") == {"type": "json_object"}, s
+    finally:
+        await worker.stop()
+
+
+async def test_no_usable_report_dispatches_unconstrained(session_factory, settings) -> None:
+    """ADR-0046 guard: with NO usable capability report, the dispatch must
+    carry NO ``response_format`` (today's unconstrained behavior) — the mode
+    read returns None and ``_model_settings_with_mode`` is a no-op."""
+    batch = _note_batch("t86 unconstrained note")
+    gateway = _CapturingGateway(default=[{"content": batch}])
+    room_id, activation_id = await _seed_full(session_factory, gateway)
+    # No capability report seeded for the run member's profile version.
+
+    worker = Worker(
+        settings, session_factory, MutationService(session_factory), gateway, executor_id="ex-t86-n"
+    )
+    try:
+        await worker.start()
+        await worker.enqueue_activation(activation_id)
+        await _wait_state(session_factory, activation_id, ActivationState.completed)
+        assert gateway.seen_settings, "no model request was dispatched"
+        for s in gateway.seen_settings:
+            assert "response_format" not in s, s
     finally:
         await worker.stop()

@@ -79,13 +79,17 @@ Suite version bumped `t7.1/4` → `t7.1/5`.
 
 ### 2. Production: apply the validated mode to the request settings
 
-`_profile_capability_query` now also returns `selected_mode` (split from the
-boolean `_profile_capability_ok`, which still reads the same latest-usable
-report). Both dispatch paths (primary + research-exhausted) call
-`_model_settings_with_mode(base, selected_mode)`, which starts from the profile's
-§6.2 sampling settings and adds **exactly** the `response_format` envelope
-`mode_response_format` validated for that profile version. `LiveGateway` already
-forwards `**dict(req.settings)` verbatim, so no gateway change is needed.
+The dispatch path in `run_model_step` (`runtime/workflow.py`) reads the
+probe-selected mode via `_profile_selected_mode(session, profile_version_id)`
+(the same latest-usable report `_profile_capability_ok` gates on), **after**
+the capability gate passes, and builds the request through
+`_model_settings_with_mode(context.settings, selected_mode)` — which starts
+from the profile's §6.2 sampling settings and adds **exactly** the
+`response_format` envelope `mode_response_format` validated for that profile
+version. This is the only `ModelRequest` build site: the research-exhausted
+path returns `rejected_budget` before any request is constructed (nothing to
+apply). `LiveGateway` already forwards `**dict(req.settings)` verbatim (and
+preserves it across repair attempts), so no gateway change is needed.
 
 ## Consequences
 

@@ -480,6 +480,13 @@ async def run_model_step(
     # recorded on the ModelResponse for provenance. Defaults to the boot-time
     # endpoint; an EXTERNAL profile endpoint replaces the shared gateway.
     dispatch_endpoint = settings.AGORA_MODEL_BASE_URL.rstrip("/")
+    # ADR-0046 / §21.5: the structured-output mode the capability report
+    # SELECTED for this profile version — applied to the request settings
+    # below (prompted/None = today's unconstrained behavior; json_object =
+    # the validated response_format envelope). Read inside the session block
+    # after the capability gate passes; defaulted here so the request build
+    # (outside the block) always has a value.
+    selected_mode: str | None = None
 
     async with session_factory() as session:
         activation = await _load_activation(session, activation_id)
@@ -505,6 +512,13 @@ async def run_model_step(
             # above already returned for decided requests; replaying an
             # already-decided request is not a live dispatch).
             return ModelStepOut(request_id="", batch_json="", reused=False, rejected_capability=True)
+        # ADR-0046 / §21.5: the mode the probe SELECTED for this version —
+        # applied to the request settings so production dispatches the SAME
+        # way it was probed (json_object → response_format; prompted/None →
+        # unconstrained, today's behavior). Read in this session after the
+        # gate passed (a report landing between gate-check and this read is
+        # still the latest-usable for the frozen version).
+        selected_mode = await _profile_selected_mode(session, context.profile_version_id)
         # P9.6/ADR-0041: defense in depth at dispatch — the frozen profile
         # endpoint is re-validated against the trust domain (profile
         # create/PATCH reject it too; a pre-gate or mis-edited row cannot
@@ -578,7 +592,11 @@ async def run_model_step(
         logical_key=logical_key,
         profile_model=context.profile_model,
         messages=list(context.messages),
-        settings=dict(context.settings),
+        # ADR-0046 / §21.5: apply the probe-SELECTED output mode to the
+        # request settings (json_object → response_format envelope;
+        # prompted/None → unchanged). LiveGateway forwards settings verbatim
+        # into the payload (and preserves them across repair attempts).
+        settings=_model_settings_with_mode(context.settings, selected_mode),
         timeout_s=float(settings.AGORA_MODEL_TIMEOUT_S),
     )
     gate = _config.get("gate")
