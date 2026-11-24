@@ -47,8 +47,10 @@ from agora.db.models import (
     ActionOutcome,
     Activation,
     ActivationState,
+    Agent,
     Post,
     PostKind,
+    ProtocolRole,
     Room,
     RoomStatus,
     Run,
@@ -152,13 +154,18 @@ class PhaseExitDriver:
                 ).first() is not None
                 mode = "complete"
                 if phase == T.SYNTHESIS and await self._synthesis_rejected(session, run.id):
-                    # §18.3 (T8.5): the model ATTEMPTED a synthesis that the §18.2
-                    # gate rejected (a recorded machine_reason='validation_error'
-                    # outcome) and NO synthesis_artifact persisted. That is a FAILED
-                    # synthesis — it must not close green (RERUN 2 closed DONE with
-                    # 0 artifacts). Route the close through the fallback path. A run
-                    # that never called submit_synthesis (the T46/fake chain) has no
-                    # such outcome and stays synthesis_complete.
+                    # §18.3 (T8.5 + smoke-run gap): the model ATTEMPTED a
+                    # synthesis that produced NO valid artifact — either the
+                    # §18.2 gate rejected it (a recorded
+                    # machine_reason='validation_error' outcome) or the
+                    # synthesizer activation FAILED outright (every attempt
+                    # invalid_output -> workflow dead, no outcome row). Either
+                    # way that is a FAILED synthesis — it must not close green
+                    # (RERUN 2 and the smoke run both closed DONE with 0
+                    # artifacts). Route the close through the fallback path. A
+                    # run whose synthesizer completed (yielded / labeled
+                    # partial) or that never ran one (the T46/fake chain) has
+                    # no such fingerprint and stays synthesis_complete.
                     mode = "rejected_synthesis"
                 candidates.append((run.id, room.id, phase, has_frame, mode))
 
@@ -254,7 +261,21 @@ class PhaseExitDriver:
         ``submit_synthesis`` (the T46/fake chain, the T46-ADVANCE close) has
         no such outcome and returns False (stays ``synthesis_complete``). A
         run that got one synthesis through the gate has an artifact and
-        returns False (genuinely complete)."""
+        returns False (genuinely complete).
+
+        §18.3 (smoke-run gap): a synthesis can also FAIL without ever reaching
+        the §18.2 gate — every attempt ``invalid_output`` kills the workflow
+        before any ``action_outcome`` row is written, so the gate-rejection
+        count is 0 yet NO artifact persisted. That is the same "failed
+        synthesis" signal, caught independently by ``_synthesizer_failed``.
+        """
+        artifacts = (
+            await session.execute(
+                select(func.count()).select_from(SynthesisArtifact).where(SynthesisArtifact.run_id == run_id)
+            )
+        ).scalar_one()
+        if artifacts > 0:
+            return False  # a valid synthesis persisted — genuinely complete
         rejected = (
             await session.execute(
                 select(func.count())
@@ -267,7 +288,35 @@ class PhaseExitDriver:
                 )
             )
         ).scalar_one()
-        if rejected == 0:
+        return rejected > 0 or await self._synthesizer_failed(session, run_id)
+
+    async def _synthesizer_failed(self, session: AsyncSession, run_id: str) -> bool:
+        """True iff a synthesizer activation for this run FAILED (workflow
+        death — e.g. every attempt ``invalid_output``) and NO synthesis
+        artifact persisted — the second recorded fingerprint of a *failed*
+        synthesis (§18.3, smoke run 01a20d8d-7faa, 2026-11-24).
+
+        A workflow that dies from repeated invalid output writes NO
+        ``action_outcome`` row (the batch never parsed), so the gate-rejection
+        check above cannot see it — but the activation's ``state='failed'``
+        plus the absent artifact is the same durable signal: the model
+        ATTEMPTED a synthesis and it produced nothing valid. A run whose
+        synthesizer completed (yielded, or a labeled-partial close) and a run
+        that never ran a synthesizer (the T46 fake chain) return False.
+        """
+        failed = (
+            await session.execute(
+                select(func.count())
+                .select_from(Activation)
+                .join(Agent, Agent.id == Activation.agent_id)
+                .where(
+                    Activation.run_id == run_id,
+                    Agent.default_role == ProtocolRole.synthesizer,
+                    Activation.state == ActivationState.failed,
+                )
+            )
+        ).scalar_one()
+        if failed == 0:
             return False
         artifacts = (
             await session.execute(
