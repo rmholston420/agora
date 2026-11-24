@@ -524,3 +524,95 @@ def test_tool_failure_feedback_is_actionable_and_fixed_code() -> None:
         "some_future_code",
     ):
         assert tools_mod.tool_failure_feedback("fetch_url", code)["guidance"]
+
+
+# --- ADR-0052: action-batch salvage (27B JSON corruption) ---------------------
+
+
+def test_salvage_recovers_smoke_run_tail_bracket_fumble() -> None:
+    import json
+
+    from agora.core.actions import salvage_action_batch
+
+    # A valid submit_synthesis batch whose tail run of closers is
+    # "]}}]}" (method_notes list, synthesis, action, actions list, outer).
+    good = (
+        '{"summary":"s","actions":[{"type":"submit_synthesis",'
+        '"synthesis":{"question":"q1234567890","method_notes":["n"]}}]}'
+    )
+    json.loads(good)  # sanity: the good doc parses
+    # The documented smoke-run fumble (2026-11-24): content complete, but the
+    # final closer run is transposed + mistyped + one SHORT — the model
+    # emitted "}]}}" (4 closers) where "]}}]}" (5) belongs.
+    assert good[-5:] == "]}}]}"
+    fumbled = good[:-5] + "}]}}"
+    try:
+        json.loads(fumbled)
+        raise AssertionError("fumbled document should not parse")
+    except json.JSONDecodeError:
+        pass
+    batch = salvage_action_batch(fumbled)
+    assert batch is not None
+    assert batch.actions[0].type == "submit_synthesis"
+    assert batch.summary == "s"
+    assert batch.actions[0].synthesis.method_notes == ["n"]
+
+
+def test_salvage_recovers_transposed_tail_same_count() -> None:
+    import json
+
+    from agora.core.actions import salvage_action_batch
+
+    good = (
+        '{"summary":"s","actions":[{"type":"submit_synthesis",'
+        '"synthesis":{"question":"q1234567890","method_notes":["n"]}}]}'
+    )
+    # same CLOSE COUNT (5), but the run is shuffled (a `}` moved to the
+    # front): "}]}}]" emitted instead of "]}]}}" — pure order fumble.
+    fumbled = good[:-5] + "}]}]}"
+    try:
+        json.loads(fumbled)
+        raise AssertionError("fumbled document should not parse")
+    except json.JSONDecodeError:
+        pass
+    batch = salvage_action_batch(fumbled)
+    assert batch is not None
+    assert batch.actions[0].type == "submit_synthesis"
+
+
+def test_salvage_never_touches_a_valid_batch() -> None:
+    import json
+
+    from agora.core.actions import ActionBatch, salvage_action_batch
+
+    good = '{"summary":"s","actions":[{"type":"yield"}]}'
+    # already parses -> no salvage needed (the normal path handles it)
+    assert salvage_action_batch(good) is None
+    ActionBatch.model_validate(json.loads(good))
+
+
+def test_salvage_refuses_unterminated_string_truncation() -> None:
+    from agora.core.actions import salvage_action_batch
+
+    truncated = '{"summary":"s","actions":[{"type":"submit_synthesis","synth'
+    # ends inside a string (no closing quote) -> true truncation, unrepairable
+    assert salvage_action_batch(truncated) is None
+
+
+def test_salvage_refuses_mid_document_extra_close() -> None:
+    from agora.core.actions import salvage_action_batch
+
+    # an EXTRA closer with nothing open: a real mid-document break, not a
+    # tail fumble — must not be "fixed" by guessing.
+    broken = '{"summary":"s","actions":[{"type":"yield"}]}]}'
+    assert salvage_action_batch(broken) is None
+
+
+def test_salvage_never_fabricates_content() -> None:
+    from agora.core.actions import salvage_action_batch
+
+    # parses as JSON but fails the schema (required "summary" missing): a
+    # content violation. Salvage must NOT invent the field -> returns None so
+    # the repair loop gets the normal Pydantic feedback.
+    content = '{"actions":[{"type":"yield"}]}'
+    assert salvage_action_batch(content) is None

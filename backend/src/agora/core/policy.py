@@ -269,12 +269,32 @@ def parse_batch(raw: object) -> tuple[ActionBatch | None, str | None]:
     """§8.3 structural parse: the ENTIRE batch must parse before any action
     executes. Returns ``(batch, None)`` or ``(None, "structural_rejection")``
     — on structural failure no per-action decision is produced (T-ACT-1: an
-    invalid batch has no research effects)."""
+    invalid batch has no research effects).
+
+    ADR-0052: a STRING input is JSON-decoded here (production passes the raw
+    model string, not a pre-parsed dict). If the decode fails, a best-effort
+    salvage (tail closer-run repair + unescaped-quote repair) is attempted
+    ONCE; a salvaged batch is accepted only if it is fully schema-valid
+    (salvage_action_batch applies the FULL ActionBatch model as the arbiter)
+    — the repair never fabricates content. A dict input validates directly.
+    """
+    import json
+
     from pydantic import ValidationError
 
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except (TypeError, ValueError):
+            from agora.core.actions import salvage_action_batch
+
+            salvaged = salvage_action_batch(raw)
+            if salvaged is not None:
+                return salvaged, None
+            return None, "structural_rejection"
     try:
         return ActionBatch.model_validate(raw), None
-    except ValidationError:
+    except (ValidationError, TypeError):
         return None, "structural_rejection"
 
 

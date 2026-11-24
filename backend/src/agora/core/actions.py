@@ -357,3 +357,254 @@ def action_schema_text() -> str:
         "a failure. "
         "Do not emit bare-string claim refs or ids you cannot find in your context."
     )
+
+
+def _salvage_unescaped_quotes(text: str) -> str | None:
+    """String-aware repair of UNESCAPED quotes inside JSON string values.
+
+    The 27B's dominant corruption class (observed live, §23.1 + the 2026-11-24
+    smoke run): it emits a structurally-JSON object but leaves literal ``"``
+    characters INSIDE string values (quoted phrases in method notes /
+    rationales), so ``json.loads`` dies at the first such quote. A naive
+    "escape every quote" is wrong — it would destroy every real string
+    terminator. This scanner walks the document tracking in-string state
+    (backslash escapes respected) and, at each quote that appears to END a
+    string, looks ahead to the next non-whitespace character:
+
+    - a structural delimiter (``:``, ``]``, ``}``, ``,``, or an opening ``"``/``{``/
+      ``[`` i.e. a new key/value) => a GENUINE terminator; exit the string;
+    - anything else (a letter/digit) => the string was never really closed —
+      this is an unescaped content quote; escape it and stay in the string.
+
+    Returns the repaired text, or ``None`` when nothing needed repair (the
+    caller should then fall through to the unmodified parse result) or when
+    the document ends inside an unterminated string (truncation — not
+    repairable without fabricating content).
+    """
+    out: list[str] = []
+    in_string = False
+    escaped = False
+    repaired = False
+    i, n = 0, len(text)
+    while i < n:
+        ch = text[i]
+        if not in_string:
+            out.append(ch)
+            if ch == '"':
+                in_string = True
+            i += 1
+            continue
+        # in_string:
+        if escaped:
+            out.append(ch)
+            escaped = False
+            i += 1
+            continue
+        if ch == "\\":
+            out.append(ch)
+            escaped = True
+            i += 1
+            continue
+        if ch == '"':
+            # Candidate terminator: is the next non-whitespace char structural?
+            j = i + 1
+            while j < n and text[j] in " \t\r\n":
+                j += 1
+            if j < n and (text[j] in ":]},{" or text[j] == '"'):
+                # genuine string terminator
+                out.append(ch)
+                in_string = False
+            else:
+                # unescaped content quote — escape it (the 27B corruption)
+                out.append('\\"')
+                repaired = True
+            i += 1
+            continue
+        if ch in "\r\n\t":
+            # raw control character inside a string — also a 27B habit;
+            # encode it so json.loads accepts it
+            out.append({"\n": "\\n", "\t": "\\t", "\r": "\\r"}[ch])
+            repaired = True
+            i += 1
+            continue
+        out.append(ch)
+        i += 1
+    if in_string:
+        # document ends inside an unterminated string: truncation, not
+        # repairable without inventing content — leave it to the repair loop
+        return None
+    return "".join(out) if repaired else None
+
+
+def _tail_closer_run(text: str) -> tuple[int, int] | None:
+    """Locate the TAIL closer run: after the final string terminator (or EOF),
+    the rest of the document should be nothing but closers (``}``/``]``) and
+    whitespace. Returns ``(content_end, first_tail_index)`` — where a clean
+    repair boundary is — or None when the tail contains anything else (a
+    key, a value, an unterminated string), meaning the break is
+    mid-document, not a tail fumble."""
+    in_string = False
+    escaped = False
+    last_string_end = -1
+    for i, ch in enumerate(text):
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+                last_string_end = i + 1
+            continue
+        if ch == '"':
+            in_string = True
+            continue
+    if in_string:
+        return None  # ends inside a string: true truncation
+    # find the first closer at/after the last content boundary
+    start = last_string_end if last_string_end >= 0 else len(text)
+    i = start
+    while i < len(text) and text[i] in " \t\r\n":
+        i += 1
+    if i >= len(text):
+        return (start, start)  # nothing after the last string: pure append
+    if not (i < len(text) and text[i] in "}]"):
+        return None  # a non-closer follows the last string: not a tail run
+    # from `i` on, only closers + whitespace may appear
+    j = i
+    while j < len(text):
+        if text[j] not in " \t\r\n}]" :
+            return None
+        j += 1
+    return (start, i)
+
+
+def _balance_brackets(text: str) -> str | None:
+    """String-aware repair of the TAIL closer run (the 27B's dominant
+    corruption class: 69/135 live ``invalid_output`` payloads, 2026-11-24).
+
+    The model completes every string and value, then fumbles the FINAL run of
+    closers: transposing them (``"]}}]}`` emitted as ``"}}"``-shaped runs),
+    mistyping a list-close (``}`` for ``]``), and/or OMITTING a closer. The
+    fumbled run is a PERMUTATION (sometimes truncated) of the true closer
+    sequence, so it is repaired as a sequence, not character-by-character:
+
+    1. locate the tail run (after the last string terminator, only closers
+       and whitespace may follow — otherwise the break is mid-document and
+       the repair refuses);
+    2. count the emitted closers per bracket type; the tail is repairable
+       iff each type count is ≤ the number of still-open containers of that
+       type (extras = real breaks);
+    3. re-emit the closers in the CORRECT order (innermost open container
+       first) for exactly the counts the document requires.
+
+    It refuses an unterminated final string (true truncation). Acceptance is
+    NOT this function alone: the caller validates the candidate through the
+    FULL ActionBatch schema, which is the final arbiter (a "repaired"
+    document that is not a valid batch is dropped).
+    """
+    tail = _tail_closer_run(text)
+    if tail is None:
+        return None
+    content_end, first_tail = tail
+    # stack state at the clean boundary (string-aware walk of the content)
+    stack: list[str] = []
+    in_string = False
+    escaped = False
+    for ch in text[:content_end]:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+            continue
+        if ch == '"':
+            in_string = True
+            continue
+        if ch in "{[":
+            stack.append(ch)
+            continue
+        if ch in "}]":
+            if not stack:
+                return None
+            open_br = stack.pop()
+            if (open_br == "{" and ch == "}") or (open_br == "[" and ch == "]"):
+                continue
+            # a wrong-typed closer BEFORE the tail run: a mid-document break,
+            # not a tail fumble — re-emitting only the tail would leave this
+            # wrong bracket in place, so refuse.
+            return None
+    tail_closers = [ch for ch in text[first_tail:] if ch in "}]"]
+    need = {"}": 0, "]": 0}
+    for open_br in stack:
+        need["}" if open_br == "{" else "]"] += 1
+    emitted = {"}": tail_closers.count("}"), "]": tail_closers.count("]")}
+    if emitted["}"] > need["}"] or emitted["]"] > need["]"]:
+        return None  # extra closers: real break, not a fumble
+    if emitted["}"] + emitted["]"] == 0 and not stack:
+        return None  # nothing to repair
+    fixed = list(text[:first_tail].rstrip())
+    # emit closers innermost-open first, for the true remaining structure
+    for open_br in reversed(stack):
+        fixed.append("}" if open_br == "{" else "]")
+    return "".join(fixed)
+
+
+def salvage_action_batch(raw: object) -> ActionBatch | None:
+    """Best-effort salvage of a corrupted action-batch document.
+
+    Runs the conservative repairs (markdown fences, whitespace, then the
+    unescaped-quote scanner) and validates the candidate with the FULL
+    ActionBatch schema — a salvage is accepted ONLY if it is schema-valid
+    (the Pydantic model is the final arbiter; a "repaired" document that
+    fails the schema is discarded). Returns ``None`` when no repair applies
+    or none produces a valid batch — the caller keeps the normal
+    structural-rejection path (the T8.2 repair loop still gets its feedback).
+
+    T-ACT-1 is preserved: salvage only RESCUES a batch the model intended;
+    it never relaxes any constraint, and an unrepairable document still
+    rejects. See ADR-0052 (27B JSON-corruption salvage).
+    """
+    if not isinstance(raw, str) or not raw:
+        return None
+    import json
+
+    text = raw.strip()
+    if text.startswith("```"):
+        # strip a single markdown fence pair (the model occasionally wraps)
+        text = text.strip("`")
+        if text.lstrip().lower().startswith("json"):
+            text = text.lstrip()[4:]
+        text = text.strip()
+    candidates: list[str] = []
+    try:
+        json.loads(text)
+        return None  # already parses — any failure is Pydantic-level; no salvage
+    except (TypeError, ValueError):
+        pass
+    candidates.append(text)
+    repaired = _salvage_unescaped_quotes(text)
+    if repaired is not None:
+        candidates.append(repaired)
+    balanced = _balance_brackets(text)
+    if balanced is not None:
+        candidates.append(balanced)
+    # combined: escape unescaped quotes, then balance the tail brackets
+    if repaired is not None:
+        combined = _balance_brackets(repaired)
+        if combined is not None:
+            candidates.append(combined)
+    from pydantic import ValidationError
+
+    for candidate in candidates:
+        try:
+            obj = json.loads(candidate)
+        except (TypeError, ValueError):
+            continue
+        try:
+            return ActionBatch.model_validate(obj)
+        except ValidationError:
+            continue
+    return None

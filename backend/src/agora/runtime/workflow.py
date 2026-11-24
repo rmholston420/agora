@@ -688,7 +688,10 @@ async def commit_batch_step(
                     mutation_service=svc,
                     session_factory=session_factory,
                 )
-                exec_ = await controller.execute_batch(json.loads(batch_json), fault_point=fault_point)
+                # ADR-0052: pass the RAW string (no pre-json.loads) so a
+                # structurally corrupted batch reaches the salvage path in
+                # parse_batch instead of crashing the step here.
+                exec_ = await controller.execute_batch(batch_json, fault_point=fault_point)
         except DomainError as exc:
             if exc.code is ErrorCode.idempotency_conflict:
                 commit_span.set_status(trace.StatusCode.ERROR, "idempotency_conflict")
