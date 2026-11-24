@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from agora.eval import baselines, export, metrics, topics
+from agora.eval import run as run_module
 from agora.eval.metrics import ModelCallRow, RunSnapshot, ToolCallRow, compute_metrics
 
 # ---------------------------------------------------------------------------
@@ -404,3 +405,31 @@ def test_metric_key_sets_disjoint_and_cover() -> None:
     known_meta = {"state", "stop_reason"}
     accounted = metrics.INT_KEYS | metrics.FLOAT_KEYS | metrics.RATE_KEYS | known_meta
     assert accounted <= set(m.keys())
+
+
+# ---------------------------------------------------------------------------
+# run._eval_engine — collection must target the DB the runs live in
+# ---------------------------------------------------------------------------
+
+
+def test_eval_engine_explicit_url_wins_over_env(monkeypatch) -> None:
+    """An operator-named DB (e.g. a packaged stack's internal-only PG) must
+    be used verbatim — never shadowed by the host's AGORA_DATABASE_URL, which
+    is the bug behind the §23.1 collect crash (`run not found`: harness read
+    the dev DB while runs lived in the packaged DB)."""
+    monkeypatch.setenv("AGORA_DATABASE_URL", "postgresql+asyncpg://agora:agora@127.0.0.1:5435/agora")
+    eng = run_module._eval_engine("postgresql+asyncpg://agora:secret@postgres:5432/agora")
+    # the EXACT operator URL (incl. password) must win — not the host's env
+    assert (eng.url.host, eng.url.port, eng.url.database) == ("postgres", 5432, "agora")
+    assert eng.url.password == "secret"
+    assert eng.pool.__class__.__name__ == "NullPool"
+
+
+def test_eval_engine_fallback_uses_settings(monkeypatch) -> None:
+    """No explicit URL: fall back to the host settings' AGORA_DATABASE_URL
+    (env > .env > default), NullPool as make_engine does."""
+    monkeypatch.setenv("AGORA_DATABASE_URL", "postgresql+asyncpg://agora:agora@127.0.0.1:5435/agora")
+    eng = run_module._eval_engine(None)
+    assert (eng.url.host, eng.url.port, eng.url.database) == ("127.0.0.1", 5435, "agora")
+    assert eng.url.password == "agora"
+    assert eng.pool.__class__.__name__ == "NullPool"

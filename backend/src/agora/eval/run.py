@@ -35,7 +35,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from agora.eval import baselines, export, topics
 from agora.eval.collect import collect_run
@@ -66,6 +66,22 @@ def _default_api() -> str:
     return os.environ.get("AGORA_EVAL_API", "http://127.0.0.1:8400")
 
 
+def _eval_engine(database_url: str | None) -> AsyncEngine:
+    """Engine for collection. An explicit operator URL wins (the packaged
+    stack's internal-only DB); otherwise the host settings'
+    ``AGORA_DATABASE_URL``. Both use NullPool: short-lived connections, no
+    pool state to leak (same discipline as ``make_engine``'s default)."""
+    from sqlalchemy.ext.asyncio import create_async_engine
+    from sqlalchemy.pool import NullPool
+
+    from agora.db.session import make_engine
+    from agora.settings import load_settings
+
+    if database_url:
+        return create_async_engine(database_url, echo=False, future=True, poolclass=NullPool)
+    return make_engine(load_settings())
+
+
 # ---------------------------------------------------------------------------
 # evaluate verb — read-only, no new inference
 # ---------------------------------------------------------------------------
@@ -80,12 +96,11 @@ async def _evaluate_one(
     repeat_index: int,
     repeated: bool,
     code_revision: str,
+    database_url: str | None = None,
 ) -> RunSnapshot:
-    from agora.db.session import make_engine, make_session_factory
-    from agora.settings import load_settings
+    from agora.db.session import make_session_factory
 
-    settings = load_settings()
-    eng = make_engine(settings)
+    eng = _eval_engine(database_url)
     try:
         factory: async_sessionmaker[AsyncSession] = make_session_factory(eng)
         snap = await collect_run(factory, run_id, topic_id=topic_id, arm=arm, code_revision=code_revision)
@@ -339,6 +354,7 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
                 repeat_index=item["repeat"],
                 repeated=item["repeat"] > 0 or args.repeats > 1,
                 code_revision=code_rev,
+                database_url=args.database_url,
             )
             out.append((snap, item["repeat"]))
         return out
@@ -400,6 +416,16 @@ def build_parser() -> argparse.ArgumentParser:
         "--profile-id",
         default=None,
         help="pin a specific model profile id (default: resolve /model-profiles/dev-default)",
+    )
+    bm.add_argument(
+        "--database-url",
+        default=None,
+        help=(
+            "explicit DB for collection (postgresql+asyncpg://...). "
+            "Default: the host settings' AGORA_DATABASE_URL — wrong when the "
+            "harness runs on the host but the runs live in a packaged stack's "
+            "internal-only DB. Name the DB the runs were written to."
+        ),
     )
     bm.add_argument("--out", required=True, help="output directory")
     bm.set_defaults(func=cmd_benchmark)
