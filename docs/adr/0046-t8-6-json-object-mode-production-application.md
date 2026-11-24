@@ -132,3 +132,68 @@ preserves it across repair attempts), so no gateway change is needed.
 - Regression net: `test_capability_suite.py` 16/16, workflow + context_loader
   tests green, **full unit suite 1401 passed / 1 deselected**.
 - GATE: ruff check + format clean (4 touched files), mypy clean (2 source files).
+
+## RERUN-4 measurement (2026-11-24) — the measured delta, and a correction
+
+RERUN-4 (packaged image `63abf0b96c24`), the faithful replay of RERUN-3's
+typed-decision debate — same 5 agents on profile `01a2077f` carrying the
+`json_object` report `01a20bfe`, same budget / phase_caps / auto_phase_exit —
+closed `awaiting_operator` / `synthesis_fallback` / partial / **0
+synthesis_artifacts**, the same terminal shape as R3 (the synthesis step is a
+shared residual, not a regression: R4's `submit_synthesis` invalids were
+`claim_refs`/`evidence_link_ids` shape errors).
+
+**Outcome census (run-scoped via the `activations` join):**
+
+| Run | image (mode) | calls | invalid | rate | ok | http_error |
+|-----|--------------|-------|---------|------|----|----|
+| R3 | `9a8c32351100` (unconstrained) | 74 | 14 | 19% | 60 | 0 |
+| R4 | `63abf0b96c24` (json_object wired) | 40 | 8 | **20%** | 29 | 3 |
+
+**The "≈75% cut" predicted above did NOT materialize — the rate is flat
+(20% vs 19%).** The honest reasons, in order of weight:
+
+1. **The residual is now pydantic-SEMANTICS-dominated, not syntax.** Class
+   shift: R3 was 10/14 (71%) *syntactically* malformed JSON; R4 is 3/8 (37%)
+   malformed. `json_object` fixed the class it targets (balanced JSON) but is
+   blind to the cross-field / shape constraints that now make up most of R4's
+   invalids: `tool_request`-mid-batch (must be last), `publish_post` XOR
+   thread field, `summary` > 600 chars, `submit_synthesis.claim_refs` wrong
+   shape (string vs dict), `evidence_link_ids` not a 36-char uuid. These are
+   exactly the failures `json_object` cannot express — it forces *balanced*
+   JSON, not *schema-valid* JSON.
+
+2. **`json_object` is a *soft* mode on this llama.cpp build.** llama.cpp
+   `0.0.120.118` cannot grammar-convert our discriminated-union `ActionBatch`
+   (`json_schema` → HTTP 400), so the strongest *available* mode is
+   `json_object`, which steers toward JSON but does not *guarantee* balanced
+   output. A clean A/B on `:8090` (n=5, correct parser) shows a real but
+   modest gain — baseline 3/5 well-formed vs `json_object` 5/5 — and R4 still
+   produced 3 malformed batches, one of them a `finish_reason=length`
+   truncation at 8000 tokens that no output-format can prevent. The "6/8
+   replay" above was a best-case over R3's *specific* failing contexts in
+   isolation; a fresh run draws a different (and in part harder) context set.
+
+3. **The comparison is confounded.** R4 did 45% less work (40 vs 74 calls, 11
+   vs 19 activations, 7 vs 17 completed) and hit 3 `http_error` ReadTimeouts
+   (activation completion 64% vs 89%). The reduced volume is a mix of faster
+   convergence (fewer repair rounds — the intended benefit) and activation
+   failures (single-`:8090`-slot timeouts — infra, not the fix). Not a clean
+   matched A/B.
+
+**Wire proof (the fix is real, not inert):** run the exact production chain
+inside the worker container against the real packaged DB:
+`_profile_selected_mode(01a2077f) = 'json_object'` →
+`_model_settings_with_mode(...)["response_format"] = {"type":"json_object"}` →
+`LiveGateway` forwards it to the wire. The dispatch is genuinely applying the
+probe-selected mode.
+
+**Bottom line:** the code change is correct, verified, and at its format
+ceiling (`json_schema` unavailable on this build). It reduced the
+syntactic-malformed class as predicted. The residual it left is a *different*
+problem — pydantic schema/semantic violations — which `json_object` cannot
+reach and which a constrained-grammar decoder (unavailable here) could. The
+next lever is a **semantic repair/normalization** (feed the specific Pydantic
+path back into the repair prompt — ADR-0043 already established this pattern
+for §18.2) or a **schema simplification** (auto-derive `claim_refs`, clamp
+`summary`) — NOT further output-format work.
