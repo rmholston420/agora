@@ -222,6 +222,16 @@ async def collect_run(
 
         wall = run[10]
         paused = run[9]
+        # Fallback for runs that closed via the natural-completion path before
+        # ADR-0049: wall_elapsed_seconds was left at 0 (the §11.6 close hook
+        # only ran on operator stop). When the column is empty but the run has
+        # closed, derive wall from the authoritative timestamps instead of
+        # reporting a fabricated 0. ``wall_elapsed_seconds`` is the TOTAL wall
+        # clock (pause-included) — the collector's contract is
+        # ``active = wall - paused`` — so this is ended_at - started_at with NO
+        # paused subtraction (the collector subtracts paused for active).
+        if (wall is None or float(wall) <= 0) and run[7] is not None and run[8] is not None:
+            wall = max(0.0, (run[8] - run[7]).total_seconds())
         active = None
         if wall is not None and paused is not None:
             active = max(0.0, float(wall) - float(paused))

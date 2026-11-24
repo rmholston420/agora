@@ -475,6 +475,32 @@ async def test_collect_run_failed_run_state(session_factory) -> None:
     assert snap.stop_reason == "budget_exhausted"
 
 
+async def test_collect_run_wall_fallback_when_unrecorded(session_factory) -> None:
+    """ADR-0049: a run that closed via the natural-completion path (before the
+    §11.6 root fix) persists ``wall_elapsed_seconds = 0``. The collector must
+    derive wall from the authoritative timestamps instead of reporting the
+    fabricated 0 — for a closed run ``ended_at - started_at`` is exact, minus
+    the recorded paused total."""
+    ids = await _seed_run(session_factory)
+    run_id = ids["run_id"]
+    async with session_factory() as s:
+        # simulate the production defect: the column was never written
+        await s.execute(text("UPDATE runs SET wall_elapsed_seconds=0.0 WHERE id=:r"), {"r": run_id})
+        await s.commit()
+    snap = await collect_run(session_factory, run_id, topic_id="t1", arm="full")
+    # wall is TOTAL clock time (ended_at - started_at = 42 minutes); active is
+    # wall minus the 10.0s paused total (the collector's tested contract).
+    assert snap.wall_s == pytest.approx(42 * 60, abs=1.0)
+    assert snap.paused_s == pytest.approx(10.0)
+    assert snap.active_s == pytest.approx(42 * 60 - 10.0, abs=1.0)
+    # and when the column IS recorded, the recorded value wins (no double-derive)
+    async with session_factory() as s:
+        await s.execute(text("UPDATE runs SET wall_elapsed_seconds=77.0 WHERE id=:r"), {"r": run_id})
+        await s.commit()
+    snap2 = await collect_run(session_factory, run_id, topic_id="t1", arm="full")
+    assert snap2.wall_s == pytest.approx(77.0)
+
+
 async def test_collect_run_unknown_raises(session_factory) -> None:
     with pytest.raises(ValueError, match="run not found"):
         await collect_run(session_factory, uid(), topic_id="t1", arm="full")
