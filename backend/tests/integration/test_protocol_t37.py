@@ -36,6 +36,7 @@ Mandatory assertions exercised here:
 from __future__ import annotations
 
 import uuid
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import func, select, text
@@ -801,3 +802,38 @@ async def test_gap_report_live_run_structural_support(session_factory) -> None:
             )
         ).scalar_one()
     assert n_closure_events == 1
+
+
+async def test_natural_completion_records_wall_elapsed(session_factory) -> None:
+    """§11.6 / ADR-0049: a run that completes via the NATURAL path (synthesis
+    complete → DONE, not operator stop) must record ``wall_elapsed_seconds``.
+    Before the fix only ``apply_stop`` wrote this column, so every
+    synthesis-completed run persisted 0 despite taking real time."""
+    room_id, run_id, members, _ = await _seed_debate_run(session_factory)
+    # Backdate started_at so active_wall() yields a non-trivial value.
+    async with session_factory() as session:
+        await session.execute(
+            text("UPDATE runs SET started_at = :s WHERE id = :r"),
+            {"s": datetime.now(UTC) - timedelta(seconds=42), "r": run_id},
+        )
+        await session.commit()
+
+    coord = ProtocolCoordinator(session_factory)
+    chain = [
+        TransitionReason.frame_accepted,  # FRAMING -> INDEPENDENT
+        TransitionReason.phase_complete,
+        TransitionReason.phase_complete,
+        TransitionReason.phase_complete,
+        TransitionReason.phase_complete,
+        TransitionReason.synthesis_complete,  # SYNTHESIS -> DONE
+    ]
+    for reason in chain:
+        result = await coord.transition(room_id=room_id, run_id=run_id, reason=reason)
+        assert not isinstance(result, DomainError), (reason, result)
+
+    async with session_factory() as session:
+        run = (await session.execute(select(Run).where(Run.id == run_id))).scalar_one()
+        assert run.state is RunState.completed
+        assert run.stop_reason == "synthesis_complete"
+        assert run.wall_elapsed_seconds is not None
+        assert run.wall_elapsed_seconds >= 40.0  # ~42s of active wall time

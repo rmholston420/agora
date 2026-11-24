@@ -33,10 +33,15 @@ reporting a fabricated 0. Verified: RERUN-7 → `wall_s=3233.6` (exact
 duration), solo arm → `wall_s=954.0` (exact 15m54s). Regression pin:
 `test_collect_run_wall_fallback_when_unrecorded`.
 
-**Root fix (DEFERRED — requires image rebuild + redeploy, not safe
-mid-benchmark):** mirror the `apply_stop` close in the protocol.py
-natural-completion branch (`sync_pause_state(paused=False)` +
-`wall_elapsed_seconds = active_wall(run)`), with a regression test.
+**Root fix (IMPLEMENTED — commit pending; deploy DEFERRED until after the
+in-flight benchmark, since the running worker holds the old image anyway):**
+mirror the `apply_stop` close in the protocol.py natural-completion branch
+(`sync_pause_state(paused=False)` + `wall_elapsed_seconds = active_wall(run)`),
+with a regression pin (`test_natural_completion_records_wall_elapsed`: a
+synthesis-complete→DONE run with a backdated `started_at` records ≥40s wall
+time). Gates: ruff/mypy clean, protocol suite 6/6. After deploy, the
+collector fallback becomes a belt-and-suspenders path (it stays — it protects
+any run predating the fix).
 
 ## Gap 2 — GPU telemetry disabled in the packaged worker (DEPLOYMENT)
 

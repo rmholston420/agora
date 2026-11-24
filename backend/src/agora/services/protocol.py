@@ -68,6 +68,7 @@ from agora.protocol.transitions import (
     framing_roles,
     next_phase,
 )
+from agora.services.budgets import active_wall, sync_pause_state
 from agora.services.mutations import MutationRequest, MutationResult, MutationService
 
 COORDINATOR_ACTOR = "protocol-coordinator"
@@ -342,6 +343,15 @@ class ProtocolCoordinator:
                     .values(state=WakeState.dropped)
                 )
             if target in (T.DONE, T.AWAITING_OPERATOR):
+                # §11.6 (ADR-0049): close any open pause span and record the
+                # pause-aware active wall time before the run leaves the active
+                # set — mirrors apply_stop (operator stop). Without this the
+                # natural-completion path (synthesis complete/fallback) persists
+                # wall_elapsed_seconds=0 even though the run took real time;
+                # started_at/ended_at stay the authoritative fallback either way.
+                await sync_pause_state(session, room, paused=False)
+                if run.started_at is not None:
+                    run.wall_elapsed_seconds = active_wall(run)
                 run.state = RunState.completed if target == T.DONE else RunState.awaiting_operator
                 # §18.3 (T6.4): the stop reason is the transition's OWN
                 # reason (``synthesis_complete`` -> DONE, ``synthesis_fallback``
