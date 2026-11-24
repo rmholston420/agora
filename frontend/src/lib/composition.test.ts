@@ -50,6 +50,19 @@ describe("§14.2 composition mirror (research)", () => {
     const issues = validateComposition("research", [m("investigator", "x"), m("auditor", "x"), m("synthesizer")]);
     expect(issues).toContain("agent x is listed twice");
   });
+
+  it("treats unassigned (empty) agent ids as not-yet-picked, not as duplicates", () => {
+    // The wizard renders before any agent is selected: every member's agentId
+    // is "". The gate must stay clean — a spurious "agent  is listed twice"
+    // would block the wizard on opening (caught by RoomWizard.test.tsx).
+    expect(
+      validateComposition("research", [
+        m("investigator", ""),
+        m("auditor", ""),
+        m("synthesizer", ""),
+      ]),
+    ).toEqual([]);
+  });
 });
 
 describe("§14.2 composition mirror (debate)", () => {

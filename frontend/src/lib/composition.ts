@@ -59,9 +59,14 @@ export function validateComposition(mode: RoomMode, members: readonly MemberDraf
     if ((counts.get("chair") ?? 0) > 1) issues.push("debate supports at most one moderator");
   }
 
-  // Duplicate agents in a single room membership.
+  // Duplicate agents in a single room membership. An empty agentId means the
+  // operator hasn't picked an agent for that member yet (the wizard gates on
+  // `agentId.length > 0` separately) — treat empty ids as "unassigned", not as
+  // one shared agent, or every un-picked member would report "agent  is listed
+  // twice" before anything is selected.
   const seen = new Set<string>();
   for (const m of members) {
+    if (!m.agentId) continue;
     if (seen.has(m.agentId)) issues.push(`agent ${m.agentId} is listed twice`);
     seen.add(m.agentId);
   }
