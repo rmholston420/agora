@@ -33,7 +33,7 @@ reporting a fabricated 0. Verified: RERUN-7 → `wall_s=3233.6` (exact
 duration), solo arm → `wall_s=954.0` (exact 15m54s). Regression pin:
 `test_collect_run_wall_fallback_when_unrecorded`.
 
-**Root fix (IMPLEMENTED — commit pending; deploy DEFERRED until after the
+**Root fix (IMPLEMENTED, commit f14d630; deploy DEFERRED until after the
 in-flight benchmark, since the running worker holds the old image anyway):**
 mirror the `apply_stop` close in the protocol.py natural-completion branch
 (`sync_pause_state(paused=False)` + `wall_elapsed_seconds = active_wall(run)`),
