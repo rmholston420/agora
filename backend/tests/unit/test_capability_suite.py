@@ -341,3 +341,86 @@ def test_probe_prompt_is_production_grammar():
     # (the exact convention the failing scenario needed).
     assert "are NOT action types" in grammar
     assert "tool_request" in grammar
+    # T8.6 RERUN-4: the synthesizer was asked for `claim_refs` (dicts) and
+    # `evidence_link_ids` (36-char UUIDs) but the schema named no example and
+    # never mapped them to the ids visible in context — the 27B emitted
+    # bare-string refs and fabricated 12-char evidence stubs → systematic
+    # Pydantic-invalid submit_synthesis (the 0-artifact synthesis_fallback).
+    # Pin the mapping so the model is told the exact ids it may cite.
+    assert "claim_refs" in grammar
+    assert "claim_id" in grammar
+    assert "evidence_link_ids" in grammar
+    assert "passage" in grammar
+    assert "claims section" in grammar
+
+
+def test_synthesis_ref_shapes_validate():
+    """The exact shapes the model is now told to emit must PASS the wire schema.
+
+    Regression: the guidance text is only useful if the shapes it names are the
+    ones ``ActionBatch`` actually accepts. A dict claim ref + a real 36-char
+    evidence/passage id must validate; a bare-string claim ref (the R4 failure)
+    must still be rejected.
+    """
+    from agora.core.actions import ActionBatch
+
+    claim = "01a20c1c-c7cf-70c5-9f1e-000000000000"
+    passage = "01a20c1b-d618-7ed2-8525-b202ffc14ea0"
+    good = ActionBatch.model_validate(
+        {
+            "summary": "synthesis",
+            "actions": [
+                {
+                    "type": "submit_synthesis",
+                    "synthesis": {
+                        "question": "Is X supported by the evidence?",
+                        "supported_findings": [
+                            {
+                                "statement": "X holds across all reported cells.",
+                                "claim_refs": [{"claim_id": claim, "claim_version": "1"}],
+                                "evidence_link_ids": [passage],
+                                "objection_ids": [],
+                            }
+                        ],
+                        "contested_or_unresolved": [],
+                        "open_questions": [],
+                        "evidence_gaps": [],
+                        "method_notes": [],
+                    },
+                }
+            ],
+        }
+    )
+    f = good.actions[0].synthesis.supported_findings[0]  # type: ignore[union-attr]
+    assert f.claim_refs[0]["claim_id"] == claim
+    assert f.evidence_link_ids == [passage]
+
+    # The R4 failure mode — a bare-string claim ref — must be rejected.
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        ActionBatch.model_validate(
+            {
+                "summary": "synthesis",
+                "actions": [
+                    {
+                        "type": "submit_synthesis",
+                        "synthesis": {
+                            "question": "Is X supported by the evidence?",
+                            "supported_findings": [
+                                {
+                                    "statement": "X holds across all reported cells.",
+                                    "claim_refs": [claim],
+                                    "evidence_link_ids": [],
+                                    "objection_ids": [],
+                                }
+                            ],
+                            "contested_or_unresolved": [],
+                            "open_questions": [],
+                            "evidence_gaps": [],
+                            "method_notes": [],
+                        },
+                    }
+                ],
+            }
+        )

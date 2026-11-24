@@ -324,5 +324,16 @@ def action_schema_text() -> str:
         "accepts verdict 'supported' | 'partially_supported' | 'not_supported' ONLY; "
         "target_type 'objection' accepts verdict 'upheld' | 'dismissed' ONLY "
         "('upheld'/'dismissed' on a claim, or 'supported'/'not_supported' on an objection, "
-        "are rejected)."
+        "are rejected). "
+        "For 'submit_synthesis': every finding's claim_refs is a list of OBJECTS "
+        '(NOT bare strings), each {"claim_id": <the UUID shown after "claim:" in the '
+        "claims section>, "
+        '"claim_version": <the v=... version shown for that claim>}; "cite only claim ids '
+        "present in the claims section, at their CURRENT version. "
+        "evidence_link_ids and objection_ids are the 36-char UUIDs you can see in your "
+        "context (the UUID after "
+        '"passage:" in the evidence section, "objection:" in the claims section) — NEVER '
+        "invent or truncate an id; when a finding has no evidence link to cite, leave "
+        "evidence_link_ids empty. "
+        "Do not emit bare-string claim refs or ids you cannot find in your context."
     )
