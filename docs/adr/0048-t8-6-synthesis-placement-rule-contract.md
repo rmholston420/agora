@@ -97,3 +97,22 @@ claims (if the debate produces one) or a correct empty-`supported_findings`
 synthesis (if it does not). Either closure is a genuine synthesis, not a
 fallback. Then the §23 three-arm benchmark runs on a stack whose synthesis path
 is live-verified.
+
+## RERUN-7 measurement (2026-11-24, run `01a20cee-0503`, room `01a20cee-0496`)
+
+**CONFIRMED — full green closure.** 95 calls, 20 invalid (~21%), 1 http
+(ReadTimeout, non-terminal), 0 `transfer_error`. The debate produced 5 claims
+(4 `supported`, 1 `contested` — the stronger branch than R6's zero-supported)
+and 3 objections (1 upheld, 2 resolved via revision). Both synthesizer
+decisions **accepted** by §18.2 (R6: 2/2 rejected); run closed
+`completed | synthesis_complete` (R6: `synthesis_fallback`). 2 artifacts, each
+**4 supported + 1 contested findings** — grounded on the supported claims, the
+contested claim parked in `contested_or_unresolved` (the predicted behavior,
+both branches of the placement rule now live-verified: R6 empty-supported
+rejection-repro, R7 grounded-supported acceptance).
+
+Invalid classes (all 20): 8× `JSON_PARSE` (json_object soft-mode ceiling) + 12×
+other `PYDANTIC_SHAPE` — **0 ref-shape, 0 placement-rule** rejections. The
+synthesis residual is closed: three consecutive clean-run synthesis attempts
+(R5 confounded-but-parsing, R6 placement-rejected, R7 accepted×2) show the
+contract now states everything §18.2 enforces.
