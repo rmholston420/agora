@@ -522,3 +522,40 @@ def test_action_schema_text_teaches_assess_verdict_rule() -> None:
     # objection -> upheld/dismissed
     assert "upheld" in text
     assert "dismissed" in text
+
+
+def test_action_schema_text_teaches_citation_discipline() -> None:
+    """Finding 3 (§23.3): the model is TOLD to cite evidence on every claim.
+
+    The `citations`/`evidence` fields existed on the schema but were never
+    prompted, so agents emitted un-cited claims and posts. The instruction
+    lives in action_schema_text() — the single source — so probe and
+    production dispatch both carry it in lockstep (§21.5).
+    """
+    text = A.action_schema_text()
+    # the discipline is stated
+    assert "Citation discipline" in text
+    # both the claim and post fields are named
+    assert "'propose_claim'" in text
+    assert "'publish_post'" in text
+    assert "'citations'" in text
+    assert "passage_id" in text
+    # the no-fabrication rule
+    assert "Never invent a passage_id" in text
+
+
+def test_capability_probe_carries_citation_text() -> None:
+    """Lockstep: the §21.5 probe system prompt must contain the SAME
+    citation text production dispatch sends (no probe/production drift).
+
+    capability_tests._system_prompt() delegates to action_schema_text(), so
+    both carry the citation instruction by construction — this pins that the
+    delegation (and the text) survives refactors.
+    """
+    from agora.llm import capability_tests as CT
+
+    probe = CT._system_prompt()
+    assert "Citation discipline" in probe
+    assert "Never invent a passage_id" in probe
+    # probe and production must be byte-identical on the grammar source
+    assert probe == A.action_schema_text()

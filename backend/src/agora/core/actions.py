@@ -331,10 +331,18 @@ def action_schema_text() -> str:
         '"claim_version": <the v=... version shown for that claim>}; "cite only claim ids '
         "present in the claims section, at their CURRENT version. "
         "evidence_link_ids and objection_ids are the 36-char UUIDs you can see in your "
-        "context (the UUID after "
-        '"passage:" in the evidence section, "objection:" in the claims section) — NEVER '
-        "invent or truncate an id; when a finding has no evidence link to cite, leave "
-        "evidence_link_ids empty. "
+        'context (the UUID after the "⟨passage:" marker in the evidence section, the '
+        '"objection:" marker in the claims section) — NEVER invent or truncate an id; '
+        "when a finding has no evidence link to cite, leave evidence_link_ids empty. "
+        "Citation discipline: attach a citation to EVERY substantive claim. For "
+        "'propose_claim', every claim must list its evidence in 'evidence' — one entry "
+        "per supporting passage: {'passage_id': <the UUID after the \"⟨passage:\" marker "
+        "in your evidence>, 'quote': <the exact passage text backing this claim, at most "
+        "600 chars>, 'relation': 'supports'}; a claim with zero evidence is unsupported "
+        "by construction — propose it only as low confidence. For 'publish_post', fill "
+        "'citations' with the passages your body relies on (same shape; 'relation' is "
+        "supports, challenges, or context). Never invent a passage_id: cite only ids "
+        "visible in your evidence section. "
         "Placement rule (validated, §18.2): a 'supported_findings' entry is only accepted "
         "if it cites at least one claim whose status= shown in the claims section is "
         "EXACTLY 'supported' — claims with status 'contested' or 'proposed' do NOT "
