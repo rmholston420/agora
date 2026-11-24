@@ -44,6 +44,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from agora.core.errors import DomainError
 from agora.db.models import (
+    ActionOutcome,
     Activation,
     ActivationState,
     Post,
@@ -52,6 +53,7 @@ from agora.db.models import (
     RoomStatus,
     Run,
     RunState,
+    SynthesisArtifact,
     WakeItem,
     WakeState,
 )
@@ -148,7 +150,17 @@ class PhaseExitDriver:
                         select(Post.id).where(Post.room_id == room.id, Post.kind == PostKind.framing).limit(1)
                     )
                 ).first() is not None
-                candidates.append((run.id, room.id, phase, has_frame, "complete"))
+                mode = "complete"
+                if phase == T.SYNTHESIS and await self._synthesis_rejected(session, run.id):
+                    # §18.3 (T8.5): the model ATTEMPTED a synthesis that the §18.2
+                    # gate rejected (a recorded machine_reason='validation_error'
+                    # outcome) and NO synthesis_artifact persisted. That is a FAILED
+                    # synthesis — it must not close green (RERUN 2 closed DONE with
+                    # 0 artifacts). Route the close through the fallback path. A run
+                    # that never called submit_synthesis (the T46/fake chain) has no
+                    # such outcome and stays synthesis_complete.
+                    mode = "rejected_synthesis"
+                candidates.append((run.id, room.id, phase, has_frame, mode))
 
         for run_id, room_id, phase, has_frame, mode in candidates:
             report.considered += 1
@@ -175,10 +187,14 @@ class PhaseExitDriver:
             # EXHAUSTION (the §11.6 absolute deadline crossed — no further
             # inference is allowed) has NOT produced a valid synthesis. It
             # enters AWAITING_OPERATOR (never labeled successful) and renders
-            # the deterministic partial report. A run that reached synthesis
-            # the ordinary way (the chain walked there; the run-completion
-            # policy did not forbid it) closes to DONE on synthesis_complete.
-            return await self._close(room_id, run_id, fallback=(mode == "hard_deadline"))
+            # the deterministic partial report. The same fallback applies when
+            # the model ATTEMPTED a synthesis that the §18.2 gate rejected
+            # (``rejected_synthesis`` mode — T8.5): a failed synthesis is never
+            # labeled successful. A run that reached synthesis the ordinary way
+            # and never attempted a rejected synthesis closes to DONE on
+            # synthesis_complete.
+            fallback = mode == "hard_deadline" or mode == "rejected_synthesis"
+            return await self._close(room_id, run_id, fallback=fallback)
         if mode == "hard_deadline":
             # §11.6: the absolute hard deadline has been crossed — no more
             # inference anywhere in the run. A research phase moves to
@@ -225,6 +241,40 @@ class PhaseExitDriver:
         if isinstance(moved, DomainError):
             return None
         return "advanced"
+
+    async def _synthesis_rejected(self, session: AsyncSession, run_id: str) -> bool:
+        """True iff the run ATTEMPTED a synthesis that the §18.2 gate rejected
+        and NO synthesis artifact persisted — the recorded fingerprint of a
+        *failed* synthesis (§18.3).
+
+        ``machine_reason='validation_error'`` on an ``action_outcomes`` row is
+        raised ONLY in the synthesis apply path (``controller._apply_submit_
+        synthesis``), so it is a precise signal that a ``submit_synthesis``
+        was attempted and semantically rejected. A run that never called
+        ``submit_synthesis`` (the T46/fake chain, the T46-ADVANCE close) has
+        no such outcome and returns False (stays ``synthesis_complete``). A
+        run that got one synthesis through the gate has an artifact and
+        returns False (genuinely complete)."""
+        rejected = (
+            await session.execute(
+                select(func.count())
+                .select_from(ActionOutcome)
+                .join(Activation, Activation.id == ActionOutcome.activation_id)
+                .where(
+                    Activation.run_id == run_id,
+                    ActionOutcome.state == "rejected",
+                    ActionOutcome.machine_reason == "validation_error",
+                )
+            )
+        ).scalar_one()
+        if rejected == 0:
+            return False
+        artifacts = (
+            await session.execute(
+                select(func.count()).select_from(SynthesisArtifact).where(SynthesisArtifact.run_id == run_id)
+            )
+        ).scalar_one()
+        return artifacts == 0
 
     async def _close(self, room_id: str, run_id: str, *, fallback: bool = False) -> str | None:
         """The T3.7 proven closure chain (T-GAP), driven in production:

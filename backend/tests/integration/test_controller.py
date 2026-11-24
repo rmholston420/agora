@@ -785,6 +785,120 @@ async def test_synthesis_rejects_missing_claim_ref(session_factory) -> None:
         assert n == []
 
 
+# --- T8.5: §18.2 rejection reasons persisted + surfaced as repair feedback -----
+
+
+async def test_rejected_synthesis_persists_reasons_as_repair_feedback(session_factory) -> None:
+    """T8.5 / §18.3: a §18.2-rejected ``submit_synthesis`` persists its stable
+    reason codes on the rejected outcome (``result_ref``, server-side detail —
+    the wire still carries the fixed machine reason) so the context loader can
+    render them as trusted repair feedback in the synthesizer's NEXT decision.
+    Without this the model re-emits blind (RERUN 2: 4 identical rejections,
+    0 artifacts)."""
+    from agora.db.models import ActionOutcome, ModelProfile, ModelProfileVersion
+    from agora.runtime.context_loader import load_context_inputs
+
+    room_id = await _seed_room(session_factory, "t85-synth-repair")
+    synth = await _seed_agent(session_factory, f"syn-{runid()}")
+    run_id = await _seed_run(session_factory, room_id, "SYNTHESIS")
+    # load_context_inputs requires a frozen profile version on the member.
+    vid = uid()
+    async with session_factory() as session:
+        pid = uid()
+        session.add(ModelProfile(id=pid, name=f"fake-{pid[:8]}", enabled=True))
+        await session.flush()
+        session.add(
+            ModelProfileVersion(
+                id=vid,
+                profile_id=pid,
+                version="v1",
+                endpoint="fake",
+                model_id="fake-model",
+                temperature=0.2,
+                top_p=1.0,
+                input_limit=32000,
+                output_limit=2048,
+                output_mode="chat",
+                fingerprint="f" * 16,
+            )
+        )
+        await session.commit()
+    await _seed_member(session_factory, run_id, synth, "synthesizer")
+    async with session_factory() as session:
+        await session.execute(
+            text("UPDATE run_members SET profile_version_id = :vid WHERE run_id = :rid"),
+            {"vid": vid, "rid": run_id},
+        )
+        await session.commit()
+    act_id = await _seed_activation(session_factory, room_id, synth, run_id)
+    cid, _ = await _seed_claim(session_factory, room_id, run_id, synth)  # stays proposed
+
+    ctrl = _controller(
+        session_factory,
+        room_id=room_id,
+        run_id=run_id,
+        activation_id=act_id,
+        agent_id=synth,
+        role=Role.synthesizer,
+        phase="SYNTHESIS",
+    )
+    ex = await ctrl.execute_batch(
+        _batch(
+            {
+                "type": "submit_synthesis",
+                "synthesis": {
+                    "question": "Does the double-wall design reduce failure risk?",
+                    "supported_findings": [
+                        {"statement": "The design reduces failure risk.", "claim_refs": [{"claim_id": cid}]}
+                    ],
+                    "contested_or_unresolved": [],
+                    "open_questions": [],
+                    "evidence_gaps": [],
+                    "method_notes": [],
+                },
+            }
+        )
+    )
+    assert [o.state for o in ex.outcomes] == ["rejected"]
+    # The wire machine reason is still the FIXED code (never the details).
+    assert ex.outcomes[0].machine_reason == "validation_error"
+
+    # The rejected outcome row persists the §18.2 reason codes (server-side).
+    import json
+
+    async with session_factory() as session:
+        row = (
+            await session.execute(
+                select(ActionOutcome).where(
+                    ActionOutcome.activation_id == act_id,
+                    ActionOutcome.state == "rejected",
+                    ActionOutcome.machine_reason == "validation_error",
+                )
+            )
+        ).scalar_one()
+    assert row.result_ref is not None
+    reasons = json.loads(row.result_ref)
+    assert isinstance(reasons, list)
+    assert "contested_in_supported" in reasons
+
+    # The context loader surfaces them as trusted repair feedback for the
+    # synthesizer's next decision (so the model re-emits informed).
+    async with session_factory() as session:
+        inputs, _profile = await load_context_inputs(
+            session,
+            room_id=room_id,
+            run_id=run_id,
+            activation_id=act_id,
+            agent_id=synth,
+            role=Role.synthesizer,
+            platform_instructions="PLATFORM",
+            action_schema="SCHEMA",
+        )
+    assert inputs.repair_feedback is not None
+    assert "REJECTED" in inputs.repair_feedback
+    assert "contested_in_supported" in inputs.repair_feedback
+
+
 # --- challenge / assess (auditor) ------------------------------------------------------
 
 

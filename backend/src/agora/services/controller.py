@@ -32,6 +32,7 @@ workflow (T3.5) to dispatch.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -499,6 +500,40 @@ class ActionController:
             )
         )
         _ = details  # details stay server-side; wire carries the fixed reason
+        # T8.5 / §18.3: the §18.2 rejection REASONS are server-side details —
+        # the wire carries the fixed machine reason only. Persist the stable
+        # reason codes in the outcome's result_ref (a detail column, not
+        # record contents) so the context loader can render trusted repair
+        # feedback into the synthesizer's NEXT decision; without it the model
+        # re-emits blind (RERUN 2: 4 identical rejections, 0 artifacts).
+        if details is not None and machine_reason == "validation_error":
+            try:
+                reasons = details.get("reasons")
+                if isinstance(reasons, list) and reasons:
+                    ref = json.dumps(sorted(set(str(r) for r in reasons)))
+                    if len(ref) <= 256:
+                        await self._set_outcome_result_ref(key, ref)
+            except (TypeError, ValueError):  # pragma: no cover - defensive
+                pass
+
+    async def _set_outcome_result_ref(self, key: str, ref: str) -> None:
+        """T8.5: set the persisted outcome row's ``result_ref`` (the §18.2
+        reason codes) for this activation/decision/key. A detail column —
+        never record contents, and never on the wire (the wire carries the
+        fixed machine reason). Idempotent: replays overwrite the same value."""
+        async with self._session_factory() as session:
+            existing = (
+                await session.execute(
+                    select(ActionOutcome).where(
+                        ActionOutcome.activation_id == self.activation_id,
+                        ActionOutcome.decision_number == self.decision_number,
+                        ActionOutcome.action_key == key,
+                    )
+                )
+            ).scalar_one_or_none()
+            if existing is not None and existing.result_ref != ref:
+                existing.result_ref = ref
+                await session.commit()
 
     async def _record_tool_denial(
         self, action: Action, index: int, key: str, reason: str, message: str

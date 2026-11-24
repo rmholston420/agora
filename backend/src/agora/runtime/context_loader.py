@@ -38,7 +38,9 @@ from agora.core.context import (
     ToolResultItem,
 )
 from agora.core.policy import Phase, Role, authorized_tools
+from agora.core.synthesis import synthesis_repair_text
 from agora.db.models import (
+    ActionOutcome,
     AgentNote,
     Claim,
     ClaimVersion,
@@ -228,6 +230,38 @@ async def _tool_results(session: AsyncSession, *, activation_id: str) -> list[To
     return items
 
 
+async def _latest_synthesis_repair(session: AsyncSession, *, activation_id: str) -> str | None:
+    """T8.5: trusted repair feedback for the activation's MOST RECENT
+    §18.2-rejected ``submit_synthesis`` (its stable reason codes), or None.
+
+    The controller persists the reason codes in the rejected outcome's
+    ``result_ref``; ``machine_reason='validation_error'`` is raised only in
+    the synthesis apply path, so a rejected outcome carrying a JSON list in
+    ``result_ref`` is unambiguously a failed ``submit_synthesis``. The text is
+    trusted server structure (rendered as row 9, not wrapped as data)."""
+    row = (
+        await session.execute(
+            select(ActionOutcome)
+            .where(
+                ActionOutcome.activation_id == activation_id,
+                ActionOutcome.state == "rejected",
+                ActionOutcome.machine_reason == "validation_error",
+            )
+            .order_by(ActionOutcome.decision_number.desc(), ActionOutcome.action_key.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if row is None or row.result_ref is None:
+        return None
+    try:
+        reasons = json.loads(row.result_ref)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(reasons, list) or not reasons:
+        return None
+    return synthesis_repair_text(reasons)
+
+
 async def load_context_inputs(
     session: AsyncSession,
     *,
@@ -277,6 +311,16 @@ async def load_context_inputs(
     )
     passages = await _visible_passages(session, agent_id=agent_id, room_id=room_id, run_id=run_id)
     tool_results = await _tool_results(session, activation_id=activation_id)
+    # T8.5 / §18.3: if this activation's synthesis was §18.2-rejected, feed
+    # the reason codes back as trusted repair feedback so the NEXT decision
+    # re-emits informed (without it the model repeats the same error until
+    # the decision budget runs out — RERUN 2). Only the synthesizer can have
+    # such an outcome, so the query is gated on the role (inert otherwise).
+    repair_feedback = (
+        await _latest_synthesis_repair(session, activation_id=activation_id)
+        if role is Role.synthesizer
+        else None
+    )
 
     run_frame: dict[str, Any] = {
         "run_id": run.id,
@@ -311,6 +355,7 @@ async def load_context_inputs(
         posts=posts,
         passages=passages,
         tool_results=tool_results,
+        repair_feedback=repair_feedback,
     )
     return inputs, profile
 

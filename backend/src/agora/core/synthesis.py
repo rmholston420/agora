@@ -43,6 +43,7 @@ It NEVER reorders or "fixes" the synthesis — validation is verdict-only, per
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from agora.core.actions import SynthesisRef
@@ -132,6 +133,85 @@ def _has_unresolvable_ref(finding: object) -> bool:
         if not isinstance(raw, dict) or not raw.get("claim_id"):
             return True
     return False
+
+
+#: T8.5 / §18.3: the stable §18.2 rejection codes -> trusted repair guidance.
+#: The controller raises `validation_error` with `details={"reasons": [...]}`
+#: (SynthesisVerdict.detail) and the decision loop feeds these lines back into
+#: the synthesizer's NEXT decision via the context's `repair_feedback` slot —
+#: without this the model re-emits blind and burns every remaining decision
+#: repeating the same error (RERUN 2: 4 identical rejections, 0 artifacts).
+#: Trusted server text (like PLATFORM_INSTRUCTIONS): never escaped/wrapped.
+#: Code -> (meaning, how to fix). Keep in sync with validate_synthesis.
+SYNTHESIS_REPAIR_GUIDANCE: dict[str, tuple[str, str]] = {
+    "too_many_findings": (
+        "supported_findings + contested_or_unresolved exceed the §18.1 bound",
+        "merge related findings or drop the weakest until within the bound",
+    ),
+    "too_many_open_questions": (
+        "open_questions exceed the §18.1 bound",
+        "consolidate related questions or drop the least material",
+    ),
+    "too_many_evidence_gaps": (
+        "evidence_gaps exceed the §18.1 bound",
+        "merge related gaps or drop the least material",
+    ),
+    "too_many_method_notes": (
+        "method_notes exceed the §18.1 bound",
+        "merge related notes or drop the least material",
+    ),
+    "unresolvable_claim_ref": (
+        "a claim ref in a finding or gap does not resolve to a current claim",
+        "cite only claim ids present in the claims section of your context, at their CURRENT version",
+    ),
+    "reference_not_found": (
+        "a claim ref does not resolve to any claim in this room",
+        "cite only claim ids present in the claims section of your context",
+    ),
+    "reference_out_of_run": (
+        "a claim ref resolves to a claim from a DIFFERENT run",
+        "cite only claim ids from the current run (the claims section)",
+    ),
+    "stale_claim_version": (
+        "a claim ref names a superseded (non-current) claim version",
+        "reference the claim by its current version shown in the claims section",
+    ),
+    "unsupported_finding": (
+        "a supported finding is not backed by a supported-status claim",
+        "move it to contested_or_unresolved, or back it with a claim whose computed status is supported",
+    ),
+    "contested_in_supported": (
+        "a supported finding is backed by a claim that has a material open objection on its current version",
+        "move it to contested_or_unresolved, or reference a claim version without a material objection",
+    ),
+    "unrepresented_objection": (
+        "a material open objection is not represented in the synthesis",
+        "mention the objection in contested_or_unresolved or open_questions",
+    ),
+}
+
+
+def synthesis_repair_text(reasons: Sequence[str]) -> str | None:
+    """T8.5: trusted repair feedback for a §18.2-rejected submit_synthesis.
+
+    Returns None for an empty reason list; otherwise one header line plus a
+    per-code line (meaning + fix). Unknown codes degrade to the code alone
+    (never a failure). Deterministic: codes in input order, deduplicated.
+    """
+    seen: set[str] = set()
+    lines = [
+        "Your previous submit_synthesis was REJECTED by §18.2 validation. "
+        "Re-emit a corrected synthesis that resolves every reason below:"
+    ]
+    for code in reasons:
+        if code in seen:
+            continue
+        seen.add(code)
+        meaning, fix = SYNTHESIS_REPAIR_GUIDANCE.get(code, (code, "resolve this issue"))
+        lines.append(f"- {code}: {meaning}. Fix: {fix}")
+    if len(seen) == 0:
+        return None
+    return "\n".join(lines)
 
 
 def validate_synthesis(

@@ -357,14 +357,12 @@ def _data_sections(
         )
     section(8, "tool_results", tool_text, t_records)
 
-    # Row 9: bounded repair feedback (server validation structure).
+    # Row 9: bounded repair feedback (server validation structure; trusted
+    # text — no escaping, unlike the untrusted data rows above). T8.5: filled
+    # from the activation's latest rejected submit_synthesis (§18.2 reasons)
+    # so the model re-emits informed, not blind.
     if i.repair_feedback is not None:
         section(9, "repair", i.repair_feedback, [])
-    parts.append(
-        f"## repair\n{wrap_data('repair-feedback', 'frame', i.repair_feedback)}"
-        if i.repair_feedback is not None
-        else ""
-    )
     meta.append({"order": 9, "name": "repair", "trusted": True, "tokens": 0})
     records_all: list[str] = []
     records_all.extend(n_records)

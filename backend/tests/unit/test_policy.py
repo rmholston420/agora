@@ -455,3 +455,70 @@ def test_format_batch_error_valid_batch_returns_none() -> None:
     # A structurally valid batch has nothing to feed back.
     good = '{"actions": [{"type": "yield"}]}'
     assert format_batch_error(good) is None
+
+
+# --- T8.4: assess verdict<->target_type rule is model-visible -----------------
+#
+# RERUN 2's invalid_output census: ~3x were the assess cross-field rule
+# (verdict must match target_type) that lives ONLY as a Pydantic validator and
+# is invisible in the JSON schema the model is shown. The fix has two halves:
+# (a) the validator enforces the rule (already true — pinned here so it cannot
+# regress), and (b) the rule text is in action_schema_text() so the model knows
+# it UP FRONT instead of discovering it via rejection.
+
+
+def _assess(target_type: str, verdict: str) -> dict:
+    return {
+        "type": "assess",
+        "target_type": target_type,
+        "target_id": CLAIM_ID,
+        "verdict": verdict,
+        "rationale": "A clear, specific rationale that is long enough to pass the minimum length constraint.",
+    }
+
+
+@pytest.mark.parametrize(
+    ("target_type", "verdict"),
+    [
+        ("claim", "supported"),
+        ("claim", "partially_supported"),
+        ("claim", "not_supported"),
+        ("evidence", "supported"),
+        ("evidence", "not_supported"),
+        ("objection", "upheld"),
+        ("objection", "dismissed"),
+    ],
+)
+def test_assess_valid_verdict_for_target_type(target_type: str, verdict: str) -> None:
+    _ACTION_ADAPTER.validate_python(_assess(target_type, verdict))
+
+
+@pytest.mark.parametrize(
+    ("target_type", "verdict"),
+    [
+        ("claim", "upheld"),
+        ("claim", "dismissed"),
+        ("evidence", "upheld"),
+        ("evidence", "dismissed"),
+        ("objection", "supported"),
+        ("objection", "partially_supported"),
+        ("objection", "not_supported"),
+    ],
+)
+def test_assess_invalid_verdict_for_target_type(target_type: str, verdict: str) -> None:
+    with pytest.raises(ValidationError):
+        _ACTION_ADAPTER.validate_python(_assess(target_type, verdict))
+
+
+def test_action_schema_text_teaches_assess_verdict_rule() -> None:
+    """(b) the model is TOLD the verdict<->target_type mapping up front."""
+    text = A.action_schema_text()
+    assert "assess" in text
+    assert "target_type" in text
+    # claim/evidence -> the support-scale verdicts
+    assert "supported" in text
+    assert "partially_supported" in text
+    assert "not_supported" in text
+    # objection -> upheld/dismissed
+    assert "upheld" in text
+    assert "dismissed" in text

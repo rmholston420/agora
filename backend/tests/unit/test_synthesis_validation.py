@@ -264,3 +264,63 @@ def test_verdict_is_verdict_only_not_mutating() -> None:
     detail = v.detail()
     assert detail is not None
     assert "reasons" in detail
+
+
+# --- T8.5: repair feedback for a rejected synthesis ---------------------------
+
+
+def test_repair_text_empty_is_none() -> None:
+    from agora.core.synthesis import synthesis_repair_text
+
+    assert synthesis_repair_text([]) is None
+
+
+def test_repair_text_carries_each_code_with_fix() -> None:
+    from agora.core.synthesis import SYNTHESIS_REPAIR_GUIDANCE, synthesis_repair_text
+
+    reasons = ["contested_in_supported", "unresolvable_claim_ref"]
+    text = synthesis_repair_text(reasons)
+    assert text is not None
+    assert "REJECTED" in text
+    for code in reasons:
+        assert code in text
+        meaning, fix = SYNTHESIS_REPAIR_GUIDANCE[code]
+        assert meaning in text
+        assert fix in text
+
+
+def test_repair_text_dedupes_preserves_order() -> None:
+    from agora.core.synthesis import synthesis_repair_text
+
+    text = synthesis_repair_text(["contested_in_supported", "contested_in_supported"])
+    assert text is not None
+    assert text.count("contested_in_supported") == 1
+
+
+def test_repair_text_unknown_code_degrades_not_fails() -> None:
+    from agora.core.synthesis import synthesis_repair_text
+
+    text = synthesis_repair_text(["some_future_code"])
+    assert text is not None
+    assert "some_future_code" in text
+
+
+def test_all_reason_codes_have_guidance() -> None:
+    """Every code validate_synthesis can emit must have repair guidance (no
+    silent degradation for a known code)."""
+    from agora.core.synthesis import SYNTHESIS_REPAIR_GUIDANCE
+
+    expected = {
+        "too_many_findings",
+        "too_many_open_questions",
+        "too_many_evidence_gaps",
+        "too_many_method_notes",
+        "unresolvable_claim_ref",
+        "reference_not_found",
+        "reference_out_of_run",
+        "stale_claim_version",
+        "unsupported_finding",
+        "contested_in_supported",
+        "unrepresented_objection",
+    }
+    assert set(SYNTHESIS_REPAIR_GUIDANCE) == expected

@@ -34,6 +34,7 @@ import pytest
 from sqlalchemy import select, text, update
 
 from agora.db.models import (
+    ActionOutcome,
     Activation,
     ActivationState,
     Agent,
@@ -320,6 +321,95 @@ async def test_phase_exit_advances_opt_in_run_to_partial_closure(session_factory
     # claim id would only appear in a supported-finding ref.
     assert any("generalizes" in g for g in report["Evidence gaps"])
     assert not any(bare_claim in f for f in report["Supported findings"])
+
+
+async def _seed_rejected_synthesis(session_factory, room_id: str, run_id: str) -> str:
+    """A synthesizer activation that ATTEMPTED ``submit_synthesis`` and was
+    REJECTED by the §18.2 gate (the controller records a
+    ``machine_reason='validation_error'`` rejected outcome and persists NO
+    ``synthesis_artifact``). Returns the activation id.
+
+    This is the durable, recorded fingerprint of a *failed synthesis* — the
+    exact shape RERUN 2 closed as ``synthesis_complete`` with 0 artifacts
+    (spec §18.3: never label a failed synthesis successful).
+    """
+    agent_id = await _seed_agent(session_factory, f"synthesizer-{uuid.uuid4().hex[:8]}")
+    activation_id = uid()
+    async with session_factory() as session:
+        room = (await session.execute(select(Room).where(Room.id == room_id))).scalar_one()
+        session.add(
+            Activation(
+                id=activation_id,
+                run_id=run_id,
+                room_id=room_id,
+                agent_id=agent_id,
+                epoch=room.control_epoch,
+                phase_generation=2,
+                wake_ids=[],
+                workflow_id=None,
+                state=ActivationState.completed,
+            )
+        )
+        await session.flush()
+        session.add(
+            ActionOutcome(
+                id=uid(),
+                activation_id=activation_id,
+                decision_number=1,
+                action_key="d1:0",
+                input_hash="deadbeef" * 8,
+                state="rejected",
+                machine_reason="validation_error",
+            )
+        )
+        await session.commit()
+    return activation_id
+
+
+# --- T8.5 §18.3: a REJECTED synthesis -> AWAITING_OPERATOR (never green) -----------
+
+
+async def test_rejected_synthesis_enters_awaiting_operator(session_factory) -> None:
+    """T8.5 / §18.3: a run that reaches the SYNTHESIS close with a REJECTED
+    ``submit_synthesis`` (the model's synthesis failed the §18.2 gate, no
+    artifact persisted) has NOT produced a valid synthesis. It enters
+    AWAITING_OPERATOR on ``synthesis_fallback`` (never labeled successful) —
+    the ordinary (non-deadline) close path, which is the hole RERUN 2 fell
+    into. Distinct from the no-synthesis-attempt chain, which stays
+    ``synthesis_complete`` (T46-ADVANCE)."""
+    room_id, run_id = await _seed_research_run(session_factory, auto_phase_exit=True)
+    await _seed_bare_claim(session_factory, room_id, run_id)
+    driver = PhaseExitDriver(session_factory)
+    for _ in range(12):
+        phase = (await _run_phase(session_factory, run_id))[0]
+        if phase == "SYNTHESIS":
+            break
+        await driver.run_pass()
+        await _drain_wakes(session_factory, run_id)
+    phase = (await _run_phase(session_factory, run_id))[0]
+    assert phase == "SYNTHESIS", f"chain must reach SYNTHESIS first (saw {phase})"
+
+    # The synthesizer attempted a synthesis and it was rejected (§18.2) — no
+    # artifact. The next pass must close on the FALLBACK path, not green.
+    await _seed_rejected_synthesis(session_factory, room_id, run_id)
+    rep = await driver.run_pass()
+    assert rep.closed, "the rejected-synthesis run must close on this pass"
+
+    phase, state, stop_reason, _gen = await _run_phase(session_factory, run_id)
+    assert phase == "AWAITING_OPERATOR"
+    assert state == "awaiting_operator"
+    assert stop_reason == "synthesis_fallback"  # never a success label (§18.3)
+
+    async with session_factory() as session:
+        room = (await session.execute(select(Room).where(Room.id == room_id))).scalar_one()
+        assert room.status is RoomStatus.idle
+        assert room.active_run_id is None
+        closures = (
+            (await session.execute(select(RunClosure).where(RunClosure.run_id == run_id))).scalars().all()
+        )
+    assert len(closures) == 1
+    assert closures[0].partial is True
+    assert closures[0].stop_reason == "synthesis_fallback"
 
 
 # --- T6.4 §18.3: hard exhaustion at synthesis -> AWAITING_OPERATOR (partial) ------

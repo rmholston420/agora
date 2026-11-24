@@ -319,5 +319,10 @@ def action_schema_text() -> str:
         "A 'yield' ends your turn; 'submit_synthesis' must be the sole action in its batch. "
         "The response MUST be a single valid JSON object: escape every double quote inside "
         'string values (use \\"), never emit raw control characters. '
-        "'publish_post' requires EXACTLY one of 'thread_id' or 'new_thread_title'."
+        "'publish_post' requires EXACTLY one of 'thread_id' or 'new_thread_title'. "
+        "For 'assess', the verdict depends on target_type: target_type 'claim' or 'evidence' "
+        "accepts verdict 'supported' | 'partially_supported' | 'not_supported' ONLY; "
+        "target_type 'objection' accepts verdict 'upheld' | 'dismissed' ONLY "
+        "('upheld'/'dismissed' on a claim, or 'supported'/'not_supported' on an objection, "
+        "are rejected)."
     )
