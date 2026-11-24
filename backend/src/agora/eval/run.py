@@ -297,7 +297,12 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
     budget = _default_budget()
     requested = [a.strip() for a in args.arms.split(",")] if args.arms else None
 
-    # Launch all (topic x arm x repeat), track (topic, arm, repeat, run_id).
+    # Launch each (topic x arm x repeat) SERIALLY and wait for terminal before
+    # the next launch. :8090 is a single 192k slot (parallel 1): launching all
+    # arms at once would make every arm's activations queue at the global
+    # inference gate, so per-arm wall_seconds would include cross-arm queue
+    # time — corrupting §23.2's wall/active/paused split. Serial launch means
+    # each arm gets the slot unshared; identical ceilings still hold (§23.1).
     launched: list[dict[str, Any]] = []
     for t in doc.topics:
         arms = baselines.arms_for(t.mode)
@@ -305,7 +310,7 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
             arms = tuple(a for a in arms if a.key in requested)
         for arm in arms:
             for rep in range(args.repeats):
-                print(f"launching {t.id[:8]} {arm.key} repeat {rep} ...")
+                print(f"launching {t.id[:8]} {arm.key} repeat {rep} ...", flush=True)
                 room_id, run_id = _launch_arm(api, t, arm, pvid, budget)
                 launched.append(
                     {
@@ -316,12 +321,9 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
                         "run_id": run_id,
                     }
                 )
-                print(f"  room={room_id} run={run_id}")
-
-    # Wait for all terminal (sequential — :8090 is a single slot anyway).
-    for item in launched:
-        state, stop = _wait_terminal(api, item["run_id"])
-        print(f"  {item['arm'].key}/{item['run_id']} -> {state} ({stop})")
+                print(f"  room={room_id} run={run_id}", flush=True)
+                state, stop = _wait_terminal(api, run_id)
+                print(f"  {arm.key}/{run_id} -> {state} ({stop})", flush=True)
 
     # Evaluate all.
     code_rev = _code_revision()
