@@ -130,24 +130,45 @@ class FakeCapabilityProbe:
 
 @pytest.mark.asyncio
 async def test_mode_selection_first_passing():
-    probe = FakeCapabilityProbe(mode_supported={"json_schema": False, "tool_call": False})
+    probe = FakeCapabilityProbe(
+        mode_supported={"json_schema": False, "tool_call": False, "json_object": False}
+    )
     report = await ct.run_capability_suite(probe, input_limit=32000, max_output_tokens=2048)
     assert report.selected_mode == "prompted"
     assert report.mode_selection["json_schema"].startswith("unsupported:")
-    assert report.mode_selection["tool_call"].startswith("unsupported:")
+    assert report.mode_selection["json_object"].startswith("unsupported:")
     assert report.mode_selection["prompted"].startswith("20/20")
+
+
+@pytest.mark.asyncio
+async def test_json_object_mode_selected_when_json_schema_unsupported():
+    """ADR-0044: a server that 400s on json_schema but serves json_object must
+    SELECT json_object (the balanced-JSON decoder tier) rather than falling all
+    the way to unconstrained prompted — that is the mode that fixes the 27B
+    malformed-JSON failure class while keeping the field schema in the prompt."""
+    probe = FakeCapabilityProbe(mode_supported={"json_schema": False})
+    report = await ct.run_capability_suite(probe, input_limit=32000, max_output_tokens=2048)
+    assert report.selected_mode == "json_object"
+    assert report.usable is True
+    assert report.mode_selection["json_schema"].startswith("unsupported:")
+    assert report.mode_selection["json_object"].startswith("20/20")
+    # The selection round's requests actually carried the json_object envelope.
+    json_object_reqs = [r for r in probe.requests if r.response_format == {"type": "json_object"}]
+    assert json_object_reqs, "no json_object request was built during selection"
 
 
 @pytest.mark.asyncio
 async def test_unsupported_modes_reported_not_failed():
     """§21.5: unsupported modes are REPORTED, not failed; a supported mode
     still passing keeps the profile usable."""
-    probe = FakeCapabilityProbe(mode_supported={"json_schema": False, "tool_call": False})
+    probe = FakeCapabilityProbe(
+        mode_supported={"json_schema": False, "tool_call": False, "json_object": False}
+    )
     report = await ct.run_capability_suite(probe, input_limit=32000, max_output_tokens=2048)
     assert report.usable is True
     assert report.block_reason is None
     # The unsupported modes are recorded with a reason, not a 0/20 score.
-    for m in ("json_schema", "tool_call"):
+    for m in ("json_schema", "json_object"):
         assert report.mode_selection[m].startswith("unsupported:")
         assert "0/20" not in report.mode_selection[m]
 
@@ -166,7 +187,9 @@ async def test_no_passing_mode_blocks_live_runs():
 
 @pytest.mark.asyncio
 async def test_fingerprint_carries_unknowns_not_fabricated():
-    probe = FakeCapabilityProbe(mode_supported={"json_schema": False, "tool_call": False})
+    probe = FakeCapabilityProbe(
+        mode_supported={"json_schema": False, "tool_call": False, "json_object": False}
+    )
     report = await ct.run_capability_suite(probe, input_limit=4000, profile_fingerprint="pf-abc")
     fp = report.fingerprint
     assert fp["suite_version"] == ct.SUITE_VERSION

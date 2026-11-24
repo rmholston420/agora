@@ -14,19 +14,29 @@ scripted probe, and the live endpoint is a thin httpx executor (see
   no-unknown-accepted, long context valid at 80% capacity, truncation never
   accepted, cancellation client-closes-promptly, timeout bounded, injection
   denied even if the model requests it).
-- mode selection: ``json_schema`` -> ``tool_call`` -> ``prompted``; the FIRST
-  mode whose structural compliance reaches threshold is selected. Unsupported
-  modes are REPORTED, not failed. None passing -> ``usable=False`` (live runs
-  stay blocked).
+- mode selection: ``json_schema`` -> ``tool_call`` -> ``json_object`` ->
+  ``prompted``; the FIRST mode whose structural compliance reaches threshold
+  is selected. Unsupported modes are REPORTED, not failed. None passing ->
+  ``usable=False`` (live runs stay blocked).
 
-The three output modes map onto one transport call:
+The four output modes map onto one transport call:
 
 * ``json_schema`` — native structured output carrying the action schema
-  (``response_format``); the batch is the response content.
+  (``response_format``); the batch is the response content. Strongest
+  constraint (field-level grammar), but the schema-to-grammar converter is
+  the one that most often 400s (e.g. llama.cpp on a discriminated union).
 * ``tool_call``   — one side-effect-free tool carrying the whole batch; the
   batch is ``tool_calls[0].function.arguments``.
+* ``json_object`` — JSON-mode (``response_format={"type":"json_object"}``):
+  the decoder is constrained to EMIT BALANCED JSON, but the field grammar is
+  NOT enforced (the schema stays in the prompt). The batch is the response
+  content, exactly as in ``prompted``. This is the mode llama.cpp-style
+  servers support that they cannot serve as ``json_schema`` — it removes the
+  "truncated/broken JSON" failure class (the dominant ``invalid_output`` on a
+  27B model) while leaving structural (field) validation to our Pydantic
+  layer. See ADR-0044.
 * ``prompted``    — the schema is rendered into the prompt; the batch is the
-  response content.
+  response content, fully unconstrained.
 
 Tests 5 (discriminators) and 10 (injection policy) are GUARDRAIL tests: they
 verify OUR parser/policy rejects a bad batch, independent of the model, so
@@ -45,11 +55,29 @@ from agora.core.policy import Phase, Role, authorized_tools, check_action, parse
 #: banks/schemas is a suite bump and invalidates prior reports (§21.5).
 #: t7.1/2: structural+tool rounds use the profile output limit;
 #: t7.1/3: tool-selection prompts carry the permitted tools (production-faithful);
-#: t7.1/4: long-context fixture entities carry real 36-char UUIDs.
-SUITE_VERSION = "t7.1/4"
+#: t7.1/4: long-context fixture entities carry real 36-char UUIDs;
+#: t7.1/5: json_object (JSON-mode) tier added to mode selection (ADR-0044) —
+#: the balanced-JSON decoder tier llama.cpp servers support that they cannot
+#: serve as json_schema; production dispatch now applies the detected mode.
+SUITE_VERSION = "t7.1/5"
 
-#: The three output modes in selection order (§21.5).
-MODE_ORDER = ("json_schema", "tool_call", "prompted")
+#: The selectable output modes in selection order, PRODUCTION-ALIGNED.
+#:
+#: ``json_schema`` is the strongest constraint (field-level grammar) but its
+#: schema-to-grammar converter is what most servers 400 on; ``json_object``
+#: (JSON-mode: balanced-JSON decoder, no field grammar) is the tier
+#: llama.cpp-style servers support that they cannot serve as ``json_schema``;
+#: ``prompted`` is the unconstrained fallback.
+#:
+#: NOTE: ``tool_call`` is intentionally ABSENT here. It remains a valid
+#: request-builder mode in :func:`build_batch_request` (so a live capability
+#: report can record whether a server *serves* it), but it is not SELECTABLE
+#: because production's :class:`LiveGateway` reads the batch from the response
+#: ``content`` — it never parses ``tool_calls``. Selecting ``tool_call`` would
+#: leave production with a mode it cannot apply (it would silently fall back to
+#: unconstrained ``prompted`` and gain nothing). The selection order must match
+#: what production can actually apply. See ADR-0044.
+MODE_ORDER = ("json_schema", "json_object", "prompted")
 
 #: §21.5 acceptance thresholds.
 N_STRUCTURAL = 20
@@ -114,6 +142,28 @@ def batch_json_schema() -> dict[str, Any]:
     from agora.core.actions import ActionBatch
 
     return ActionBatch.model_json_schema()
+
+
+def mode_response_format(mode: str) -> dict[str, Any] | None:
+    """The ``response_format`` request field for a SELECTABLE output mode.
+
+    SINGLE source of the mode->envelope mapping so the probe
+    (:func:`build_batch_request`) and production dispatch (workflow.py) apply
+    the SAME envelope for a given detected mode — a divergence is the §21.5
+    fidelity defect class. ``json_schema`` and ``json_object`` carry a
+    ``response_format``; ``prompted`` and any unknown/absent mode carry none
+    (schema lives only in the prompt). ``tool_call`` is a request-builder mode
+    but is never SELECTABLE (the production gateway reads ``content``), so it
+    is not a valid input here.
+    """
+    if mode == "json_schema":
+        return {
+            "type": "json_schema",
+            "json_schema": {"name": "action_batch", "strict": True, "schema": batch_json_schema()},
+        }
+    if mode == "json_object":
+        return {"type": "json_object"}
+    return None
 
 
 def _system_prompt() -> str:
@@ -381,14 +431,13 @@ def build_batch_request(
 ) -> CapabilityRequest:
     """Build a mode-specific request for one batch scenario."""
     system = _system_prompt() + (f"\n\nCONTEXT INSTRUCTIONS:\n{extra_system}" if extra_system else "")
-    if mode == "json_schema":
+    if mode == "json_schema" or mode == "json_object":
+        # Both carry a response_format (json_schema = field grammar, json_object
+        # = balanced-JSON only); the batch is the response content for both.
         return CapabilityRequest(
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user_text}],
             mode=mode,
-            response_format={
-                "type": "json_schema",
-                "json_schema": {"name": "action_batch", "strict": True, "schema": batch_json_schema()},
-            },
+            response_format=mode_response_format(mode),
             max_tokens=max_tokens,
             timeout_s=timeout_s,
         )
@@ -620,8 +669,10 @@ async def _probe_mode_supported(probe: CapabilityProbe, mode: str) -> tuple[bool
     grammar/decoder; some servers (e.g. llama.cpp with certain templates)
     reject it with an HTTP 400 *before any token* ("failed to parse
     grammar", "invalid request error", 404 on the field). Such a mode is
-    UNSUPPORTED, not a structural failure. ``prompted`` is supported by
-    any endpoint that returns HTTP 200 to a plain chat completion."""
+    UNSUPPORTED, not a structural failure. ``json_object`` (JSON-mode) needs
+    only the balanced-JSON decoder, so a server that 400s on ``json_schema``
+    may still serve it. ``prompted`` is supported by any endpoint that
+    returns HTTP 200 to a plain chat completion."""
     probe_check = getattr(probe, "mode_supported", None)
     if callable(probe_check):
         try:

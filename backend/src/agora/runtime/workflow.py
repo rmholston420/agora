@@ -56,6 +56,7 @@ from agora.db.models import (
     RunMember,
 )
 from agora.llm.attempts import logical_key_for, make_db_recorder
+from agora.llm.capability_tests import mode_response_format
 from agora.llm.gateway import (
     AttemptRunner,
     GatewayResult,
@@ -338,6 +339,25 @@ async def build_context_step(activation_id: str, decision_number: int, repair_nu
     )
 
 
+def _model_settings_with_mode(base: dict[str, Any], selected_mode: str | None) -> dict[str, Any]:
+    """§21.5 single source: the model request settings for a dispatch path.
+
+    Starts from the profile's §6.2 sampling settings and, when the §21.5
+    capability suite selected a constrained output mode for THIS profile
+    version, adds exactly the ``response_format`` envelope the suite VALIDATED
+    — the same ``mode_response_format`` mapping the probe built its request
+    with, so probe and production cannot drift. ``None`` (no usable report —
+    gated anyway) or ``prompted`` → unchanged (today's unconstrained
+    behavior). Forward-only: a mode only ever reaches a request if the live
+    probe passed it against this server.
+    """
+    settings = dict(base)
+    envelope = mode_response_format(selected_mode) if selected_mode is not None else None
+    if envelope is not None:
+        settings["response_format"] = envelope
+    return settings
+
+
 async def _profile_capability_ok(session: AsyncSession, profile_version_id: str) -> bool:
     """§21.5: True iff the profile version has a USABLE capability report
     (the latest fingerprinted result for exactly this version)."""
@@ -361,6 +381,33 @@ async def _profile_capability_ok(session: AsyncSession, profile_version_id: str)
         .first()
     )
     return row is not None and row.usable
+
+
+async def _profile_selected_mode(session: AsyncSession, profile_version_id: str) -> str | None:
+    """ADR-0044 / §21.5: the structured-output mode the capability report
+    SELECTED for this profile version (``json_schema`` | ``json_object`` |
+    ``prompted``), or ``None`` when there is no usable report. Production
+    dispatch applies the SAME mode the probe validated — a divergence is the
+    §21.5 fidelity defect class. Only LIVE dispatch reads this; hermetic (fake)
+    mode is unconstrained by definition and sends no ``response_format``.
+    """
+    from agora.db.models import CapabilityReport
+
+    row = (
+        (
+            await session.execute(
+                select(CapabilityReport)
+                .where(CapabilityReport.profile_version_id == profile_version_id)
+                .order_by(CapabilityReport.tested_at.desc(), CapabilityReport.created_at.desc())
+                .limit(1)
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if row is None or not row.usable:
+        return None
+    return row.selected_mode
 
 
 def dispatch_target(
