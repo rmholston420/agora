@@ -608,3 +608,108 @@ def test_run_start_replay_returns_202_not_500(client: TestClient) -> None:
     assert run["state"] == "active"
     # Exactly one run exists for the room (no duplicate from the replay).
     assert detail["status"] == "running"
+
+
+# --- T8.x / ADR-0059: run-start ``frame_accepted`` race -----------------------
+
+
+def test_run_start_frame_accepted_race_returns_202(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR-0059 run-start race: the §14.5 phase-exit driver
+    (``runtime/phase_exit.py``) dispatches the SAME ``frame_accepted`` on its
+    own tick, so the run-start route's dispatch can LOSE the race — the run is
+    already past FRAMING when the route's ``transition(frame_accepted)``
+    validates. ``frame_accepted`` is the ONLY reason that exits FRAMING
+    (protocol/transitions.py), so a ``validation_error`` here is spurious on a
+    start that already committed: the route reads back the run's live state and
+    returns 202 instead of 422-ing a start that succeeded.
+
+    Reproduced deterministically: the coordinator's ``transition`` is patched so
+    a single ``frame_accepted`` call applies the REAL transition twice — the
+    first is the driver (FRAMING -> INDEPENDENT, succeeds), the second is the
+    route's own dispatch (run now INDEPENDENT -> real validation error). Pre-fix
+    that second error propagated to the route as a 422."""
+    from agora.protocol.transitions import TransitionReason
+    from agora.services.protocol import ProtocolCoordinator
+
+    real_transition = ProtocolCoordinator.transition
+
+    async def racing_transition(self, *, room_id, run_id, reason=None, **kw):
+        if reason == TransitionReason.frame_accepted:
+            # The driver wins the race: apply the transition for real
+            # (FRAMING -> INDEPENDENT). This is the driver's call.
+            await real_transition(self, room_id=room_id, run_id=run_id, reason=reason, **kw)
+            # Now the route's own dispatch validates against the (already
+            # advanced) run -> the real validation error. This is `moved`.
+            return await real_transition(self, room_id=room_id, run_id=run_id, reason=reason, **kw)
+        return await real_transition(self, room_id=room_id, run_id=run_id, reason=reason, **kw)
+
+    monkeypatch.setattr(ProtocolCoordinator, "transition", racing_transition)
+
+    agents = research_agents(client)
+    room = _create_room(client, "research", research_members(agents)).json()
+    client.post(
+        f"/api/rooms/{room['id']}/frame",
+        headers={"Idempotency-Key": f"t22-{runid()}"},
+        json={"frame": {"objective": "Does X hold?"}},
+    )
+    r = client.post(
+        f"/api/rooms/{room['id']}/runs",
+        headers={"Idempotency-Key": f"t22-{runid()}"},
+        json={"budget": {"max_tokens": 50_000}, "phase_caps": {"independent": 4}},
+    )
+    # The lost-race start still SUCCEEDS: 202, accepted, and the run is LIVE at
+    # INDEPENDENT (the driver advanced it) — not a 422.
+    assert r.status_code == 202, r.text
+    body = r.json()
+    assert body["accepted"] is True
+    assert body["state"] == "active"
+    assert body["phase"] == "INDEPENDENT"
+    run_id = body["run_id"]
+    # The run is the ONE original, still active at INDEPENDENT (no double-start,
+    # no double-advance, no double seed).
+    run = client.get(f"/api/runs/{run_id}").json()
+    assert run["state"] == "active"
+    assert run["phase"] == "INDEPENDENT"
+    detail = client.get(f"/api/rooms/{room['id']}").json()
+    assert detail["active_run_id"] == run_id
+    assert detail["status"] == "running"
+
+
+def test_run_start_frame_accepted_fault_while_framing_is_422(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """ADR-0059 negative lock: a ``validation_error`` from the route's
+    ``frame_accepted`` dispatch while the run is STILL in FRAMING is a genuine
+    fault (not a lost race) and must still surface as a 422 — the tolerance
+    must not swallow real errors. Simulated by making the route's dispatch fail
+    without advancing the run (it stays FRAMING)."""
+    from agora.core.errors import DomainError, ErrorCode
+    from agora.protocol.transitions import TransitionReason
+    from agora.services.protocol import ProtocolCoordinator
+
+    real_transition = ProtocolCoordinator.transition
+
+    async def failing_transition(self, *, room_id, run_id, reason=None, **kw):
+        if reason == TransitionReason.frame_accepted:
+            # Genuine fault: the run is NOT advanced, so it stays FRAMING.
+            return DomainError(ErrorCode.validation_error, "injected: frame validation failed")
+        return await real_transition(self, room_id=room_id, run_id=run_id, reason=reason, **kw)
+
+    monkeypatch.setattr(ProtocolCoordinator, "transition", failing_transition)
+
+    agents = research_agents(client)
+    room = _create_room(client, "research", research_members(agents)).json()
+    client.post(
+        f"/api/rooms/{room['id']}/frame",
+        headers={"Idempotency-Key": f"t22-{runid()}"},
+        json={"frame": {"objective": "Does X hold?"}},
+    )
+    r = client.post(
+        f"/api/rooms/{room['id']}/runs",
+        headers={"Idempotency-Key": f"t22-{runid()}"},
+        json={"budget": {"max_tokens": 50_000}, "phase_caps": {"independent": 4}},
+    )
+    assert r.status_code == 422, r.text
+    assert r.json()["code"] == "validation_error"

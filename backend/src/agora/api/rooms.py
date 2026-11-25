@@ -75,6 +75,7 @@ from agora.db.models import (
     Visibility,
 )
 from agora.db.session import session_scope
+from agora.protocol import transitions as T
 from agora.services.composition import MemberSpec, framing_actor, validate_composition
 from agora.services.mutations import MutationRequest, MutationService
 
@@ -804,6 +805,33 @@ async def start_run(room_id: str, body: RunStart, request: Request) -> Any:
                 room_id=room_id, run_id=run_id["id"], reason=TransitionReason.frame_accepted
             )
             if isinstance(moved, DomainError):
+                # ADR-0059 run-start race: the §14.5 phase-exit driver
+                # (runtime/phase_exit.py:230) dispatches the SAME
+                # ``frame_accepted`` on its own tick, so the route's dispatch
+                # can lose the race. ``frame_accepted`` is the ONLY reason that
+                # exits FRAMING (protocol/transitions.py), so a ``validation``
+                # failure here means the run is ALREADY past FRAMING — the
+                # driver already applied the same transition. The run-start
+                # effect committed above (the run is live and ``active``), and
+                # the driver is the authoritative production caller, so this
+                # is a spurious error on a start that succeeded: read back the
+                # run's current state/phase and return it (mirroring the
+                # replay-500 no-op above) instead of 422-ing. A validation
+                # failure while the run is STILL in FRAMING is a genuine fault
+                # and is still raised.
+                async with session_scope(request.app.state.session_factory) as session:
+                    cur_state, cur_phase = (
+                        await session.execute(
+                            select(Run.state, Run.phase).where(Run.id == run_id["id"])
+                        )
+                    ).one()
+                if cur_phase != T.FRAMING:
+                    return {
+                        "run_id": run_id["id"],
+                        "state": cur_state.value if hasattr(cur_state, "value") else cur_state,
+                        "phase": cur_phase,
+                        "accepted": True,
+                    }
                 raise moved
             phase = moved.to_phase
     # Async acceptance: the run intent is durable; runtime execution lands in T3.x.
