@@ -275,6 +275,20 @@ def _launch_arm(
     return room_id, run_id
 
 
+#: Terminal states for benchmark purposes. ``awaiting_operator`` is
+#: nonterminal in the app state machine (§6.2 — it waits for a human
+#: operator), but it IS terminal for model work: a ``synthesis_fallback``
+#: run (ADR-0049 / §18.3) has finished all phases and produced no valid
+#: synthesis, and no unattended benchmark can satisfy the operator
+#: interaction. Without this entry the harness polls a finished run until
+#: its full deadline and SystemExits with zero reports (v3, run
+#: 01a21018-5cad). The run's honest outcome survives: the evaluator reads
+#: ``stop_reason``/``partial`` from the DB ledger, never a success label.
+_TERMINAL_STATES = frozenset(
+    {"completed", "failed", "cancelled", "interrupted", "awaiting_operator"}
+)
+
+
 def _wait_terminal(
     api: _Api, run_id: str, *, poll_s: float = 15.0, timeout_s: float = 7200.0
 ) -> tuple[str, str | None]:
@@ -283,7 +297,7 @@ def _wait_terminal(
         st, body = api.get(f"/api/runs/{run_id}")
         if st == 200:
             state = body.get("state", "")
-            if state in ("completed", "failed", "cancelled", "interrupted"):
+            if state in _TERMINAL_STATES:
                 return state, body.get("stop_reason")
         time.sleep(poll_s)
     raise SystemExit(f"run {run_id} did not reach terminal state within {timeout_s}s")
