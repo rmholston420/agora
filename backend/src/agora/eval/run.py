@@ -333,6 +333,24 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
     doc = topics.load_topics(args.topics)
     token = args.token or os.environ.get("AGORA_EVAL_TOKEN")
     api = _Api(args.api, token=token)
+    # ADR-0057: search preflight — a round whose retrieval input is dead
+    # (SearXNG backends CAPTCHA/429-suspended -> every web_search is
+    # no_results) cannot measure anything, and the failure is invisible in
+    # run state (synthesis_complete, HTTP 200, 0 results; v3 ran 6/9 runs
+    # against dead search for 2h and emitted 2-7 min "fast" walls). The
+    # operator-supplied probe runs before the first launch and must exit
+    # non-zero on no_results. Canonical packaged-stack probe:
+    # ops/benchmarks/section23/preflight_search.sh.
+    if getattr(args, "search_preflight", None):
+        import subprocess
+
+        print(f"search preflight: {args.search_preflight}", flush=True)
+        rc = subprocess.call(args.search_preflight, shell=True)
+        if rc != 0:
+            raise SystemExit(
+                f"search preflight failed (rc={rc}) — round aborted before launch "
+                "(ADR-0057: a dead-search round must never masquerade as a fast one)"
+            )
     # Profile pin: an explicit --profile-id skips the alias lookup entirely
     # (no network call, no broken-alias mask).
     pvid = args.profile_id or _resolve_profile_version_id(api)
@@ -443,6 +461,13 @@ def build_parser() -> argparse.ArgumentParser:
     bm.add_argument("--repeats", type=int, default=1)
     bm.add_argument("--arms", default=None, help="comma-separated arm keys (default: all for mode)")
     bm.add_argument("--api", default=_default_api(), help="API base URL")
+    bm.add_argument(
+        "--search-preflight",
+        default=None,
+        help="shell command to verify search health BEFORE any launch (ADR-0057); "
+        "must exit non-zero when search returns no results. Canonical: "
+        "ops/benchmarks/section23/preflight_search.sh",
+    )
     bm.add_argument("--token", default=None, help="bearer token (prod API; env fallback AGORA_EVAL_TOKEN)")
     bm.add_argument(
         "--profile-id",
