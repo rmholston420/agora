@@ -5,10 +5,12 @@ Task packets: `docs/tasks/social/`. Handoffs: `docs/handoffs/social/`.
 
 ## Status
 
-- **SOC-0.1 Repository and gate inventory** — IN PROGRESS (packet:
-  `docs/tasks/social/SOC-0.1.md`, draft grounded 2026-11-25 at base commit
-  `8dc0cbb`, migration head `p98fix`). Base check baseline running; gate not yet
-  recorded.
+- **SOC-0.1 Repository and gate inventory** — **COMPLETE (PASS)**, 2026-11-25.
+  Full identifier map (A–F) + 8-item drift report in
+  `docs/tasks/social/SOC-0.1.md`; handoff `docs/handoffs/social/SOC-0.1.md`.
+  Baseline: pytest 2065 passed / ruff + mypy clean at `8dc0cbb`. Headline for
+  SOC-G0: drift D8 — ADR-0039's unbounded `OPEN_FORUM` phase vs SOC 3.1 bounded
+  `FORUM` sessions (operator decision at SOC-0.2).
 - SOC-0.2 onward — NOT STARTED (blocked on SOC-0.1 gate + SOC-0.2 operator
   approval of the amendment package).
 

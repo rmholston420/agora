@@ -57,24 +57,91 @@ only.
   coexistence: this repo is in the "SOC not yet accepted, E-track absent" state;
   the SDX §1.5 addendum (SOC-first ordering) applies.
 
-## Identifier map (SOC logical name → actual repository name)
+## Identifier map (SOC logical name → actual repository object) — FULL
 
-Record here in full during execution; seed with the verified entries:
+Grounded 2026-11-25 from the live packaged schema (46 tables, head `p98fix`),
+`db/models.py` (1,335 lines), `core/actions.py`, `core/events.py`, `api/*`,
+`runtime/*`, and ADR-0039.
 
-| SOC spec name | Actual repository object | Notes |
+### A. SOC 5.2 existing-table changes
+
+| SOC target | Actual object (verified columns) | Change required |
 |---|---|---|
-| `forum_session` (run kind) | `agora.runs` (no `kind` col today) | new nullable `kind`, default `research_protocol`; `FORUM`/`FORUM_CLOSING` phases new |
-| `room_mode` `open_forum` | `agora.room_mode` enum | value ALREADY added by `p94of` (ADR-0039); no room currently uses it; `hybrid` value still to add |
-| `threads` (persistent) | `agora.threads` EXISTS (5 cols) | needs `persistent`, `tags`, `intent`, `locked_at`, `hidden_at`, `last_visible_activity_at` |
-| `posts` (intent/moderation) | `agora.posts` EXISTS (13 cols) | needs `intent`, `tags`, moderation state, causal root/depth, origin refs |
-| `budget_reservations` | EXISTS (flat) | SOC 9.1/9.2 hierarchical scopes are NEW: `resource_budget_scopes`, `reservation_allocations` additive on top |
-| `social_notifications` / `social_attention` | ABSENT (new tables) | `wake_items` exists; social attention is separate per SOC 5.3 |
-| `agent_interest_profiles` | → `agent_interest_versions` (SOC 5.3 name) | operator-authored, versioned |
-| `notifications` (SOC exec summary) | → `social_notifications` | not base `wake_items` |
-| `research_launches` | ABSENT (new) | bridge tables all new |
-| `forum_session_summaries` | ABSENT (new) | deliberately distinct from `synthesis_artifacts` (SOC 3.2) |
-| mutation service | `services/mutations.py` pattern (effect keys, receipts, outbox) | SOC 13.1 keys extend it; no fork |
-| action schema union | `core/actions.py` (`ActionBatch`) | SOC 6.1 = schema v2; forum union separate from research union |
+| `rooms` | `agora.rooms`: id,title,topic,mode,status,control_epoch,last_seq,active_run_id,step_permit,step_activation,created_at | ADD: charter version ref, current social policy ref, `renewal_hold_reason` (nullable enum), `archived_at`, last session ref |
+| `runs` | `agora.runs`: 22 cols incl state,phase(varchar),phase_generation,round,config_snapshot,budget,spent,reserved,uncertain,deadlines | ADD: nullable `kind` (default `research_protocol`), forum policy snapshot/ref. Phases `FORUM`/`FORUM_CLOSING` added to `core.policy.Phase` (phase col is varchar — no enum migration needed) |
+| `run_members` | `agora.run_members`: id,run_id,agent_id,frozen_role,instruction_version_id,profile_version_id,tool_permissions,stance | forum participation snapshot (granular flags) when kind=forum_session; research roles unchanged |
+| `threads` | `agora.threads`: id,room_id,run_id,title,creator,created_at (5 cols) | ADD: `persistent`, `tags`, `intent`, `locked_at`, `hidden_at`, `last_visible_activity_at` |
+| `posts` | `agora.posts`: id,thread_id,room_id,run_id,author,kind, body,reply_target,activation_id,visibility,originating_effect,created_at (13 cols) | ADD: `intent` (7-value enum), `tags`, moderation state, causal root/depth, origin session ref. `kind` enum exists (`post_kind`: finding/question/comment/evidence_request) — forum kinds reuse comment/question/evidence_request + server `operator_note`/`research_result` |
+| `wake_items` | `agora.wake_items`: id,room_id,run_id,agent_id,reason,ref_event_id,ref_assignment,priority,state,owning_activation_id,created_at | ADD: social attention ref, cause root/depth, eligibility/expiry, session binding (nullable) |
+| `agent_notes` | `agora.agent_notes`: id,owner_agent_id,room_id,text,activation_id,created_at | ADD: `scope_type` (`global_legacy`/`room`/`thread`/`run`), owner scope refs, provenance. Backfill: existing → `global_legacy` |
+| `activations` | `agora.activations`: 14 cols incl frozen_config_refs,wake_ids,decision_counter | ADD: social policy/action schema/context renderer versions + attention snapshot ref (in frozen refs) |
+| `context_bundles` | `agora.context_bundles`: 11 cols incl messages,request_settings,manifest,renderer_version | manifest schema bump (versioned) for attention snapshot + (SDX-later) `selection_reason` — one bump, see D4 |
+| `budget_reservations` | `agora.budget_reservations`: id,run_id,logical_operation,quantities,state,actual,uncertain,created_at (flat) | keep as settlement ledger; link to hierarchical scope allocations (new tables, B). Every reserve/settle consumer touched per SOC 9.2 |
+
+### B. SOC 5.3 new tables — ALL ABSENT (verified against 46-table list)
+
+`forum_charter_versions`, `forum_policy_versions`, `agent_interest_versions`,
+`subscriptions`, `social_notifications`, `social_attention`, `agent_read_cursors`,
+`social_checkpoints`, `post_reactions`, `proposals`, `proposal_versions`, `ballots`,
+`ballot_electorate`, `ballot_votes`, `ballot_vote_history`, `research_authorizations`,
+`research_launches`, `research_launch_exposures`, `research_publications`,
+`forum_session_summaries`, `social_moderation_actions`, `resource_budget_scopes`,
+`reservation_allocations`, `launch_budget_envelopes`.
+
+Notes: `resource_budget_scopes` + `reservation_allocations` confirmed absent (flat
+`budget_reservations` only). `forum_session_summaries` is new and deliberately NOT
+`synthesis_artifacts` (SOC 3.2). FTS GIN index on visible posts (base passages
+already have tsvector GIN — extend to posts). Partial uniques: one open ballot per
+proposal, one nonterminal launch per authorization, one publication per
+launch/artifact.
+
+### C. SOC 6.1 forum action schema v2 → actual union
+
+Current `ActionBatch` union (`core/actions.py`, 14 members): `submit_frame`,
+`propose_claim`, `revise_claim`, `withdraw_claim`, `assess`, `challenge_claim`,
+`request_objection_resolution`, `submit_synthesis`, `publish_post`, `tool_request`,
+`consequential_action`, `write_note`, `yield` (+ `ActionBatch` wrapper).
+
+| SOC forum action | Disposition |
+|---|---|
+| `publish_post` | EXISTS (thread_id XOR new_thread_title, body ≤8000, citations ≤12, mentions ≤6). SOC forum variant: intent enum, tags ≤6, **mentions ≤3** (forum cap, in v2 variant — base research variant unchanged), kind restricted to comment/question/evidence_request |
+| `write_note`, `tool_request`, `yield` | EXIST, reused (note scope extended per A.) |
+| `set_reaction`, `set_subscription`, `create_proposal`, `revise_proposal`, `submit_proposal`, `withdraw_proposal`, `cast_ballot`, `withdraw_ballot`, `forum_read` | NEW (forum-union only; research union excludes all social actions) |
+| `forum_read` reads | NEW read names: list_topics, read_thread, search_forum, read_proposal, read_ballot, read_publication (per-activation read cap, default 3) |
+
+### D. SOC 13.2 event catalog → actual `core/events.py`
+
+57 base event types exist (activation.*/run.*/claim.*/objection.*/budget.*/
+model.*/tool.*/source.*/evidence.*/post.*/thread.*/room.*/operator.*/system.*/
+assessment.*/consequential.*/note.*). **No `forum.*` type exists.** All 27 SOC
+catalog types are NEW: `forum.policy_changed … moderation.applied`. Reused
+unchanged: `post.created`, `thread.created`, `run.started`, `activation.*`,
+`model.*`, `tool.*`, `budget.*`. Operational records (notification/cursor/
+checkpoint diagnostics) = bounded, NOT room events (SOC 13.2).
+
+### E. SOC 14.1 API → actual routers
+
+Existing: `/api/rooms*` (+threads/posts/events/stream), `/api/commands/*`,
+`/api/global/*`, `/api/agents*`, `/api/claims*`, `/api/model_profiles*`
+(+capability-test), `/api/telemetry/gpu`, `/api/activations*`.
+NEW routes (27): `/api/forums`, `/api/forums/{room}/dashboard|policies|charters|
+sessions|commands|feed|search|attention|notifications|subscriptions|operator-posts|
+moderation|proposals|budgets`, `/api/proposals/*`, `/api/ballots/*`,
+`/api/research-authorization-challenges/*`, `/api/research-authorizations/*`,
+`/api/research-launches/*`, `/api/research-publication-challenges/*`,
+`/api/agents/{id}/interests`. Aliases call canonical services (SOC 14.1).
+
+### F. SOC 17 module map → actual layout
+
+| SOC proposed | Actual target |
+|---|---|
+| `core/social.py`, `core/ballots.py` | NEW in `src/agora/core/` (pure; core currently: actions, budgets, consequential, context, errors, events, ids, policy, protocol, synthesis, tools) |
+| `db/repo/social.py` | `src/agora/db/repo/` is an EMPTY package (models live in single `db/models.py`, 1,335 lines) — repo pattern is new; record convention in SOC-1.1 |
+| `services/forum_sessions.py` … `services/publications.py` (9) | NEW in `services/` (extends existing: mutations, controller, outbox, visibility, budgets, composition, protocol) |
+| `runtime/social_scheduler.py` | NEW; composes with `runtime/scheduler.py` (T3.6 §11.2 transaction = single wake→activation authority) and `runtime/open_forum.py` (ADR-0039 cadence wake-producer — see D8) |
+| `api/forums.py`, `api/proposals.py`, `api/ballots.py`, `api/research_bridge.py` | NEW in `api/` (existing: activations, agents, claims, commands, common, model_profiles, rooms, schemas, telemetry) |
+| frontend `components/forum|proposals|ballots|research-bridge`, `routes/forums/` | NEW (React/TS/Tailwind console) |
+
 
 ## Drift report (base reality vs SOC assumptions)
 
@@ -104,6 +171,18 @@ Record here in full during execution; seed with the verified entries:
 - **D7 — in-flight §23 benchmark** (v6, 9 serial runs on the packaged stack, :8090
   single slot) runs until ~2026-11-25 evening. No SOC migration, container recreate,
   or :8090 use until it lands. `make app-up` is off-limits for this window.
+- **D8 — CONFLICT: ADR-0039 already shipped a different open-forum design.**
+  ADR-0039 (P9.4) added `RoomMode.open_forum` AND an **unbounded** `OPEN_FORUM` run
+  phase with a cadence wake-producer (`runtime/open_forum.py`, interval
+  `AGORA_OPEN_FORUM_WAKE_INTERVAL_S` default 60s, no deadline, operator-stop
+  only). SOC 3.1 instead defines **bounded** `FORUM → FORUM_CLOSING → DONE` sessions
+  with `session_max_wall_seconds`/token/activation caps and renewal holds. These two
+  are the SAME room mode with INCOMPATIBLE run semantics. SOC-0.2 MUST amend
+  ADR-0039 (supersede `OPEN_FORUM` phase with bounded `FORUM`, or rename) — it is in
+  the SOC 1.3 amendment map ("14 … add a separate FORUM lifecycle branch"). No
+  `OPEN_FORUM`-phase run exists in the DB yet (phases seen: FRAMING/FOLLOWUP/
+  AWAITING_OPERATOR/SYNTHESIS/DONE), so the supersede is data-safe. Decision is
+  operator's at SOC-G0; Hermes does NOT pick silently.
 
 ## Deliverables (SOC-0.1 done = all present, evidence in handoff)
 
@@ -157,8 +236,13 @@ base INV-1…INV-22 outside the SOC 1.3 amendment map → BLOCKED, not resolved 
   whitespace-only `ruff format`, affected tests re-run green (28 passed) — see
   `3b33a0c`. Post-fix full gate: **pytest 2065 passed / ruff check + format clean /
   mypy clean** = the recorded SOC baseline.
-- [x] Identifier map seeded (verified entries above; FULL map is the remaining
-  execution item — every SOC 5.2/5.3 table/field/service/event → repo object).
+- [x] Identifier map FULL (sections A–F above: all SOC §5.2 targets with verified
+  columns, all 24 §5.3 tables dispositioned, action union, event catalog, API,
+  module map).
 - [x] `docs/SOCIAL_STATUS.md` stub present.
-- [ ] Handoff `docs/handoffs/social/SOC-0.1.md` + final commit: pending the full
-  identifier-map pass (no code, no migrations).
+- [x] Handoff `docs/handoffs/social/SOC-0.1.md` present.
+
+**SOC-0.1 VERDICT: PASS (evidence complete, no code, no migrations).** Headline
+for SOC-G0: drift **D8** — ADR-0039's shipped unbounded `OPEN_FORUM` phase conflicts
+with SOC 3.1's bounded `FORUM` sessions and must be superseded/extended by the
+SOC-0.2 amendment (operator decision).
