@@ -284,9 +284,7 @@ def _launch_arm(
 #: its full deadline and SystemExits with zero reports (v3, run
 #: 01a21018-5cad). The run's honest outcome survives: the evaluator reads
 #: ``stop_reason``/``partial`` from the DB ledger, never a success label.
-_TERMINAL_STATES = frozenset(
-    {"completed", "failed", "cancelled", "interrupted", "awaiting_operator"}
-)
+_TERMINAL_STATES = frozenset({"completed", "failed", "cancelled", "interrupted", "awaiting_operator"})
 
 
 def _wait_terminal(
@@ -333,6 +331,7 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
     doc = topics.load_topics(args.topics)
     token = args.token or os.environ.get("AGORA_EVAL_TOKEN")
     api = _Api(args.api, token=token)
+
     # ADR-0057: search preflight — a round whose retrieval input is dead
     # (SearXNG backends CAPTCHA/429-suspended -> every web_search is
     # no_results) cannot measure anything, and the failure is invisible in
@@ -384,8 +383,7 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
                 )
             wait_s = min(60.0, max(15.0, deadline - now))
             print(
-                f"  search degraded (rc={rc}); waiting {wait_s:.0f}s for a "
-                "clean window before launch",
+                f"  search degraded (rc={rc}); waiting {wait_s:.0f}s for a clean window before launch",
                 flush=True,
             )
             _time.sleep(wait_s)

@@ -77,9 +77,12 @@ async def _run(args: argparse.Namespace) -> int:
         scored = classify_query(q, res.outcome, res.hits)
         results.append(scored)
         tag = (
-            "RELEVANT" if scored.topical
-            else "JUNK" if scored.junk
-            else "EMPTY" if scored.n_results == 0
+            "RELEVANT"
+            if scored.topical
+            else "JUNK"
+            if scored.junk
+            else "EMPTY"
+            if scored.n_results == 0
             else "DEAD"
         )
         print(
@@ -89,16 +92,20 @@ async def _run(args: argparse.Namespace) -> int:
         )
     v = verdict(results, min_relevant=args.min_relevant)
     print(v.as_report(), file=sys.stderr)
-    print(json.dumps({
-        "provider": settings.AGORA_SEARCH_PROVIDER,
-        "total": v.total,
-        "relevant": v.relevant,
-        "junk": v.junk,
-        "empty": v.empty,
-        "dead": v.dead,
-        "min_relevant": v.min_relevant,
-        "passed": v.passed,
-    }))
+    print(
+        json.dumps(
+            {
+                "provider": settings.AGORA_SEARCH_PROVIDER,
+                "total": v.total,
+                "relevant": v.relevant,
+                "junk": v.junk,
+                "empty": v.empty,
+                "dead": v.dead,
+                "min_relevant": v.min_relevant,
+                "passed": v.passed,
+            }
+        )
+    )
     if v.dead == v.total:
         return 2
     return 0 if v.passed else 1
@@ -111,7 +118,9 @@ def main(argv: list[str] | None = None) -> int:
         "--min-relevant", type=int, default=None, help="Strict majority (floor(n/2)+1) by default."
     )
     ap.add_argument(
-        "--max-queries", type=int, default=None,
+        "--max-queries",
+        type=int,
+        default=None,
         help="Probe only the first N queries (cheap subset, e.g. the mid-run monitor).",
     )
     ap.add_argument("--limit", type=int, default=10, help="Per-query result cap (provider clamps to 1..10).")

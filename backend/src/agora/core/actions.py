@@ -473,7 +473,7 @@ def _tail_closer_run(text: str) -> tuple[int, int] | None:
     # from `i` on, only closers + whitespace may appear
     j = i
     while j < len(text):
-        if text[j] not in " \t\r\n}]" :
+        if text[j] not in " \t\r\n}]":
             return None
         j += 1
     return (start, i)

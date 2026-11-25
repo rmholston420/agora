@@ -821,9 +821,7 @@ async def start_run(room_id: str, body: RunStart, request: Request) -> Any:
                 # and is still raised.
                 async with session_scope(request.app.state.session_factory) as session:
                     cur_state, cur_phase = (
-                        await session.execute(
-                            select(Run.state, Run.phase).where(Run.id == run_id["id"])
-                        )
+                        await session.execute(select(Run.state, Run.phase).where(Run.id == run_id["id"]))
                     ).one()
                 if cur_phase != T.FRAMING:
                     return {

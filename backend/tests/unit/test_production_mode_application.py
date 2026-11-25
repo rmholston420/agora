@@ -17,6 +17,7 @@ from agora.runtime.workflow import _model_settings_with_mode
 
 # --- mode_response_format (single-source mapping) -------------------------
 
+
 def test_json_schema_maps_to_grammar_envelope():
     env = mode_response_format("json_schema")
     assert env is not None  # narrowing + assert (json_schema is selectable)
@@ -50,6 +51,7 @@ def test_mode_order_is_production_aligned():
 
 
 # --- _model_settings_with_mode (production application) --------------------
+
 
 def test_json_object_adds_response_format_preserving_sampling():
     base = {"temperature": 0.3, "top_p": 0.9, "output_mode": "chat", "top_k": 40}

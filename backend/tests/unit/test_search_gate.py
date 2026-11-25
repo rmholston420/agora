@@ -117,7 +117,8 @@ def test_single_canary_passing_does_not_mask_junk_majority() -> None:
 
 def test_majority_relevant_passes() -> None:
     results = [
-        _res(f"q{i}", "ok", 5, 1, 0) for i in range(6)  # 6 relevant
+        _res(f"q{i}", "ok", 5, 1, 0)
+        for i in range(6)  # 6 relevant
     ] + [
         _res("j1", "ok", 5, 0, 1),
         _res("j2", "ok", 5, 0, 1),

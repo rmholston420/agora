@@ -93,18 +93,20 @@ def profile(client, session_factory):
     assert r.status_code == 201, r.text
     pid = r.json()["id"]
     yield {"id": pid, "name": name}
+
     async def _cleanup() -> None:
         async with session_factory() as s:
             from sqlalchemy import update
+
             # model_profiles.current_version FK-references the version rows —
             # NULL it first, then delete versions, then the profile.
-            await s.execute(
-                update(ModelProfile).where(ModelProfile.id == pid).values(current_version=None)
-            )
+            await s.execute(update(ModelProfile).where(ModelProfile.id == pid).values(current_version=None))
             await s.execute(delete(ModelProfileVersion).where(ModelProfileVersion.profile_id == pid))
             await s.execute(delete(ModelProfile).where(ModelProfile.id == pid))
             await s.commit()
+
     import asyncio
+
     asyncio.run(_cleanup())
 
 
@@ -153,6 +155,7 @@ def test_capability_test_name_and_id_share_idempotency_key(client, profile, sess
 
     # clean up the pending job so it doesn't leak into the shared dev DB
     import asyncio
+
     job_ref = body1["job_ref"]
 
     async def _cleanup() -> None:
