@@ -383,7 +383,12 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
         topic_version=doc.version,
         code_revision=code_rev,
         rows=rows,
-        base_name=f"benchmark-v{doc.version}",
+        # §23 benchmark ROUND label, not the topic YAML's version: the same
+        # topics file is re-benchmarked many times (v1..vN rounds), so keying
+        # the filename on doc.version collides across rounds. --round N gives
+        # benchmark-rN; the default keeps the historical benchmark-v<topic>
+        # name for runs launched without the flag.
+        base_name=f"benchmark-r{args.round_}" if args.round_ is not None else f"benchmark-v{doc.version}",
         notes=[
             f"Topic version: {doc.version}; code revision: {code_rev}.",
             "A ledger `supported` label is not objective truth (§23.2).",
@@ -441,6 +446,16 @@ def build_parser() -> argparse.ArgumentParser:
         ),
     )
     bm.add_argument("--out", required=True, help="output directory")
+    bm.add_argument(
+        "--round",
+        type=int,
+        default=None,
+        dest="round_",
+        metavar="N",
+        help="benchmark round label — output files become benchmark-r<N>.csv/.md "
+        "(default: benchmark-v<topic-version>, keyed on the topic YAML's version, "
+        "which does NOT advance when the same topics file is re-benchmarked)",
+    )
     bm.set_defaults(func=cmd_benchmark)
     return p
 
