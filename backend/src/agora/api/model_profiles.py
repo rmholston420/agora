@@ -78,6 +78,30 @@ def _fingerprint(fields: dict[str, Any]) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
 
 
+def _is_uuid(value: str) -> bool:
+    try:
+        uuid.UUID(value)
+        return True
+    except (ValueError, AttributeError, TypeError):
+        return False
+
+
+async def _resolve_profile_ref(session: AsyncSession, ref: str) -> str:
+    """Resolve a profile reference to its UUID id (T8.6).
+
+    Accepts the canonical UUID id, or a unique profile name (ergonomics:
+    ``GET /api/model-profiles/dev-default`` without a list-route round-trip).
+    A non-UUID ref must never reach the id lookup — the ``id`` column is
+    Postgres UUID-typed, so an unparseable ref there is a 500, not a 404.
+    A name that matches no profile is a 404."""
+    if _is_uuid(ref):
+        return ref
+    p = (await session.execute(select(ModelProfile).where(ModelProfile.name == ref))).scalar_one_or_none()
+    if p is None:
+        raise common.not_found_http("model profile")
+    return p.id
+
+
 def _validate_endpoint_trust(request: Request, endpoint: str) -> None:
     """ADR-0041 (P9.6): the profile endpoint is a DISPATCH target, so it is
     SEC-4-gated at the operator surface — http(s) to a loopback or
@@ -278,6 +302,7 @@ async def create_profile(body: ModelProfileCreate, request: Request) -> Any:
 @router.get("/{profile_id}", response_model=ModelProfileOut)
 async def get_profile(profile_id: str, request: Request) -> Any:
     async with session_scope(request.app.state.session_factory) as session:
+        profile_id = await _resolve_profile_ref(session, profile_id)
         return await _profile_out(session, profile_id)
 
 
@@ -288,6 +313,10 @@ async def patch_profile(profile_id: str, body: ModelProfilePatch, request: Reque
     # before it is stored (or any receipt/idempotency state is written).
     if body.endpoint is not None:
         _validate_endpoint_trust(request, body.endpoint)
+    # T8.6: resolve a name ref to its canonical UUID BEFORE receipt state, so
+    # the receipt is keyed on the id (replays of either form hit the same key).
+    async with session_scope(request.app.state.session_factory) as session:
+        profile_id = await _resolve_profile_ref(session, profile_id)
     key = common.require_idempotency_key(request)
     req_hash = common.canonical_json_hash(body.model_dump(mode="json"))
     existing = await common.guard_idempotent(
@@ -399,6 +428,10 @@ async def capability_test(profile_id: str, request: Request) -> Any:
     job with ``live_not_authorized`` — the stable machine error."""
     key = common.require_idempotency_key(request)
     req_hash = common.canonical_json_hash({})  # bodyless command: key-scoped
+    # T8.6: resolve a name ref to its canonical UUID BEFORE the effect_key /
+    # receipt, so a name-form and id-form of the same profile share one key.
+    async with session_scope(request.app.state.session_factory) as session:
+        profile_id = await _resolve_profile_ref(session, profile_id)
     existing = await common.guard_idempotent(
         request.app.state.session_factory,
         command_kind="model_profile.capability-test",
