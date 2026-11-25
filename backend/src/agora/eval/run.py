@@ -341,16 +341,56 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
     # operator-supplied probe runs before the first launch and must exit
     # non-zero on no_results. Canonical packaged-stack probe:
     # ops/benchmarks/section23/preflight_search.sh.
-    if getattr(args, "search_preflight", None):
+    #
+    # v5 CORRECTION: the degradation is INTERMITTENT and RECOVERS (bing flips
+    # clean<->junk on ~10-30 min windows, proven 2026-11-25: clean window, then
+    # junk again, then clean again). v5's launch-time-only gate passed at round
+    # start (Eiffel canary, 10/10) yet the agents' research queries degraded
+    # minutes later and all 3 solo runs ingested 0 sources. So the gate runs
+    # BEFORE EVERY launch (not just round start) and, because the windows
+    # recover, WAITS (bounded) for a clean window instead of launching into
+    # junk. A contaminated launch must be deferred, not run. _search_gate is
+    # a no-op when no preflight is configured.
+    def _search_gate(where: str) -> None:
         import subprocess
+        import time as _time
 
-        print(f"search preflight: {args.search_preflight}", flush=True)
-        rc = subprocess.call(args.search_preflight, shell=True)
-        if rc != 0:
-            raise SystemExit(
-                f"search preflight failed (rc={rc}) — round aborted before launch "
-                "(ADR-0057: a dead-search round must never masquerade as a fast one)"
+        cmd = getattr(args, "search_preflight", None)
+        if not cmd:
+            return
+        # Patient enough to span one full bing degradation window (observed
+        # 10-30 min) and reach the next clean window. The wait is "free": it
+        # curls SearXNG, it does not touch the :8090 slot. A round that waits
+        # the full bound without a clean window is aborting on signal — search
+        # genuinely degraded for 45 min straight, so the round should not run.
+        deadline = _time.monotonic() + 2700.0  # bounded: up to 45 min
+        attempt = 0
+        while True:
+            attempt += 1
+            print(
+                f"search preflight ({where}, attempt {attempt}): {cmd}",
+                flush=True,
             )
+            rc = subprocess.call(cmd, shell=True)
+            if rc == 0:
+                return
+            now = _time.monotonic()
+            if now >= deadline:
+                raise SystemExit(
+                    f"search preflight failed (rc={rc}) at {where} after "
+                    f"{attempt} attempts over 45 min — round aborted "
+                    "(ADR-0057: a dead-search round must never masquerade "
+                    "as a fast one)"
+                )
+            wait_s = min(60.0, max(15.0, deadline - now))
+            print(
+                f"  search degraded (rc={rc}); waiting {wait_s:.0f}s for a "
+                "clean window before launch",
+                flush=True,
+            )
+            _time.sleep(wait_s)
+
+    _search_gate("round start")
     # Profile pin: an explicit --profile-id skips the alias lookup entirely
     # (no network call, no broken-alias mask).
     pvid = args.profile_id or _resolve_profile_version_id(api)
@@ -371,6 +411,13 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
         for arm in arms:
             for rep in range(args.repeats):
                 print(f"launching {t.id[:8]} {arm.key} repeat {rep} ...", flush=True)
+                # ADR-0057 (v5 correction): re-gate per launch. The bing
+                # degradation is intermittent and recovers, so probe the
+                # research-shaped canary immediately before each run starts and
+                # wait (bounded) for a clean window. v5's launch-time-only gate
+                # passed at round start, then all 3 solo runs launched into a
+                # junk window and ingested 0 sources. No-op when no preflight.
+                _search_gate(f"{arm.key} r{rep}")
                 room_id, run_id = _launch_arm(api, t, arm, pvid, budget)
                 launched.append(
                     {

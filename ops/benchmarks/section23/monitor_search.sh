@@ -9,7 +9,9 @@ set -u
 LOG="/home/rmholston/dev/agora/ops/benchmarks/section23/out/v5/search_monitor.log"
 PREFLIGHT="bash /home/rmholston/dev/agora/ops/benchmarks/section23/preflight_search.sh"
 mkdir -p "$(dirname "$LOG")"
-DEADLINE=$(( $(date +%s) + 14400 ))
+# v5 runs ~3h at v2 pacing, + bounded search-gate waits (bing degradation
+# windows are 10-30 min). 6h covers the round with margin.
+DEADLINE=$(( $(date +%s) + 21600 ))
 n=0
 while [ "$(date +%s)" -lt "$DEADLINE" ]; do
   n=$((n+1))

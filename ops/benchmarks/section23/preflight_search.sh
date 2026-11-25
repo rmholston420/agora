@@ -8,19 +8,30 @@
 #
 # TWO dead-search failure modes must be caught (both observed 2026-11-25):
 #   (1) v3: backends CAPTCHA/429-suspended -> 0 results.
-#   (2) v4: SearXNG's bing scraper broken -> returns results, but QUERY-
-#       IRRELEVANT junk (a wrestler, dictionary defs of the first word,
-#       microsoft.com sign-in pages). A result-COUNT check passes (2) but it is
-#       functionally dead: the worker ingested 0 usable sources (243/246
-#       searches returned refs=null -> 0 claims / 0 citations / 0 supported
-#       findings in all 9 runs). A count-only preflight CANNOT catch (2), which
-#       is exactly how v4 got launched. So this probe requires at least one
-#       result that contains a distinctive keyword from the canary query.
+#   (2) v4/v5: bing serving QUERY-IRRELEVANT junk (dictionary defs of the
+#       first word, "Multi — one task" product pages). A result-COUNT check
+#       passes (2) but it is functionally dead: the worker ingested 0 usable
+#       sources (243/246 searches returned refs=null -> 0 claims / 0 citations
+#       / 0 supported findings). A count-only preflight CANNOT catch (2), which
+#       is exactly how v4 got launched.
+#
+# v5 CORRECTION (2026-11-25): the first version of this canary was
+# "Eiffel Tower built 1889 Paris" — a SIMPLE FACTUAL query. It passed 10/10 at
+# 01:36 while the agents' RESEARCH queries ("multi-agent debate ... improving
+# factuality") were getting dictionary defs of "MULTI" minutes later. The
+# degradation (bing-side, intermittent, datacenter-IP triggered — proven: the
+# engine's exact URL/UA/headers fetched cleanly in a fresh process while the
+# running app junked, and bing-direct curl was good in the same window) hits
+# research-style queries, not simple factual ones. Eiffel was a BLIND SPOT.
+# The canary is now a research query in the shape of what the benchmark agents
+# actually search, probed through the merged default engine set (no engines=
+# param) — the exact path the worker calls (tools/search.py build_url).
 set -euo pipefail
 
-# Distinctive factual canary: a working search MUST surface "eiffel"; junk
-# (v4) does not. Overridable via $1 or AGORA_PREFLIGHT_CANARY.
-CANARY="${1:-${AGORA_PREFLIGHT_CANARY:-Eiffel Tower built 1889 Paris}}"
+# Research-shape canary: a working search MUST surface "factuality" (or one
+# of the other distinctive research keywords). Overridable via $1 or
+# AGORA_PREFLIGHT_CANARY.
+CANARY="${1:-${AGORA_PREFLIGHT_CANARY:-multi-agent debate large language models improving factuality}}"
 WORKER="${AGORA_SEARCH_WORKER:-agora-app-worker}"
 # §12.2: probe runs INSIDE the worker netns (SearXNG loopback-pinned at
 # 127.0.0.1:8080). Do NOT honor AGORA_SEARXNG_URL: on this host it carries the

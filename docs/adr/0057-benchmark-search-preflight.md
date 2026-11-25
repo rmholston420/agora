@@ -45,6 +45,44 @@ measure anything, and the failure mode is invisible in run state
    same worker-side search path — the durable fix so preflight works without
    docker access. Until then the docker-exec probe is the procedure.
 
+## v5 correction (2026-11-25)
+
+The first preflight canary ("Eiffel Tower built 1889 Paris") was a **simple
+factual query — an empirical blind spot**. v5's launch gate passed 10/10 at
+01:36 while, minutes later, the agents' *research* queries ("multi-agent
+debate ... improving factuality") were served dictionary defs of "MULTI" and
+"Multi — one task" product pages. All 3 solo runs searched 20× but fetched 0×
+and ingested **0 sources** (v2's reference run ingested 9 source_versions and
+populated refs on 12/24 tool completions).
+
+Root cause, isolated by elimination (all 2026-11-25, packaged stack):
+
+- bing-direct (raw curl, HTTP/1.1, any UA, any param set) → **good** in the
+  same window SearXNG junked (5/5 exact model queries, titles echo the phrase)
+- fresh-process curl_cffi with the engine's *exact* URL/UA/headers
+  (`.../search?q=...&adlt=off&setlang=en&cc=US`) → **good 4/4** (http_version=2;
+  HTTP/3 never negotiated, so `enable_http3` was not the variable)
+- a sidecar restart did **not** clear the junk (02:12), yet the *same running
+  app* returned the correct paper (arxiv 2305.14325, Du et al 2023) by 02:18
+
+Conclusion: the degradation is **bing-side, intermittent, datacenter-IP
+triggered**, flipping clean↔word-match-junk on ~10-30 min windows. It hits
+research-style queries; simple factual ones stay clean (hence the Eiffel
+blind spot). No local config change eliminates it.
+
+Two corrections:
+
+1. **Canary = a research query** in the shape of the benchmark's actual
+   searches, probed through the merged default engine set (no `engines=`
+   param) — the exact path the worker calls. It now fails (rc=1) during a
+   junk window and passes during a clean one.
+2. **Gate per launch, not per round.** The harness re-runs the preflight
+   before every launch and, because the windows *recover*, waits (bounded,
+   45 min — enough to span one full degradation window) for a clean one
+   instead of launching into junk. The wait is free (it curls SearXNG, never
+   the :8090 slot). A round that exhausts the bound is aborting on signal:
+   search degraded 45 min straight, so the round must not run.
+
 ## Consequences
 
 - v4 (the round of record for per-arm means/variance) launches only with a
