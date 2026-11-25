@@ -82,17 +82,12 @@ services:
       AGORA_MODEL_FAKE: "false"
       AGORA_MODEL_BASE_URL: http://host.docker.internal:8090/v1
       AGORA_MODEL_API_KEY: EMPTY
-      # Real research search (§12.1): the packaged stack's OWN SearXNG, a
-      # sidecar sharing the WORKER's network namespace (below) so it binds the
-      # worker's own 127.0.0.1:8080. The packaged app is self-contained — it
-      # does not depend on the dev stack's loopback-only SearXNG
-      # (127.0.0.1:8889 is unreachable from host.docker.internal by design).
-      # The §12.2 pin is loopback-scoped, so the loopback bind is what makes it
-      # admissible at all; the fetcher admits exactly this (host, port).
-      AGORA_SEARCH_PROVIDER: searxng
-      # The pin's host is loopback (the worker's OWN loopback, where the
-      # sidecar SearXNG binds via shared netns), so it is in the trust domain
-      # by default — no trust-domain entry needed for it.
+      # ADR-0058: keyed Tavily is the primary search provider (SearXNG sidecar
+      # kept as the searxng fallback). The API only validates config; the
+      # worker executes searches. Operator key sourced from .env.local.
+      AGORA_SEARCH_PROVIDER: tavily
+      AGORA_TAVILY_API_KEY: ${AGORA_TAVILY_API_KEY}
+      AGORA_TAVILY_BASE_URL: https://api.tavily.com
       AGORA_SEARXNG_URL: http://127.0.0.1:8080
       # Host-header domain: the published UI port (18400) is the operator's
       # intended user-facing route; the internal 8400 is admitted by default.
@@ -148,17 +143,15 @@ services:
       AGORA_MODEL_FAKE: "false"
       AGORA_MODEL_BASE_URL: http://host.docker.internal:8090/v1
       AGORA_MODEL_API_KEY: EMPTY
-      # Real research search (§12.1): the packaged stack's OWN SearXNG, a
-      # sidecar sharing the WORKER's network namespace (below) so it binds the
-      # worker's own 127.0.0.1:8080. The packaged app is self-contained — it
-      # does not depend on the dev stack's loopback-only SearXNG
-      # (127.0.0.1:8889 is unreachable from host.docker.internal by design).
-      # The §12.2 pin is loopback-scoped, so the loopback bind is what makes it
-      # admissible at all; the fetcher admits exactly this (host, port).
-      AGORA_SEARCH_PROVIDER: searxng
-      # The pin's host is loopback (the worker's OWN loopback, where the
-      # sidecar SearXNG binds via shared netns), so it is in the trust domain
-      # by default — no trust-domain entry needed for it.
+      # ADR-0058: keyed Tavily is the primary search provider. The worker is
+      # where searches EXECUTE — it reaches api.tavily.com:443 over normal
+      # §12.3 policy (public HTTPS, no loopback pin). The operator key is
+      # sourced from .env.local; it is never visible to the model. The SearXNG
+      # sidecar stays deployed as the searxng fallback (flip the provider back
+      # to use it); its §12.2 loopback pin is AGORA_SEARXNG_URL below.
+      AGORA_SEARCH_PROVIDER: tavily
+      AGORA_TAVILY_API_KEY: ${AGORA_TAVILY_API_KEY}
+      AGORA_TAVILY_BASE_URL: https://api.tavily.com
       AGORA_SEARXNG_URL: http://127.0.0.1:8080
       AGORA_OTEL_ENABLED: "false"
       AGORA_GPU_SAMPLER: "true"

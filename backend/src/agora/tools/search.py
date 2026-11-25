@@ -24,8 +24,9 @@ from __future__ import annotations
 
 import json
 import urllib.parse
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Any, Protocol
 
 from agora.tools.transport import HardenedFetcher
 
@@ -206,26 +207,122 @@ def _map_outcome(outcome: object) -> str:
     return "unavailable"
 
 
+# --- Tavily provider (keyed search API, ADR-0058) ---------------------------------
+
+
+class TavilyProvider:
+    """ADR-0058 keyed search provider (Tavily `/search`).
+
+    Escapes the datacenter IP-level search-engine degradation the internal
+    SearXNG path is subject to (ADR-0057): results are computed on the
+    provider's infrastructure. The endpoint is OPERATOR-fixed (settings
+    `AGORA_TAVILY_BASE_URL`, default `https://api.tavily.com`) and the
+    credential is OPERATOR-held (`AGORA_TAVILY_API_KEY`) — the model supplies
+    only the query, so it cannot steer the destination or the credential.
+    The transport is the same §12.3 hardened fetcher (public https, 443),
+    via `post_json` (the POST-with-body path added for keyed APIs).
+    """
+
+    def __init__(self, settings: AgoraSettings, *, search_post: Callable[..., Any] | None = None) -> None:
+        self._settings = settings
+        self._base_url = settings.AGORA_TAVILY_BASE_URL.rstrip("/")
+        self._api_key = settings.AGORA_TAVILY_API_KEY
+        self._search_post = search_post  # test seam: (url, payload, headers) -> (status, body)
+
+    async def search(self, query: str, limit: int = MAX_RESULTS) -> SearchProviderResult:
+        q = validate_query(query)
+        n = clamp_limit(limit)
+        if not self._api_key:
+            return SearchProviderResult(
+                outcome="unavailable", code="no_api_key", detail="operator credential not configured"
+            )
+        if self._search_post is not None:
+            status, body = self._search_post(
+                self._base_url + "/search",
+                {"query": q, "max_results": n},
+                {"Authorization": f"Bearer {self._api_key}"},
+            )
+            if status >= 400:
+                return SearchProviderResult(outcome="http_error", code=f"status_{status}", detail="")
+            payload: Any
+            try:
+                payload = json.loads(body)
+            except (ValueError, UnicodeDecodeError):
+                return SearchProviderResult(outcome="malformed", code="not_json", detail="")
+            if not isinstance(payload, dict):
+                return SearchProviderResult(outcome="malformed", code="not_json_object", detail="")
+        else:
+            res = HardenedFetcher.from_settings(
+                self._settings, content_types=frozenset({"application/json"})
+            ).post_json(
+                self._base_url + "/search",
+                payload={"query": q, "max_results": n},
+                headers={"Authorization": f"Bearer {self._api_key}"},
+            )
+            if not res.ok:
+                return SearchProviderResult(
+                    outcome=_map_outcome(res.outcome),
+                    code=res.code or res.outcome.value,
+                    detail=res.detail,
+                )
+            try:
+                payload = json.loads(res.body.decode("utf-8", errors="replace"))
+            except (ValueError, UnicodeDecodeError):
+                return SearchProviderResult(outcome="malformed", code="not_json", detail="")
+            if not isinstance(payload, dict):
+                return SearchProviderResult(outcome="malformed", code="not_json_object", detail="")
+        raw = payload.get("results")
+        if not isinstance(raw, list):
+            return SearchProviderResult(outcome="malformed", code="missing_results", detail="")
+        hits: list[SearchHit] = []
+        for item in raw:
+            if not isinstance(item, dict):
+                continue
+            url = str(item.get("url") or "")
+            if not url.startswith(("http://", "https://")):
+                continue  # never surface a non-web result as a hit
+            hits.append(
+                SearchHit(
+                    title=str(item.get("title") or "")[:512],
+                    url=url,
+                    snippet=str(item.get("content") or "")[:1000],
+                )
+            )
+            if len(hits) >= n:
+                break
+        if not hits:
+            return SearchProviderResult(outcome="empty", code="no_results")
+        return SearchProviderResult(outcome="ok", hits=tuple(hits))
+
+
 # --- composition -----------------------------------------------------------------
 
 
 def build_search_provider(
-    settings: AgoraSettings, *, fetcher: HardenedFetcher | None = None
+    settings: AgoraSettings,
+    *,
+    fetcher: HardenedFetcher | None = None,
+    search_post: Callable[..., Any] | None = None,
 ) -> SearchProvider:
     """§12.1 composition point. `fake` (default) → the offline deterministic
-    provider; `searxng` → the fixed-service provider over the pinned fetcher
-    (constructed from settings when not injected). The content-type policy is
-    per-use: web extraction admits html/text, the search route admits
-    application/json — composition decides, never the model."""
+    provider; `searxng` → the fixed internal service over the pinned fetcher;
+    `tavily` → the keyed API (ADR-0058) over the same hardened fetcher.
+    `search_post` is a test seam (inject a canned (status, body) responder).
+    The content-type policy is per-use: web extraction admits html/text, the
+    search routes admit application/json — composition decides, never the
+    model."""
     if settings.AGORA_SEARCH_PROVIDER == "searxng":
         f = fetcher or HardenedFetcher.from_settings(settings, content_types=frozenset({"application/json"}))
         return SearXNGProvider(f, base_url=settings.AGORA_SEARXNG_URL)
+    if settings.AGORA_SEARCH_PROVIDER == "tavily":
+        return TavilyProvider(settings, search_post=search_post)
     return FakeSearchProvider()
 
 
 __all__ = [
     "FakeSearchProvider",
     "SearXNGProvider",
+    "TavilyProvider",
     "SearchHit",
     "SearchProvider",
     "SearchProviderResult",

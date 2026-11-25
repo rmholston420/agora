@@ -19,6 +19,7 @@ All error text is redacted: host + machine code only, never path/query/headers
 from __future__ import annotations
 
 import ipaddress
+import json
 import socket
 import ssl
 import time
@@ -218,6 +219,59 @@ class HardenedFetcher:
         `resolver` and `ssl_context` are test seams (fixture DNS / fixture CA).
         Production passes neither.
         """
+        return self._execute(
+            url,
+            method="GET",
+            headers={
+                "Accept": "text/html, application/xhtml+xml, text/plain",
+                "Accept-Encoding": "gzip",
+            },
+            body=b"",
+            resolver=resolver,
+            ssl_context=ssl_context,
+        )
+
+    def post_json(
+        self,
+        url: str,
+        *,
+        payload: dict[str, object],
+        headers: dict[str, str] | None = None,
+        resolver: Resolver | None = None,
+        ssl_context: ssl.SSLContext | None = None,
+    ) -> FetchResult:
+        """POST a JSON body to a public https destination under the SAME §12.3
+        policy as :meth:`fetch` (SSRF validation, deny-networks, redirect
+        bound, content-type, size caps) — ADR-0058 keyed-API path.
+
+        This is the escape hatch for a *keyed* search provider (Tavily): the
+        §12.2 `fixed_search_service` pin is the *internal SearXNG's* policy
+        (loopback, model cannot steer it); a public keyed API needs a POST
+        with an operator-supplied credential, and the destination is still
+        operator-fixed (never model-supplied) and still SSRF-validated.
+        `headers` carries the operator credential (e.g. `Authorization`);
+        they are never logged. Never raises on policy denial.
+        """
+        body = json.dumps(payload).encode("utf-8")
+        return self._execute(
+            url,
+            method="POST",
+            headers={"Content-Type": "application/json", **(headers or {})},
+            body=body,
+            resolver=resolver,
+            ssl_context=ssl_context,
+        )
+
+    def _execute(
+        self,
+        url: str,
+        *,
+        method: str,
+        headers: dict[str, str],
+        body: bytes,
+        resolver: Resolver | None = None,
+        ssl_context: ssl.SSLContext | None = None,
+    ) -> FetchResult:
         started = time.monotonic()
         deadline = started + self._total_deadline_s
         current = url
@@ -241,7 +295,9 @@ class HardenedFetcher:
                 )
                 connected_to = (str(address), parsed.port)
                 sock = self._connect(parsed, address, deadline, ssl_context)
-                status, headers, body = self._request(parsed, sock, deadline)
+                status, resp_headers, resp_body = self._request(
+                    parsed, sock, deadline, method=method, extra_headers=headers, body=body
+                )
                 if status in _REDIRECT_STATUSES:
                     if hops >= self._max_redirects:
                         return _result(
@@ -252,7 +308,7 @@ class HardenedFetcher:
                             connected_to=connected_to,
                             started=started,
                         )
-                    location = headers.get("location", "")
+                    location = resp_headers.get("location", "")
                     if not location:
                         return _result(
                             FetchOutcome.HTTP_ERROR,
@@ -277,7 +333,7 @@ class HardenedFetcher:
                         connected_to=connected_to,
                         started=started,
                     )
-                content_type = _content_type(headers)
+                content_type = _content_type(resp_headers)
                 if content_type not in self._content_types:
                     return _result(
                         FetchOutcome.UNSUPPORTED_CONTENT_TYPE,
@@ -289,14 +345,14 @@ class HardenedFetcher:
                         connected_to=connected_to,
                         started=started,
                     )
-                body = self._decode_body(body, headers.get("content-encoding", ""))
-                if len(body) > self._max_bytes:
+                decoded = self._decode_body(resp_body, resp_headers.get("content-encoding", ""))
+                if len(decoded) > self._max_bytes:
                     return _result(
                         FetchOutcome.PAYLOAD_TOO_LARGE,
                         status=status,
                         final_url=current,
                         content_type=content_type,
-                        detail=f"decoded_{len(body)}_gt_{self._max_bytes}:{parsed.host}",
+                        detail=f"decoded_{len(decoded)}_gt_{self._max_bytes}:{parsed.host}",
                         hops=hops,
                         connected_to=connected_to,
                         started=started,
@@ -306,10 +362,10 @@ class HardenedFetcher:
                     status=status,
                     final_url=current,
                     content_type=content_type,
-                    body=body,
+                    body=decoded,
                     hops=hops,
                     connected_to=connected_to,
-                    headers=headers,
+                    headers=resp_headers,
                     started=started,
                 )
         except TransportDenyError as e:
@@ -404,7 +460,14 @@ class HardenedFetcher:
             raise _ConnectTimeout from e
 
     def _request(
-        self, parsed: ParsedUrl, sock: socket.socket, deadline: float
+        self,
+        parsed: ParsedUrl,
+        sock: socket.socket,
+        deadline: float,
+        *,
+        method: str = "GET",
+        extra_headers: dict[str, str] | None = None,
+        body: bytes = b"",
     ) -> tuple[int, dict[str, str], bytes]:
         split = urlsplit(parsed.raw)
         # The request target is path + query (the fixed SearXNG route — and
@@ -419,17 +482,28 @@ class HardenedFetcher:
                 TransportDenyCode.MALFORMED_URL, f"{parsed.host}", "control chars in request target"
             )
         host_header = parsed.host if parsed.port in (80, 443) else f"{parsed.host}:{parsed.port}"
+        header_lines = ""
+        for key, value in (extra_headers or {}).items():
+            # A header name/value carrying CRLF would inject extra header
+            # lines: deny as malformed (the same guard as the request target).
+            if "\r" in key or "\n" in key or "\r" in value or "\n" in value:
+                raise TransportDenyError(
+                    TransportDenyCode.MALFORMED_URL, f"{parsed.host}", "control chars in header"
+                )
+            header_lines += f"{key}: {value}\r\n"
         request = (
-            f"GET {target} HTTP/1.1\r\n"
+            f"{method} {target} HTTP/1.1\r\n"
             f"Host: {host_header}\r\n"
             f"User-Agent: {self._user_agent}\r\n"
-            "Accept: text/html, application/xhtml+xml, text/plain\r\n"
-            "Accept-Encoding: gzip\r\n"
+            f"{header_lines}"
+            f"Content-Length: {len(body)}\r\n"
             "Connection: close\r\n"
             "\r\n"
         ).encode("ascii")
         try:
             sock.sendall(request)
+            if body:
+                sock.sendall(body)
         except OSError:
             sock.close()
             raise

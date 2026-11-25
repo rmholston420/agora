@@ -304,3 +304,87 @@ def test_composition_searxng_requires_validated_loopback() -> None:
     bad = _settings(AGORA_SEARCH_PROVIDER="searxng", AGORA_SEARXNG_URL="http://searx.public:8889")
     with pytest.raises(UnsafeSettingsError):
         bad.validate_safety()
+
+
+# --- ADR-0058 keyed provider (Tavily) ---------------------------------------------
+
+
+def _tavily(**kw: object) -> AgoraSettings:
+    return _settings(
+        AGORA_SEARCH_PROVIDER="tavily",
+        AGORA_TAVILY_API_KEY="tvly-test-key",
+        **kw,
+    )
+
+
+def test_composition_tavily() -> None:
+    from agora.tools.search import TavilyProvider
+
+    assert isinstance(build_search_provider(_tavily()), TavilyProvider)
+
+
+def test_tavily_no_key_is_typed_unavailable() -> None:
+    from agora.tools.search import TavilyProvider
+
+    s = _settings(AGORA_SEARCH_PROVIDER="tavily")  # no key
+    prov = build_search_provider(s)
+    assert isinstance(prov, TavilyProvider)
+    res = asyncio.run(prov.search("q", 3))
+    assert res.outcome == "unavailable"
+    assert res.code == "no_api_key"
+    assert res.hits == ()
+
+
+def _tavily_responder(payload: dict[str, object] | str, status: int = 200):
+    captured: dict[str, object] = {}
+
+    def _post(url: str, body: dict[str, object], headers: dict[str, str]):
+        captured["url"] = url
+        captured["body"] = body
+        captured["headers"] = headers
+        if isinstance(payload, str):
+            return status, payload
+        return status, json.dumps(payload)
+
+    return _post, captured
+
+
+def test_tavily_parses_results_clamps_and_sends_auth() -> None:
+    from agora.tools.search import build_search_provider
+
+    responder, cap = _tavily_responder(
+        {
+            "results": [
+                {"title": "One", "url": "https://example.com/one", "content": "s1", "score": 0.9},
+                {"title": "Two", "url": "https://example.com/two", "content": "s2", "score": 0.8},
+                {"title": "Three", "url": "https://example.com/three", "content": "s3", "score": 0.7},
+                {"title": "Odd", "url": "javascript:alert(1)", "content": "x"},
+            ]
+        }
+    )
+    prov = build_search_provider(_tavily(), search_post=responder)
+    res = asyncio.run(prov.search("du et al 2023 debate", 2))
+    assert res.outcome == "ok"
+    assert len(res.hits) == 2  # clamped from 3 web hits (odd url skipped)
+    assert res.hits[0].url == "https://example.com/one"
+    assert res.hits[0].snippet == "s1"
+    # The operator credential is sent as Bearer; the destination is fixed.
+    assert cap["headers"] == {"Authorization": "Bearer tvly-test-key"}
+    assert cap["url"] == "https://api.tavily.com/search"
+    assert cap["body"] == {"query": "du et al 2023 debate", "max_results": 2}
+
+
+def test_tavily_empty_and_error_and_malformed_typed() -> None:
+    from agora.tools.search import build_search_provider
+
+    ok, _ = _tavily_responder({"results": []})
+    res = asyncio.run(build_search_provider(_tavily(), search_post=ok).search("q", 3))
+    assert res.outcome == "empty" and res.code == "no_results"
+
+    err, _ = _tavily_responder({"detail": "invalid"}, status=401)
+    res = asyncio.run(build_search_provider(_tavily(), search_post=err).search("q", 3))
+    assert res.outcome == "http_error" and res.code == "status_401"
+
+    bad, _ = _tavily_responder("not-json")
+    res = asyncio.run(build_search_provider(_tavily(), search_post=bad).search("q", 3))
+    assert res.outcome == "malformed" and res.code == "not_json"

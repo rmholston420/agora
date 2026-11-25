@@ -124,8 +124,17 @@ class AgoraSettings(BaseSettings):
     AGORA_LIBRARY_SEARCH_MODE: str = Field(default="fts", pattern="^(fts|hybrid|vector)$")
 
     # --- search & fetch (SEC-4: distinct destination policies) ---
-    AGORA_SEARCH_PROVIDER: str = Field(default="fake", pattern="^(fake|searxng)$")
+    AGORA_SEARCH_PROVIDER: str = Field(default="fake", pattern="^(fake|searxng|tavily)$")
     AGORA_SEARXNG_URL: str = "http://127.0.0.1:8889"
+    #: ADR-0058: keyed search provider (Tavily). Escapes the datacenter
+    #: IP-level search-engine degradation the internal SearXNG path is
+    #: subject to (ADR-0057): results are computed on the provider's
+    #: infrastructure, not this IP. The key is operator-held (never
+    #: model-supplied — the model supplies only the query); the endpoint is
+    #: a fixed public https destination (no §12.2 loopback pin — that is the
+    #: internal SearXNG's policy, not a public keyed API's).
+    AGORA_TAVILY_BASE_URL: str = "https://api.tavily.com"
+    AGORA_TAVILY_API_KEY: str = ""
     AGORA_FETCH_MAX_BYTES: int = Field(default=5242880, ge=1)
     AGORA_FETCH_MAX_REDIRECTS: int = Field(default=5, ge=0)
     #: §12.3(11): connect timeout and total deadline (including redirects,

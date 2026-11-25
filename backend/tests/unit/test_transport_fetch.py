@@ -61,6 +61,28 @@ class _Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def do_POST(self) -> None:  # noqa: N802 — http.server naming
+        # ADR-0058 keyed-API POST path: echo back the method, the
+        # Content-Length, the Authorization header, and the request body so a
+        # test can assert the body round-tripped and the credential was sent.
+        import json as _json
+
+        length = int(self.headers.get("Content-Length", "0"))
+        body = self.rfile.read(length) if length else b""
+        if self.path == "/plain-post":
+            # A non-JSON POST response — the §12.3(12) per-use content-type
+            # gate must still apply to the POST path, not just GET.
+            self._send(b"not a json api response", "text/plain")
+            return
+        echo = _json.dumps(
+            {
+                "method": "POST",
+                "auth": self.headers.get("Authorization", ""),
+                "body": body.decode("utf-8", "replace"),
+            }
+        ).encode("utf-8")
+        self._send(echo, "application/json")
+
     def do_GET(self) -> None:  # noqa: N802 — http.server naming
         if self.path == "/page":
             self._send(BODY, "text/html; charset=utf-8")
@@ -509,3 +531,53 @@ def test_explicit_deny_dominates_pinned_destination(fixture: _FixtureServer) -> 
     ).fetch(f"http://localhost:{fixture.port}/page", resolver=_resolve)
     assert res.outcome is FetchOutcome.DENIED
     assert res.code == "denied_address"
+
+
+# ------------------------------------------- ADR-0058 keyed-API POST path
+
+
+def test_post_json_body_and_auth_round_trip(fixture: _FixtureServer) -> None:
+    # ADR-0058: a keyed API (Tavily) needs POST + JSON body + credential
+    # header under the SAME §12.3 policy. The body must arrive intact and the
+    # Authorization header must be sent.
+    res = _fetcher(content_types=frozenset({"application/json"})).post_json(
+        f"http://localhost:{fixture.port}/search",
+        payload={"query": "hello world", "max_results": 3},
+        headers={"Authorization": "Bearer secret-key"},
+        resolver=_resolve,
+    )
+    assert res.ok
+    assert res.status == 200
+    import json as _json
+
+    echo = _json.loads(res.body)
+    assert echo["method"] == "POST"
+    assert echo["auth"] == "Bearer secret-key"
+    sent = _json.loads(echo["body"])
+    assert sent == {"query": "hello world", "max_results": 3}
+
+
+def test_post_json_denied_destination_never_connects(fixture: _FixtureServer) -> None:
+    # §12.3(3)/(4): an explicit deny dominates the POST path too — the
+    # request never reaches the server.
+    res = _fetcher(
+        deny_networks=(ipaddress.ip_network("127.0.0.0/8"),),
+        content_types=frozenset({"application/json"}),
+    ).post_json(
+        f"http://localhost:{fixture.port}/search",
+        payload={"query": "x"},
+        resolver=_resolve,
+    )
+    assert res.outcome is FetchOutcome.DENIED
+    assert res.code == "denied_address"
+
+
+def test_post_json_nonjson_response_rejected(fixture: _FixtureServer) -> None:
+    # §12.3(12) per-use: a JSON-scoped keyed API must reject a non-JSON
+    # response content type — the gate applies to the POST path too.
+    res = _fetcher(content_types=frozenset({"application/json"})).post_json(
+        f"http://localhost:{fixture.port}/plain-post",
+        payload={"query": "x"},
+        resolver=_resolve,
+    )
+    assert res.outcome is FetchOutcome.UNSUPPORTED_CONTENT_TYPE
