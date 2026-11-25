@@ -433,3 +433,18 @@ def test_eval_engine_fallback_uses_settings(monkeypatch) -> None:
     assert (eng.url.host, eng.url.port, eng.url.database) == ("127.0.0.1", 5435, "agora")
     assert eng.url.password == "agora"
     assert eng.pool.__class__.__name__ == "NullPool"
+
+
+def test_code_revision_prefers_pinned_env(monkeypatch) -> None:
+    """§23.3: AGORA_EVAL_CODE_REVISION pins the tree the worker image actually
+    carried, overriding host HEAD (v6 hit this: collect saw a mid-round docs
+    commit while the image ran an older code tree)."""
+    monkeypatch.setenv("AGORA_EVAL_CODE_REVISION", "45dea27")
+    assert run_module._code_revision() == "45dea27"
+
+
+def test_code_revision_ignores_blank_env(monkeypatch) -> None:
+    """A blank pin is treated as unset (falls through to the HEAD probe,
+    which returns a non-empty short SHA or 'unknown' — never '')."""
+    monkeypatch.setenv("AGORA_EVAL_CODE_REVISION", "   ")
+    assert run_module._code_revision().strip() != ""

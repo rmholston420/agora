@@ -43,6 +43,16 @@ from agora.eval.metrics import RunSnapshot
 
 
 def _code_revision() -> str:
+    # §23.3: the stamp must be the tree the worker image actually ran, not the
+    # host HEAD at collect time (a mid-round commit would corrupt the record —
+    # hit in the v6 round: collect saw bbefbc0, image carried 45dea27). The
+    # launch script pins the image-verified tree via AGORA_EVAL_CODE_REVISION;
+    # host HEAD remains the fallback for interactive/dev runs.
+    import os
+
+    pinned = os.environ.get("AGORA_EVAL_CODE_REVISION", "").strip()
+    if pinned:
+        return pinned
     import subprocess
 
     try:

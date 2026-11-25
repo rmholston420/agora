@@ -31,6 +31,10 @@ echo "=== git head: $(git -C "$AGORA" rev-parse --short HEAD) ==="
 
 cd "$AGORA/backend"
 set -a && . "$AGORA/.env.local" && set +a
+# §23.3: pin the code revision to the tree the worker image was verified to
+# carry (image-content hash check at build time), not the host HEAD at collect
+# time. Update this when rebuilding the stack for a new round.
+export AGORA_EVAL_CODE_REVISION="${AGORA_EVAL_CODE_REVISION:-45dea27}"
 AGORA_EVAL_API=http://127.0.0.1:18400 uv run python -m agora.eval.run benchmark \
   --topics "$AGORA/ops/benchmarks/section23/topic_research.yaml" \
   --arms solo,panel_no_discussion,full \
