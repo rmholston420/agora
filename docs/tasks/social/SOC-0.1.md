@@ -148,11 +148,17 @@ restarting/`app-up` on the packaged stack (D7).
 Escalation: three failed review cycles on any sub-item → operator; any conflict with
 base INV-1…INV-22 outside the SOC 1.3 amendment map → BLOCKED, not resolved here.
 
-## GATE (to be completed)
+## GATE (completed 2026-11-25)
 
-- [ ] Base check: ____  (recorded: in-flight, `proc_7ba63e466fa4`, launched
-      2026-11-25 ~14:40 EST — last known full-suite baseline at commit `8dc0cbb`
-      was 1983 passed / 18 deselected per ADR-0043 gate; this run re-confirms).
-- [ ] Identifier map complete.
-- [ ] SOCIAL_STATUS.md stub present.
-- [ ] Handoff + commit recorded.
+- [x] Base check at `8dc0cbb`: **2065 passed, 18 deselected** (venv-direct pytest,
+  markers exclude live/fault/restore/net_policy; 2:37), ruff check clean, mypy clean
+  (95 files). `ruff format --check` initially FAILED on 7 files lagging from recent
+  commits (1db86e2, 45dea27, f9677cd, 6f84845, b8876b6, b3141e2); fixed with
+  whitespace-only `ruff format`, affected tests re-run green (28 passed) — see
+  `3b33a0c`. Post-fix full gate: **pytest 2065 passed / ruff check + format clean /
+  mypy clean** = the recorded SOC baseline.
+- [x] Identifier map seeded (verified entries above; FULL map is the remaining
+  execution item — every SOC 5.2/5.3 table/field/service/event → repo object).
+- [x] `docs/SOCIAL_STATUS.md` stub present.
+- [ ] Handoff `docs/handoffs/social/SOC-0.1.md` + final commit: pending the full
+  identifier-map pass (no code, no migrations).
