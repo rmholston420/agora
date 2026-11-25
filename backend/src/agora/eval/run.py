@@ -290,11 +290,24 @@ def _wait_terminal(
 
 
 def _resolve_profile_version_id(api: _Api) -> str:
-    """Resolve the current usable profile version (dev-default) for agent pinning."""
-    st, body = api.get("/api/model-profiles/dev-default")
+    """Resolve the current usable profile version (dev-default) for agent pinning.
+
+    The backend exposes ``GET /api/model-profiles/{profile_id}`` by UUID only —
+    there is no ``/{name}`` alias (``dev-default`` is the profile's *name*, not
+    its id; passing it to ``/{profile_id}`` is a UUID parse 500). Resolve by
+    name through the list route instead.
+    """
+    st, body = api.get("/api/model-profiles")
     if st != 200:
-        raise SystemExit(f"model-profiles/dev-default query failed: {st} {body}")
-    pvid = body.get("current_version_id")
+        raise SystemExit(f"model-profiles list query failed: {st} {body}")
+    profiles = body if isinstance(body, list) else body.get("items", [])
+    match = next(
+        (p for p in profiles if isinstance(p, dict) and p.get("name") == "dev-default"),
+        None,
+    )
+    if match is None:
+        raise SystemExit("no model profile named 'dev-default'")
+    pvid = match.get("current_version_id")
     if not isinstance(pvid, str) or not pvid:
         raise SystemExit("dev-default profile has no current_version_id")
     return pvid

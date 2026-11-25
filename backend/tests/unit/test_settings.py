@@ -2,7 +2,22 @@
 
 from __future__ import annotations
 
+import os
+
+import pytest
+
 from agora.settings import AgoraSettings, UnsafeSettingsError, load_settings
+
+
+@pytest.fixture(autouse=True)
+def _clean_agora_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests assert *defaults* — scrub any leaked AGORA_* from the
+    ambient shell env (e.g. a sourced .env.local) so the settings layer sees
+    a clean environment. Without this, a leaked AGORA_FETCH_ALLOW_LOCAL_FIXTURES
+    or AGORA_MODEL_FAKE flips the defaults and the assertions fail even though
+    the code is correct."""
+    for key in [k for k in os.environ if k.startswith("AGORA_")]:
+        monkeypatch.delenv(key, raising=False)
 
 
 def _settings(**kw: object) -> AgoraSettings:
