@@ -114,6 +114,40 @@ cause. The only class that would: a keyed provider (Tavily/Brave API/
 Serper) via provider infra — deferred pending operator decision (cost +
 external dependency).
 
+## v5 PAUSED (2026-11-25 03:40) — third attempt contaminated; root cause pinned
+
+Attempt 3 (paper-shaped canary, commit `cc7b94e`) was **halted after 2/9
+runs** per operator decision ("pause v5 entirely"). Both runs completed
+`synthesis_complete` but were degenerate:
+
+| run | searches | paper hits | junk hits | fetches | claims | synthesis |
+|---|---|---|---|---|---|---|
+| 01a211bb (solo r0) | 16 | 2 | 5 | 1 | 0 | finding_count=0, "No claims were proposed by any agent" |
+| 01a211bf (solo r1) | 20 | 2 | 14 | 3 | 3 | synthesis_complete, findings=? (mid-degradation) |
+
+**The gate is structurally blind to this failure class.** The paper-shaped
+canary (exact title + arXiv id) resolves 8/8 through the merged path
+*while, in the same moment*, the agents' paraphrased topical queries
+("multi-agent debate LLM ... empirical study 2023 2024", "...
+counter-evidence sycophancy ... 2024") return 0 paper / 7 junk
+(dictionary defs of "multi"/"improving", getmulti.ai, du.edu). bing from
+this datacenter IP is doing **word-level token matching** on long topical
+queries while still serving the exact-paper query. A launch gate on the
+paper class therefore passes 100% (monitor probes #1–#4 green) while the
+agents ingest ~70% junk. **No canary shaped like a single query can gate a
+distribution of queries.**
+
+Options recorded for the resume decision:
+1. **Keyed provider** (Tavily/Brave API/Serper/Exa) as primary + SearXNG
+   fallback — escapes IP-level degradation via provider infra. Cost +
+   external dependency; needs an operator key.
+2. **Ride out the window** — gate on the *agent query class distribution*
+   (score N representative paraphrases, require paper-in-results on the
+   majority) with a long bounded wait. Free, but the round is then
+   conditional on a 10–30 min upstream weather window holding for ~3h.
+3. Pause (chosen). Contaminated v5 data (attempts 1–3) is excluded from
+   any arm comparison, per the v3/v4 precedent.
+
 ## Consequences
 
 - v4 (the round of record for per-arm means/variance) launches only with a
