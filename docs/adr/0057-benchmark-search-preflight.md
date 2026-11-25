@@ -83,6 +83,37 @@ Two corrections:
    the :8090 slot). A round that exhausts the bound is aborting on signal:
    search degraded 45 min straight, so the round must not run.
 
+## v5 correction, second round (2026-11-25 02:40–03:05)
+
+The first "research query" canary (6 words, "multi-agent debate large
+language models improving factuality") was **still a blind spot**. The
+re-launched harness passed it 3× and the run still ingested **0 sources**:
+the model's actual queries are the *paper-shaped* 10–16 word ones
+("Du et al 2023 Improving Factuality and Reasoning ... arXiv 2305.14325"),
+and those returned word-level junk (du.edu, dictionary/multi-,
+improving.com, thesaurus.com/improving) while the 6-word canary passed in
+the same moment. The canary is now the exact paper-shaped query with
+keyword `2305.14325`.
+
+**Removing bing from the engine set was tested and reverted** — it made
+things *worse*, not better. With bing disabled the merge returned **0
+results**: at that instant every other engine was suspended from this
+datacenter IP (brave 429, qwant 403, google cse "unusual traffic",
+duckduckgo timeout, mojeek/startpage/lite 0) — bing was the only live
+engine, the most rate-limit-tolerant of the set. bing disabled →
+merge = 0 results (v3-mode, worst case). Its intermittent word-match junk
+is *its own degraded mode*, not the merge's only source of results.
+Lesson: gate on query shape, never remove the most resilient engine.
+
+**Alternatives evaluated and rejected for now: OpenSERP (karust/openserp)
+and 4get (luuul/4get).** Both are self-hosted scrapers that hit the *same
+upstream engines from the *same datacenter IP* — they inherit the exact
+same IP-level 429/403 suspensions seen above (and OpenSERP renders in a
+headless browser, i.e. *more* bot-like traffic). Neither escapes the root
+cause. The only class that would: a keyed provider (Tavily/Brave API/
+Serper) via provider infra — deferred pending operator decision (cost +
+external dependency).
+
 ## Consequences
 
 - v4 (the round of record for per-arm means/variance) launches only with a

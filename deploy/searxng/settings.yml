@@ -21,6 +21,18 @@ search:
   # production path.
   default_lang: en
 engines:
+  # ADR-0057 v5-correction (revised 02:55): bing KEPT ENABLED. Disabling it
+  # was the wrong fix: at 02:59 the running app showed every other engine
+  # suspended from this datacenter IP (brave 429, qwant 403, google cse
+  # "unusual traffic", duckduckgo timeout, mojeek/startpage/lite 0) while
+  # bing — the most rate-limit-tolerant of the set — still returned the
+  # paper. bing disabled => merge = 0 results (v3-mode, worst case). The
+  # intermittent junk ("Multi — one task", dictionary defs) is bing's
+  # DEGRADED-MODE output during its own rate-limit windows; bing-direct
+  # with no session returns the paper 8/8. The right control is the
+  # paper-shaped launch gate (preflight), not removing the only
+  # resilient engine. (OpenSERP/4get evaluated: same-IP scrapers of the
+  # same upstreams — they inherit the same suspensions.)
   - name: bing
     disabled: false
   - name: duckduckgo

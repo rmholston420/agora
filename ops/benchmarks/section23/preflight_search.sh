@@ -23,15 +23,21 @@
 # engine's exact URL/UA/headers fetched cleanly in a fresh process while the
 # running app junked, and bing-direct curl was good in the same window) hits
 # research-style queries, not simple factual ones. Eiffel was a BLIND SPOT.
-# The canary is now a research query in the shape of what the benchmark agents
-# actually search, probed through the merged default engine set (no engines=
-# param) — the exact path the worker calls (tools/search.py build_url).
+# The canary is now the PAPER-SHAPED query the model actually searches
+# (10-16 words, title + authors + arXiv id) — proven that the SHORT research
+# canary ("multi-agent debate large language models improving factuality")
+# returns the paper 3/3 while the LONG paper queries return word-level junk
+# ("du.edu", "dictionary/multi-", "improving.com") at the same moment. The
+# canary must be shaped like the failure. Probed through the merged default
+# engine set (no engines= param) — the exact path the worker calls
+# (tools/search.py build_url).
 set -euo pipefail
 
-# Research-shape canary: a working search MUST surface "factuality" (or one
-# of the other distinctive research keywords). Overridable via $1 or
-# AGORA_PREFLIGHT_CANARY.
-CANARY="${1:-${AGORA_PREFLIGHT_CANARY:-multi-agent debate large language models improving factuality}}"
+# Paper-shape canary: a working search MUST surface the arXiv id 2305.14325
+# (the Du et al 2023 paper — the benchmark topic). Overridable via $1 or
+# AGORA_PREFLIGHT_CANARY; keyword via $2 or AGORA_PREFLIGHT_KEYWORD.
+CANARY="${1:-${AGORA_PREFLIGHT_CANARY:-Du et al 2023 Improving Factuality and Reasoning in Language Models through Multiagent Debate arXiv 2305.14325}}"
+KEYWORD="${2:-${AGORA_PREFLIGHT_KEYWORD:-2305.14325}}"
 WORKER="${AGORA_SEARCH_WORKER:-agora-app-worker}"
 # §12.2: probe runs INSIDE the worker netns (SearXNG loopback-pinned at
 # 127.0.0.1:8080). Do NOT honor AGORA_SEARXNG_URL: on this host it carries the
@@ -45,16 +51,13 @@ if ! body=$(docker exec "$WORKER" curl -s -m 15 "${SEARXNG_URL}/search?q=${enc}&
     exit 2
 fi
 
-# total = len(results); relevant = results whose title|url|content contains a
-# distinctive keyword derived from the canary (longest non-stopword, alpha,
-# len>=4). total>=1 but relevant==0 => junk mode (v4) => fail.
+# total = len(results); relevant = results whose title|url|content contains
+# the keyword (default: the arXiv id 2305.14325 — the paper the agents are
+# hunting). total>=1 but relevant==0 => junk mode (v4/v5) => fail.
 read -r total relevant key < <(python3 -c '
-import json, sys, re
-STOP = {"the","and","for","with","built","using","about","into","over","from","this","that","what","how","are","was","were","been","large","model","agent"}
-canary = sys.argv[1]
-words = [w.lower() for w in re.findall(r"[a-zA-Z]+", canary) if w.lower() not in STOP and len(w) >= 4]
-key = max(words, key=len).lower() if words else None
+import json, sys
 try:
+    key = sys.argv[1].lower()
     d = json.loads(sys.argv[2])
     rs = d.get("results") or []
     rel = 0
@@ -65,8 +68,8 @@ try:
                 rel += 1
     print(len(rs), rel, key)
 except Exception:
-    print(0, 0, key)
-' "$CANARY" "$body")
+    print(0, 0, sys.argv[1])
+' "$KEYWORD" "$body")
 
 if [ "${relevant:-0}" -ge 1 ]; then
     echo "preflight: search OK (${relevant} relevant / ${total} results for canary '$CANARY')"
