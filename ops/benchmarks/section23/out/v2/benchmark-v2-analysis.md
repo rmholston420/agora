@@ -97,6 +97,21 @@ arms are now doing substantially deeper work (see tokens_in), not regressing.
 - GPU telemetry remains "not observed" (ADR-0049 gap 2, runtime-bound in this
   snap-sandboxed Docker); reported as missing coverage per §19.2, not zero.
 
+**#3 resolved — solo `assess_supported_rate` 0.667→0.333 is claim granularity, not assessor drift.**
+Verdict mix is comparable (v1: 6S/3P across 9 assessment rows; v2: 3S/5P across 9).
+The structural difference: v1 solo filed ONE broad claim
+("The empirical evidence on whether MAD improves accuracy…") assessed twice
+(1S+1P each, no evidence links); v2 solo filed THREE distinct claims, each with
+verified evidence links — including a strong counter-finding ("MAD can actively
+degrade accuracy") with 8 verified + 20 unverified links that the assessor
+correctly held at partially_supported. The rate drop reflects ADR-0050's
+discipline working (specific, evidenced claims instead of one sweeping claim),
+not a weaker run. §23.2 caveat stands: `assess_supported_rate` measures ledger
+label consistency, not ground-truth correctness.
+Side observation for a future slice: v2 solo's 20 unverified evidence links are
+largely TABLE DATA (numbered results rows) the model quoted but the passage
+store never held verbatim — a quote-fidelity gap, not a verification bug.
+
 ## Conclusion
 
 All five fixes show their expected signature in live data. The dominant, clean
