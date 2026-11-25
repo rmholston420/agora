@@ -20,13 +20,13 @@
 | assessments_claims_partially_supported | 3 |
 | assessments_claims_supported | 6 |
 | assessments_claims_total | 13 |
-| citations_exact | 0 |
-| citations_normalized | 0 |
-| citations_not_found | 0 |
-| citations_total | 0 |
+| citations_exact | 13 |
+| citations_normalized | 2 |
+| citations_not_found | 5 |
+| citations_total | 20 |
 | disagreement_contested_preserved | 5 |
 | disagreement_preservation_rate | 0.833 |
-| domains_unique | 0 |
+| domains_unique | 2 |
 | finding_unsupported_rate | 0.000 |
 | findings_contested | 5 |
 | findings_supported | 1 |
@@ -45,11 +45,11 @@
 | model_calls_ok | 60 |
 | model_calls_total | 69 |
 | paused_s | 0.000 |
-| quote_exact_rate | n/a |
-| quote_normalized_rate | n/a |
-| quote_verified_rate | n/a |
+| quote_exact_rate | 0.650 |
+| quote_normalized_rate | 0.100 |
+| quote_verified_rate | 0.750 |
 | repairs | 9 |
-| shared_origin_max_citations | 0 |
+| shared_origin_max_citations | 6 |
 | tokens_in | 1428922 |
 | tokens_out | 178540 |
 | tokens_per_supported_finding | 1607462.000 |
@@ -71,13 +71,13 @@
 | assessments_claims_partially_supported | 3 |
 | assessments_claims_supported | 4 |
 | assessments_claims_total | 7 |
-| citations_exact | 0 |
+| citations_exact | 16 |
 | citations_normalized | 0 |
-| citations_not_found | 0 |
-| citations_total | 0 |
+| citations_not_found | 3 |
+| citations_total | 19 |
 | disagreement_contested_preserved | 2 |
 | disagreement_preservation_rate | 0.500 |
-| domains_unique | 0 |
+| domains_unique | 3 |
 | finding_unsupported_rate | 0.000 |
 | findings_contested | 2 |
 | findings_supported | 2 |
@@ -96,11 +96,11 @@
 | model_calls_ok | 60 |
 | model_calls_total | 66 |
 | paused_s | 0.000 |
-| quote_exact_rate | n/a |
-| quote_normalized_rate | n/a |
-| quote_verified_rate | n/a |
+| quote_exact_rate | 0.842 |
+| quote_normalized_rate | 0.000 |
+| quote_verified_rate | 0.842 |
 | repairs | 6 |
-| shared_origin_max_citations | 0 |
+| shared_origin_max_citations | 13 |
 | tokens_in | 946747 |
 | tokens_out | 183970 |
 | tokens_per_supported_finding | 565358.500 |
@@ -122,10 +122,10 @@
 | assessments_claims_partially_supported | 6 |
 | assessments_claims_supported | 3 |
 | assessments_claims_total | 9 |
-| citations_exact | 9 |
+| citations_exact | 17 |
 | citations_normalized | 1 |
-| citations_not_found | 0 |
-| citations_total | 10 |
+| citations_not_found | 7 |
+| citations_total | 25 |
 | disagreement_contested_preserved | 1 |
 | disagreement_preservation_rate | 0.333 |
 | domains_unique | 2 |
@@ -147,11 +147,11 @@
 | model_calls_ok | 40 |
 | model_calls_total | 47 |
 | paused_s | 0.000 |
-| quote_exact_rate | 0.900 |
-| quote_normalized_rate | 0.100 |
-| quote_verified_rate | 1.000 |
+| quote_exact_rate | 0.680 |
+| quote_normalized_rate | 0.040 |
+| quote_verified_rate | 0.720 |
 | repairs | 7 |
-| shared_origin_max_citations | 8 |
+| shared_origin_max_citations | 13 |
 | tokens_in | 848635 |
 | tokens_out | 133298 |
 | tokens_per_supported_finding | 490966.500 |
@@ -162,9 +162,3 @@
 | unknown_usage_calls | 0 |
 | unknown_usage_rate | 0.000 |
 | wall_s | 1681.663 |
-
-## Notes
-
-- Topic version: 1; code revision: 077ea7f.
-- A ledger `supported` label is not objective truth (§23.2).
-- Seeding does not prove deterministic live inference (§23.3).

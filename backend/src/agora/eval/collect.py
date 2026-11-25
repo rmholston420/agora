@@ -116,11 +116,22 @@ async def collect_run(
         ).fetchall()
         tool_calls = tuple(ToolCallRow(tool=r[0], outcome=r[1], denial_reason=r[2]) for r in tl_rows)
 
+        # §23 citations — BOTH evidence surfaces (ADR-0054). Solo runs cite
+        # via publish_post -> post_citations; multi-member runs cite via
+        # claims -> evidence_links (a verified quote on a passage, same
+        # exact/normalized/not_found vocabulary). Counting only posts made
+        # panel/full read as 0-citation even when their claims carried 15+
+        # verified evidence links (v1 full, v2 panel/full).
         cit_rows = (
             await c.execute(
                 text(
                     "SELECT pc.verification_mode FROM post_citations pc "
-                    "JOIN posts p ON p.id = pc.post_id WHERE p.run_id=:r"
+                    "JOIN posts p ON p.id = pc.post_id WHERE p.run_id=:r "
+                    "UNION ALL "
+                    "SELECT el.verification->>'mode' FROM evidence_links el "
+                    "JOIN claims cm ON cm.id = el.claim_id "
+                    "WHERE cm.run_id=:r AND cm.withdrawn = false "
+                    "AND el.claim_version = cm.current_version"
                 ),
                 {"r": run_id},
             )
@@ -146,15 +157,23 @@ async def collect_run(
                 if f.get("claim_refs") or f.get("evidence_link_ids"):
                     supported_with_refs += 1
 
-        # source diversity: distinct domains of cited passages; max citations/source
+        # source diversity: distinct domains of cited passages (posts AND
+        # claim evidence links — same surfaces as the citation count);
+        # max citations/source (shared-origin dependence)
         dom_rows = (
             await c.execute(
                 text(
-                    "SELECT DISTINCT s.domain FROM post_citations pc "
-                    "JOIN passages pg ON pg.id = pc.passage_id "
+                    "SELECT DISTINCT s.domain FROM ("
+                    "  SELECT pc.passage_id FROM post_citations pc "
+                    "    JOIN posts p ON p.id = pc.post_id WHERE p.run_id=:r "
+                    "  UNION ALL "
+                    "  SELECT el.passage_id FROM evidence_links el "
+                    "    JOIN claims cm ON cm.id = el.claim_id "
+                    "    WHERE cm.run_id=:r AND cm.withdrawn = false "
+                    "    AND el.claim_version = cm.current_version"
+                    ") cited JOIN passages pg ON pg.id = cited.passage_id "
                     "JOIN source_versions sv ON sv.id = pg.source_version_id "
-                    "JOIN sources s ON s.id = sv.source_id "
-                    "JOIN posts p ON p.id = pc.post_id WHERE p.run_id=:r"
+                    "JOIN sources s ON s.id = sv.source_id"
                 ),
                 {"r": run_id},
             )
@@ -163,10 +182,16 @@ async def collect_run(
         per_src = (
             await c.execute(
                 text(
-                    "SELECT sv.source_id, count(*) FROM post_citations pc "
-                    "JOIN passages pg ON pg.id = pc.passage_id "
+                    "SELECT sv.source_id, count(*) FROM ("
+                    "  SELECT pc.passage_id FROM post_citations pc "
+                    "    JOIN posts p ON p.id = pc.post_id WHERE p.run_id=:r "
+                    "  UNION ALL "
+                    "  SELECT el.passage_id FROM evidence_links el "
+                    "    JOIN claims cm ON cm.id = el.claim_id "
+                    "    WHERE cm.run_id=:r AND cm.withdrawn = false "
+                    "    AND el.claim_version = cm.current_version"
+                    ") cited JOIN passages pg ON pg.id = cited.passage_id "
                     "JOIN source_versions sv ON sv.id = pg.source_version_id "
-                    "JOIN posts p ON p.id = pc.post_id WHERE p.run_id=:r "
                     "GROUP BY sv.source_id"
                 ),
                 {"r": run_id},

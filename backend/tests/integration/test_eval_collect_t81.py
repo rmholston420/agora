@@ -25,6 +25,11 @@ from agora.db.models import (
     Assessment,
     CapabilityReport,
     Claim,
+    ClaimStatus,
+    ClaimVersion,
+    Confidence,
+    EvidenceLink,
+    EvidenceRelation,
     GpuSample,
     ModelCall,
     ModelOutcome,
@@ -289,6 +294,85 @@ async def _seed_run(session_factory, *, failed: bool = False) -> dict[str, str]:
             Assessment(id=uid(), target_type="claim", target_id=claims[i].id, reviewer="aud", verdict=verdict)
         )
 
+    # §23 multi-surface citations (ADR-0054): multi-member runs cite via
+    # claims -> evidence_links, not posts. Seed a current-version claim with
+    # 2 evidence links (1 exact, 1 not_found) on the same passages, plus one
+    # link on a WITHDRAWN claim (must be excluded) and one on a STALE claim
+    # version (must be excluded).
+    cv1 = ClaimVersion(
+        id=uid(),
+        claim_id=claims[0].id,
+        version="v1",
+        statement="claim one",
+        confidence=Confidence.medium,
+        computed_status=ClaimStatus.supported,
+    )
+    withdrawn = Claim(
+        id=uid(), room_id=room_id, run_id=run_id, author="inv", current_version="v1", withdrawn=True
+    )
+    cv_w = ClaimVersion(
+        id=uid(),
+        claim_id=withdrawn.id,
+        version="v1",
+        statement="withdrawn claim",
+        confidence=Confidence.medium,
+        computed_status=ClaimStatus.proposed,
+    )
+    # stale-version claim: current_version=v2, the link sits on v1
+    stale = Claim(
+        id=uid(), room_id=room_id, run_id=run_id, author="inv", current_version="v2", withdrawn=False
+    )
+    cv_s1 = ClaimVersion(
+        id=uid(),
+        claim_id=stale.id,
+        version="v1",
+        statement="stale claim (v1)",
+        confidence=Confidence.medium,
+        computed_status=ClaimStatus.proposed,
+    )
+    evidence_links = [
+        EvidenceLink(
+            id=uid(),
+            claim_id=claims[0].id,
+            claim_version="v1",
+            passage_id=pg_a.id,
+            relation=EvidenceRelation.supports,
+            quote="e1",
+            added_by="inv",
+            verification={"mode": "exact_match", "verified": True, "version": 1},
+        ),
+        EvidenceLink(
+            id=uid(),
+            claim_id=claims[0].id,
+            claim_version="v1",
+            passage_id=pg_b.id,
+            relation=EvidenceRelation.context,
+            quote="e2",
+            added_by="inv",
+            verification={"mode": "not_found", "verified": False, "version": 1},
+        ),
+        EvidenceLink(
+            id=uid(),
+            claim_id=withdrawn.id,
+            claim_version="v1",
+            passage_id=pg_a.id,
+            relation=EvidenceRelation.supports,
+            quote="e3-withdrawn",
+            added_by="inv",
+            verification={"mode": "exact_match", "verified": True, "version": 1},
+        ),
+        EvidenceLink(
+            id=uid(),
+            claim_id=stale.id,
+            claim_version="v1",
+            passage_id=pg_a.id,
+            relation=EvidenceRelation.supports,
+            quote="e4-stale-version",
+            added_by="inv",
+            verification={"mode": "exact_match", "verified": True, "version": 1},
+        ),
+    ]
+
     # synthesis artifact: 3 supported (2 with refs) + 1 contested
     artifact = SynthesisArtifact(
         id=uid(),
@@ -363,8 +447,9 @@ async def _seed_run(session_factory, *, failed: bool = False) -> dict[str, str]:
         await session.flush()
         session.add_all([sv_a, sv_b])
         await session.flush()
-        session.add_all([pg_a, pg_b, post, *claims])
+        session.add_all([pg_a, pg_b, post, *claims, withdrawn, stale])
         await session.flush()
+        session.add_all([cv1, cv_w, cv_s1, *evidence_links])
         session.add_all([*citations, *assessments, artifact, *gpu_samples])
         await session.commit()
 
@@ -413,11 +498,16 @@ async def test_collect_run_reads_authoritative_state(session_factory) -> None:
     assert m["tool_calls_failed"] == 1
     assert m["tool_failure_rate"] == pytest.approx(1 / 3)
 
-    # citations (4: 2 exact, 1 normalized, 1 not_found)
-    assert m["citations_total"] == 4
+    # citations — BOTH surfaces (ADR-0054): 4 post + 2 claim evidence links
+    # (withdrawn + stale-version links excluded) = 6 (3 exact, 1 normalized,
+    # 2 not_found)
+    assert m["citations_total"] == 6
+    assert m["citations_exact"] == 3
+    assert m["citations_normalized"] == 1
+    assert m["citations_not_found"] == 2
     assert m["quote_exact_rate"] == pytest.approx(0.5)
-    assert m["quote_normalized_rate"] == pytest.approx(0.25)
-    assert m["quote_verified_rate"] == pytest.approx(0.75)
+    assert m["quote_normalized_rate"] == pytest.approx(1 / 6)
+    assert m["quote_verified_rate"] == pytest.approx(0.66666, abs=1e-4)
 
     # findings (3 supported, 2 with refs → 1 unsupported; 1 contested)
     assert m["findings_total"] == 4
@@ -428,9 +518,10 @@ async def test_collect_run_reads_authoritative_state(session_factory) -> None:
     assert m["disagreement_contested_preserved"] == 1
     assert m["disagreement_preservation_rate"] == pytest.approx(1 / 4)
 
-    # domains (2) + shared-origin (2 citations on source a)
+    # domains (2) + shared-origin: source a carries 2 post citations + 1
+    # evidence link (ADR-0054 both surfaces) = 3
     assert m["domains_unique"] == 2
-    assert m["shared_origin_max_citations"] == 2
+    assert m["shared_origin_max_citations"] == 3
 
     # tokens per supported finding = (3000+150)/2
     assert m["tokens_per_supported_finding"] == pytest.approx(3150 / 2)

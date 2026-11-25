@@ -39,7 +39,11 @@ arms are now doing substantially deeper work (see tokens_in), not regressing.
 | **invalid_output rate** | **panel** | 0.143 | **0.091** | **6→6 of 66 — rate down, more work** |
 | **invalid_output rate** | **full** | 0.194 | **0.130** | **13→9 of 69 — salvage + citation discipline** |
 | repairs | full | 12 | 9 | −3 (fewer re-prompts needed) |
-| citations | solo | 0 | 10 | +10 (ADR-0050 discipline bites) |
+| **citations_total** | solo | 0 | 25 | +25 (17 exact, 1 norm) — ADR-0050 |
+| **citations_total** | panel | 0 | 19 | +19 (16 exact) — ADR-0050 |
+| **citations_total** | full | 8 | 20 | +12 (13 exact, 2 norm) |
+| **quote_verified_rate** | full | 0.625 | 0.75 | +0.125 |
+| **domains_unique** | solo/panel/full | 0/0/2 | 2/3/2 | more independent sources |
 | **wall (s)** | solo | 954 | 1682 | +76% — deeper engagement |
 | **wall (s)** | panel | 1033 | 1934 | +87% — panel now does real work |
 | **wall (s)** | full | 1675 | 2152 | +29% — most of it cross-exam |
@@ -60,6 +64,15 @@ arms are now doing substantially deeper work (see tokens_in), not regressing.
   invalid_output rate fell on the two multi-member arms (panel 0.143→0.091, full
   0.194→0.130) while full's repairs dropped 12→9. The model no longer wastes
   re-prompts on JSON it fumbled at the tail.
+- **Citation numbers in this table are the CORRECTED figures (ADR-0054).** The
+  first pass of this analysis read `citations_total=10 / exact=1 / domains=0`
+  for solo — a misread of the metric, which then turned out to be structurally
+  blind to the claims→`evidence_links` surface used by panel/full (both read 0
+  despite 15+ verified links each). The collector now counts both surfaces
+  (posts + current-version, non-withdrawn claim evidence links) and all
+  v1/v2 reports were re-collected from the ledger. The corrected story is
+  stronger: ADR-0050's discipline produced verified citations on *every* arm,
+  not just solo.
 - **v1's panel was claim-degenerate** (0 claims, 0 supported, 0 refs). V2's panel
   produced 7 claims, 2 supported-with-refs — it is now actually pooling work
   rather than closing empty.

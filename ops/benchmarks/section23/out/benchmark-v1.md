@@ -20,13 +20,13 @@
 | assessments_claims_partially_supported | 8 |
 | assessments_claims_supported | 1 |
 | assessments_claims_total | 9 |
-| citations_exact | 0 |
+| citations_exact | 5 |
 | citations_normalized | 0 |
-| citations_not_found | 0 |
-| citations_total | 0 |
+| citations_not_found | 3 |
+| citations_total | 8 |
 | disagreement_contested_preserved | 1 |
 | disagreement_preservation_rate | 0.333 |
-| domains_unique | 0 |
+| domains_unique | 2 |
 | finding_unsupported_rate | 0.000 |
 | findings_contested | 1 |
 | findings_supported | 2 |
@@ -45,11 +45,11 @@
 | model_calls_ok | 54 |
 | model_calls_total | 67 |
 | paused_s | 0.000 |
-| quote_exact_rate | n/a |
-| quote_normalized_rate | n/a |
-| quote_verified_rate | n/a |
+| quote_exact_rate | 0.625 |
+| quote_normalized_rate | 0.000 |
+| quote_verified_rate | 0.625 |
 | repairs | 12 |
-| shared_origin_max_citations | 0 |
+| shared_origin_max_citations | 5 |
 | tokens_in | 652142 |
 | tokens_out | 92423 |
 | tokens_per_supported_finding | 372282.500 |
@@ -162,11 +162,3 @@
 | unknown_usage_calls | 0 |
 | unknown_usage_rate | 0.000 |
 | wall_s | 954.019 |
-
-## Notes
-
-- Topic version: 1; code revision: f14d630.
-- Serial arms on a single :8090 slot (no cross-arm queue time in wall).
-- A ledger `supported` label is not objective truth (section 23.2).
-- Seeding does not prove deterministic live inference (section 23.3).
-- GPU telemetry unavailable in this deployment (ADR-0049 gap 2): gpu_* are 'not observed'; the report states missing coverage per 19.2.
