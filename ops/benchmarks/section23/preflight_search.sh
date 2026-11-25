@@ -2,19 +2,29 @@
 # ADR-0057: §23 benchmark search preflight (canonical, packaged stack).
 #
 # Probes SearXNG from INSIDE the worker's netns (network_mode: service:worker,
-# §12.2 loopback pin — the host cannot reach 127.0.0.1:8080). Exits non-zero
-# if the canary query returns zero results, so `cmd_benchmark` aborts the
-# round BEFORE any launch. A dead-search round must never masquerade as a
-# fast one (v3, 2026-11-25: 6/9 runs ran against CAPTCHA/429-suspended
-# backends and emitted 2-7 min "fast" walls with 0 evidence).
+# §12.2 loopback pin — the host cannot reach 127.0.0.1:8080). Exits non-zero if
+# the canary query returns no RELEVANT results, so `cmd_benchmark` aborts the
+# round BEFORE any launch.
+#
+# TWO dead-search failure modes must be caught (both observed 2026-11-25):
+#   (1) v3: backends CAPTCHA/429-suspended -> 0 results.
+#   (2) v4: SearXNG's bing scraper broken -> returns results, but QUERY-
+#       IRRELEVANT junk (a wrestler, dictionary defs of the first word,
+#       microsoft.com sign-in pages). A result-COUNT check passes (2) but it is
+#       functionally dead: the worker ingested 0 usable sources (243/246
+#       searches returned refs=null -> 0 claims / 0 citations / 0 supported
+#       findings in all 9 runs). A count-only preflight CANNOT catch (2), which
+#       is exactly how v4 got launched. So this probe requires at least one
+#       result that contains a distinctive keyword from the canary query.
 set -euo pipefail
 
-CANARY="${1:-machine learning model averaging}"
+# Distinctive factual canary: a working search MUST surface "eiffel"; junk
+# (v4) does not. Overridable via $1 or AGORA_PREFLIGHT_CANARY.
+CANARY="${1:-${AGORA_PREFLIGHT_CANARY:-Eiffel Tower built 1889 Paris}}"
 WORKER="${AGORA_SEARCH_WORKER:-agora-app-worker}"
-# ADR-0057 / §12.2: the probe runs INSIDE the worker's netns, where SearXNG
-# (network_mode: service:worker) is loopback-pinned at 127.0.0.1:8080. Do NOT
-# honor AGORA_SEARXNG_URL: on this host it carries the compose hostname
-# (http://searxng:8080) which does not resolve in the worker netns (rc=6).
+# §12.2: probe runs INSIDE the worker netns (SearXNG loopback-pinned at
+# 127.0.0.1:8080). Do NOT honor AGORA_SEARXNG_URL: on this host it carries the
+# compose hostname (http://searxng:8080) which does not resolve in the netns.
 SEARXNG_URL="${AGORA_PREFLIGHT_SEARXNG_URL:-http://127.0.0.1:8080}"
 
 enc=$(python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$CANARY")
@@ -24,20 +34,38 @@ if ! body=$(docker exec "$WORKER" curl -s -m 15 "${SEARXNG_URL}/search?q=${enc}&
     exit 2
 fi
 
-n=$(python3 -c '
-import json, sys
+# total = len(results); relevant = results whose title|url|content contains a
+# distinctive keyword derived from the canary (longest non-stopword, alpha,
+# len>=4). total>=1 but relevant==0 => junk mode (v4) => fail.
+read -r total relevant key < <(python3 -c '
+import json, sys, re
+STOP = {"the","and","for","with","built","using","about","into","over","from","this","that","what","how","are","was","were","been","large","model","agent"}
+canary = sys.argv[1]
+words = [w.lower() for w in re.findall(r"[a-zA-Z]+", canary) if w.lower() not in STOP and len(w) >= 4]
+key = max(words, key=len).lower() if words else None
 try:
-    d = json.loads(sys.argv[1])
-    print(len(d.get("results") or []))
+    d = json.loads(sys.argv[2])
+    rs = d.get("results") or []
+    rel = 0
+    if key:
+        for r in rs:
+            blob = ((r.get("title") or "") + " " + (r.get("url") or "") + " " + (r.get("content") or "")).lower()
+            if key in blob:
+                rel += 1
+    print(len(rs), rel, key)
 except Exception:
-    print(0)
-' "$body")
+    print(0, 0, key)
+' "$CANARY" "$body")
 
-if [ "$n" -ge 1 ]; then
-    echo "preflight: search OK (${n} results for canary '$CANARY')"
+if [ "${relevant:-0}" -ge 1 ]; then
+    echo "preflight: search OK (${relevant} relevant / ${total} results for canary '$CANARY')"
     exit 0
 fi
-echo "preflight: SEARCH DEAD — 0 results for canary '$CANARY' (backend rate-limit/CAPTCHA?)" >&2
+if [ "${total:-0}" -ge 1 ]; then
+    echo "preflight: SEARCH JUNK — ${total} results but 0 contain a canary keyword (SearXNG engine serving query-irrelevant results; v4 mode). Worker would ingest 0 usable sources." >&2
+    exit 1
+fi
+echo "preflight: SEARCH DEAD — 0 results for canary '$CANARY' (backend rate-limit/CAPTCHA; v3 mode)." >&2
 echo "preflight: re-check backend suspensions and retry once they recover:" >&2
 echo "  docker logs --since 10m ${WORKER%worker}searxng 2>&1 | grep -cE \"CAPTCHA|403|429\"" >&2
 exit 1
