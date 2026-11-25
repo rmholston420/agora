@@ -11,3 +11,29 @@ search:
   formats:
     - html
     - json
+  # §12.2 / ADR-0057: explicit engine set. The image's default active set
+  # resolved to only duckduckgo + google cse here — both are frequently
+  # CAPTCHA/429-suspended from datacenter IPs (v3, 2026-11-25: 6/9 benchmark
+  # runs ran 2h against a fully-dead search and returned 0 evidence). bing is
+  # the verified-working key-free fallback; the others are key-free
+  # best-effort diversity so no single backend suspension can kill a round.
+  # The worker calls /search with NO engines param, so this default set is the
+  # production path.
+  default_lang: en
+engines:
+  - name: bing
+    disabled: false
+  - name: duckduckgo
+    disabled: false
+  - name: google cse
+    disabled: false
+  - name: lite
+    disabled: false
+  - name: startpage
+    disabled: false
+  - name: mojeek
+    disabled: false
+  - name: qwant
+    disabled: false
+  - name: brave
+    disabled: false
