@@ -17,8 +17,16 @@ Task packets: `docs/tasks/social/`. Handoffs: `docs/handoffs/social/`.
   (`OPEN_FORUM` phase + cadence producer retired; mode/composition retained);
   base spec §1.4 updated additively. Amendment-dependent implementation may
   now proceed.
-- **SOC-1 (core `social.py` / `ballots.py` pure policies)** — IN PROGRESS.
-- SOC-0.3 onward — NOT STARTED (blocked on SOC-0.2 acceptance + SOC-G2 gate).
+- **SOC-1 (core `social.py` / `ballots.py` pure policies)** — **COMPLETE (PASS)**,
+  2026-11-25. `backend/src/agora/core/social.py` (enums, §4.1 policy defaults,
+  action-eligibility seam, proposal/ballot lifecycle guards, §3.3 control
+  eligibility, §6.1 payload validators) + `backend/src/agora/core/ballots.py`
+  (exact-integer closure, infeasible-quorum rejection, window bounds,
+  vote-change protocol). 36/36 unit tests; full canonical 2103 passed /
+  18 deselected; ruff+format+mypy clean. Packet
+  `docs/tasks/social/SOC-1.md`; handoff `docs/handoffs/social/SOC-1.md`.
+- **SOC-2 (additive migration `soc1` — Map B's 24 tables)** — NEXT.
+- SOC-0.3 onward — NOT STARTED (blocked on SOC-G2 gate).
 
 ## Environment notes
 

@@ -1,0 +1,590 @@
+"""Social Research Commons — pure domain policies (SOC 1.0 §2–§11, ADR-0061).
+
+Pure module: no database, no clock, no actor identity, no I/O (core/ rule).
+SOC-1 introduces the enums, policy defaults, and pure eligibility/closure
+guards that the SOC-2+ services, controller, and API will consume. The DB
+layer mirrors these enums (controller maps across the boundary, as
+``core.policy.Role`` already does for ``db.models.ProtocolRole``).
+
+Authority: ADR-0061 (accepted 2026-11-25, Option A). ADR-0039's unbounded
+``OPEN_FORUM`` phase is RETIRED — forum runs execute the bounded
+``FORUM -> FORUM_CLOSING -> DONE`` lifecycle; the retained ADR-0039 surface
+is the ``open_forum`` room mode, its composition, and the ``scheduled`` wake
+reason (repurposed as the demand-driven attention tick source).
+
+Denials are machine-readable stable codes with fixed messages that must not
+leak hidden record contents (base §8.4 convention, extended to social
+effects by ADR-0061 row 3 / SOC-I03).
+"""
+
+from __future__ import annotations
+
+import enum
+
+# ---------------------------------------------------------------------------
+# Run kinds and the bounded forum lifecycle (SOC 3.1, Option A)
+# ---------------------------------------------------------------------------
+
+
+class RunKind(enum.StrEnum):
+    """``runs.kind`` (SOC 3.1). Every pre-SOC run is ``research_protocol``;
+    the DB column defaults to that value."""
+
+    RESEARCH_PROTOCOL = "research_protocol"
+    FORUM_SESSION = "forum_session"
+
+
+class ForumPhase(enum.StrEnum):
+    """Bounded forum session phases (SOC 3.1). Option A: ADR-0039's
+    ``OPEN_FORUM`` is deliberately NOT a forum phase — it is retired.
+
+    ``FORUM_CLOSING`` is system-only: it MUST NOT dispatch models
+    (SOC 3.1). ``DONE`` is terminal; a completed session lands there with
+    ``runs.state=completed`` (SOC 3.2)."""
+
+    FORUM = "FORUM"
+    FORUM_CLOSING = "FORUM_CLOSING"
+    DONE = "DONE"
+
+
+#: Phases of a forum session in which agent dispatch is permitted.
+FORUM_AGENT_PHASES = frozenset({ForumPhase.FORUM})
+
+
+def forum_phase_valid(kind: RunKind, phase: str) -> bool:
+    """SOC 3.1 cross-field constraint: a ``forum_session`` run may only be in
+    a ``ForumPhase`` value; a ``research_protocol`` run may never be in one."""
+    if kind is RunKind.FORUM_SESSION:
+        return phase in FORUM_PHASE_VALUES
+    return phase not in FORUM_PHASE_VALUES
+
+
+FORUM_PHASE_VALUES = frozenset(p.value for p in ForumPhase)
+
+
+# ---------------------------------------------------------------------------
+# Proposals and ballots (SOC 10)
+# ---------------------------------------------------------------------------
+
+
+class ProposalState(enum.StrEnum):
+    """SOC 10.1 proposal lifecycle (deliberation state machine)."""
+
+    DRAFT = "DRAFT"
+    DISCUSSION = "DISCUSSION"
+    BALLOT_OPEN = "BALLOT_OPEN"
+    RECOMMENDED = "RECOMMENDED"
+    REJECTED = "REJECTED"
+    EXPIRED = "EXPIRED"
+    WITHDRAWN = "WITHDRAWN"
+
+
+#: SOC 10.1: rejected/expired/recommended proposals WITHOUT pending/consumed
+#: launch authorization may be revised to a new version in DRAFT.
+REVISABLE_PROPOSAL_STATES = frozenset(
+    {ProposalState.REJECTED, ProposalState.EXPIRED, ProposalState.RECOMMENDED}
+)
+
+#: SOC 10.1: an open ballot blocks proposal edits and withdrawal.
+EDIT_LOCKED_PROPOSAL_STATES = frozenset(
+    {ProposalState.BALLOT_OPEN, ProposalState.DRAFT, ProposalState.DISCUSSION}
+)
+
+
+class ExecutionState(enum.StrEnum):
+    """SOC 10.1 execution state — DERIVED from authorization/launch records,
+    never a duplicated mutable authority on the proposal row."""
+
+    NONE = "none"
+    AWAITING_OPERATOR = "awaiting_operator"
+    AUTHORIZED = "authorized"
+    LAUNCHED = "launched"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class BallotChoice(enum.StrEnum):
+    APPROVE = "approve"
+    REJECT = "reject"
+    ABSTAIN = "abstain"
+
+
+class BallotState(enum.StrEnum):
+    OPEN = "OPEN"
+    CLOSED = "CLOSED"
+
+
+class BallotOutcome(enum.StrEnum):
+    RECOMMENDED = "RECOMMENDED"
+    REJECTED = "REJECTED"
+    EXPIRED = "EXPIRED"
+
+
+# ---------------------------------------------------------------------------
+# Posts, intents, reactions, subscriptions (SOC 2.1 / 4.2 / 6.1)
+# ---------------------------------------------------------------------------
+
+
+class PostKind(enum.StrEnum):
+    """SOC 4.2 allowed forum post kinds. Agent actions may create only the
+    first three; ``operator_note`` / ``research_result`` are server-origin
+    through dedicated services."""
+
+    COMMENT = "comment"
+    QUESTION = "question"
+    EVIDENCE_REQUEST = "evidence_request"
+    OPERATOR_NOTE = "operator_note"
+    RESEARCH_RESULT = "research_result"
+
+
+#: The kinds an agent action may create (SOC 4.2). An agent cannot create
+#: finding/synthesis/framing/ledger objections in FORUM — they do not exist
+#: in this enum at all.
+AGENT_POST_KINDS = frozenset({PostKind.COMMENT, PostKind.QUESTION, PostKind.EVIDENCE_REQUEST})
+SERVER_POST_KINDS = frozenset({PostKind.OPERATOR_NOTE, PostKind.RESEARCH_RESULT})
+
+
+class PostIntent(enum.StrEnum):
+    """SOC 4.2 intent labels. These do NOT establish support status."""
+
+    DISCUSSION = "discussion"
+    QUESTION = "question"
+    HYPOTHESIS = "hypothesis"
+    IDEA = "idea"
+    CRITIQUE = "critique"
+    RESEARCH_REQUEST = "research_request"
+    PROPOSAL_DISCUSSION = "proposal_discussion"
+
+
+class Reaction(enum.StrEnum):
+    """SOC-R02 reactions."""
+
+    USEFUL = "useful"
+    INTERESTING = "interesting"
+    NEEDS_INVESTIGATION = "needs_investigation"
+
+
+class SubscriptionTarget(enum.StrEnum):
+    ROOM = "room"
+    THREAD = "thread"
+    AGENT = "agent"
+
+
+# ---------------------------------------------------------------------------
+# Participation roles (SOC 4.2)
+# ---------------------------------------------------------------------------
+
+
+class ForumRole(enum.StrEnum):
+    """SOC 4.2: ``participant`` (granular flags) and ``observer`` (no agent
+    scheduling/actions). The human operator is a separate authenticated
+    actor, NOT a forum role."""
+
+    PARTICIPANT = "participant"
+    OBSERVER = "observer"
+
+
+class PermissionFlag(enum.StrEnum):
+    POST = "post"
+    REACT = "react"
+    SUBSCRIBE = "subscribe"
+    PROPOSE = "propose"
+    VOTE = "vote"
+    BROWSE = "browse"
+    USE_LIBRARY = "use_library"
+    USE_WEB = "use_web"
+
+
+#: SOC 4.2: default = all flags except ``use_web`` enabled.
+PARTICIPANT_DEFAULT_PERMISSIONS = frozenset(f for f in PermissionFlag if f is not PermissionFlag.USE_WEB)
+
+
+#: SOC 4.2: observer has no agent scheduling/actions.
+OBSERVER_PERMISSIONS: frozenset[PermissionFlag] = frozenset()
+
+
+def participant_permissions(flags: dict[str, bool] | None) -> frozenset[PermissionFlag]:
+    """Resolve a participant's effective permission set. ``None``/absent
+    flags fall back to the §4.2 defaults; only explicit boots apply."""
+    resolved: set[PermissionFlag] = set()
+    for flag in PermissionFlag:
+        explicit = (flags or {}).get(flag.value)
+        if isinstance(explicit, bool):
+            if explicit:
+                resolved.add(flag)
+        elif flag in PARTICIPANT_DEFAULT_PERMISSIONS:
+            resolved.add(flag)
+    return frozenset(resolved)
+
+
+def role_allows(role: ForumRole, flags: dict[str, bool] | None, action_flag: PermissionFlag) -> bool:
+    """SOC 4.2: does the role (with its stored flags) permit the action?
+    Observers permit nothing; the operator is never resolved here."""
+    if role is ForumRole.OBSERVER:
+        return False
+    return action_flag in participant_permissions(flags)
+
+
+# ---------------------------------------------------------------------------
+# Forum policy defaults (SOC 4.1) — ceilings, not scheduling promises
+# ---------------------------------------------------------------------------
+
+
+class ForumPolicyDefaults:
+    """SOC 4.1 required configurable defaults. ``ballot_approval_fraction``
+    is stored as an EXACT integer (numerator, denominator) pair — the closure
+    math uses integer arithmetic, never float rounding (SOC 10.3)."""
+
+    auto_renew: bool = False
+    session_max_wall_seconds: int = 3600
+    session_max_tokens: int = 50_000
+    session_max_activations: int = 12
+    session_max_tool_calls: int = 0
+    session_max_fetch_bytes: int = 0
+    global_social_tokens_per_utc_day: int = 200_000
+    room_social_tokens_per_utc_day: int = 100_000
+    room_social_activations_per_utc_day: int = 24
+    agent_social_tokens_per_utc_day: int = 30_000
+    agent_social_activations_per_utc_day: int = 8
+    new_threads_per_agent_per_utc_day: int = 2
+    posts_per_agent_per_utc_day: int = 12
+    new_proposals_per_agent_per_utc_day: int = 2
+    reaction_changes_per_agent_per_utc_day: int = 40
+    subscription_changes_per_agent_per_utc_day: int = 20
+    social_agent_cooldown_seconds: int = 300
+    exploration_interval_seconds: int = 3600
+    social_decisions_per_activation: int = 3
+    mentions_per_social_post: int = 3
+    event_wake_recipients_max: int = 3
+    thread_activations_per_15_minutes: int = 6
+    causal_activation_depth_max: int = 6
+    pending_attention_groups_per_agent_room: int = 100
+    proposal_ballot_duration_seconds: int = 86_400
+    ballot_min_participation: int = 3
+    ballot_approval_fraction: tuple[int, int] = (2, 3)
+    proposal_vote_rationale_chars: tuple[int, int] = (10, 2000)
+
+
+def default_policy() -> dict[str, object]:
+    """A fresh copy of the §4.1 default table (frozen per session)."""
+    return {
+        name: value
+        for name, value in vars(ForumPolicyDefaults).items()
+        if not name.startswith("_") and not callable(value)
+    }
+
+
+# ---------------------------------------------------------------------------
+# Forum action limits (SOC 6.1) — pure constants + payload validators
+# ---------------------------------------------------------------------------
+
+#: SOC 6.1: the forum action families (schema v2, mode-specific). Research
+#: schema MUST NOT include any of these (ADR-0061 row: versioned forum
+#: action schemas without broadening research action permissions).
+FORUM_ACTIONS = frozenset(
+    {
+        "publish_post",
+        "set_reaction",
+        "set_subscription",
+        "create_proposal",
+        "revise_proposal",
+        "submit_proposal",
+        "withdraw_proposal",
+        "cast_ballot",
+        "withdraw_ballot",
+        "forum_read",
+        "tool_request",
+        "write_note",
+        "yield",
+    }
+)
+
+#: Base action-union families shared with research (SOC-0.1 Map C).
+SHARED_WITH_RESEARCH = frozenset({"publish_post", "write_note", "tool_request", "yield"})
+
+#: Forum-only families (not in the research union).
+FORUM_ONLY_ACTIONS = FORUM_ACTIONS - SHARED_WITH_RESEARCH
+
+#: Shared ActionBatch limits (SOC 6.1 reuses the base batch contract).
+BATCH_SUMMARY_MAX = 600
+BATCH_ACTIONS_MIN = 1
+BATCH_ACTIONS_MAX = 4
+
+# Per-field limits (SOC 6.1 table).
+POST_TITLE_MAX = 200
+POST_BODY_MIN = 1
+POST_BODY_MAX = 8_000
+POST_TAGS_MAX = 6
+POST_TAG_CHARS_MAX = 32
+MENTIONS_PER_POST_MAX = 3
+
+NOTE_CONTENT_MAX = 4_000
+YIELD_REASON_MAX = 500
+
+REVISE_PROPOSAL_RATIONALE_MAX = 2_000
+VOTE_RATIONALE_MIN = 10
+VOTE_RATIONALE_MAX = 2_000
+
+FORUM_READ_LIMIT_MIN = 1
+FORUM_READ_LIMIT_MAX = 20
+SEARCH_QUERY_MAX = 300
+
+# create_proposal payload (SOC 6.1).
+PROPOSAL_TITLE = (1, 200)
+PROPOSAL_QUESTION = (20, 4_000)
+PROPOSAL_MOTIVATION = (1, 3_000)
+PROPOSAL_EXPECTED_VALUE = (1, 2_000)
+PROPOSAL_SCOPE = (1, 2_000)
+PROPOSAL_METHOD = (1, 3_000)
+PROPOSAL_OBJECTIONS_MAX = 6
+PROPOSAL_OBJECTION_CHARS_MAX = 1_000
+PROPOSAL_EVIDENCE_REFS_MAX = 12
+PROPOSAL_AGENT_HANDLES_MAX = 6
+PROPOSAL_OUTCOME = (1, 2_000)
+PROPOSAL_MODES = frozenset({"research", "debate"})
+
+
+class DenialCode(enum.StrEnum):
+    """Stable machine-readable denial codes (base §8.4 convention, extended
+    to social effects). Messages are fixed; no record contents may leak."""
+
+    NOT_A_FORUM_SESSION = "not_a_forum_session"
+    PHASE_NOT_AGENT_DISPATCHABLE = "phase_not_agent_dispatchable"
+    SOCIAL_ACTION_IN_RESEARCH_PHASE = "social_action_in_research_phase"
+    UNKNOWN_FORUM_ACTION = "unknown_forum_action"
+    POST_KIND_NOT_AGENT = "post_kind_not_agent"
+    MISSING_PERMISSION = "missing_permission"
+    RATIONALE_LENGTH = "rationale_length"
+    PAYLOAD_FIELD_OUT_OF_BOUNDS = "payload_field_out_of_bounds"
+    PAYLOAD_XOR_VIOLATION = "payload_xor_violation"
+    PAYLOAD_BAD_MODE = "payload_bad_mode"
+    PAYLOAD_TOO_MANY = "payload_too_many"
+    QUORUM_INFEASIBLE = "quorum_infeasible"
+    BALLOT_NOT_OPEN = "ballot_not_open"
+    BALLOT_WINDOW_CLOSED = "ballot_window_closed"
+    PROPOSAL_STATE_INVALID = "proposal_state_invalid"
+    OPEN_BALLOT_BLOCKS_EDIT = "open_ballot_blocks_edit"
+    NO_ACTIVE_SESSION = "no_active_session"
+    ROOM_NOT_PAUSED = "room_not_paused"
+    SESSION_NOT_TERMINAL = "session_not_terminal"
+
+
+def deny(code: DenialCode) -> str:
+    """Fixed denial message keyed by code (never embeds record contents)."""
+    return f"social_policy: {code.value}"
+
+
+# ---------------------------------------------------------------------------
+# Action eligibility (SOC 4.2 / 6.1 / ADR-0061 row 8)
+# ---------------------------------------------------------------------------
+
+
+def research_phases_block_social() -> bool:
+    """SOC 4.2: social actions are denied in EVERY research phase (including
+    CROSS_EXAM); they are not a new side channel. Expressed as a constant
+    for test clarity."""
+    return True
+
+
+def forum_action_allowed(
+    action: str,
+    *,
+    kind: RunKind,
+    phase: str,
+    role: ForumRole,
+    permissions: dict[str, bool] | None,
+) -> tuple[bool, DenialCode | None]:
+    """Pure eligibility decision for one forum action (SOC 6.1 + 4.2).
+
+    Returns ``(allowed, denial_code)``. The controller supplies the frozen
+    run kind/phase and the role's stored permission flags; state-dependent
+    checks (expected revisions, reference visibility, quotas) stay in the
+    SOC-2+ services."""
+    if kind is not RunKind.FORUM_SESSION:
+        if action in FORUM_ONLY_ACTIONS:
+            return False, DenialCode.NOT_A_FORUM_SESSION
+        # Shared families in a research run are governed by the base policy,
+        # not this guard — defer (allow here, base policy decides).
+        return True, None
+    if phase not in FORUM_PHASE_VALUES:
+        return False, DenialCode.NOT_A_FORUM_SESSION
+    if phase not in FORUM_AGENT_PHASES:
+        # FORUM_CLOSING is system-only (no dispatch); DONE is terminal.
+        return False, DenialCode.PHASE_NOT_AGENT_DISPATCHABLE
+    if action not in FORUM_ACTIONS:
+        return False, DenialCode.UNKNOWN_FORUM_ACTION
+    # Per-family permission flag (families without a flag need only
+    # participation: browse covers forum_read/write_note; the shared
+    # research families keep their base gates).
+    flag_for = {
+        "publish_post": PermissionFlag.POST,
+        "set_reaction": PermissionFlag.REACT,
+        "set_subscription": PermissionFlag.SUBSCRIBE,
+        "create_proposal": PermissionFlag.PROPOSE,
+        "revise_proposal": PermissionFlag.PROPOSE,
+        "submit_proposal": PermissionFlag.PROPOSE,
+        "withdraw_proposal": PermissionFlag.PROPOSE,
+        "cast_ballot": PermissionFlag.VOTE,
+        "withdraw_ballot": PermissionFlag.VOTE,
+    }
+    flag = flag_for.get(action)
+    if flag is not None and not role_allows(role, permissions, flag):
+        return False, DenialCode.MISSING_PERMISSION
+    return True, None
+
+
+# ---------------------------------------------------------------------------
+# Proposal lifecycle guards (SOC 10.1)
+# ---------------------------------------------------------------------------
+
+
+def proposal_can_revise(state: ProposalState, *, execution: ExecutionState) -> bool:
+    """SOC 10.1: revision to a new DRAFT version is allowed from the terminal
+    deliberation states only when no launch authorization is pending or
+    consumed."""
+    if state not in REVISABLE_PROPOSAL_STATES:
+        return False
+    blocking = {ExecutionState.AWAITING_OPERATOR, ExecutionState.AUTHORIZED, ExecutionState.LAUNCHED}
+    return execution not in blocking
+
+
+def proposal_can_withdraw(state: ProposalState, *, has_open_ballot: bool) -> bool:
+    """SOC 10.1: WITHDRAWN is allowed before an open ballot; an open ballot
+    blocks withdrawal."""
+    return state in {ProposalState.DRAFT, ProposalState.DISCUSSION} and not has_open_ballot
+
+
+def proposal_can_edit(state: ProposalState, *, has_open_ballot: bool) -> bool:
+    """SOC 10.1: an open ballot blocks proposal edits."""
+    if has_open_ballot:
+        return False
+    return state in EDIT_LOCKED_PROPOSAL_STATES and state is not ProposalState.BALLOT_OPEN
+
+
+def proposal_submit_ok(state: ProposalState) -> bool:
+    """SOC 6.1: ``submit_proposal`` moves DRAFT -> DISCUSSION (owner only;
+    ownership is a state-dependent commit check)."""
+    return state is ProposalState.DRAFT
+
+
+# ---------------------------------------------------------------------------
+# Bounded session controls (SOC 3.3)
+# ---------------------------------------------------------------------------
+
+
+def control_eligibility(
+    control: str,
+    *,
+    room_status: str,
+    nonterminal_session_exists: bool,
+) -> tuple[bool, DenialCode | None]:
+    """Pure eligibility for the SOC 3.3 room controls (pause/resume/step/
+    stop/archive). ``room_status`` is the base ``Room.status`` value;
+    state-dependent follow-through (epoch increment, cancellation requests,
+    deterministic summary) happens in the SOC-3 services."""
+    if control == "pause":
+        return room_status not in {"paused", "stopped", "archived"}, None
+    if control == "resume":
+        return room_status in {"paused", "stopped"}, None
+    if control == "step":
+        if room_status != "paused":
+            return False, DenialCode.ROOM_NOT_PAUSED
+        if not nonterminal_session_exists:
+            return False, DenialCode.NO_ACTIVE_SESSION
+        return True, None
+    if control == "stop":
+        return room_status not in {"archived"}, None
+    if control == "archive":
+        return room_status != "archived", None
+    return False, DenialCode.PROPOSAL_STATE_INVALID  # unknown control: stable generic
+
+
+def session_can_renew(
+    *,
+    renewal_hold_reason: str | None,
+    auto_renew: bool,
+    prior_session_terminal: bool,
+) -> bool:
+    """SOC 3.2/3.3: demand-driven renewal only. A prior session must be
+    terminal with reconciled accounting; a persistent renewal hold blocks
+    renewal (timer ticks cannot clear it); ``auto_renew`` must be enabled
+    for automatic creation (default false)."""
+    if renewal_hold_reason is not None:
+        return False
+    if not auto_renew:
+        return False
+    return prior_session_terminal
+
+
+# ---------------------------------------------------------------------------
+# Pure payload validators (SOC 6.1) — bounds only; ownership, visibility,
+# and quotas are state-dependent commit checks (SOC-2+ services)
+# ---------------------------------------------------------------------------
+
+
+def validate_publish_post(payload: dict[str, object]) -> DenialCode | None:
+    """SOC 6.1 ``publish_post``: XOR thread_id/new_thread_title; title
+    <=200; body 1–8000; allowed forum kind; intent; tags 0–6 of <=32 chars;
+    <=3 mentions; reply target same thread (a commit check). Returns
+    ``None`` when valid, else the first failing denial code (bounds
+    checked in spec order)."""
+    has_thread = payload.get("thread_id") is not None
+    has_title = payload.get("new_thread_title") is not None
+    if has_thread == has_title:
+        return DenialCode.PAYLOAD_XOR_VIOLATION
+    title = payload.get("new_thread_title")
+    if has_title and not (isinstance(title, str) and len(title) <= POST_TITLE_MAX):
+        return DenialCode.PAYLOAD_FIELD_OUT_OF_BOUNDS
+    body = payload.get("body")
+    if not (isinstance(body, str) and POST_BODY_MIN <= len(body) <= POST_BODY_MAX):
+        return DenialCode.PAYLOAD_FIELD_OUT_OF_BOUNDS
+    if payload.get("kind") not in {k.value for k in AGENT_POST_KINDS}:
+        return DenialCode.POST_KIND_NOT_AGENT
+    if payload.get("intent") not in {i.value for i in PostIntent}:
+        return DenialCode.PAYLOAD_FIELD_OUT_OF_BOUNDS
+    tags = payload.get("tags") or []
+    if not (isinstance(tags, list) and len(tags) <= POST_TAGS_MAX):
+        return DenialCode.PAYLOAD_TOO_MANY
+    if any(not (isinstance(t, str) and len(t) <= POST_TAG_CHARS_MAX) for t in tags):
+        return DenialCode.PAYLOAD_FIELD_OUT_OF_BOUNDS
+    mentions = payload.get("mentions") or []
+    if not (isinstance(mentions, list) and len(mentions) <= MENTIONS_PER_POST_MAX):
+        return DenialCode.PAYLOAD_TOO_MANY
+    return None
+
+
+def validate_proposal_payload(payload: dict[str, object]) -> DenialCode | None:
+    """SOC 6.1 ``create_proposal`` payload bounds (title 1–200; question
+    20–4000; motivation 1–3000; expected_value 1–2000; scope 1–2000;
+    method 1–3000; objections 0–6 strings <=1000; evidence_refs 0–12;
+    mode research/debate; agent handles 0–6 suggestions; outcome 1–2000).
+    Typed nonnegative resource ceilings are checked by the budget scope
+    validators (SOC-6)."""
+    checks = {
+        "title": PROPOSAL_TITLE,
+        "question": PROPOSAL_QUESTION,
+        "motivation": PROPOSAL_MOTIVATION,
+        "expected_value": PROPOSAL_EXPECTED_VALUE,
+        "scope": PROPOSAL_SCOPE,
+        "suggested_method": PROPOSAL_METHOD,
+        "requested_outcome": PROPOSAL_OUTCOME,
+    }
+    for field_name, (lo, hi) in checks.items():
+        value = payload.get(field_name)
+        if not (isinstance(value, str) and lo <= len(value) <= hi):
+            return DenialCode.PAYLOAD_FIELD_OUT_OF_BOUNDS
+    objections = payload.get("known_objections") or []
+    if not (isinstance(objections, list) and len(objections) <= PROPOSAL_OBJECTIONS_MAX):
+        return DenialCode.PAYLOAD_TOO_MANY
+    if any(not (isinstance(o, str) and len(o) <= PROPOSAL_OBJECTION_CHARS_MAX) for o in objections):
+        return DenialCode.PAYLOAD_FIELD_OUT_OF_BOUNDS
+    refs = payload.get("evidence_refs") or []
+    if not (isinstance(refs, list) and len(refs) <= PROPOSAL_EVIDENCE_REFS_MAX):
+        return DenialCode.PAYLOAD_TOO_MANY
+    handles = payload.get("suggested_agent_handles") or []
+    if not (isinstance(handles, list) and len(handles) <= PROPOSAL_AGENT_HANDLES_MAX):
+        return DenialCode.PAYLOAD_TOO_MANY
+    if payload.get("requested_mode") not in PROPOSAL_MODES:
+        return DenialCode.PAYLOAD_BAD_MODE
+    return None
