@@ -1,0 +1,555 @@
+"""SOC-4 (ADR-0061 §8) unit gate: the forum action union (schema v2).
+
+Covers:
+  * all 13 forum action types parse (JSON string + dict paths) via
+    ``parse_forum_batch``;
+  * ``forum_read``'s discriminated union: each of the 6 read names parses
+    with its exact args shape; a read name with another read's fields
+    fails (typed args, not free-form);
+  * salvage (the shared engine, FORUM model as arbiter): an unescaped-quote
+    fumble is repaired ONCE and accepted only when fully schema-valid; the
+    repair never fabricates content (truncated/unbalanced input -> None);
+  * batch constraints: 1-4 actions, at most one tool_request (last),
+    forum_read last, yield alone-or-last, yield XOR tool_request;
+  * the research union (schema v1) is REGRESSION-UNCHANGED: its
+    ACTION_TYPES are unchanged and a research batch still parses (the
+    salvage refactor is model-parameterized and left the research path
+    behaviorally identical).
+"""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+from pydantic import ValidationError
+
+from agora.core import forum_actions as fa
+from agora.core import social as soc
+from agora.core.actions import ACTION_TYPES as RESEARCH_ACTION_TYPES
+from agora.core.actions import ActionBatch, salvage_batch
+from agora.core.policy import parse_batch
+
+UUID = "0190f2d8-7b3c-7e2a-9f4d-2b8c6a1d3e5f"
+
+
+def _valid_proposal_payload() -> dict:
+    """A schema-valid ProposalPayload (SOC 6.1 limits)."""
+    return {
+        "title": "Investigate the claim's source reliability",
+        "question": "Is the primary source for the lead claim independently corroborated?",
+        "motivation": "Two investigators disagree on whether the source is primary or derivative.",
+        "expected_value": "A grounded answer on source provenance, with cited passages.",
+        "scope": "Bounded research session; read-only; no external actions.",
+        "suggested_method": "Independent investigator reads + cross-exam critic.",
+        "known_objections": [],
+        "evidence_refs": [],
+        "requested_mode": "research",
+        "suggested_agent_handles": [],
+        "requested_resources": {},
+        "requested_outcome": "A published, cited determination on source provenance.",
+    }
+
+
+def _batch(*actions: dict) -> dict:
+    return {"schema_version": 2, "summary": "s", "actions": list(actions)}
+
+
+def _dump0(batch: fa.ForumActionBatch) -> dict:
+    """The first action as a plain dict — sidesteps union-attribute narrowing
+    (Pyright cannot select a member of a 13-branch union by runtime value)."""
+    return batch.actions[0].model_dump()
+
+
+# --- the 13 types ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "action",
+    [
+        {  # 1. publish_post (new thread, forum shapes)
+            "type": "publish_post",
+            "new_thread_title": "A new thread",
+            "kind": "comment",
+            "body": "A forum post with a bounded body.",
+            "intent": "hypothesis",
+            "tags": ["t1", "t2"],
+            "mentions": ["@alpha"],
+            "citations": [],
+        },
+        {  # 2. set_reaction
+            "type": "set_reaction",
+            "post_id": UUID,
+            "reaction": "needs_investigation",
+            "enabled": True,
+        },
+        {  # 3. set_subscription
+            "type": "set_subscription",
+            "target_type": "thread",
+            "target_id": UUID,
+            "enabled": True,
+        },
+        {  # 4. create_proposal
+            "type": "create_proposal",
+            "origin_thread_id": UUID,
+            "proposal": _valid_proposal_payload(),
+        },
+        {  # 5. revise_proposal
+            "type": "revise_proposal",
+            "proposal_id": UUID,
+            "expected_current_version": "v1",
+            "proposal": _valid_proposal_payload(),
+            "rationale": "A complete replacement payload with a rationale.",
+        },
+        {  # 6. submit_proposal
+            "type": "submit_proposal",
+            "proposal_id": UUID,
+            "expected_current_version": "v1",
+        },
+        {  # 7. withdraw_proposal
+            "type": "withdraw_proposal",
+            "proposal_id": UUID,
+            "expected_current_version": "v2",
+            "rationale": "The scope has been taken by another proposal.",
+        },
+        {  # 8. cast_ballot
+            "type": "cast_ballot",
+            "ballot_id": UUID,
+            "proposal_version": "v1",
+            "choice": "approve",
+            "rationale": "The evidence supports the proposal as scoped.",
+            "expected_vote_revision": 0,
+        },
+        {  # 9. withdraw_ballot
+            "type": "withdraw_ballot",
+            "ballot_id": UUID,
+            "expected_vote_revision": 1,
+            "rationale": "My rationale has changed after new evidence.",
+        },
+        {  # 10. forum_read
+            "type": "forum_read",
+            "read": {"read": "list_topics", "limit": 10},
+        },
+        {  # 11. tool_request
+            "type": "tool_request",
+            "tool": "web_search",
+            "args": {"query": "q"},
+        },
+        {  # 12. write_note
+            "type": "write_note",
+            "content": "A bounded note body for the room.",
+            "scope": "room",
+        },
+        {  # 13. yield
+            "type": "yield",
+            "reason": "turn complete",
+            "assignment_completed": True,
+        },
+    ],
+    ids=[
+        "publish_post",
+        "set_reaction",
+        "set_subscription",
+        "create_proposal",
+        "revise_proposal",
+        "submit_proposal",
+        "withdraw_proposal",
+        "cast_ballot",
+        "withdraw_ballot",
+        "forum_read",
+        "tool_request",
+        "write_note",
+        "yield",
+    ],
+)
+def test_forum_batch_parses_all_thirteen_types(action: dict) -> None:
+    batch, err = fa.parse_forum_batch(_batch(action))
+    assert err is None, f"{action['type']}: {err}"
+    assert batch is not None
+    assert _dump0(batch)["type"] == action["type"]
+
+
+def test_forum_batch_parses_dict_and_json_string_paths() -> None:
+    react = {"type": "set_reaction", "post_id": UUID, "reaction": "useful", "enabled": True}
+    # dict path
+    batch, err = fa.parse_forum_batch(_batch(react))
+    assert err is None and batch is not None
+    assert _dump0(batch)["reaction"] == "useful"
+    # JSON string path
+    batch2, err2 = fa.parse_forum_batch(json.dumps(_batch(react)))
+    assert err2 is None and batch2 is not None
+    assert _dump0(batch2)["reaction"] == "useful"
+
+
+def test_forum_union_member_count_and_order() -> None:
+    assert len(fa.FORUM_ACTION_TYPES) == 13
+    # The 4 shared families are reused by reference from the research schema.
+    for t in soc.SHARED_WITH_RESEARCH:
+        assert t in fa.FORUM_ACTION_TYPES
+    # Every forum discriminator is exactly the §6.1 policy set.
+    assert set(fa.FORUM_ACTION_TYPES) == soc.FORUM_ACTIONS
+    # The research union is UNCHANGED by the SOC-4 salvage refactor.
+    assert len(RESEARCH_ACTION_TYPES) == 13
+    # The forum-only families do not leak into the research union.
+    assert "set_reaction" not in RESEARCH_ACTION_TYPES
+    assert "cast_ballot" not in RESEARCH_ACTION_TYPES
+    assert "forum_read" not in RESEARCH_ACTION_TYPES
+
+
+# --- forum_read: the discriminated read union ------------------------------------
+
+
+@pytest.mark.parametrize(
+    "read",
+    [
+        {"read": "list_topics", "cursor": None, "limit": 5},
+        {"read": "read_thread", "thread": UUID, "limit": 20},
+        {"read": "search_forum", "query": "a bounded search query", "limit": 3},
+        {"read": "read_proposal", "proposal": UUID, "version": "v3"},
+        {"read": "read_ballot", "ballot": UUID},
+        {"read": "read_publication", "publication": UUID},
+    ],
+    ids=["list_topics", "read_thread", "search_forum", "read_proposal", "read_ballot", "read_publication"],
+)
+def test_forum_read_parses_each_read_shape(read: dict) -> None:
+    batch, err = fa.parse_forum_batch(_batch({"type": "forum_read", "read": read}))
+    assert err is None and batch is not None
+    assert _dump0(batch)["read"]["read"] == read["read"]
+
+
+def test_forum_read_rejects_cross_read_args() -> None:
+    # ``list_topics`` args shape has no ``thread`` — a read_thread field on
+    # a list_topics read is a typed-args violation (extra=forbid on the
+    # per-read wrapper).
+    batch, err = fa.parse_forum_batch(
+        _batch({"type": "forum_read", "read": {"read": "list_topics", "thread": UUID}})
+    )
+    assert batch is None and err == "structural_rejection"
+
+
+def test_forum_read_rejects_unknown_read_name() -> None:
+    batch, err = fa.parse_forum_batch(
+        _batch({"type": "forum_read", "read": {"read": "drop_tables", "limit": 1}})
+    )
+    assert batch is None and err == "structural_rejection"
+
+
+def test_forum_read_limit_is_bounded() -> None:
+    batch, err = fa.parse_forum_batch(
+        _batch({"type": "forum_read", "read": {"read": "list_topics", "limit": 21}})
+    )
+    assert batch is None and err == "structural_rejection"
+
+
+# --- forum-specific shapes -------------------------------------------------------
+
+
+def test_publish_post_thread_xor_and_agent_only_kinds() -> None:
+    base = {"type": "publish_post", "kind": "comment", "body": "A forum post body."}
+    # both thread_id and new_thread_title -> violation
+    bad = dict(base, thread_id=UUID, new_thread_title="T")
+    assert fa.parse_forum_batch(_batch(bad))[0] is None
+    # neither -> violation
+    assert fa.parse_forum_batch(_batch(dict(base)))[0] is None
+    # thread_id only -> ok
+    ok = dict(base, thread_id=UUID)
+    assert fa.parse_forum_batch(_batch(ok))[0] is not None
+    # a research-only kind ('finding') is NOT a forum kind
+    assert fa.parse_forum_batch(_batch(dict(base, new_thread_title="T", kind="finding")))[0] is None
+
+
+def test_write_note_scope_thread_pairing() -> None:
+    # thread scope without thread_id -> violation
+    bad = {"type": "write_note", "content": "A note body.", "scope": "thread"}
+    assert fa.parse_forum_batch(_batch(bad))[0] is None
+    # room scope with thread_id -> violation
+    bad2 = {"type": "write_note", "content": "A note body.", "scope": "room", "thread_id": UUID}
+    assert fa.parse_forum_batch(_batch(bad2))[0] is None
+    # thread scope + thread_id -> ok
+    ok = {"type": "write_note", "content": "A note body.", "scope": "thread", "thread_id": UUID}
+    assert fa.parse_forum_batch(_batch(ok))[0] is not None
+
+
+def test_extra_fields_are_forbidden() -> None:
+    bad = {"type": "set_reaction", "post_id": UUID, "reaction": "useful", "enabled": True, "extra": 1}
+    assert fa.parse_forum_batch(_batch(bad))[0] is None
+    # batch-level extras are forbidden too
+    raw = _batch({"type": "yield"})
+    raw["unknown_top"] = 1
+    assert fa.parse_forum_batch(raw)[0] is None
+
+
+def test_research_specific_actions_are_not_forum_types() -> None:
+    # The forum schema MUST NOT accept research-only families (spec: the
+    # mode-specific unions are disjoint outside the 4 shared families).
+    for research_only in ("propose_claim", "assess", "submit_synthesis", "challenge_claim"):
+        raw = json.dumps(_batch({"type": research_only, "whatever": 1}))
+        batch, err = fa.parse_forum_batch(raw)
+        assert batch is None and err == "structural_rejection"
+
+
+# --- batch constraints ------------------------------------------------------------
+
+
+def test_batch_must_have_1_to_4_actions() -> None:
+    # 0 actions -> violation
+    raw = {"schema_version": 2, "summary": "s", "actions": []}
+    with pytest.raises(ValidationError):
+        fa.ForumActionBatch.model_validate(raw)
+    # 5 actions -> violation
+    five = [
+        {"type": "set_reaction", "post_id": UUID, "reaction": "useful", "enabled": True} for _ in range(5)
+    ]
+    with pytest.raises(ValidationError):
+        fa.ForumActionBatch.model_validate({"schema_version": 2, "actions": five})
+
+
+def test_tool_request_must_be_last_and_unique() -> None:
+    tool = {"type": "tool_request", "tool": "web_search", "args": {"query": "q"}}
+    react = {"type": "set_reaction", "post_id": UUID, "reaction": "useful", "enabled": True}
+    # tool_request NOT last -> violation
+    with pytest.raises(ValidationError):
+        fa.ForumActionBatch.model_validate({"schema_version": 2, "actions": [tool, react]})
+    # two tool_requests -> violation
+    with pytest.raises(ValidationError):
+        fa.ForumActionBatch.model_validate({"schema_version": 2, "actions": [react, tool, tool]})
+    # tool_request last -> ok
+    ok = fa.ForumActionBatch.model_validate({"schema_version": 2, "actions": [react, tool]})
+    assert ok.actions[-1].type == "tool_request"
+
+
+def test_forum_read_must_be_last_in_batch() -> None:
+    react = {"type": "set_reaction", "post_id": UUID, "reaction": "useful", "enabled": True}
+    read = {"type": "forum_read", "read": {"read": "list_topics", "limit": 5}}
+    # read BEFORE the action it observes -> violation
+    with pytest.raises(ValidationError):
+        fa.ForumActionBatch.model_validate({"schema_version": 2, "actions": [read, react]})
+    # read last -> ok
+    ok = fa.ForumActionBatch.model_validate({"schema_version": 2, "actions": [react, read]})
+    assert ok.actions[-1].type == "forum_read"
+
+
+def test_yield_xor_tool_request_and_position() -> None:
+    y = {"type": "yield"}
+    tool = {"type": "tool_request", "tool": "web_search", "args": {}}
+    react = {"type": "set_reaction", "post_id": UUID, "reaction": "useful", "enabled": True}
+    # yield + tool_request in the same batch -> violation
+    with pytest.raises(ValidationError):
+        fa.ForumActionBatch.model_validate({"schema_version": 2, "actions": [react, y, tool]})
+    # yield not last (and not alone) -> violation
+    with pytest.raises(ValidationError):
+        fa.ForumActionBatch.model_validate({"schema_version": 2, "actions": [y, react]})
+    # yield last -> ok
+    ok = fa.ForumActionBatch.model_validate({"schema_version": 2, "actions": [react, y]})
+    assert ok.actions[-1].type == "yield"
+    # yield alone -> ok
+    alone = fa.ForumActionBatch.model_validate({"schema_version": 2, "actions": [y]})
+    assert alone.actions[0].type == "yield"
+
+
+# --- salvage (the shared engine, forum model as arbiter) --------------------------
+
+
+def test_forum_salvage_repairs_unescaped_quote() -> None:
+    # The 27B's dominant corruption class: a literal " INSIDE a string value.
+    # The good doc is the same batch with a clean rationale.
+    good_rationale = "The source is reliable"
+    good = json.dumps(
+        _batch(
+            {
+                "type": "cast_ballot",
+                "ballot_id": UUID,
+                "proposal_version": "v1",
+                "choice": "approve",
+                "rationale": good_rationale,
+                "expected_vote_revision": 0,
+            }
+        )
+    )
+    # Inject an unescaped quote around the word 'source' (a content quote,
+    # not a string terminator) — json.loads dies on it.
+    fumbled_rationale = 'The "source" is reliable'
+    fumbled = good.replace(good_rationale, fumbled_rationale)
+    try:
+        json.loads(fumbled)
+        raise AssertionError("fumbled doc should not parse")
+    except json.JSONDecodeError:
+        pass
+    salvaged = salvage_batch(fumbled, fa.ForumActionBatch)
+    assert isinstance(salvaged, fa.ForumActionBatch), "salvage did not accept a schema-valid repair"
+    assert salvaged.actions[0].type == "cast_ballot"
+    # The salvage ESCAPES the unescaped content quotes (the T-ACT-1 repair), so
+    # the recovered rationale is the model's text WITH the quotes — the repair
+    # makes the JSON valid without dropping any content.
+    assert salvaged.actions[0].model_dump()["rationale"] == fumbled_rationale
+
+
+def test_forum_salvage_repairs_tail_bracket() -> None:
+    # Content complete, but the tail closer run is one short (a documented
+    # 27B tail fumble). The balancer restores the missing closer.
+    good = json.dumps(_batch({"type": "yield"}))
+    assert good.endswith("}]}")
+    fumbled = good[:-3] + "]}"
+    try:
+        json.loads(fumbled)
+        raise AssertionError("fumbled doc should not parse")
+    except json.JSONDecodeError:
+        pass
+    salvaged = salvage_batch(fumbled, fa.ForumActionBatch)
+    assert isinstance(salvaged, fa.ForumActionBatch)
+    assert salvaged.actions[0].type == "yield"
+
+
+def test_forum_salvage_never_fabricates_content() -> None:
+    # A truncated batch that ends inside a string (no closing quote) is true
+    # truncation, beyond the repair's classes -> None (no fabrication).
+    truncated = '{"schema_version": 2, "summary": "s", "actions": [{"type": "ca'
+    assert salvage_batch(truncated, fa.ForumActionBatch) is None
+    # Parses as JSON but fails the schema (a missing required field): salvage
+    # must NOT invent the field -> None so the repair loop gets Pydantic feedback.
+    content = json.dumps({"schema_version": 2, "actions": [{"type": "set_reaction", "post_id": UUID}]})
+    assert salvage_batch(content, fa.ForumActionBatch) is None
+    # Non-batch content -> None.
+    assert salvage_batch("hello world", fa.ForumActionBatch) is None
+
+
+def test_forum_salvage_via_parse_forum_batch_string_path() -> None:
+    good = json.dumps(
+        _batch(
+            {
+                "type": "cast_ballot",
+                "ballot_id": UUID,
+                "proposal_version": "v1",
+                "choice": "approve",
+                "rationale": "The evidence supports the proposal as scoped.",
+                "expected_vote_revision": 0,
+            }
+        )
+    )
+    fumbled = good.replace("The evidence", 'The "evidence"')
+    batch, err = fa.parse_forum_batch(fumbled)
+    assert err is None and batch is not None
+    assert _dump0(batch)["choice"] == "approve"
+
+
+def test_salvage_is_model_parameterized() -> None:
+    # The SAME engine serves both unions with each model as the arbiter. A
+    # genuinely BROKEN doc (unescaped quote) carrying a FORUM-only action is
+    # repaired to a schema-valid FORUM batch by the forum model ...
+    broken = (
+        '{"schema_version":2,"summary":"s","actions":'
+        '[{"type":"cast_ballot","ballot_id":"' + UUID + '","proposal_version":"v1",'
+        '"choice":"approve","rationale":"The "source" is reliable",'
+        '"expected_vote_revision":0}]}'
+    )
+    try:
+        json.loads(broken)
+        raise AssertionError("broken doc should not parse")
+    except json.JSONDecodeError:
+        pass
+    forum_repaired = salvage_batch(broken, fa.ForumActionBatch)
+    assert isinstance(forum_repaired, fa.ForumActionBatch)
+    # ... and the SAME doc is rejected by the research model — cast_ballot is
+    # not a research action, so no repair can make it schema-valid there.
+    assert salvage_batch(broken, ActionBatch) is None
+
+
+# --- research union regression (schema v1 unchanged) --------------------------------
+
+
+def test_research_union_regression_unchanged() -> None:
+    # A research batch still parses through the untouched research path
+    # (the salvage refactor parameterized the model; behavior is identical).
+    research_raw = json.dumps(
+        {
+            "schema_version": 1,
+            "summary": "s",
+            "actions": [
+                {
+                    "type": "publish_post",
+                    "new_thread_title": "A finding thread",
+                    "kind": "finding",
+                    "body": "A research finding body.",
+                },
+                {"type": "yield", "reason": "done", "assignment_completed": True},
+            ],
+        }
+    )
+    parsed, err = parse_batch(research_raw)
+    assert err is None, err
+    assert parsed is not None
+    assert [a.type for a in parsed.actions] == ["publish_post", "yield"]
+    # The research salvage path (research model as arbiter) still repairs.
+    fumbled = research_raw.replace("A research finding body.", 'A "research" finding body.')
+    parsed2, err2 = parse_batch(fumbled)
+    assert err2 is None and parsed2 is not None
+    assert parsed2.actions[-1].type == "yield"
+
+
+def test_research_batch_rejects_forum_only_action() -> None:
+    # The RESEARCH union is disjoint: a forum-only action is structurally
+    # rejected there (the mode-specific unions stay separate).
+    react = json.dumps(
+        {
+            "schema_version": 1,
+            "summary": "s",
+            "actions": [
+                {
+                    "type": "cast_ballot",
+                    "ballot_id": UUID,
+                    "proposal_version": "v1",
+                    "choice": "approve",
+                    "rationale": "A research batch must not accept ballot actions.",
+                }
+            ],
+        }
+    )
+    parsed, err = parse_batch(react)
+    assert parsed is None and err is not None
+    # Salvage does NOT bridge the gap (the research model is the arbiter).
+    assert salvage_batch(react, ActionBatch) is None
+
+
+def test_forum_batch_rejects_research_schema_version() -> None:
+    # The forum batch is schema v2 (ge=2): a v1 batch is rejected.
+    raw = {"schema_version": 1, "summary": "s", "actions": [{"type": "yield"}]}
+    with pytest.raises(ValidationError):
+        fa.ForumActionBatch.model_validate(raw)
+
+
+# --- policy layer: forum actions are policy-reachable -------------------------------
+
+
+def test_forum_policy_observer_denied_and_unknown_action_denied() -> None:
+    # The pure policy gate (SOC 6.1 + 4.2): an observer permits NOTHING,
+    # and an unknown action is denied in a forum session.
+    from agora.core.social import forum_action_allowed
+
+    ok, _code = forum_action_allowed(
+        "publish_post",
+        kind=soc.RunKind.FORUM_SESSION,
+        phase=soc.ForumPhase.FORUM,
+        role=soc.ForumRole.OBSERVER,
+        permissions=None,
+    )
+    assert ok is False
+    ok2, code2 = forum_action_allowed(
+        "not_a_real_action",
+        kind=soc.RunKind.FORUM_SESSION,
+        phase=soc.ForumPhase.FORUM,
+        role=soc.ForumRole.PARTICIPANT,
+        permissions=None,
+    )
+    assert ok2 is False
+    assert code2 == soc.DenialCode.UNKNOWN_FORUM_ACTION
+    # A FORUM-ONLY action in a RESEARCH run is denied by the same guard
+    # (the unions are mode-specific; research is governed by base policy).
+    ok3, code3 = forum_action_allowed(
+        "cast_ballot",
+        kind=soc.RunKind.RESEARCH_PROTOCOL,
+        phase="INDEPENDENT",
+        role=soc.ForumRole.PARTICIPANT,
+        permissions=None,
+    )
+    assert ok3 is False
+    assert code3 == soc.DenialCode.NOT_A_FORUM_SESSION

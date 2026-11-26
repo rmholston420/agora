@@ -130,6 +130,12 @@ async def room_command(room_id: str, command: str, request: Request, response: R
     effect_key = common.command_effect_key(command_kind, key)
     svc = _svc(request)
     outcome: dict[str, Any] = {}
+    # SOC-4 (§13.2): secondary room-local events for a control effect. A single
+    # command can carry two durable facts (stop = session closed + renewal hold
+    # set) — the primary event is the dominant fact, the apply closures append
+    # the accompanying events here and the mutation commits them in the SAME
+    # transaction (each advancing the room sequence after the primary).
+    secondary_events: list[dict[str, Any]] = []
     # §15.6: the durable job reference is pre-generated so the ACCEPTANCE
     # event (built in the mutation's step 6, before apply() runs) can carry
     # it. apply_inject_evidence reuses this exact id for the job row.
@@ -233,7 +239,30 @@ async def room_command(room_id: str, command: str, request: Request, response: R
         room = (await session.execute(select(Room).where(Room.id == room_id).with_for_update())).scalar_one()
         result = await forum_stop_fx(session, room)
         outcome.update(result)
-        event_payload.update({"run_id": result.get("closed_session_run_id"), "reason": "operator_stop"})
+        # SOC-4 (§13.2): the primary is the 0-model-call close proof
+        # (``forum.session_closed`` — nulls when an idempotent stop found no
+        # nonterminal session); the PERSISTENT renewal hold it sets is the
+        # accompanying durable fact (``forum.renewal_held`` secondary).
+        event_payload.update(
+            {
+                "run_id": result.get("closed_session_run_id"),
+                "summary_id": result.get("closed_summary_id"),
+                "reason": "operator_stop",
+                "model_call_count": result.get("model_call_count"),
+                "duration_seconds": result.get("duration_seconds"),
+            }
+        )
+        secondary_events.append(
+            {
+                "run_id": result.get("closed_session_run_id"),
+                "event_type": "forum.renewal_held",
+                "payload": {
+                    "room_id": room.id,
+                    "reason": "operator_stop",
+                    "run_id": result.get("closed_session_run_id"),
+                },
+            }
+        )
         await common.store_command_receipt(
             session,
             effect_key=effect_key,
@@ -247,12 +276,26 @@ async def room_command(room_id: str, command: str, request: Request, response: R
         room = (await session.execute(select(Room).where(Room.id == room_id).with_for_update())).scalar_one()
         result = await forum_resume_fx(session, room)
         outcome.update(result)
-        event_payload.update(
-            {
-                "resumed_session_run_id": result.get("resumed_session_run_id"),
-                "hold_cleared": result.get("hold_cleared"),
-            }
-        )
+        # The dominant primary event type was chosen by the pre-read (held ->
+        # ``forum.renewal_released``; ordinary pause -> base ``run.resumed``).
+        # When the resume ALSO released a hold it wasn't routed on (the rare
+        # raced held+session case), append it as the accompanying secondary.
+        if (
+            result.get("hold_cleared")
+            and result.get("released_hold")
+            and event_type != "forum.renewal_released"
+        ):
+            secondary_events.append(
+                {
+                    "run_id": result.get("resumed_session_run_id"),
+                    "event_type": "forum.renewal_released",
+                    "payload": {
+                        "room_id": room.id,
+                        "released_hold": result["released_hold"],
+                        "run_id": result.get("resumed_session_run_id"),
+                    },
+                }
+            )
         await common.store_command_receipt(
             session,
             effect_key=effect_key,
@@ -267,6 +310,18 @@ async def room_command(room_id: str, command: str, request: Request, response: R
         result = await forum_archive_fx(session, room)
         outcome.update(result)
         event_payload.update({"room_id": room.id, "archived_at": result["archived_at"]})
+        # The archived hold is a second durable fact (forum.renewal_held).
+        secondary_events.append(
+            {
+                "run_id": result.get("closed_session_run_id"),
+                "event_type": "forum.renewal_held",
+                "payload": {
+                    "room_id": room.id,
+                    "reason": "archived",
+                    "run_id": result.get("closed_session_run_id"),
+                },
+            }
+        )
         await common.store_command_receipt(
             session,
             effect_key=effect_key,
@@ -626,8 +681,8 @@ async def room_command(room_id: str, command: str, request: Request, response: R
         "inject-evidence": (apply_inject_evidence, "operator.evidence_injected"),
         # SOC 3.3 (ADR-0061): forum-only room controls. The room-mode check
         # below rejects them for non-forum rooms BEFORE dispatch.
-        "archive": (apply_archive, "forum.room_archived"),
-        "unarchive": (apply_unarchive, "forum.room_unarchived"),
+        "archive": (apply_archive, "forum.archived"),
+        "unarchive": (apply_unarchive, "forum.unarchived"),
         # P9.7 / ADR-0042: operator consequential-action commands (SEC-7/SEC-8).
         "consequential-register": (apply_consequential_register, "operator.consequential.registered"),
         "consequential-approve": (apply_consequential_approve, "operator.consequential.approved"),
@@ -657,22 +712,46 @@ async def room_command(room_id: str, command: str, request: Request, response: R
             "url": str(raw.get("source", raw.get("url", ""))),
         }
     elif forum and command == "stop":
-        # The forum stop's durable event is the 0-model-call close proof:
-        # run_id (null when no nonterminal session) + reason (extra-forbid);
-        # apply() fills the closed run id when a session was closed.
+        # The forum stop's durable event is the 0-model-call close proof
+        # (SOC-4 / §13.2: ``forum.session_closed``): reason + the closed
+        # session facts (run_id null when an idempotent stop found no
+        # nonterminal session); apply() fills the committed ids. The
+        # PERSISTENT renewal hold it sets is a second durable fact -> the
+        # ``forum.renewal_held`` secondary (apply_forum_stop appends it in
+        # the SAME transaction).
         apply = apply_forum_stop
-        event_type = "forum.session_closing"
-        event_payload = {"run_id": None, "reason": "operator_stop"}
-    elif forum and command == "resume":
-        # The forum resume's durable event: the resumed session (if any) +
-        # whether the persistent hold was cleared (apply() fills both).
-        apply = apply_forum_resume
-        event_type = "forum.session_resumed"
+        event_type = "forum.session_closed"
         event_payload = {
-            "room_id": room_id,
-            "resumed_session_run_id": None,
-            "hold_cleared": False,
+            "reason": "operator_stop",
+            "run_id": None,
+            "summary_id": None,
+            "model_call_count": None,
+            "duration_seconds": None,
         }
+    elif forum and command == "resume":
+        # The forum resume's durable event (SOC-4 / §13.2): §13.2 has no
+        # forum-resume type, so the DOMINANT fact is routed by pre-resume
+        # state (a routing-only pre-read; the effect re-reads under the row
+        # lock):
+        #  * a HELD (derived ``stopped``) room — the resume CLEARS the
+        #    persistent renewal hold -> ``forum.renewal_released``.
+        #  * an ordinary PAUSED room (no hold) — the resume brings the
+        #    nonterminal session back on a fresh epoch -> base ``run.resumed``
+        #    (semantics match; generic envelope, same as the base resume).
+        # A rare raced held+session resume still gets its ``
+        # forum.renewal_released`` secondary from apply_forum_resume.
+        apply = apply_forum_resume
+        prev_hold: str | None = None
+        async with session_scope(request.app.state.session_factory) as session:
+            prev_hold = (
+                await session.execute(select(Room.renewal_hold_reason).where(Room.id == room_id))
+            ).scalar_one_or_none()
+        if prev_hold is not None:
+            event_type = "forum.renewal_released"
+            event_payload = {"room_id": room_id, "released_hold": prev_hold, "run_id": None}
+        else:
+            event_type = "run.resumed"
+            event_payload = {"room_id": room_id, "command": command, "result": dict(outcome)}
     elif command == "archive":
         if not forum:
             # Archive is forum-only (§3.3): a research/debate room has no
@@ -703,6 +782,11 @@ async def room_command(room_id: str, command: str, request: Request, response: R
             event_type=event_type,
             payload=event_payload,
             apply=apply,
+            # SOC-4 (§13.2): the apply closures appended the accompanying
+            # durable facts (renewal hold set/released) to this SAME list
+            # during apply; the mutation commits them in the same transaction
+            # (each advancing the room sequence after the primary).
+            secondary_events=secondary_events,
         )
     )
     if isinstance(result, DomainError):

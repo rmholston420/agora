@@ -35,7 +35,28 @@ Task packets: `docs/tasks/social/`. Handoffs: `docs/handoffs/social/`.
   Full canonical 2105 passed / 18 deselected; ruff+format+mypy clean. Packet
   `docs/tasks/social/SOC-2.md`; handoff `docs/handoffs/social/SOC-2.md`.
 - **SOC-3 (sessions + controls: `services/forum_sessions.py` /
-  `forum_controls.py`)** — NEXT.
+  `forum_controls.py`)** — **COMPLETE (PASS)**, 2026-11-26. Bounded FORUM
+  session lifecycle (`FORUM → FORUM_CLOSING → DONE`, `runs.kind=forum_session`,
+  deterministic closure summary, 0 model dispatch) + §3.3 stop/archive/
+  failure controls + renewal holds; ADR-0039 unbounded `OPEN_FORUM` cadence
+  producer RETIRED (Option A, `open_forum` → `mode_not_enabled` until SOC-G2).
+  Full canonical 2120 passed / 18 deselected; ruff+format+mypy (99 files)
+  clean. Merged to main at `dda965f`. Packet `docs/tasks/social/SOC-3.md`.
+- **SOC-4 (forum agent actions + §13.2 event catalog)** — **COMPLETE (PASS)**,
+  2026-11-26. `core/forum_actions.py` (NEW): 13-type forum action union
+  (schema v2) + `parse_forum_batch` (string + dict) + `forum_read`
+  discriminated union; salvage engine made model-parameterized
+  (`salvage_batch(raw, model)`); `core/events.py` full §13.2 catalog (27
+  room-local types, typed extra-forbid payloads, SOC-3 interim names
+  reconciled); `secondary_events` mechanism (same-tx, advancing `room_seq`);
+  §13.2 control dispatch + forum resume routing. Research union regression
+  unchanged. Full canonical **2182 passed / 18 deselected** (baseline 2120 +
+  41 gate + 21 catalog parametrize); ruff+format (182 files) + mypy (100
+  files) clean. No :8090 (pure core). Packet `docs/tasks/social/SOC-4.md`;
+  handoff `docs/handoffs/social/SOC-4.md`.
+- **SOC-5 (attention/scheduler: demand-driven wake loop)** — NEXT (wires
+  `commit_failure`'s live caller + the `social_attention`/wake-item demand
+  loop).
 - SOC-0.3 onward — NOT STARTED (blocked on SOC-G2 gate).
 
 ## Environment notes

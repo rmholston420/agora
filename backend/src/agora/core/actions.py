@@ -552,16 +552,18 @@ def _balance_brackets(text: str) -> str | None:
     return "".join(fixed)
 
 
-def salvage_action_batch(raw: object) -> ActionBatch | None:
-    """Best-effort salvage of a corrupted action-batch document.
+def salvage_batch(raw: object, model: type) -> object | None:
+    """Model-parameterized salvage driver (SOC-4).
 
-    Runs the conservative repairs (markdown fences, whitespace, then the
-    unescaped-quote scanner) and validates the candidate with the FULL
-    ActionBatch schema — a salvage is accepted ONLY if it is schema-valid
-    (the Pydantic model is the final arbiter; a "repaired" document that
-    fails the schema is discarded). Returns ``None`` when no repair applies
-    or none produces a valid batch — the caller keeps the normal
-    structural-rejection path (the T8.2 repair loop still gets its feedback).
+    The single salvage engine for BOTH the research (schema v1) and forum
+    (schema v2) action batches: it runs the conservative repairs (markdown
+    fences, whitespace, then the unescaped-quote scanner and tail bracket
+    balance) and validates each candidate with the FULL ``model`` — a
+    salvage is accepted ONLY if it is schema-valid (the Pydantic model is the
+    final arbiter; a "repaired" document that fails the schema is discarded).
+    Returns ``None`` when no repair applies or none produces a valid batch —
+    the caller keeps the normal structural-rejection path (the T8.2 repair
+    loop still gets its feedback).
 
     T-ACT-1 is preserved: salvage only RESCUES a batch the model intended;
     it never relaxes any constraint, and an unrepairable document still
@@ -570,6 +572,11 @@ def salvage_action_batch(raw: object) -> ActionBatch | None:
     if not isinstance(raw, str) or not raw:
         return None
     import json
+
+    from pydantic import BaseModel, ValidationError
+
+    if not (isinstance(model, type) and issubclass(model, BaseModel)):
+        raise TypeError("model must be a Pydantic BaseModel subclass")
 
     text = raw.strip()
     if text.startswith("```"):
@@ -596,7 +603,6 @@ def salvage_action_batch(raw: object) -> ActionBatch | None:
         combined = _balance_brackets(repaired)
         if combined is not None:
             candidates.append(combined)
-    from pydantic import ValidationError
 
     for candidate in candidates:
         try:
@@ -604,7 +610,16 @@ def salvage_action_batch(raw: object) -> ActionBatch | None:
         except (TypeError, ValueError):
             continue
         try:
-            return ActionBatch.model_validate(obj)
+            return model.model_validate(obj)
         except ValidationError:
             continue
     return None
+
+
+def salvage_action_batch(raw: object) -> ActionBatch | None:
+    """Best-effort salvage of a corrupted RESEARCH action-batch document
+    (schema v1). Thin alias over :func:`salvage_batch` with
+    :class:`ActionBatch` as the arbiter — behavior is byte-identical to the
+    pre-SOC-4 implementation (the T-ACT-1 salvage tests pin it)."""
+    result = salvage_batch(raw, ActionBatch)
+    return result if isinstance(result, ActionBatch) else None

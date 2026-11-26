@@ -1,0 +1,443 @@
+"""Forum action schemas (SOC 6.1, schema v2, ADR-0061 §8 row).
+
+The SOC 1.0 spec requires MODE-SPECIFIC discriminated unions:
+
+* the research schema (:mod:`agora.core.actions`, wire schema v1) is
+  UNCHANGED and MUST NOT include social actions;
+* the forum schema (this module, wire schema v2) includes only the forum
+  action families — the 4 base families shared with research
+  (``publish_post`` / ``write_note`` / ``tool_request`` / ``yield``,
+  SOC-0.1 Map C) plus the 9 forum-only families.
+
+Field shapes follow the spec §6.1 table EXACTLY (all fields bounded,
+extra fields forbidden, NO actor identity fields — §6.1 "actor IDs
+absent"). The per-field limit constants in :mod:`agora.core.social` are
+reused where they exist so the model-facing schema and the pure policy
+layer cannot drift.
+
+Shared families are reused BY REFERENCE from :mod:`agora.core.actions`
+where the shapes are identical (``tool_request`` / ``yield``); the forum
+``publish_post`` / ``write_note`` have forum-specific shapes (agent-only
+kinds + intent + tags / note scope) and are distinct models that
+happen to share the wire ``type`` — each batch model parses its own
+union, so the shared discriminator values are not a conflict.
+
+``forum_read`` is a TYPED internal read (spec §6.2): a fixed read name +
+typed args, routed through controller policy — never arbitrary URLs or
+SQL. It is side-effect-free except separate read-cursor bookkeeping and
+counts against a separate per-activation read cap (SOC-5 applies the cap;
+the schema bounds the args here).
+
+Batch limits reuse the base contract (spec §6.1: summary <=600, 1-4
+actions, parse the whole batch before execution, one tool request last,
+yield last or alone, yield and tool_request mutually exclusive). Read
+actions (``forum_read``) may be batched with other actions but, like the
+base tool request, must be last (reads must not precede the actions that
+change the state they observe).
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Discriminator, Field, model_validator
+
+from agora.core import social as soc
+from agora.core.actions import Handle, ToolRequest, Yield, salvage_batch
+
+#: SOC 6.1: the forum wire schema version (research stays v1 until drained).
+FORUM_SCHEMA_VERSION = 2
+
+UUID_ID = Annotated[str, Field(min_length=36, max_length=36)]
+Tag = Annotated[str, Field(min_length=1, max_length=soc.POST_TAG_CHARS_MAX)]
+VersionRef = Annotated[str, Field(min_length=1, max_length=64)]
+HandleOrUuid = Annotated[str, Field(min_length=1, max_length=64)]
+
+
+class _FAction(BaseModel):
+    """Base for all forum actions: unknown fields rejected, no actor
+    identity (SOC 6.1). Subclasses set a concrete ``type`` Literal."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+# --- shared base families (SOC-0.1 Map C) ------------------------------------
+#
+# ``tool_request`` and ``yield`` are reused verbatim from the research schema
+# (identical shapes, spec §6.1). ``publish_post`` / ``write_note`` have
+# forum-specific shapes and are distinct models below.
+
+
+class ForumPublishPost(_FAction):
+    """SOC 6.1 ``publish_post``: forum kind/intent/tags, XOR thread/title,
+    reply target same thread (controller enforces), mentions <=3, bounded
+    citations (base :class:`CitationRef` shape)."""
+
+    type: Literal["publish_post"] = "publish_post"
+    thread_id: UUID_ID | None = None
+    new_thread_title: str | None = Field(default=None, min_length=1, max_length=soc.POST_TITLE_MAX)
+    kind: Literal["comment", "question", "evidence_request"]
+    intent: (
+        Literal[
+            "discussion",
+            "question",
+            "hypothesis",
+            "idea",
+            "critique",
+            "research_request",
+            "proposal_discussion",
+        ]
+        | None
+    ) = None
+    body: str = Field(min_length=soc.POST_BODY_MIN, max_length=soc.POST_BODY_MAX)
+    tags: list[Tag] = Field(default_factory=list, max_length=soc.POST_TAGS_MAX)
+    mentions: list[Handle] = Field(default_factory=list, max_length=soc.MENTIONS_PER_POST_MAX)
+    reply_target: UUID_ID | None = None
+    citations: list[Annotated[dict[str, object], Field(max_length=12)]] = Field(
+        default_factory=list, max_length=12
+    )
+
+    @model_validator(mode="after")
+    def _thread_xor(self) -> ForumPublishPost:
+        if (self.thread_id is None) == (self.new_thread_title is None):
+            raise ValueError("exactly one of thread_id or new_thread_title is required")
+        return self
+
+
+class ForumWriteNote(_FAction):
+    """SOC 6.1 ``write_note``: content <=4000, scope room/thread; the
+    controller derives room/owner (SOC 6.1 — no actor fields)."""
+
+    type: Literal["write_note"] = "write_note"
+    content: str = Field(min_length=1, max_length=soc.NOTE_CONTENT_MAX)
+    scope: Literal["room", "thread"] = "room"
+    thread_id: UUID_ID | None = None
+
+    @model_validator(mode="after")
+    def _scope_thread_pairing(self) -> ForumWriteNote:
+        if self.scope == "thread" and self.thread_id is None:
+            raise ValueError("a 'thread'-scoped note requires thread_id")
+        if self.scope == "room" and self.thread_id is not None:
+            raise ValueError("a 'room'-scoped note must not carry thread_id")
+        return self
+
+
+# --- forum-only families ------------------------------------------------------
+
+
+class SetReaction(_FAction):
+    """SOC 6.1 ``set_reaction``: post_id + reaction enum + enabled bool.
+    "No self reaction" / "visible nonhidden post" are controller checks
+    (state-dependent); the schema bounds the enums."""
+
+    type: Literal["set_reaction"] = "set_reaction"
+    post_id: UUID_ID
+    reaction: Literal["useful", "interesting", "needs_investigation"]
+    enabled: bool
+
+
+class SetSubscription(_FAction):
+    """SOC 6.1 ``set_subscription``: target_type room/thread/agent + target
+    id + enabled. Visibility/membership of the target vs the source room is
+    a controller check (SOC 6.1)."""
+
+    type: Literal["set_subscription"] = "set_subscription"
+    target_type: Literal["room", "thread", "agent"]
+    target_id: str = Field(min_length=1, max_length=64)
+    enabled: bool
+
+
+class ProposalResources(_FAction):
+    """SOC 6.1: ``requested resources typed nonnegative ceilings within room
+    policy`` — an EMPTY dict means "the room policy defaults". Only the
+    resource ceiling names are accepted (extra keys are forbidden by the
+    parent's extra=forbid)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    max_tokens: int | None = Field(default=None, ge=0)
+    max_activations: int | None = Field(default=None, ge=0)
+    max_wall_seconds: int | None = Field(default=None, ge=0)
+    max_tool_calls: int | None = Field(default=None, ge=0)
+    max_fetch_bytes: int | None = Field(default=None, ge=0)
+
+
+class ProposalPayload(_FAction):
+    """SOC 6.1 create_proposal structured payload (spec §6.1, exact limits).
+
+    ``suggested_agent_handles`` are SUGGESTIONS ONLY (spec §11.1: agent
+    suggestions are not resolved authority) and ``evidence_refs`` must be
+    authorized passage refs (controller checks the grant)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    title: str = Field(min_length=soc.PROPOSAL_TITLE[0], max_length=soc.PROPOSAL_TITLE[1])
+    question: str = Field(min_length=soc.PROPOSAL_QUESTION[0], max_length=soc.PROPOSAL_QUESTION[1])
+    motivation: str = Field(min_length=soc.PROPOSAL_MOTIVATION[0], max_length=soc.PROPOSAL_MOTIVATION[1])
+    expected_value: str = Field(
+        min_length=soc.PROPOSAL_EXPECTED_VALUE[0], max_length=soc.PROPOSAL_EXPECTED_VALUE[1]
+    )
+    scope: str = Field(min_length=soc.PROPOSAL_SCOPE[0], max_length=soc.PROPOSAL_SCOPE[1])
+    suggested_method: str = Field(min_length=soc.PROPOSAL_METHOD[0], max_length=soc.PROPOSAL_METHOD[1])
+    known_objections: list[Annotated[str, Field(max_length=soc.PROPOSAL_OBJECTION_CHARS_MAX)]] = Field(
+        default_factory=list, max_length=soc.PROPOSAL_OBJECTIONS_MAX
+    )
+    evidence_refs: list[UUID_ID] = Field(default_factory=list, max_length=soc.PROPOSAL_EVIDENCE_REFS_MAX)
+    requested_mode: Literal["research", "debate"]
+    suggested_agent_handles: list[HandleOrUuid] = Field(
+        default_factory=list, max_length=soc.PROPOSAL_AGENT_HANDLES_MAX
+    )
+    requested_resources: ProposalResources = Field(default_factory=ProposalResources)
+    requested_outcome: str = Field(min_length=soc.PROPOSAL_OUTCOME[0], max_length=soc.PROPOSAL_OUTCOME[1])
+
+
+class CreateProposal(_FAction):
+    """SOC 6.1 ``create_proposal`` — the SOLE creation action (spec §6.1:
+    there is no redundant ``propose_topic``). Creates v1 in DRAFT.
+    ``origin_thread_id``: the discussion thread the proposal grows out of."""
+
+    type: Literal["create_proposal"] = "create_proposal"
+    origin_thread_id: UUID_ID
+    proposal: ProposalPayload
+
+
+class ReviseProposal(_FAction):
+    """SOC 6.1 ``revise_proposal``: complete REPLACEMENT payload +
+    expected-version CAS. Owner + "no open ballot" are controller checks
+    (SOC 10.1 pure guards decide)."""
+
+    type: Literal["revise_proposal"] = "revise_proposal"
+    proposal_id: UUID_ID
+    expected_current_version: VersionRef
+    proposal: ProposalPayload
+    rationale: str = Field(min_length=1, max_length=soc.REVISE_PROPOSAL_RATIONALE_MAX)
+
+
+class SubmitProposal(_FAction):
+    """SOC 6.1 ``submit_proposal``: DRAFT -> DISCUSSION (expected-version
+    CAS; owner check in the controller)."""
+
+    type: Literal["submit_proposal"] = "submit_proposal"
+    proposal_id: UUID_ID
+    expected_current_version: VersionRef
+
+
+class WithdrawProposal(_FAction):
+    """SOC 6.1 ``withdraw_proposal``: expected-version CAS; owner + no open
+    ballot/authorization are controller checks (SOC 10.1)."""
+
+    type: Literal["withdraw_proposal"] = "withdraw_proposal"
+    proposal_id: UUID_ID
+    expected_current_version: VersionRef
+    rationale: str = Field(min_length=1, max_length=2000)
+
+
+class CastBallot(_FAction):
+    """SOC 6.1 ``cast_ballot``: ballot + proposal version + choice +
+    rationale 10-2000 + ``expected_vote_revision`` (0 when the agent has
+    not yet voted on this ballot — CAS on the vote projection)."""
+
+    type: Literal["cast_ballot"] = "cast_ballot"
+    ballot_id: UUID_ID
+    proposal_version: VersionRef
+    choice: Literal["approve", "reject", "abstain"]
+    rationale: str = Field(min_length=soc.VOTE_RATIONALE_MIN, max_length=soc.VOTE_RATIONALE_MAX)
+    expected_vote_revision: int = Field(default=0, ge=0)
+
+
+class WithdrawBallot(_FAction):
+    """SOC 6.1 ``withdraw_ballot``: open ballot only (controller check);
+    expected-vote-revision CAS + rationale 10-2000."""
+
+    type: Literal["withdraw_ballot"] = "withdraw_ballot"
+    ballot_id: UUID_ID
+    expected_vote_revision: int = Field(default=0, ge=0)
+    rationale: str = Field(min_length=soc.VOTE_RATIONALE_MIN, max_length=soc.VOTE_RATIONALE_MAX)
+
+
+# --- forum_read (SOC 6.2 typed internal reads) ---------------------------------
+#
+# Each read name maps to exactly ONE args shape (spec §6.2), so the read is a
+# discriminated union on a `read` Literal — no monkeypatched fields; Pydantic
+# builds the schema from declared fields only.
+
+
+class ListTopicsRead(_FAction):
+    read: Literal["list_topics"] = "list_topics"
+    cursor: str | None = Field(default=None, max_length=128)
+    limit: int = Field(default=20, ge=soc.FORUM_READ_LIMIT_MIN, le=soc.FORUM_READ_LIMIT_MAX)
+
+
+class ReadThreadRead(_FAction):
+    read: Literal["read_thread"] = "read_thread"
+    thread: UUID_ID
+    cursor: str | None = Field(default=None, max_length=128)
+    limit: int = Field(default=20, ge=soc.FORUM_READ_LIMIT_MIN, le=soc.FORUM_READ_LIMIT_MAX)
+
+
+class SearchForumRead(_FAction):
+    read: Literal["search_forum"] = "search_forum"
+    query: str = Field(min_length=1, max_length=soc.SEARCH_QUERY_MAX)
+    limit: int = Field(default=20, ge=soc.FORUM_READ_LIMIT_MIN, le=soc.FORUM_READ_LIMIT_MAX)
+
+
+class ReadProposalRead(_FAction):
+    read: Literal["read_proposal"] = "read_proposal"
+    proposal: UUID_ID
+    version: VersionRef | None = None
+
+
+class ReadBallotRead(_FAction):
+    read: Literal["read_ballot"] = "read_ballot"
+    ballot: UUID_ID
+
+
+class ReadPublicationRead(_FAction):
+    read: Literal["read_publication"] = "read_publication"
+    publication: UUID_ID
+
+
+ForumRead = Annotated[
+    ListTopicsRead
+    | ReadThreadRead
+    | SearchForumRead
+    | ReadProposalRead
+    | ReadBallotRead
+    | ReadPublicationRead,
+    Discriminator("read"),
+]
+
+
+class ForumReadAction(_FAction):
+    """SOC 6.2 ``forum_read``: typed internal read (name + args), routed
+    through controller policy. Side-effect-free except separate
+    read-cursor bookkeeping; does NOT consume external research-tool-call
+    units (counts against the per-activation read cap — SOC-5)."""
+
+    type: Literal["forum_read"] = "forum_read"
+    read: ForumRead
+
+
+ForumActionUnion = (
+    ForumPublishPost
+    | SetReaction
+    | SetSubscription
+    | CreateProposal
+    | ReviseProposal
+    | SubmitProposal
+    | WithdrawProposal
+    | CastBallot
+    | WithdrawBallot
+    | ForumReadAction
+    | ToolRequest
+    | ForumWriteNote
+    | Yield
+)
+
+ForumAction = Annotated[ForumActionUnion, Discriminator("type")]
+
+#: The 13 forum action discriminator values, in union order (spec §6.1).
+FORUM_ACTION_TYPES = tuple(model_cls.model_fields["type"].default for model_cls in ForumActionUnion.__args__)
+
+
+class ForumActionBatch(BaseModel):
+    """SOC 6.1: the forum action batch (wire schema v2). Reuses the base
+    batch contract: summary <=600, 1-4 actions, the whole batch parses
+    before any action executes. One tool_request per batch (last); read
+    actions (``forum_read``) must be last among the actions (they observe
+    state the earlier actions change); yield alone or last and mutually
+    exclusive with tool_request (base contract)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    schema_version: int = Field(default=FORUM_SCHEMA_VERSION, ge=2)
+    summary: str = Field(default="", max_length=soc.BATCH_SUMMARY_MAX)
+    actions: list[ForumAction] = Field(min_length=soc.BATCH_ACTIONS_MIN, max_length=soc.BATCH_ACTIONS_MAX)
+
+    @model_validator(mode="after")
+    def _batch_constraints(self) -> ForumActionBatch:
+        tool_idxs = [i for i, a in enumerate(self.actions) if a.type == "tool_request"]
+        yield_idxs = [i for i, a in enumerate(self.actions) if a.type == "yield"]
+        read_idxs = [i for i, a in enumerate(self.actions) if a.type == "forum_read"]
+        if len(tool_idxs) > 1:
+            raise ValueError("at most one tool_request per batch")
+        if tool_idxs and tool_idxs[0] != len(self.actions) - 1:
+            raise ValueError("tool_request must be last")
+        if read_idxs and read_idxs[0] != len(self.actions) - len(read_idxs):
+            raise ValueError("forum_read actions must be last (after the actions they observe)")
+        if yield_idxs and len(yield_idxs) > 1:
+            raise ValueError("at most one yield per batch")
+        if tool_idxs and yield_idxs:
+            raise ValueError("yield and tool_request cannot coexist")
+        if yield_idxs and yield_idxs[0] != len(self.actions) - 1:
+            raise ValueError("yield must be alone or last")
+        return self
+
+
+def parse_forum_batch(raw: object) -> tuple[ForumActionBatch | None, str | None]:
+    """SOC 6.1 structural parse for the forum batch — the forum twin of
+    :func:`agora.core.policy.parse_batch` (research). The ENTIRE batch must
+    parse before any action executes. A string input is JSON-decoded; on
+    decode failure a best-effort salvage (the shared
+    :func:`agora.core.actions.salvage_batch` engine with the FORUM model as
+    arbiter) is attempted once — a salvaged batch is accepted only if it is
+    fully schema-valid (the Pydantic model is the final arbiter; the repair
+    never fabricates content). A dict input validates directly."""
+    import json
+
+    from pydantic import ValidationError
+
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except (TypeError, ValueError):
+            salvaged = salvage_batch(raw, ForumActionBatch)
+            if isinstance(salvaged, ForumActionBatch):
+                return salvaged, None
+            return None, "structural_rejection"
+    try:
+        return ForumActionBatch.model_validate(raw), None
+    except (ValidationError, TypeError):
+        return None, "structural_rejection"
+
+
+#: The full forum action-batch JSON schema as text — computed once at import.
+_FORUM_BATCH_JSON_SCHEMA = json.dumps(ForumActionBatch.model_json_schema())
+
+
+def forum_action_schema_text() -> str:
+    """The forum action-batch grammar (SOC 6.1/6.2) — the SINGLE source the
+    forum dispatch (and the SOC-T41 forum capability suite) teaches the
+    model. Same §21.5 lockstep rule as the research grammar: the probe and
+    production must carry identical text, or the probe measures a request
+    the model is never actually served."""
+    types = ", ".join(FORUM_ACTION_TYPES)
+    reads = "list_topics | read_thread | search_forum | read_proposal | read_ballot | read_publication"
+    return (
+        "Emit exactly ONE JSON object per turn: a forum action batch matching "
+        "this JSON schema, and nothing else (no prose, no markdown fences).\n"
+        f"SCHEMA: {_FORUM_BATCH_JSON_SCHEMA}\n"
+        f"Rules: 1 to 4 actions; each action's 'type' MUST be exactly one of: {types}; "
+        "keep 'summary' under 600 chars. "
+        "Tools (web_search, fetch_url, ...) are NOT action types: invoke one with a single "
+        "tool_request action, at most one per batch, and it must be the LAST action. "
+        "A 'forum_read' is a typed internal read: set its 'read' to one of "
+        f"{reads} and fill ONLY that read's fields (e.g. "
+        '{"read": "list_topics", "limit": 10}); read actions must come LAST in the batch. '
+        "'publish_post' requires EXACTLY one of 'thread_id' or 'new_thread_title'; its "
+        "'kind' is comment | question | evidence_request; 'intent' is optional; at most "
+        "3 mentions; at most 6 tags (each <=32 chars); citations use the visible "
+        "passage_id UUIDs (never invent one). "
+        "'set_reaction' reaction is useful | interesting | needs_investigation with an "
+        "'enabled' bool. 'set_subscription' target_type is room | thread | agent. "
+        "'create_proposal' is the ONLY way to create a proposal; starting a topic is "
+        "publish_post with new_thread_title. 'revise_proposal' sends a COMPLETE "
+        "replacement proposal payload. 'cast_ballot' choice is approve | reject | "
+        "abstain; rationale 10-2000 chars; expected_vote_revision is 0 if you have not "
+        "voted on this ballot before. 'write_note' content <=4000 with scope room | "
+        "thread (thread scope requires thread_id). 'yield' ends your turn; it may not "
+        "coexist with tool_request. "
+        "The response MUST be a single valid JSON object: escape every double quote "
+        'inside string values (use \\") and never emit raw control characters.'
+    )

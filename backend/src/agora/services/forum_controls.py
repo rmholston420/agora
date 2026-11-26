@@ -113,13 +113,15 @@ async def apply_forum_stop(session: AsyncSession, room: Room) -> dict[str, Any]:
     run = await _nonterminal_forum_session(session, room)
     _gate("stop", status, nonterminal=run is not None)
     closed_run_id: str | None = None
+    closed_summary_id: str | None = None
     model_calls = 0
     duration: float | None = None
     if run is not None:
-        _summary, model_calls, duration = await ForumSessionService._commit_close(
+        summary, model_calls, duration = await ForumSessionService._commit_close(
             session, run, room, "operator_stop"
         )
         closed_run_id = run.id
+        closed_summary_id = summary.id
     room.status = RoomStatus.paused
     room.control_epoch += 1
     room.step_permit = None
@@ -132,6 +134,7 @@ async def apply_forum_stop(session: AsyncSession, room: Room) -> dict[str, Any]:
         "status": "stopped",
         "renewal_hold_reason": HOLD_OPERATOR_STOP,
         "closed_session_run_id": closed_run_id,
+        "closed_summary_id": closed_summary_id,
         "model_call_count": model_calls,
         "duration_seconds": duration,
         "control_epoch": room.control_epoch,
@@ -146,11 +149,15 @@ async def apply_archive(session: AsyncSession, room: Room) -> dict[str, Any]:
     run = await _nonterminal_forum_session(session, room)
     _gate("archive", status, nonterminal=run is not None)
     closed_run_id: str | None = None
+    closed_summary_id: str | None = None
+    model_calls = 0
+    duration: float | None = None
     if run is not None:
-        _summary, _model_calls, _duration = await ForumSessionService._commit_close(
+        _summary, model_calls, duration = await ForumSessionService._commit_close(
             session, run, room, "archived"
         )
         closed_run_id = run.id
+        closed_summary_id = _summary.id
     archived_at = datetime.now(UTC)
     room.archived_at = archived_at
     room.renewal_hold_reason = HOLD_ARCHIVED
@@ -167,6 +174,9 @@ async def apply_archive(session: AsyncSession, room: Room) -> dict[str, Any]:
         "archived_at": archived_at.isoformat(),
         "renewal_hold_reason": HOLD_ARCHIVED,
         "closed_session_run_id": closed_run_id,
+        "closed_summary_id": closed_summary_id,
+        "model_call_count": model_calls,
+        "duration_seconds": duration,
         "control_epoch": room.control_epoch,
     }
 
@@ -214,7 +224,9 @@ async def apply_forum_resume(session: AsyncSession, room: Room) -> dict[str, Any
         raise _kill_in_progress()
     resumed_run_id: str | None = None
     hold_cleared = False
+    released_hold: str | None = None
     if status == "stopped" and room.renewal_hold_reason is not None:
+        released_hold = room.renewal_hold_reason
         hold_cleared = True
         room.renewal_hold_reason = None
     if run is not None:
@@ -234,6 +246,7 @@ async def apply_forum_resume(session: AsyncSession, room: Room) -> dict[str, Any
         "status": "running",
         "resumed_session_run_id": resumed_run_id,
         "hold_cleared": hold_cleared,
+        "released_hold": released_hold,
         "control_epoch": room.control_epoch,
     }
 

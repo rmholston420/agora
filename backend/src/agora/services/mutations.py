@@ -138,6 +138,13 @@ class MutationRequest:
     #: epoch/phase default validation — receipt + idempotency semantics still
     #: apply (config CRUD is not room-local protocol history).
     config_scope: bool = False
+    #: Secondary room-local events (SOC-4, spec §13.2): additional typed
+    #: events committed in the SAME transaction as the primary effect, each
+    #: advancing the room sequence. A single control effect can carry two
+    #: durable facts (e.g. stop = session closed + renewal hold set) — the
+    #: primary event is the dominant fact, secondaries are the accompanying
+    #: state changes. Appended by the apply closure before commit.
+    secondary_events: list[dict[str, Any]] | None = None
     #: Outbox intents (step 8); dedup key defaults to the effect key.
     outbox: tuple[dict[str, Any], ...] = ()
     #: ``causation_id``/``correlation_id`` for the envelope.
@@ -314,6 +321,28 @@ class MutationService:
                     )
                     session.add(event)
                     await session.flush()
+                    # Secondary events (SOC-4, §13.2): accompanying durable
+                    # facts of the SAME effect, each advancing the room
+                    # sequence after the primary (deterministic order = the
+                    # order the apply closure appended them).
+                    for s in req.secondary_events or ():
+                        room.last_seq += 1
+                        session.add(
+                            Event(
+                                room_id=req.room_id,
+                                room_seq=room.last_seq,
+                                run_id=s.get("run_id", req.run_id),
+                                activation_id=req.activation_id,
+                                actor_type=req.actor_type,
+                                actor_id=req.actor_id,
+                                event_type=s["event_type"],
+                                schema_version=1,
+                                causation_id=req.causation_id,
+                                correlation_id=req.correlation_id,
+                                payload=s["payload"],
+                            )
+                        )
+                        await session.flush()
                 # 7. receipt (original result, keyed by stable effect key)
                 receipt_row = EffectReceipt(
                     effect_key=req.effect_key,

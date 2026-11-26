@@ -469,16 +469,18 @@ class ForumSessionService:
                 raise not_found("run")
             if run.kind != FORUM_SESSION_KIND:
                 raise _validation(f"close_session requires a forum_session run (run is {run.kind!r})")
-            summary, model_calls, _duration = await ForumSessionService._commit_close(
+            summary, model_calls, duration = await ForumSessionService._commit_close(
                 session, run, room, reason
             )
             holder["summary_id"] = summary.id
             holder["model_calls"] = model_calls
+            holder["duration"] = duration
             # The event payload dict is THIS SAME object (house rule: apply
             # mutates the payload the receipt/event stores), so the committed
             # summary id + call count land on the durable event.
             payload["summary_id"] = summary.id
             payload["model_call_count"] = model_calls
+            payload["duration_seconds"] = duration
             await session.flush()
 
         payload: dict[str, Any] = {
@@ -496,7 +498,7 @@ class ForumSessionService:
                 actor_type="system",
                 actor_id=COORDINATOR_ACTOR,
                 run_id=run_id,
-                event_type="forum.session_summary",
+                event_type="forum.session_closed",
                 payload=payload,
                 apply=apply,
             )
