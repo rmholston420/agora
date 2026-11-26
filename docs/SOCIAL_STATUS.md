@@ -54,9 +54,24 @@ Task packets: `docs/tasks/social/`. Handoffs: `docs/handoffs/social/`.
   41 gate + 21 catalog parametrize); ruff+format (182 files) + mypy (100
   files) clean. No :8090 (pure core). Packet `docs/tasks/social/SOC-4.md`;
   handoff `docs/handoffs/social/SOC-4.md`.
-- **SOC-5 (attention/scheduler: demand-driven wake loop)** — NEXT (wires
-  `commit_failure`'s live caller + the `social_attention`/wake-item demand
-  loop).
+- **SOC-5 (attention/scheduler: demand-driven wake loop)** — **COMPLETE
+  (PASS)**, 2026-11-26. `core/social.py` (pure §7.1–7.3 helpers:
+  `ATTENTION_PRIORITY_ORDER`, `attention_wake_priority`,
+  `attention_group_key`, `attention_eligible`, `causal_breaker_block`
+  projected-total, `exploration_due`) + `runtime/social_scheduler.py` (NEW,
+  ~800): `SocialAttentionScheduler` (the §7.2 tick — outbox-intent drain →
+  event→attention → §7.1 priority/coalesce → §7.3 per-thread causal breakers
+  → checkpoint advance + exploration → `scheduled` wakes) reusing the T3.6
+  consumer unchanged, `ForumFailureReconciler` (the `commit_failure` live
+  caller), `passive_only` §7.3 MUST guard (reactions/ballots → notification
+  only, no inference), `session_policy` helper. Worker runs both passes
+  before `scheduler.run_once()`. 22/22 unit; 11/11 integration (dev DB, 0
+  model calls). Full canonical **2215 passed / 18 deselected** (baseline 2182
+  + 22 `test_forum_attention.py` + 11 `test_forum_soc5.py`);
+  ruff+format + mypy (**101 files**) clean. No :8090. Packet
+  `docs/tasks/social/SOC-5.md`; handoff `docs/handoffs/social/SOC-5.md`.
+- **SOC-6 (hierarchical budget scopes)** — NEXT (`resource_budget_scopes` +
+  `reservation_allocations`, §9.2 lock order).
 - SOC-0.3 onward — NOT STARTED (blocked on SOC-G2 gate).
 
 ## Environment notes

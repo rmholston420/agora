@@ -20,6 +20,7 @@ effects by ADR-0061 row 3 / SOC-I03).
 from __future__ import annotations
 
 import enum
+from datetime import datetime
 
 # ---------------------------------------------------------------------------
 # Run kinds and the bounded forum lifecycle (SOC 3.1, Option A)
@@ -674,3 +675,158 @@ def validate_proposal_payload(payload: dict[str, object]) -> DenialCode | None:
     if payload.get("requested_mode") not in PROPOSAL_MODES:
         return DenialCode.PAYLOAD_BAD_MODE
     return None
+
+
+# ---------------------------------------------------------------------------
+# SOC-5 attention / scheduler pure helpers (SOC 7.1–7.3)
+#
+# The demand-driven attention tick (runtime/social_scheduler.py) is the
+# ADR-0039 repurpose: a periodic controller tick that turns COMMITTED forum
+# content into bounded attention groups + `scheduled` wake items. It invokes
+# NO models — the T3.6 scheduler (step 7) + the workflow own the
+# wake->activation->inference side. Everything here is PURE so the attention
+# math (priority, coalescing, cheap eligibility, causal circuit breakers) is
+# unit-testable without a DB.
+# ---------------------------------------------------------------------------
+
+#: §7.1 priority order (lower index = served FIRST). "Priority order: operator
+#: assignment, direct question/reply/mention, ballot deadline review,
+#: subscribed relevant updates, topical discovery, exploration."
+ATTENTION_PRIORITY_ORDER: tuple[str, ...] = (
+    "operator_assignment",
+    "direct_question",
+    "direct_reply",
+    "direct_mention",
+    "ballot_deadline_review",
+    "subscribed_update",
+    "topical_discovery",
+    "exploration",
+)
+
+
+def attention_priority(reason: str) -> int:
+    """§7.1: the ``reason_priority`` integer for an attention reason (lower =
+    served first). Unknown reasons sort AFTER exploration (highest number) —
+    they are the lowest-priority, never-ahead-of-exploration bucket."""
+    try:
+        return ATTENTION_PRIORITY_ORDER.index(reason)
+    except ValueError:
+        return len(ATTENTION_PRIORITY_ORDER)
+
+
+def attention_group_key(*, thread_id: str | None, proposal_id: str | None, reason: str) -> str:
+    """§7.1: "Pending groups coalesce by recipient/thread or proposal." The
+    group key is stable per (thread|proposal, reason-class) so newer activity
+    on the same thread/proposal updates the SAME group's high-water mark
+    (``social_attention.latest_event_seq``) instead of creating a new group.
+    Room-level (no thread, no proposal) activity coalesces to the room scope."""
+    if thread_id:
+        scope = f"thread:{thread_id}"
+    elif proposal_id:
+        scope = f"proposal:{proposal_id}"
+    else:
+        scope = "room"
+    return f"{scope}:{reason}"
+
+
+#: §7.3 circuit-breaker ceilings (the spec maxima; a frozen policy may lower a
+#: cap, never raise it above these).
+CAUSAL_ACTIVATION_DEPTH_MAX = 6
+THREAD_ACTIVATIONS_PER_15_MIN = 6
+FANOUT_CAP = 4
+
+
+def causal_breaker_block(
+    *,
+    depth: int,
+    thread_activations_in_window: int,
+    fanout: int,
+    depth_max: int = CAUSAL_ACTIVATION_DEPTH_MAX,
+    thread_window_cap: int = THREAD_ACTIVATIONS_PER_15_MIN,
+    fanout_cap: int = FANOUT_CAP,
+) -> str | None:
+    """§7.3: which causal circuit breaker trips for a would-be activation
+    (machine reason), or ``None`` if it is allowed. Pure — the caller computes
+    the counts from DURABLE records / current locks, not process-local memory
+    (spec: "Counts use durable records/current locks"). Enforces ``depth <=
+    max``, ``<=N activations per thread per rolling 15-minute window``, and
+    the per-event fan-out cap (spec 7.3: "One activation's several actions do
+    not each increment depth" — depth is per-ROOT, not per-action)."""
+    if depth > depth_max:
+        return "causal_depth_exceeded"
+    if thread_activations_in_window > thread_window_cap:
+        return "thread_window_exceeded"
+    if fanout > fanout_cap:
+        return "fanout_exceeded"
+    return None
+
+
+def attention_eligible(
+    *,
+    feature_enabled: bool,
+    archived: bool,
+    renewal_hold: bool,
+    scheduling_hold: bool,
+    thermal_hold: bool,
+    room_running: bool,
+    agent_isolated: bool,
+    in_cooldown: bool,
+    daily_activation_cap_reached: bool,
+    causal_block: str | None,
+    independent_run_exclusion: bool,
+    session_capacity_available: bool,
+) -> tuple[bool, str | None]:
+    """§7.2 step 1 + 4 (PURE): the cheap pre-inference eligibility gate —
+    "A periodic controller tick reads persisted due records; it does not
+    invoke models." Returns ``(eligible, machine_reason)``. The check order
+    mirrors §7.2: feature/policy + archived/renewal/system holds + room state
+    (step 1) first, then cooldown/daily-caps/causal/independent-run-exclusion/
+    session-capacity (step 4). NO model is invoked anywhere on this path."""
+    if not feature_enabled:
+        return False, "feature_disabled"
+    if archived:
+        return False, "room_archived"
+    if renewal_hold:
+        return False, "renewal_hold"
+    if scheduling_hold or thermal_hold:
+        return False, "system_hold"
+    if not room_running:
+        return False, "room_not_running"
+    # §7.1: "Agents disabled or under isolation hold are ineligible."
+    if agent_isolated:
+        return False, "agent_isolated"
+    if in_cooldown:
+        return False, "agent_cooldown"
+    if daily_activation_cap_reached:
+        return False, "daily_activation_cap"
+    if causal_block is not None:
+        return False, causal_block
+    # §8.3: a nonterminal independent-run investigator defers ALL its social
+    # activations across rooms.
+    if independent_run_exclusion:
+        return False, "independent_run_exclusion"
+    if not session_capacity_available:
+        return False, "no_session_capacity"
+    return True, None
+
+
+def exploration_due(
+    *,
+    last_exploration_at: datetime | None,
+    interval_s: int,
+    now: datetime,
+    overdue_count: int = 0,
+    overdue_limit: int = 1,
+) -> bool:
+    """§7.2: "After downtime schedule at most one overdue exploration
+    opportunity per agent; no backlog of missed heartbeat calls." An agent is
+    due for an exploration wake when the interval has elapsed (or it has never
+    explored) AND it has NOT already been granted its single overdue
+    opportunity this tick. Deterministic — no process-local timer state."""
+    if overdue_count >= overdue_limit:
+        return False
+    if interval_s <= 0:
+        return False
+    if last_exploration_at is None:
+        return True
+    return (now - last_exploration_at).total_seconds() >= interval_s
