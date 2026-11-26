@@ -20,9 +20,10 @@ SOC 3.1-3.3 bounded sessions). Acceptance exercised here:
       (FORUM -> FORUM_CLOSING -> DONE, ForumSessionSummary, **0 model
       calls** — the 0-model-call proof).
   (d) §3.3 stop: the command ``stop`` closes the session in the command
-      transaction (0 model calls), emits the durable ``forum.session_closing``
-      event, and sets the persistent ``operator_stop`` renewal hold (the
-      derived ``stopped`` state: paused + hold).
+      transaction (0 model calls), emits the durable ``forum.session_closed``
+      event + the ``forum.renewal_held`` secondary, and sets the persistent
+      ``operator_stop`` renewal hold (the derived ``stopped`` state: paused
+      + hold).
   (e) §3.3 archive -> unarchive: archive closes the session (``archived``
       reason) + archived_at + hold; unarchive never auto-resumes (the room
       returns the derived ``stopped`` state, still paused, no session).
@@ -378,8 +379,8 @@ async def test_bounded_session_create_and_close_deterministic(client: TestClient
     assert payload["member_count"] == 3
     # 0-model-call proof: no model_calls rows ever linked to this session.
     assert await _model_call_count(session_factory, run_id) == 0
-    # The durable summary event carries the committed summary id.
-    summ = await _latest_event_payload(session_factory, room["id"], "forum.session_summary")
+    # The durable close event (SOC-4 / §13.2): the committed summary id.
+    summ = await _latest_event_payload(session_factory, room["id"], "forum.session_closed")
     assert summ is not None
     assert summ["run_id"] == run_id
     assert summ["summary_id"] == result.summary_id
@@ -418,11 +419,17 @@ async def test_forum_stop_command_closes_session_and_holds(client: TestClient, s
     assert (await _summary_payload(session_factory, run_id))["model_call_count"] == 0
     assert await _model_call_count(session_factory, run_id) == 0
 
-    # The durable event: forum.session_closing with the closed run id.
-    ev = await _latest_event_payload(session_factory, room["id"], "forum.session_closing")
+    # The durable event (SOC-4 / §13.2): the 0-model-call close proof,
+    # forum.session_closed, with the closed run id.
+    ev = await _latest_event_payload(session_factory, room["id"], "forum.session_closed")
     assert ev is not None
     assert ev["run_id"] == run_id
     assert ev["reason"] == "operator_stop"
+    # The accompanying durable fact: the persistent renewal hold it set.
+    held = await _latest_event_payload(session_factory, room["id"], "forum.renewal_held")
+    assert held is not None
+    assert held["reason"] == "operator_stop"
+    assert held["run_id"] == run_id
 
     # The room is the derived ``stopped`` state: paused + the persistent hold.
     room_row = await _room_row(session_factory, room["id"])
@@ -454,8 +461,11 @@ async def test_forum_archive_then_unarchive(client: TestClient, session_factory)
     room_row = await _room_row(session_factory, room["id"])
     assert room_row.archived_at is not None
     assert room_row.active_run_id is None
-    arch = await _latest_event_payload(session_factory, room["id"], "forum.room_archived")
+    arch = await _latest_event_payload(session_factory, room["id"], "forum.archived")
     assert arch is not None and arch["room_id"] == room["id"]
+    # The accompanying durable fact: the archived renewal hold.
+    held = await _latest_event_payload(session_factory, room["id"], "forum.renewal_held")
+    assert held is not None and held["reason"] == "archived"
 
     # Unarchive: back to the derived ``stopped`` state with the hold as
     # operator_stop — NEVER auto-resume (the room stays paused, no session).
@@ -468,7 +478,7 @@ async def test_forum_archive_then_unarchive(client: TestClient, session_factory)
     assert room_row.archived_at is None
     assert room_row.status.value == "paused"
     assert room_row.active_run_id is None
-    una = await _latest_event_payload(session_factory, room["id"], "forum.room_unarchived")
+    una = await _latest_event_payload(session_factory, room["id"], "forum.unarchived")
     assert una is not None and una["room_id"] == room["id"]
 
 
@@ -508,9 +518,12 @@ async def test_forum_resume_after_stop_clears_hold(client: TestClient, session_f
     assert room_row.status.value == "running"
     assert room_row.renewal_hold_reason is None
     assert room_row.active_run_id is None
-    ev = await _latest_event_payload(session_factory, room["id"], "forum.session_resumed")
+    # SOC-4 / §13.2: §13.2 has no forum-resume type — the stop CLEARED the
+    # persistent hold, so the dominant durable fact is forum.renewal_released.
+    ev = await _latest_event_payload(session_factory, room["id"], "forum.renewal_released")
     assert ev is not None
-    assert ev["hold_cleared"] is True
+    assert ev["released_hold"] == "operator_stop"
+    assert ev["run_id"] is None
 
 
 async def test_forum_resume_after_pause_resumes_session(client: TestClient, session_factory) -> None:

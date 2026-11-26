@@ -106,53 +106,277 @@ class ForumSessionStartedPayload(_Payload):
     member_count: int = Field(ge=1)
 
 
-class ForumSessionClosingPayload(_Payload):
-    """SOC 3.1: the session entered the system-only ``FORUM_CLOSING`` phase.
-    No model is dispatched at close (this is the 0-model-call proof).
-    ``run_id`` is null when the operator control fired with no nonterminal
-    session to close (an idempotent stop/archive on an already-closed room)."""
+class ForumPolicyChangedPayload(_Payload):
+    """SOC 13.2: a new FORUM policy version was committed (operator policy
+    change; the full policy JSONB lives on the immutable
+    ``forum_policy_versions`` row — the event carries the version ref + the
+    row's SHA-256 only, §7.4). The CURRENT policy governs the next session;
+    a running session keeps the snapshot frozen at creation."""
 
+    version: str = Field(min_length=1, max_length=64)
+    sha256: str = Field(min_length=64, max_length=64)
+
+
+class ForumCharterChangedPayload(_Payload):
+    """SOC 13.2: a new room CHARTER version was committed (the room's
+    mission/boundaries doc; the full text lives on the immutable
+    ``forum_charter_versions`` row — the event carries the version ref +
+    SHA-256 only, §7.4)."""
+
+    version: str = Field(min_length=1, max_length=64)
+    sha256: str = Field(min_length=64, max_length=64)
+
+
+class ForumSessionClosedPayload(_Payload):
+    """SOC 13.2 / SOC-3.1: the bounded session closed — ``FORUM ->
+    FORUM_CLOSING -> DONE`` in a SYSTEM-ONLY transaction (no model is
+    dispatched at close: ``model_call_count`` is the 0-model-call proof).
+    ``reason`` is a §3.3 closure reason; the full deterministic payload lives
+    on the ``forum_session_summaries`` row (references only here, §7.4).
+    ``run_id``/``summary_id``/``model_call_count`` are null when the close
+    proof fired on an idempotent control with no nonterminal session to close
+    (a stop/archive on an already-closed room)."""
+
+    reason: BoundedText
     run_id: Uuid7 | None = None
-    reason: BoundedText
-
-
-class ForumSessionSummaryPayload(_Payload):
-    """SOC 3.2: the deterministic summary committed and the run finalized to
-    DONE/failed. ``reason`` is a §3.3 closure reason; the full deterministic
-    payload lives on the ``forum_session_summaries`` row (extra-forbid here)."""
-
-    run_id: Uuid7
-    summary_id: Uuid7
-    reason: BoundedText
-    model_call_count: int = Field(ge=0)
+    summary_id: Uuid7 | None = None
+    model_call_count: int | None = Field(default=None, ge=0)
     duration_seconds: float | None = None
 
 
-class ForumRoomArchivedPayload(_Payload):
-    """SOC 3.3: the room was archived (fenced, ``archived_at`` set, renewal
-    hold ``archived``). All new agent actions are blocked while archived."""
+class ForumArchivedPayload(_Payload):
+    """SOC 13.2 / 3.3: the room was archived (fenced, ``archived_at`` set,
+    renewal hold ``archived``). All new agent actions are blocked while
+    archived."""
 
     room_id: Uuid7
     archived_at: datetime
 
 
-class ForumRoomUnarchivedPayload(_Payload):
-    """SOC 3.3: the room was unarchived — it returns PAUSED with the renewal
-    held until an explicit operator resume (an unarchive never auto-resumes)."""
+class ForumUnarchivedPayload(_Payload):
+    """SOC 13.2 / 3.3: the room was unarchived — it returns PAUSED with the
+    renewal held until an explicit operator resume (an unarchive never
+    auto-resumes)."""
 
     room_id: Uuid7
 
 
-class ForumSessionResumedPayload(_Payload):
-    """SOC 3.3: the operator's explicit forum resume — the persistent renewal
-    hold is cleared and/or the nonterminal session resumes on a fresh epoch.
-    A cleared hold still requires the demand-driven renewal checks before a
-    NEW bounded session is created (SOC-5 schedules; the operator calls
-    ``create_session`` explicitly)."""
+class ForumRenewalHeldPayload(_Payload):
+    """SOC 13.2 / 3.3: a PERSISTENT renewal hold was set (``operator_stop`` /
+    ``archived`` / ``failure`` / ``maintenance``). Timer/scheduler ticks MUST
+    NOT set or clear the hold — only §3.3 control effects do; a held room
+    blocks all session creation until an explicit operator control releases
+    it. ``run_id`` is the session the hold refers to (null for a hold with no
+    session, e.g. an idempotent stop on an already-closed room)."""
 
     room_id: Uuid7
-    resumed_session_run_id: Uuid7 | None = None
-    hold_cleared: bool = False
+    reason: BoundedText
+    run_id: Uuid7 | None = None
+
+
+class ForumRenewalReleasedPayload(_Payload):
+    """SOC 13.2 / 3.3: the persistent renewal hold was RELEASED (explicit
+    operator resume, or unarchive re-holding as ``operator_stop`` after the
+    ``archived`` hold). A released hold still requires the demand-driven
+    renewal checks before a NEW bounded session is created (SOC-5 schedules;
+    the operator calls ``create_session`` explicitly). ``run_id`` is a
+    resumed session when the resume brought a nonterminal session back on a
+    fresh epoch (SOC-5 fills it for demand-driven renewal)."""
+
+    room_id: Uuid7
+    released_hold: BoundedText
+    run_id: Uuid7 | None = None
+
+
+class SubscriptionChangedPayload(_Payload):
+    """SOC 13.2: an agent subscription (room/thread/agent target) was
+    created, disabled, or re-enabled. Emitted by the SOC-7 action effects
+    (``set_subscription``) against the committed ``subscriptions`` row."""
+
+    subscription_id: Uuid7
+    target_type: str = Field(min_length=1, max_length=16)
+    target_id: str = Field(min_length=1, max_length=128)
+    enabled: bool
+
+
+class ReactionChangedPayload(_Payload):
+    """SOC 13.2: a reaction on a post changed state (set/disabled). Emitted
+    by the SOC-7 action effects (``set_reaction``) on ACTUAL state change
+    only — an idempotent no-op state setting records a receipt but not a
+    second event (SOC 6.3: one authoritative event/receipt policy)."""
+
+    post_id: Uuid7
+    reaction: str = Field(min_length=1, max_length=32)
+    enabled: bool
+
+
+class ProposalCreatedPayload(_Payload):
+    """SOC 13.2: a proposal was created via ``create_proposal`` (v1, DRAFT).
+    The structured content lives on the ``proposal_versions`` row (SHA-256'd,
+    immutable); the event carries references + the immutable hash only."""
+
+    proposal_id: Uuid7
+    version: int = Field(ge=1)
+    origin_thread_id: Uuid7 | None = None
+    content_sha256: str = Field(min_length=64, max_length=64)
+
+
+class ProposalRevisedPayload(_Payload):
+    """SOC 13.2: a DRAFT proposal was revised (``revise_proposal`` — complete
+    replacement payload, owner + no-open-ballot guards; expected-version CAS
+    on ``proposals.current_version``)."""
+
+    proposal_id: Uuid7
+    version: int = Field(ge=1)
+    content_sha256: str = Field(min_length=64, max_length=64)
+    rationale: BoundedText
+
+
+class ProposalSubmittedPayload(_Payload):
+    """SOC 13.2: DRAFT -> DISCUSSION (``submit_proposal``, owner only)."""
+
+    proposal_id: Uuid7
+    version: int = Field(ge=1)
+
+
+class ProposalWithdrawnPayload(_Payload):
+    """SOC 13.2: a proposal was withdrawn (``withdraw_proposal``; owner + no
+    open ballot/authorization guards)."""
+
+    proposal_id: Uuid7
+    version: int = Field(ge=1)
+    rationale: BoundedText
+
+
+class BallotOpenedPayload(_Payload):
+    """SOC 13.2: a ballot opened on a proposal version (DISCUSSION ->
+    BALLOT_OPEN; the electorate + policy snapshot are frozen on the
+    ``ballots`` row, calendar-time deadlines)."""
+
+    ballot_id: Uuid7
+    proposal_id: Uuid7
+    proposal_version: int = Field(ge=1)
+    closes_at: datetime
+
+
+class BallotVoteRecordedPayload(_Payload):
+    """SOC 13.2: a vote was cast or changed on an open ballot
+    (``cast_ballot``; choice approve/reject/abstain, rationale 10-2000).
+    ``revision`` is the ballot-vote projection version (CAS)."""
+
+    ballot_id: Uuid7
+    choice: str = Field(min_length=1, max_length=16)
+    revision: int = Field(ge=1)
+
+
+class BallotVoteWithdrawnPayload(_Payload):
+    """SOC 13.2: a vote was withdrawn (``withdraw_ballot``; open ballot only,
+    expected-vote-revision CAS)."""
+
+    ballot_id: Uuid7
+    revision: int = Field(ge=1)
+
+
+class BallotCancelledPayload(_Payload):
+    """SOC 13.2: the OPERATOR cancelled an open ballot (only the operator may
+    cancel — never by agent action or vote). Existing already-cast votes
+    remain history; moderation does not silently invalidate a ballot."""
+
+    ballot_id: Uuid7
+    rationale: BoundedText
+
+
+class BallotClosedPayload(_Payload):
+    """SOC 13.2: a ballot closed (deadline / final-vote serialization,
+    deadline-safe). ``outcome`` is the closure result (recommended /
+    rejected / expired, ``BallotOutcome``); the immutable closure payload
+    (counts, electorate size, policy/hash, closure time) covers the proposal
+    state update in that transaction. Closure never calls a model."""
+
+    ballot_id: Uuid7
+    proposal_id: Uuid7
+    outcome: str = Field(min_length=1, max_length=16)
+
+
+class ResearchAuthorizationCreatedPayload(_Payload):
+    """SOC 13.2: an EXACT operator authorization for a research launch was
+    created (pending). The full launch payload + its immutable SHA-256 live
+    on the ``research_authorizations`` row (the approval UI renders them)."""
+
+    authorization_id: Uuid7
+    proposal_id: Uuid7
+    payload_sha256: str = Field(min_length=64, max_length=64)
+    expires_at: datetime | None = None
+
+
+class ResearchAuthorizationRevokedPayload(_Payload):
+    """SOC 13.2: a PENDING authorization was revoked by the operator before
+    consumption (a consumed/revoked/expired authorization is terminal)."""
+
+    authorization_id: Uuid7
+
+
+class ResearchAuthorizationExpiredPayload(_Payload):
+    """SOC 13.2: a pending authorization passed its ``expires_at`` without
+    being consumed (calendar-time deadline; expiry is deterministic — no
+    model call)."""
+
+    authorization_id: Uuid7
+
+
+class ResearchLaunchedPayload(_Payload):
+    """SOC 13.2: a research/debate CHILD room was launched from a consumed
+    authorization. The exact launch payload hash is carried for audit; the
+    child room/run are references only (no parent access to the child room)."""
+
+    launch_id: Uuid7
+    authorization_id: Uuid7
+    child_room_id: Uuid7
+    child_run_id: Uuid7 | None = None
+    payload_sha256: str = Field(min_length=64, max_length=64)
+
+
+class ResearchLaunchFailedPayload(_Payload):
+    """SOC 13.2: a launch from an authorization FAILED (the authorization is
+    NOT consumed on failure — it stays pending until expiry or revocation).
+    ``error_code`` is a stable machine code (SOC 11.5)."""
+
+    launch_id: Uuid7
+    authorization_id: Uuid7
+    error_code: BoundedText
+
+
+class ResearchPublicationApprovedPayload(_Payload):
+    """SOC 13.2: the operator approved the publication manifest (one
+    immutable approved manifest/hash per ``research_publications`` record).
+    Revalidates source visibility/classification at approval time."""
+
+    publication_id: Uuid7
+    manifest_sha256: str = Field(min_length=64, max_length=64)
+
+
+class ResearchResultPublishedPayload(_Payload):
+    """SOC 13.2: a ``research_result`` post was published to the forum (the
+    server-authored, purpose-specific projection — never a raw child
+    artifact; provenance includes child run/artifact/snapshot, contested
+    findings, material objections, evidence gaps, resource uncertainty)."""
+
+    publication_id: Uuid7
+    post_id: Uuid7
+
+
+class ModerationAppliedPayload(_Payload):
+    """SOC 13.2: an operator moderation action was applied (hide/unhide/
+    lock/unlock). Content stays immutable/auditable; hidden content is
+    removed from FUTURE agent contexts/search/feeds (the ``moderation
+    generation`` invalidates caches). Existing already-cast votes remain
+    history. ``action`` is the moderation verb; ``target_type`` is the
+    target kind (post/thread/ballot)."""
+
+    action: str = Field(min_length=1, max_length=32)
+    target_type: str = Field(min_length=1, max_length=16)
+    target_id: str = Field(min_length=1, max_length=128)
+    reason: BoundedText
 
 
 # --- Budget -----------------------------------------------------------------
@@ -574,12 +798,38 @@ EVENT_PAYLOAD_MODELS: dict[str, type[_Payload]] = {
     "run.failed": RunFailedPayload,
     "run.awaiting_operator": RunAwaitingOperatorPayload,
     # SOC 3.1–3.3 (ADR-0061): bounded forum session lifecycle
+    # SOC 13.2: the room-local social event family (ADR-0061 amendment rows
+    # §16-17; the 27 required types). Emission lands with each slice:
+    # forum.* session/control events (SOC-3/4), subscription/reaction +
+    # proposal/ballot (SOC-7), research authorization/launch/publication
+    # (SOC-8), moderation (SOC-10).
+    "forum.policy_changed": ForumPolicyChangedPayload,
+    "forum.charter_changed": ForumCharterChangedPayload,
     "forum.session_started": ForumSessionStartedPayload,
-    "forum.session_closing": ForumSessionClosingPayload,
-    "forum.session_summary": ForumSessionSummaryPayload,
-    "forum.room_archived": ForumRoomArchivedPayload,
-    "forum.room_unarchived": ForumRoomUnarchivedPayload,
-    "forum.session_resumed": ForumSessionResumedPayload,
+    "forum.session_closed": ForumSessionClosedPayload,
+    "forum.archived": ForumArchivedPayload,
+    "forum.unarchived": ForumUnarchivedPayload,
+    "forum.renewal_held": ForumRenewalHeldPayload,
+    "forum.renewal_released": ForumRenewalReleasedPayload,
+    "subscription.changed": SubscriptionChangedPayload,
+    "reaction.changed": ReactionChangedPayload,
+    "proposal.created": ProposalCreatedPayload,
+    "proposal.revised": ProposalRevisedPayload,
+    "proposal.submitted": ProposalSubmittedPayload,
+    "proposal.withdrawn": ProposalWithdrawnPayload,
+    "ballot.opened": BallotOpenedPayload,
+    "ballot.vote_recorded": BallotVoteRecordedPayload,
+    "ballot.vote_withdrawn": BallotVoteWithdrawnPayload,
+    "ballot.cancelled": BallotCancelledPayload,
+    "ballot.closed": BallotClosedPayload,
+    "research.authorization_created": ResearchAuthorizationCreatedPayload,
+    "research.authorization_revoked": ResearchAuthorizationRevokedPayload,
+    "research.authorization_expired": ResearchAuthorizationExpiredPayload,
+    "research.launched": ResearchLaunchedPayload,
+    "research.launch_failed": ResearchLaunchFailedPayload,
+    "research.publication_approved": ResearchPublicationApprovedPayload,
+    "research.result_published": ResearchResultPublishedPayload,
+    "moderation.applied": ModerationAppliedPayload,
     # Budget
     "budget.reserved": BudgetReservedPayload,
     "budget.settled": BudgetSettledPayload,
