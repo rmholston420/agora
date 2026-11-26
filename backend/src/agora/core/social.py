@@ -69,15 +69,16 @@ FORUM_PHASE_VALUES = frozenset(p.value for p in ForumPhase)
 
 
 class ProposalState(enum.StrEnum):
-    """SOC 10.1 proposal lifecycle (deliberation state machine)."""
+    """SOC 10.1 proposal lifecycle (deliberation state machine). Values are
+    the canonical lowercase wire form (DB ``ck_proposal_state``)."""
 
-    DRAFT = "DRAFT"
-    DISCUSSION = "DISCUSSION"
-    BALLOT_OPEN = "BALLOT_OPEN"
-    RECOMMENDED = "RECOMMENDED"
-    REJECTED = "REJECTED"
-    EXPIRED = "EXPIRED"
-    WITHDRAWN = "WITHDRAWN"
+    DRAFT = "draft"
+    DISCUSSION = "discussion"
+    BALLOT_OPEN = "ballot_open"
+    RECOMMENDED = "recommended"
+    REJECTED = "rejected"
+    EXPIRED = "expired"
+    WITHDRAWN = "withdrawn"
 
 
 #: SOC 10.1: rejected/expired/recommended proposals WITHOUT pending/consumed
@@ -112,14 +113,14 @@ class BallotChoice(enum.StrEnum):
 
 
 class BallotState(enum.StrEnum):
-    OPEN = "OPEN"
-    CLOSED = "CLOSED"
+    OPEN = "open"
+    CLOSED = "closed"
 
 
 class BallotOutcome(enum.StrEnum):
-    RECOMMENDED = "RECOMMENDED"
-    REJECTED = "REJECTED"
-    EXPIRED = "EXPIRED"
+    RECOMMENDED = "recommended"
+    REJECTED = "rejected"
+    EXPIRED = "expired"
 
 
 # ---------------------------------------------------------------------------
