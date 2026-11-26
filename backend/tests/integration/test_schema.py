@@ -90,8 +90,9 @@ async def test_all_42_tables_present() -> None:
     missing = expected - actual
     assert not missing, f"missing tables: {sorted(missing)}"
     # 45 (P9.7: +consequential_actions/approvals/invocations, ADR-0042).
-    # 69 (SOC-2: +24 social tables, ADR-0061 / migration soc1).
-    assert len(expected) == 69
+    # 70 (SOC-2: +24 social tables, ADR-0061 / migration soc1; SOC-8:
+    # +1 research_challenges, migration soc8a).
+    assert len(expected) == 70
 
 
 @pytest.mark.parametrize(
@@ -198,7 +199,7 @@ def test_disposable_downgrade_upgrade() -> None:
             "AND table_name <> 'alembic_version'",
             db=dbname,
         )
-        assert tables == "69", f"disposable db table count {tables}"
+        assert tables == "70", f"disposable db table count {tables}"
         _alembic("downgrade", "base", env=env)
         tables = _psql(
             "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'agora' "
@@ -272,7 +273,7 @@ def test_make_migrate_idempotent() -> None:
     """`make migrate` (alembic upgrade head) succeeds when already at head."""
     _alembic("upgrade", "head")
     cur = _alembic("current")
-    assert "soc7a" in cur  # SOC-7 head: ballot.state widen (cancelled, 9 chars)
+    assert "soc8a" in cur  # SOC-8 head: hybrid mode + challenge ledger
     assert "head" in cur
 
 
