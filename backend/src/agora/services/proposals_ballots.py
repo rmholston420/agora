@@ -53,6 +53,8 @@ from agora.db.models import (
     BallotVoteHistory,
     Proposal,
     ProposalVersion,
+    ResearchAuthorization,
+    ResearchLaunch,
     Room,
     RoomMember,
     Run,
@@ -322,13 +324,34 @@ class ProposalBallotService:
             "policy": soc.default_policy(),
         }
 
-    @staticmethod
-    async def _execution_state(session: AsyncSession, proposal: Proposal) -> soc.ExecutionState:
+    async def _execution_state(self, session: AsyncSession, proposal: Proposal) -> soc.ExecutionState:
         """SOC 10.1: execution state is DERIVED from authorization/launch
-        records — never a mutable field on the proposal. In SOC-7 no
-        authorization exists yet, so this always yields NONE (SOC-8 extends
-        it from research_authorizations)."""
-        return soc.ExecutionState.NONE
+        records — never a mutable field on the proposal (SOC-8 fills the
+        seam from ``research_authorizations`` / ``research_launches``)."""
+        auth = (
+            (
+                await session.execute(
+                    select(ResearchAuthorization)
+                    .where(
+                        ResearchAuthorization.proposal_id == proposal.id,
+                        ResearchAuthorization.proposal_version == proposal.current_version,
+                    )
+                    .order_by(ResearchAuthorization.created_at.desc())
+                )
+            )
+            .scalars()
+            .first()
+        )
+        auth_state = auth.state if auth is not None else None
+        launch_status: str | None = None
+        if auth is not None and auth.consumed_launch_id is not None:
+            launch = (
+                await session.execute(
+                    select(ResearchLaunch).where(ResearchLaunch.id == auth.consumed_launch_id)
+                )
+            ).scalar_one_or_none()
+            launch_status = launch.status if launch is not None else None
+        return soc.derive_execution_state(auth_state=auth_state, launch_status=launch_status)
 
     # --- 7.1 proposal lifecycle --------------------------------------------------
 

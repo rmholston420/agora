@@ -197,6 +197,12 @@ class AgoraSettings(BaseSettings):
     #: unbounded ``OPEN_FORUM`` phase + cadence producer are retired (D8
     #: Option A, operator approval 2026-11-25). SOC-G2 flips this to True.
     AGORA_SOC_FORUM_ENABLED: bool = Field(default=False)
+    #: SOC-G4 (base spec §1.4 row 143 / ADR-0061): the ``hybrid`` room mode —
+    #: forum semantics plus the child-research LAUNCH BRIDGE (SOC 11). The
+    #: launch bridge is the hybrid feature, so it gates on THIS flag (not the
+    #: SOC-G2 forum flag): a forum room may exist (G2) with launches still
+    #: unauthorized (pre-G4). SOC-8 ships it mode-gated; SOC-G4 flips True.
+    AGORA_SOC_HYBRID_ENABLED: bool = Field(default=False)
 
     # --- OTel (Phoenix, loopback) ---
     AGORA_OTLP_ENDPOINT: str = "http://127.0.0.1:4317"

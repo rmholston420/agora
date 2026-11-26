@@ -98,6 +98,9 @@ class RoomMode(enum.StrEnum):
     #: P9.4 / ADR-0039: open forum — persistent cadence-driven discussion,
     #: no structured phase chain (the §1.4 "Deferred" status is lifted).
     open_forum = "open_forum"
+    #: SOC 1.4 / ADR-0061 (migration soc8a): forum semantics plus the child-
+    #: research launch bridge (§11). Deferred until SOC-G4 (mode-gated).
+    hybrid = "hybrid"
 
 
 class PostKind(enum.StrEnum):
@@ -1861,11 +1864,11 @@ class ResearchChallenge(Base):
     authorization_id: Mapped[str | None] = mapped_column(
         ForeignKey("research_authorizations.id", ondelete="SET NULL"), nullable=True
     )
-    created_at: Mapped[str] = mapped_column(
+    created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
-    expires_at: Mapped[str] = mapped_column(DateTime(timezone=True), nullable=False)
-    confirmed_at: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class ResearchLaunchExposure(Base):
