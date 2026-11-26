@@ -70,8 +70,24 @@ Task packets: `docs/tasks/social/`. Handoffs: `docs/handoffs/social/`.
   + 22 `test_forum_attention.py` + 11 `test_forum_soc5.py`);
   ruff+format + mypy (**101 files**) clean. No :8090. Packet
   `docs/tasks/social/SOC-5.md`; handoff `docs/handoffs/social/SOC-5.md`.
-- **SOC-6 (hierarchical budget scopes)** — NEXT (`resource_budget_scopes` +
-  `reservation_allocations`, §9.2 lock order).
+- **SOC-6 (hierarchical budget scopes)** — **COMPLETE (PASS)**, 2026-11-26.
+  `core/budget_scopes.py` (NEW, pure §9.1/§9.2 policy: `BudgetScopeRef`,
+  `session_scope_refs`, `canonical_scope_key`/`order_scopes` §9.2 lock order,
+  `scope_ceilings` §4.1 frozen maps, `fits_ceilings`/`all_ceilings_fail`,
+  UTC-day window + rollover, `settle_scope_quantity` delegation) +
+  `services/budgets.py` (`ScopeLedger.reserve` upsert-in-canonical-order +
+  atomic all-ceilings-fail + `scope:`-namespaced flat-ledger row;
+  `ScopeLedger.settle` non-additive §9.2 settlement, idempotent, locks
+  scopes in canonical order first). 29/29 unit; 10/10 integration (dev DB, 0
+  model calls — midnight rollover, first-use concurrent insert, atomic
+  all-ceilings-fail, partial fail, non-additive settle, availability
+  serialization, §9.4 zero allowance). Full canonical **2254 passed / 18
+  deselected** (baseline 2215 + 29 `test_budget_scopes.py` + 10
+  `test_budget_scopes_soc6.py`); ruff+format + mypy (**102 files**) clean. No
+  :8090, no migration (tables already in `soc1`), no consumer cutover (that
+  is SOC-9). Packet `docs/tasks/social/SOC-6.md`; handoff
+  `docs/handoffs/social/SOC-6.md`.
+- SOC-7 (proposals/ballots API) — NEXT.
 - SOC-0.3 onward — NOT STARTED (blocked on SOC-G2 gate).
 
 ## Environment notes

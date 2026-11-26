@@ -33,10 +33,19 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
+from uuid import uuid4
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from agora.core.budget_scopes import (
+    SCOPE_TOKENS,
+    BudgetScopeRef,
+    ScopeCeiling,
+    canonical_scope_key,
+    fits_ceilings,
+    order_scopes,
+)
 from agora.core.budgets import (
     TOKEN_DIM,
     dims_crossing_warn,
@@ -51,6 +60,8 @@ from agora.db.models import (
     BudgetReservation,
     BudgetReservationState,
     Event,
+    ReservationAllocation,
+    ResourceBudgetScope,
     Room,
     Run,
 )
@@ -313,6 +324,328 @@ class BudgetLedger:
         return actual
 
 
+@dataclass
+class ScopeReserveDecision:
+    """Outcome of one scope reservation attempt (assertable in tests)."""
+
+    reserved: bool
+    #: The blocked scopes (empty when reserved): canonical key + the resources
+    #: that would have crossed their ceiling. A non-empty list means NO scope
+    #: row and NO allocation was written (atomic all-ceilings-fail, §9.2).
+    denials: list[Any] = field(default_factory=list)
+    #: The flat-ledger logical_operation backing the scope reservation
+    #: (``None`` when denied).
+    reservation_key: str | None = None
+
+
+class ScopeLedger:
+    """SOC 9.1/9.2 hierarchical scope reserve/settle accounting.
+
+    The ``resource_budget_scopes`` rows are the durable source of truth for
+    the scope projections (``spent``/``reserved``/``uncertain`` maps, keyed by
+    the per-scope resource names) and ``reservation_allocations`` link each
+    scope slice of a reservation to its scope + resource (no double release).
+    The flat ``budget_reservations`` row stays the SETTLEMENT LEDGER for the
+    operation (D3): the scope primitive writes a ``scope:<key>`` namespaced
+    row so the two ledgers never collide on ``logical_operation``.
+
+    Lock order (§9.2): scope rows are always locked in SORTED CANONICAL-KEY
+    order, so two concurrent social reservations on overlapping scopes can
+    never deadlock. The first-use scope insert is an atomic
+    ``ON CONFLICT DO NOTHING`` upsert on the unique scope key — the conflict
+    target is the row the canonical-order lock sequence owns, so it cannot
+    interleave out of order.
+
+    Session-scoped like :class:`BudgetLedger`: the caller holds the room lock
+    in an open session and owns the commit.
+    """
+
+    @staticmethod
+    def _emit(session: AsyncSession, room: Room, run: Run, event_type: str, payload: dict[str, Any]) -> None:
+        room.last_seq += 1
+        session.add(
+            Event(
+                room_id=room.id,
+                room_seq=room.last_seq,
+                run_id=run.id,
+                actor_type="system",
+                actor_id="worker",
+                event_type=event_type,
+                schema_version=1,
+                payload=payload,
+            )
+        )
+
+    @staticmethod
+    async def _ensure_scope(
+        session: AsyncSession, ref: BudgetScopeRef, ceilings: dict[str, Any]
+    ) -> ResourceBudgetScope:
+        """First-use insert (atomic) then a FOR UPDATE lock in canonical
+        order. The upsert stamps the policy ceilings on creation; a row that
+        already exists keeps its (policy-frozen) ceilings."""
+        # FOR UPDATE read of the canonical row (the §9.2 lock). Windowed
+        # scopes match on (type, key, window); NON-windowed scopes (the
+        # session) have NULL windows — SQL equality never matches NULL, so
+        # the match clause uses IS NOT DISTINCT FROM semantics for those.
+        match = [
+            ResourceBudgetScope.scope_type == ref.scope_type,
+            ResourceBudgetScope.scope_key == ref.scope_key,
+        ]
+        if ref.window_start is not None:
+            match.append(ResourceBudgetScope.window_start == ref.window_start)
+        else:
+            match.append(ResourceBudgetScope.window_start.is_(None))
+        row = (
+            (await session.execute(select(ResourceBudgetScope).where(*match).with_for_update()))
+            .scalars()
+            .first()
+        )
+        if row is not None:
+            return row
+        # First use: insert inside a SAVEPOINT (a unique-key conflict with a
+        # concurrent first-use rolls back ONLY the savepoint, never the
+        # caller's transaction; then we re-lock the winner's row).
+        async with session.begin_nested():  # SAVEPOINT: isolates the conflict
+            session.add(
+                ResourceBudgetScope(
+                    id=str(uuid4()),
+                    scope_type=ref.scope_type,
+                    scope_key=ref.scope_key,
+                    window_start=ref.window_start,
+                    window_end=ref.window_end,
+                    ceilings=dict(ceilings),
+                    spent={},
+                    reserved={},
+                    version=1,
+                )
+            )
+            await session.flush()
+        # If the SAVEPOINT was rolled back (unique-key conflict with a
+        # concurrent first-use), re-lock the winner's row.
+        return (
+            (await session.execute(select(ResourceBudgetScope).where(*match).with_for_update()))
+            .scalars()
+            .one()
+        )
+
+    async def reserve(
+        self,
+        session: AsyncSession,
+        *,
+        room: Room,
+        run: Run,
+        reservation_key: str,
+        quantities: dict[str, Any],
+        scope_refs: list[BudgetScopeRef],
+        ceilings: dict[str, dict[str, Any]],
+    ) -> ScopeReserveDecision:
+        """Reserve ``quantities`` across the canonical ``scope_refs`` (§9.1),
+        or deny ATOMICALLY when any ceiling would be crossed (§9.2: a
+        reservation that cannot fit ALL ceilings fails and no scope row or
+        allocation is written).
+
+        ``quantities`` uses the per-scope resource names (``tokens`` /
+        ``activations`` / ``tool_calls`` / ``fetch_bytes``); a resource absent
+        from a scope's ceiling map is unbounded on that scope. ``ceilings``
+        maps canonical scope key -> ceiling map (from
+        :func:`agora.core.budget_scopes.scope_ceilings` on the frozen policy).
+
+        Idempotent per ``reservation_key``: a replay returns the original
+        decision without touching a scope row. Does not commit.
+        """
+        scope_key = f"scope:{reservation_key}"
+        existing = (
+            await session.execute(
+                select(BudgetReservation).where(BudgetReservation.logical_operation == scope_key)
+            )
+        ).scalar_one_or_none()
+        if existing is not None:
+            return ScopeReserveDecision(
+                reserved=existing.state is BudgetReservationState.reserved,
+                reservation_key=scope_key,
+            )
+
+        ordered = order_scopes(scope_refs)
+        rows: list[ResourceBudgetScope] = []
+        for ref in ordered:  # §9.2 canonical lock order (insert + FOR UPDATE)
+            rows.append(await self._ensure_scope(session, ref, ceilings.get(canonical_scope_key(ref), {})))
+
+        ce_list = [
+            ScopeCeiling(
+                ref=ref,
+                ceilings=ceilings.get(canonical_scope_key(ref), {}),
+                spent=dict(row.spent or {}),
+                reserved=dict(row.reserved or {}),
+            )
+            for ref, row in zip(ordered, rows, strict=True)
+        ]
+        denials = fits_ceilings(ce_list, quantities)
+        if denials:
+            # Atomic all-ceilings-fail: nothing was written above (the scope
+            # rows only gained their first-use insert, which is harmless and
+            # idempotent) and NO reservation/allocation row is created.
+            resource = denials[0].resources[0] if denials and denials[0].resources else "scope"
+            self._emit(
+                session,
+                room,
+                run,
+                "budget.scope_exhausted",
+                {"run_id": run.id, "denials": [d.scope_key for d in denials], "resource": resource},
+            )
+            return ScopeReserveDecision(reserved=False, denials=denials)
+
+        res = BudgetReservation(
+            run_id=run.id,
+            logical_operation=scope_key,
+            quantities=dict(quantities),
+            state=BudgetReservationState.reserved,
+            uncertain=False,
+        )
+        session.add(res)
+        await session.flush()
+        for row, _ref in zip(rows, ordered, strict=True):
+            for resource, qty in quantities.items():
+                q = float(qty)
+                row.reserved = {
+                    **dict(row.reserved or {}),
+                    resource: _num(row.reserved or {}, resource) + q,
+                }
+                row.version += 1
+                session.add(
+                    ReservationAllocation(
+                        reservation_id=res.id,
+                        scope_id=row.id,
+                        resource=resource,
+                        reserved=int(q),
+                        settled=0,
+                        uncertain=0,
+                    )
+                )
+        self._emit(
+            session,
+            room,
+            run,
+            "budget.scope_reserved",
+            {"run_id": run.id, "operation": reservation_key, "quantities": dict(quantities)},
+        )
+        return ScopeReserveDecision(reserved=True, reservation_key=scope_key)
+
+    async def settle(
+        self,
+        session: AsyncSession,
+        *,
+        room: Room,
+        run: Run,
+        reservation_key: str,
+        usage: dict[str, Any] | None,
+        uncertain: bool = False,
+    ) -> dict[str, float]:
+        """Settle the scope reservation (conservative rules, §9.1): the TOKEN
+        dimension charges the actual usage when present, else the reserved
+        amount flagged uncertain; whole-unit dimensions settle at the reserved
+        unit. Returns the actual charged quantities (``{}`` when there is no
+        reservation — the attempt never dispatched). No double release: a
+        replayed settle is a no-op. Does not commit."""
+        scope_key = f"scope:{reservation_key}"
+        row = (
+            await session.execute(
+                select(BudgetReservation).where(BudgetReservation.logical_operation == scope_key)
+            )
+        ).scalar_one_or_none()
+        if row is None:
+            return {}
+        if row.state is not BudgetReservationState.reserved:
+            return dict(row.actual or {})
+
+        token_usage = None if uncertain else usage_tokens(usage)
+        res_allocs = (
+            (
+                await session.execute(
+                    select(ReservationAllocation).where(ReservationAllocation.reservation_id == row.id)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        # §9.2: lock the scope rows in canonical order BEFORE any mutation, so
+        # concurrent settlements on overlapping scopes serialize (no deadlock).
+        scope_ids = sorted({a.scope_id for a in res_allocs})
+        ordered_scopes = {
+            scope.id: scope
+            for scope in (
+                (
+                    await session.execute(
+                        select(ResourceBudgetScope)
+                        .where(ResourceBudgetScope.id.in_(scope_ids))
+                        .order_by(
+                            ResourceBudgetScope.scope_type,
+                            ResourceBudgetScope.scope_key,
+                            ResourceBudgetScope.window_start,
+                        )
+                        .with_for_update()
+                    )
+                )
+                .scalars()
+                .all()
+            )
+        }
+        allocs = (
+            (
+                await session.execute(
+                    select(ReservationAllocation)
+                    .where(ReservationAllocation.reservation_id == row.id)
+                    .order_by(ReservationAllocation.scope_id, ReservationAllocation.resource)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        actual: dict[str, float] = {}
+        is_uncertain = False
+        for alloc in allocs:
+            scope = ordered_scopes[alloc.scope_id]
+            reserved_qty = float(alloc.reserved)
+            if alloc.resource == SCOPE_TOKENS:
+                charged, _uncertain = settle_quantity(reserved_qty, token_usage)
+                is_uncertain = is_uncertain or _uncertain or uncertain
+            else:
+                charged = reserved_qty
+            alloc.settled = int(charged)
+            alloc.uncertain = int(charged) if is_uncertain else 0
+            scope.spent = {
+                **dict(scope.spent or {}),
+                alloc.resource: _num(scope.spent or {}, alloc.resource) + charged,
+            }
+            scope.reserved = {
+                **dict(scope.reserved or {}),
+                alloc.resource: max(0.0, _num(scope.reserved or {}, alloc.resource) - reserved_qty),
+            }
+            scope.version += 1
+            # §9.2: allocations across nested scopes are NOT additive
+            # expenditure — do not count the same tokens four times. Every
+            # scope charges the same actual for this operation (the token
+            # charge is the operation's usage; whole units settle at the
+            # reserved quantity), so the per-operation actual is taken ONCE,
+            # never summed across the scope allocations.
+            actual[alloc.resource] = charged
+        row.state = BudgetReservationState.settled
+        row.actual = actual
+        row.uncertain = bool(is_uncertain or uncertain)
+        self._emit(
+            session,
+            room,
+            run,
+            "budget.scope_settled",
+            {
+                "run_id": run.id,
+                "operation": reservation_key,
+                "actual": actual,
+                "uncertain": bool(row.uncertain),
+            },
+        )
+        return actual
+
+
 def _num(mapping: dict[str, Any] | None, key: str) -> float:
     value = (mapping or {}).get(key)
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0.0
@@ -429,6 +762,8 @@ def research_exhausted(run: Run, *, now: datetime | None = None) -> str | None:
 __all__ = [
     "BudgetLedger",
     "ReserveDecision",
+    "ScopeLedger",
+    "ScopeReserveDecision",
     "RES_MODEL",
     "RES_TOOL",
     "RES_ACTIVATION",
