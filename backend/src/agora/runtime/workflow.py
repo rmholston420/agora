@@ -32,6 +32,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 from dbos import DBOS
@@ -40,6 +41,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agora.core.actions import ToolRequest, action_schema_text
+from agora.core.budget_scopes import SCOPE_TOKENS
 from agora.core.budgets import TOKEN_DIM
 from agora.core.context import build_context_bundle
 from agora.core.errors import DomainError, ErrorCode
@@ -66,7 +68,13 @@ from agora.llm.gateway import (
 from agora.runtime.context_loader import load_context_inputs, model_settings_for
 from agora.runtime.gate import InferenceGate
 from agora.runtime.tools import execute_tool_step
-from agora.services.budgets import BudgetLedger, model_reservation_key, research_exhausted
+from agora.services.budgets import (
+    BudgetLedger,
+    ScopeLedger,
+    model_reservation_key,
+    research_exhausted,
+    social_scope_lease,
+)
 from agora.services.controller import ActionController
 from agora.services.mutations import MutationService
 from agora.settings import AgoraSettings, endpoint_in_trust_domain
@@ -552,19 +560,45 @@ async def run_model_step(
                 return ModelStepOut(request_id="", batch_json="", reused=False, rejected_budget=True)
             input_estimate = int(context.token_estimate or 0)
             output_limit = int(context.settings.get("max_tokens") or 0)
-            decision = await ledger.reserve(
-                session,
-                room=room,
-                run=run,
-                reservation_key=model_reservation_key(activation_id, decision_number, repair_number),
-                quantities={TOKEN_DIM: float(input_estimate + output_limit)},
+            reservation_key = model_reservation_key(activation_id, decision_number, repair_number)
+            # SOC-9 (ADR-0061 D3): the cutover. A forum_session run accounts
+            # through the hierarchical ScopeLedger (the §9.1 four social
+            # scopes, non-additive); a research_protocol run keeps the flat
+            # BudgetLedger byte-for-byte (the research §11.5/§11.6 machinery
+            # above — research_exhausted — is research-only and unchanged).
+            lease = social_scope_lease(
+                run, room_id=room.id, agent_id=activation.agent_id, now=datetime.now(UTC)
             )
-            await session.commit()
-            if not decision.reserved:
-                # §11.6: the cap forbids this request — no inference, the
-                # activation finalizes cleanly and the phase-exit driver
-                # moves the exhausted research to SYNTHESIS (T-BUD-3).
-                return ModelStepOut(request_id="", batch_json="", reused=False, rejected_budget=True)
+            if lease is not None:
+                scope_decision = await ScopeLedger().reserve(
+                    session,
+                    room=room,
+                    run=run,
+                    reservation_key=reservation_key,
+                    quantities={SCOPE_TOKENS: float(input_estimate + output_limit)},
+                    scope_refs=list(lease.scope_refs),
+                    ceilings=lease.ceilings,
+                )
+                await session.commit()
+                if not scope_decision.reserved:
+                    # §9.1: a scope ceiling forbids this request — no inference,
+                    # the activation finalizes cleanly (same ModelStepOut shape
+                    # as the research cap path).
+                    return ModelStepOut(request_id="", batch_json="", reused=False, rejected_budget=True)
+            else:
+                decision = await ledger.reserve(
+                    session,
+                    room=room,
+                    run=run,
+                    reservation_key=reservation_key,
+                    quantities={TOKEN_DIM: float(input_estimate + output_limit)},
+                )
+                await session.commit()
+                if not decision.reserved:
+                    # §11.6: the cap forbids this request — no inference, the
+                    # activation finalizes cleanly and the phase-exit driver
+                    # moves the exhausted research to SYNTHESIS (T-BUD-3).
+                    return ModelStepOut(request_id="", batch_json="", reused=False, rejected_budget=True)
 
     logical_key = logical_key_for(activation_id, decision_number, repair_number)
     d_attrs = otel.id_attrs(
@@ -647,14 +681,36 @@ async def run_model_step(
             # are no-ops (the row is already settled).
             run2 = (await session.execute(select(Run).where(Run.id == activation.run_id))).scalar_one()
             interrupted = result.outcome is not ModelOutcome.ok
-            await ledger.settle(
-                session,
-                room=room2,
-                run=run2,
-                reservation_key=model_reservation_key(activation_id, decision_number, repair_number),
-                usage=None if interrupted else result.usage,
-                uncertain=interrupted,
-            )
+            reservation_key = model_reservation_key(activation_id, decision_number, repair_number)
+            # SOC-9 (ADR-0061 D3): settle through the SAME ledger the reserve
+            # used — a forum_session run charged the ScopeLedger (the reserve
+            # above routed on run.kind), so settle the scope row; a
+            # research_protocol run keeps the flat BudgetLedger. The settle
+            # is a no-op when its reservation row does not exist (the attempt
+            # was denied / never dispatched), so the kind match is safe.
+            if (
+                social_scope_lease(
+                    run2, room_id=room2.id, agent_id=activation.agent_id, now=datetime.now(UTC)
+                )
+                is not None
+            ):
+                await ScopeLedger().settle(
+                    session,
+                    room=room2,
+                    run=run2,
+                    reservation_key=reservation_key,
+                    usage=None if interrupted else result.usage,
+                    uncertain=interrupted,
+                )
+            else:
+                await ledger.settle(
+                    session,
+                    room=room2,
+                    run=run2,
+                    reservation_key=reservation_key,
+                    usage=None if interrupted else result.usage,
+                    uncertain=interrupted,
+                )
         await session.commit()
     return ModelStepOut(request_id=logical_key, batch_json=batch_json, reused=False)
 

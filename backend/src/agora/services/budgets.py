@@ -45,6 +45,8 @@ from agora.core.budget_scopes import (
     canonical_scope_key,
     fits_ceilings,
     order_scopes,
+    scope_ceilings,
+    session_scope_refs,
 )
 from agora.core.budgets import (
     TOKEN_DIM,
@@ -728,6 +730,129 @@ def hard_deadline_crossed(run: Run, *, now: datetime | None = None) -> bool:
     return now > deadline
 
 
+# --- SOC-9 (ADR-0061 D3): the reserve/settle consumers cutover -------------------
+#
+# The dispatch seams (run_model_step, execute_tool) branch on run.kind: a
+# FORUM_SESSION run accounts through the hierarchical ScopeLedger (this
+# module's ScopeLedger + core/budget_scopes), a research_protocol run keeps
+# the flat BudgetLedger byte-for-byte. These helpers are the single source of
+# the per-run-kind routing so the two seams stay in lockstep.
+
+
+@dataclass(frozen=True)
+class ScopeLease:
+    """One run's social scope-reserve context (the §9.1 four scopes).
+
+    ``None`` for a research_protocol run (the flat path is untouched).
+    Carries everything the dispatch seam needs to call ScopeLedger.reserve:
+    the canonical-ordered scope refs + the per-scope ceiling maps (the frozen
+    §4.1 policy — never re-derived per callsite).
+    """
+
+    run_id: str
+    scope_refs: tuple[Any, ...]
+    ceilings: dict[str, dict[str, Any]]
+
+
+def social_scope_lease(
+    run: Run,
+    *,
+    room_id: str,
+    agent_id: str | None,
+    now: datetime,
+    global_key: str = "global",
+) -> ScopeLease | None:
+    """Route a run's dispatch to the scope ledger, or ``None`` for research.
+
+    ``run.kind == forum_session`` builds the §9.1 four-scope lease (agent
+    social omitted for a room-level attempt with no acting agent). A
+    ``research_protocol`` run returns ``None`` — its reserve/settle stays on
+    the flat BudgetLedger (SOC-9 D1: the research path is byte-identical).
+
+    Ceilings come from the FROZEN session snapshot: the §4.1 policy table
+    (global/room/agent per-UTC-day) off ``run.forum_policy_snapshot`` and the
+    session budget off ``run.config_snapshot["budget"]``.
+    """
+    from agora.core import social as _soc
+
+    if run.kind != _soc.RunKind.FORUM_SESSION.value:
+        return None
+    snap = run.forum_policy_snapshot
+    policy = dict(snap["policy"]) if snap and isinstance(snap.get("policy"), dict) else _soc.default_policy()
+    config = dict(run.config_snapshot or {})
+    session_budget = dict(config.get("budget") or {})
+    refs = session_scope_refs(
+        room_id=room_id,
+        agent_id=agent_id,
+        session_run_id=run.id,
+        now=now,
+        global_key=global_key,
+    )
+    ceilings = {
+        canonical_scope_key(ref): scope_ceilings(ref.scope_type, policy=policy, session_budget=session_budget)
+        for ref in refs
+    }
+    return ScopeLease(run_id=run.id, scope_refs=tuple(refs), ceilings=ceilings)
+
+
+def tool_call_scope_refs(lease: ScopeLease) -> list[Any]:
+    """The scopes a forum TOOL CALL charges: agent-social + session only.
+
+    A tool call is the agent's own action, so it does not consume the
+    room/global SOCIAL token allowances (those are model-inference scopes).
+    The tool_calls dimension lives on the agent_social + session ceilings,
+    which is where the cap (default 0 = tools disabled) is enforced."""
+    from agora.core.budget_scopes import SCOPE_AGENT_SOCIAL, SCOPE_SESSION
+
+    return [ref for ref in lease.scope_refs if ref.scope_type in (SCOPE_AGENT_SOCIAL, SCOPE_SESSION)]
+
+
+def scope_report(row: Any, *, uncertain: float = 0.0) -> dict[str, dict[str, float]]:
+    """The non-additive §9.2 report for ONE scope row (D4).
+
+    The caller passes the scope row that IS the report's scope — the
+    ``room_social`` row for a room report, the ``session`` row for a run
+    report. Each operation's charge lands exactly ONCE on that row (the
+    hierarchical ledger mirrors the same actual onto the nested scopes, but
+    any single row's ``spent``/``reserved`` maps are already the true
+    operation-summed projection for that scope), so the report reads the row's
+    maps directly — it never sums the nested scopes that share the operation
+    (summing would count the same tokens N×, N = scopes crossed; the SOC-6
+    invariant "the same tokens are not counted four times").
+
+    ``uncertain`` is the sum of this scope's uncertain operations (pass
+    :func:`scope_uncertain_total` over the scope's ``scope:<key>``
+    reservations); ``ResourceBudgetScope`` carries no per-row uncertain column
+    (uncertainty is per-operation on the reservation), so it is derived and
+    folded in here.
+    """
+    out: dict[str, dict[str, float]] = {}
+    for mapping_name in ("spent", "reserved"):
+        mapping = getattr(row, mapping_name) or {}
+        for resource, value in mapping.items():
+            entry = out.setdefault(resource, {"spent": 0.0, "reserved": 0.0, "uncertain": 0.0})
+            if not isinstance(value, (int, float)) or isinstance(value, bool):
+                continue  # register the resource, skip a malformed value
+            entry[mapping_name] = float(value)
+    if uncertain:
+        for entry in out.values():
+            entry["uncertain"] = float(uncertain)
+    return out
+
+
+def scope_uncertain_total(reservations: list[Any]) -> float:
+    """Sum of the DISTINCT uncertain operations across a run's scope
+    reservations (each ``scope:<key>`` row carries its own uncertain flag
+    exactly once — the per-allocation duplication lives in
+    ``reservation_allocations.uncertain``, so the flat row is the
+    operation-level authority)."""
+    total = 0.0
+    for res in reservations:
+        if getattr(res, "uncertain", False):
+            total += _num(getattr(res, "actual", None) or {}, SCOPE_TOKENS)
+    return total
+
+
 def research_exhausted(run: Run, *, now: datetime | None = None) -> str | None:
     """§11.6: which research budget is exhausted on ``run`` right now
     (``"tokens"`` / ``"wall"`` / ``"deadline"``), or ``None``.
@@ -776,4 +901,9 @@ __all__ = [
     "mark_paused",
     "mark_resumed",
     "sync_pause_state",
+    "ScopeLease",
+    "social_scope_lease",
+    "tool_call_scope_refs",
+    "scope_report",
+    "scope_uncertain_total",
 ]
