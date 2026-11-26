@@ -273,7 +273,7 @@ def test_make_migrate_idempotent() -> None:
     """`make migrate` (alembic upgrade head) succeeds when already at head."""
     _alembic("upgrade", "head")
     cur = _alembic("current")
-    assert "soc8a" in cur  # SOC-8 head: hybrid mode + challenge ledger
+    assert "soc8d" in cur  # SOC-8 head: research_result post kind (8d)
     assert "head" in cur
 
 

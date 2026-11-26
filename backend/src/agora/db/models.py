@@ -114,6 +114,11 @@ class PostKind(enum.StrEnum):
     operator_note = "operator_note"
     synthesis = "synthesis"
     framing = "framing"
+    #: §12 (SOC-8 8d): server-authored research result published back into the
+    #: origin forum (a purpose-specific projection, never a raw child artifact).
+    #: A SERVER post kind (core.social.SERVER_POST_KINDS) — an agent action can
+    #: never create it. Live enum value added by migration soc8d.
+    research_result = "research_result"
 
 
 class EvidenceRelation(enum.StrEnum):

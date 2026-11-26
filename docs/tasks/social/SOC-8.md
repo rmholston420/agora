@@ -1,6 +1,6 @@
 # SOC-8 — research authorization + launch bridge + publication (§11/§12)
 
-**Status:** IN PROGRESS — sub-slice (8a) COMPLETE, (8b) COMPLETE, (8c) COMPLETE, (8d) building
+**Status:** COMPLETE — (8a) `02dc5e7`, (8b) `5b0ed17`, (8c) `44fa98f`, (8d) committed this slice. SOC-8 §11/§12 fully implemented + gated.
 **Branch:** `task/SOC-8-research-bridge` (from `main` at SOC-7 merge `3da0e55`)
 **Depends on:** SOC-1 (tables), SOC-4 (event catalog), SOC-6 (scope ceilings), SOC-7 (proposals)
 
@@ -82,8 +82,23 @@
   (auth NOT consumed). Preallocated UUID model fix (soc8a columns are UUID).
   Integration (dev DB :5435, 0 model calls): happy path, §7.2 replay idempotent
   (same ids, no second room), terminal-auth machine-code failure. DONE.
-- **(8d) publication** — `approve_publication` + `publish_result` (§12) with
-  the deterministic `research_result` projection.
+- **(8d) publication** — `services/research_publication.py`
+  (`ResearchPublicationService`): `approve_publication` (revalidates the source
+  at approval — launch launched, artifact belongs to the child run, frozen
+  publication policy ≠ `none` — then freezes ONE immutable manifest + SHA-256,
+  state `pending`, emits `research.publication_approved` on the origin room) →
+  `publish_result` (server authors the deterministic `research_result` post from
+  the FROZEN manifest body — never the live artifact, never a model call — binds
+  `origin_post_id`, state `published`, emits `research.result_published`). The
+  projection carries the frozen provenance (child run/artifact/origin snapshot
+  from the auth), supported + contested findings, material objections (resolved
+  from the child-run claims), evidence gaps + open questions, and resource
+  uncertainty. `research_result` is a SERVER post kind (`core.social`, an agent
+  can never create it) — added to the live `post_kind` enum by migration
+  `soc8d`. Integration (dev DB :5435, 0 model calls): happy path (approve →
+  publish, catalog-valid events, exact frozen body), §7.2 replay idempotent
+  (approve + publish), denials (artifact_wrong_run, publication_policy_forbids).
+  DONE.
 
 ## Gate (per house rules)
 ruff (110) + ruff format + mypy (src) + targeted integration (dev DB :5435,
