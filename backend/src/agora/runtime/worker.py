@@ -741,11 +741,23 @@ async def _worker_main() -> None:
     mutation_service = MutationService(session_factory)
     scheduler = Scheduler(settings, session_factory)
     phase_exit = PhaseExitDriver(session_factory)
+    # SOC-5 (ADR-0061 §8, D8): the demand-driven attention producer + the
+    # commit_failure worker caller. Bounded FORUM sessions are demand-driven,
+    # not cadence-driven — this pass turns COMMITTED forum content into
+    # attention groups + passive notifications + `scheduled` wakes (NO model),
+    # and the T3.6 scheduler (below) consumes those wakes into activations.
+    # Both are mode-gated (AGORA_SOC_FORUM_ENABLED, default off until SOC-G2)
+    # so every pass is a no-op until the operator opens the mode.
+    from agora.runtime.social_scheduler import ForumFailureReconciler, SocialAttentionScheduler
+
+    social_scheduler = SocialAttentionScheduler(settings, session_factory)
+    failure_reconciler = ForumFailureReconciler(settings, session_factory)
     # ADR-0061 (SOC-3, Option A): the ADR-0039 OpenForumScheduler cadence
-    # producer is RETIRED — the `scheduled` wake reason stays defined (SOC-5
-    # repurposes runtime/open_forum.py demand-driven) but NO worker pass
-    # creates scheduled wakes. Bounded FORUM sessions are demand-driven
-    # (operator/SOC-5), not cadence-driven.
+    # producer is RETIRED — the `scheduled` wake reason stays defined. As of
+    # SOC-5 the demand-driven attention pass (above) repurposes the cadence
+    # producer slot: it creates `scheduled` wakes from COMMITTED forum content
+    # (demand-driven, mode-gated), replacing the retired cadence. Bounded FORUM
+    # sessions are demand-driven (operator + SOC-5 attention), not cadence-driven.
     status_reader = make_live_status_reader(settings)
     # §15.6: operator evidence injection is async bounded work on the worker.
     # Fake mode is NOT hermetic with respect to the operator's fixture: the
@@ -856,6 +868,29 @@ async def _worker_main() -> None:
     tick = settings.AGORA_WORKER_TICK_S
     while not stop.is_set():
         started = time.monotonic()
+        # SOC-5: the demand-driven attention producer runs BEFORE the
+        # scheduler pass so its freshly-created `scheduled` wakes are consumed
+        # (wakes -> activations) within the SAME tick. Both passes are
+        # no-ops (mode gate closed) until SOC-G2 opens AGORA_SOC_FORUM_ENABLED.
+        attn = await social_scheduler.run_pass()
+        if attn.wakes_created or attn.notifications or attn.checkpoints_advanced:
+            log.info(
+                "attention: considered=%d groups=%d notifications=%d wakes=%d deferred=%d ckpt=%d",
+                attn.considered,
+                attn.attention_groups,
+                attn.notifications,
+                attn.wakes_created,
+                attn.deferred,
+                attn.checkpoints_advanced,
+            )
+        fail = await failure_reconciler.run_pass()
+        if fail.finalized:
+            log.info(
+                "forum-failure: considered=%d finalized=%d reasons=%s",
+                fail.considered,
+                fail.finalized,
+                fail.reasons,
+            )
         sched = await scheduler.run_once()
         dispatch = await worker.dispatch_outbox()
         # P9.7 / ADR-0042: re-issue trust-domain external HTTP calls for
