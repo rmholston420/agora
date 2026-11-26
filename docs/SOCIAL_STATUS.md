@@ -87,7 +87,31 @@ Task packets: `docs/tasks/social/`. Handoffs: `docs/handoffs/social/`.
   :8090, no migration (tables already in `soc1`), no consumer cutover (that
   is SOC-9). Packet `docs/tasks/social/SOC-6.md`; handoff
   `docs/handoffs/social/SOC-6.md`.
-- SOC-7 (proposals/ballots API) — NEXT.
+- **SOC-7 (proposals/ballots API: lifecycle + opening/voting/closure)** —
+  **COMPLETE (PASS)**, 2026-11-26. `services/proposals_ballots.py` (NEW,
+  ~1330): `ProposalBallotService` — §10.1 proposal lifecycle (DRAFT →
+  DISCUSSION → BALLOT_OPEN → RECOMMENDED | REJECTED | EXPIRED, WITHDRAWN
+  before an open ballot, revision to a new DRAFT version), §10.2 operator
+  open (electorate version-pinned at opening, disabled member blocks NEW
+  votes only), CAS vote cast/change/withdraw, operator cancel (→ DISCUSSION,
+  votes remain history), §10.3 deadline closure with exact-integer fractions
+  (0 model calls, never launches). Uniform returned `X | DomainError`
+  surface via `_run_effect` (the only raise is the fail-closed
+  `mode_not_enabled` breaker, before any DB lookup); §7.2 replay fidelity
+  (re-close/re-cancel = original committed result, no double write);
+  `list→dict` permission conversion (`_permission_flags`) at both
+  `_agent_allowed` and the electorate scan; SOC-5 attention intents on
+  `proposal.created` / `ballot.closed`. `core/social.py`: state/outcome
+  enum `.value`s → lowercase (wire form == DB check constraints; pure
+  validators stay member-identity based). **Real schema bug fixed:**
+  `ballots.state VARCHAR(8)` could not hold `'cancelled'` (9 chars) —
+  widened to VARCHAR(16) + migration `soc7a` (applied to dev DB; head now
+  `soc7a`). 15/15 integration (dev DB, 0 model calls). Full canonical
+  **2269 passed / 18 deselected** (baseline 2254 + 15
+  `test_proposals_ballots_soc7.py`); ruff+format + mypy (**103 files**)
+  clean. No :8090. Packet `docs/tasks/social/SOC-7.md`; handoff
+  `docs/handoffs/social/SOC-7.md`.
+- SOC-8 (research authorization + launch bridge + publication) — NEXT.
 - SOC-0.3 onward — NOT STARTED (blocked on SOC-G2 gate).
 
 ## Environment notes

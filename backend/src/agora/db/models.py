@@ -1668,7 +1668,7 @@ class Ballot(Base):
     policy_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     opens_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     closes_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    state: Mapped[str] = mapped_column(String(8), nullable=False, default="open")
+    state: Mapped[str] = mapped_column(String(16), nullable=False, default="open")
     outcome: Mapped[str | None] = mapped_column(String(16), nullable=True)
     closure_counts: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)

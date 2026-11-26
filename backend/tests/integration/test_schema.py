@@ -272,7 +272,7 @@ def test_make_migrate_idempotent() -> None:
     """`make migrate` (alembic upgrade head) succeeds when already at head."""
     _alembic("upgrade", "head")
     cur = _alembic("current")
-    assert "soc1" in cur  # SOC-2 head: additive social schema (ADR-0061)
+    assert "soc7a" in cur  # SOC-7 head: ballot.state widen (cancelled, 9 chars)
     assert "head" in cur
 
 
