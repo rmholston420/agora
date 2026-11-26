@@ -1,6 +1,6 @@
 # ADR-0039 — P9.4: Open-forum scheduling (`open_forum` mode + `scheduled` wakes)
 
-**Status:** Accepted (operator blanket P9 pre-approval, 2026-11-22)
+**Status:** Accepted (operator blanket P9 pre-approval, 2026-11-22); **superseded in part by ADR-0061 (2026-11-25, Option A)**: the `OPEN_FORUM` phase, its permissions row, and the `runtime/open_forum.py` cadence wake-producer are RETIRED — forum runs execute as SOC 3.1–3.3 bounded `FORUM → FORUM_CLOSING → DONE` sessions. Retained: the `RoomMode.open_forum` enum value + `room_mode` DB type (migration `p94of`), the `open_forum` composition (3–6 members, any roles, no mandatory roles), and the `scheduled` wake reason (repurposed as the demand-driven attention tick source).
 **Date:** 2026-11-22
 **Supersedes:** the §1.4 row "`open_forum` — Deferred — return `mode_not_enabled`" and the §11.2 note "`scheduled` is disabled until open-forum support".
 

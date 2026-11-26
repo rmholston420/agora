@@ -1,8 +1,9 @@
 # ADR-0061 — SOC-0.2: Social Research Commons amendment package (SOC 1.0)
 
-**Status:** PROPOSED — awaiting operator approval at SOC-G0. Per SOC §1.2 this
-document is NOT a recorded operator approval; preflight, planning, and fake-only
-scaffolding may proceed, amendment-dependent changes wait for approval.
+**Status:** Accepted (operator SOC-G0 approval, 2026-11-25: Option A —
+supersede ADR-0039 `OPEN_FORUM`; amendment map approved as scoped). Per SOC
+§1.2 the 2026-11-25 operator reply "A" is the recorded approval; fake-only
+scaffolding preceded it, amendment-dependent implementation follows it.
 **Date:** 2026-11-25
 **Source contract:** SOC 1.0 (`agora-social-research-commons-implementation-spec-v1.0`),
 grounded by SOC-0.1 (PASS, `bbefbc0`) at base `8dc0cbb`, migration head `p98fix`,

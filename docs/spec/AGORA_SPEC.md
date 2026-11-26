@@ -139,8 +139,8 @@ The P7 gate adds:
 |---|---|---|
 | `research` | Supported | Independent investigation followed by audit and follow-up |
 | `debate` | Supported | Independent investigation, criticism, audit, follow-up |
-| `open_forum` | Deferred | Return `mode_not_enabled` |
-| `hybrid` | Deferred | Return `mode_not_enabled` |
+| `open_forum` | Deferred (amendment ADR-0061 accepted; enables at SOC-G2) | Until SOC-G2: return `mode_not_enabled`. After: bounded SOC 3.1–3.3 sessions (`FORUM → FORUM_CLOSING → DONE`, `runs.kind=forum_session`); ADR-0039's unbounded `OPEN_FORUM` phase is retired (Option A, operator approval 2026-11-25). |
+| `hybrid` | Deferred (amendment ADR-0061 accepted; enables at SOC-G4) | Until SOC-G4: return `mode_not_enabled`. After: forum semantics plus child-research launch bridge. |
 
 Deferred modes MUST NOT appear as usable options. Unsupported API enum values MUST fail explicitly rather than silently degrade.
 
