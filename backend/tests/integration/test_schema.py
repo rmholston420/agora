@@ -90,7 +90,8 @@ async def test_all_42_tables_present() -> None:
     missing = expected - actual
     assert not missing, f"missing tables: {sorted(missing)}"
     # 45 (P9.7: +consequential_actions/approvals/invocations, ADR-0042).
-    assert len(expected) == 45
+    # 69 (SOC-2: +24 social tables, ADR-0061 / migration soc1).
+    assert len(expected) == 69
 
 
 @pytest.mark.parametrize(
@@ -197,7 +198,7 @@ def test_disposable_downgrade_upgrade() -> None:
             "AND table_name <> 'alembic_version'",
             db=dbname,
         )
-        assert tables == "45", f"disposable db table count {tables}"
+        assert tables == "69", f"disposable db table count {tables}"
         _alembic("downgrade", "base", env=env)
         tables = _psql(
             "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'agora' "
@@ -271,5 +272,25 @@ def test_make_migrate_idempotent() -> None:
     """`make migrate` (alembic upgrade head) succeeds when already at head."""
     _alembic("upgrade", "head")
     cur = _alembic("current")
-    assert "p98fix" in cur  # T8.2 defect-fix head: objection resolution width 1000
+    assert "soc1" in cur  # SOC-2 head: additive social schema (ADR-0061)
     assert "head" in cur
+
+
+def test_soc_partial_uniques_exist() -> None:
+    """SOC 5.3: one open ballot per proposal; one nonterminal launch per auth."""
+    for name in (
+        "uq_ballots_one_open_per_proposal",
+        "uq_research_launches_one_nonterminal_per_authorization",
+    ):
+        idxdef = _psql(f"SELECT indexdef FROM pg_indexes WHERE schemaname = 'agora' AND indexname = '{name}'")
+        assert idxdef, f"missing SOC partial unique {name}"
+        low = idxdef.lower()
+        assert "unique" in low
+        assert "where" in low, f"{name} is not partial"
+
+
+def test_soc_fts_gin_indexes_exist() -> None:
+    """SOC 5.3: FTS GIN on visible forum post/thread search vectors."""
+    for name in ("ix_posts_tsv", "ix_threads_tsv"):
+        idxdef = _psql(f"SELECT indexdef FROM pg_indexes WHERE schemaname = 'agora' AND indexname = '{name}'")
+        assert "gin" in idxdef.lower(), f"{name} is not GIN"
