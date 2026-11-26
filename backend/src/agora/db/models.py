@@ -1815,8 +1815,10 @@ class ResearchLaunch(Base):
     # SOC 11.2: preallocated stable child IDs — persisted at authorization
     # consumption, before the retry-sensitive child-creation work, so a
     # replay creates the SAME child room/run IDs (no orphaned room on retry).
-    child_room_id_preallocated: Mapped[str | None] = mapped_column(nullable=True)
-    child_run_id_preallocated: Mapped[str | None] = mapped_column(nullable=True)
+    # The soc8a migration added these as UUID columns, so they must be mapped
+    # as UUID (not VARCHAR) or asyncpg rejects the INSERT.
+    child_room_id_preallocated: Mapped[str | None] = mapped_column(UUID(as_uuid=False), nullable=True)
+    child_run_id_preallocated: Mapped[str | None] = mapped_column(UUID(as_uuid=False), nullable=True)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="requested")
     payload_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     errors: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)

@@ -1,6 +1,6 @@
 # SOC-8 — research authorization + launch bridge + publication (§11/§12)
 
-**Status:** IN PROGRESS — sub-slice (8a) COMPLETE, (8b) building
+**Status:** IN PROGRESS — sub-slice (8a) COMPLETE, (8b) COMPLETE, (8c) COMPLETE, (8d) building
 **Branch:** `task/SOC-8-research-bridge` (from `main` at SOC-7 merge `3da0e55`)
 **Depends on:** SOC-1 (tables), SOC-4 (event catalog), SOC-6 (scope ceilings), SOC-7 (proposals)
 
@@ -70,10 +70,18 @@
   reads. Emits `research.authorization_{created,revoked,expired}`. Unit +
   integration (dev DB, 0 model calls).
 - **(8c) launch transaction** — the cross-room atomic primitive in
-  `services/mutations.py` (or a `ResearchLaunchService` wrapping it): §11.2
-  preconditions, preallocated IDs, child room/run/members/exposures/envelope,
-  3 correlated events, failure path (§11.5). Integration test: one tx, two
-  rooms, replay-safe.
+  `services/mutations.py` (`MutationService.execute_multi_room` +
+  `MultiRoomRequest`/`CorrelatedEvent`) + `services/research_launch.py`
+  (`ResearchLaunchService.launch`): §11.2 preconditions (PENDING+unexpired auth,
+  child-mode gate, global kill hold, §14.2 composition under lock), preallocated
+  stable child IDs persisted before child writes, child room/run/3×room+run
+  members/3×known-forum exposures/budget envelope + deadlines, 3 correlated
+  events (research.launched on origin; room.created seq1 + run.started seq2 on
+  child), authorization consumed, ONE commit. §11.5 machine codes; a failure is
+  a RETURNED denial + a separate `failed` launch row + `research.launch_failed`
+  (auth NOT consumed). Preallocated UUID model fix (soc8a columns are UUID).
+  Integration (dev DB :5435, 0 model calls): happy path, §7.2 replay idempotent
+  (same ids, no second room), terminal-auth machine-code failure. DONE.
 - **(8d) publication** — `approve_publication` + `publish_result` (§12) with
   the deterministic `research_result` projection.
 

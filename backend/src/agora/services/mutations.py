@@ -164,6 +164,39 @@ class MutationResult:
     replayed: bool
 
 
+@dataclass(frozen=True)
+class CorrelatedEvent:
+    """One room-local event inside a multi-room effect (SOC 11.2). Each
+    advances ITS OWN room's ``last_seq`` when the transaction commits."""
+
+    room_id: str
+    event_type: str
+    payload: dict[str, Any]
+    run_id: str | None = None
+
+
+@dataclass
+class MultiRoomRequest:
+    """One atomic multi-room logical effect (SOC 11.2). ``apply`` performs all
+    domain writes; ``events`` is the ORDERED list of correlated room-local
+    events committed in the same transaction (each advances its room's seq)."""
+
+    room_ids: tuple[str, ...]
+    effect_key: str
+    input: Any
+    actor_type: str
+    actor_id: str
+    events: tuple[CorrelatedEvent, ...]
+    #: The durable receipt result (replayed verbatim on an idempotent retry).
+    result: dict[str, Any] | None = None
+    apply: Callable[[AsyncSession], Awaitable[None]] | None = None
+    #: Extra row locks taken in canonical target position (step 1).
+    target_locks: tuple[tuple[str, str], ...] = field(default_factory=tuple)
+    #: Outbox intents (step 8); dedup key defaults to the effect key.
+    outbox: tuple[dict[str, Any], ...] = ()
+    correlation_id: str | None = None
+
+
 # --- Service ---------------------------------------------------------------------
 
 
@@ -381,6 +414,130 @@ class MutationService:
                     room_seq=seq,
                     primary_event_id=event.id if event is not None else None,
                     result=req.payload,
+                    replayed=False,
+                )
+            except BaseException:
+                await session.rollback()
+                raise
+
+    # --- multi-room correlated effects (SOC 11.2) ---------------------------------
+
+    async def execute_multi_room(self, req: MultiRoomRequest) -> MutationResult | DomainError:
+        """SOC 11.2: ONE atomic transaction spanning multiple rooms + multiple
+        correlated events. Same §7.1/§7.2/§7.3 contract as :meth:`execute`
+        (canonical locks, replay-safe receipt, one commit) but the primary effect
+        emits an ORDERED list of room-local events, each advancing ITS OWN room's
+        sequence. The launch (§11.2) spans the origin room's ``research.launched``
+        + the child room's ``room.created``/``run.started`` in one commit.
+
+        ``apply`` performs ALL domain writes (the launch row, the child
+        room/run/members/exposures, the authorization consumption); the correlated
+        events are appended to the same transaction afterwards, under the room
+        locks. A non-existent room id in ``room_ids`` is a no-op lock (the child
+        room is created by ``apply`` — its id is a globally-unique preallocation).
+        """
+        input_hash = stable_input_hash(req.input)
+        async with self._session_factory() as session:
+            try:
+                # 1. canonical locks: system_state -> rooms (stable id order) ->
+                #    targets (stable table,id order). §7.3.
+                await self._lock_row(session, "system_state", SYSTEM_STATE_ID)
+                for room_id in sorted(req.room_ids):
+                    await self._lock_row(session, "rooms", room_id)
+                for table, row_id in sorted(req.target_locks):
+                    await self._lock_row(session, table, row_id)
+                # 2-3. receipt + replay semantics (§7.2).
+                receipt = (
+                    await session.execute(
+                        select(EffectReceipt).where(EffectReceipt.effect_key == req.effect_key)
+                    )
+                ).scalar_one_or_none()
+                if receipt is not None:
+                    if receipt.input_hash != input_hash:
+                        await session.rollback()
+                        return idempotency_conflict(req.effect_key)
+                    replayed_seq = 0
+                    if receipt.primary_event_id is not None:
+                        replayed_seq = (
+                            await session.execute(
+                                select(Event.room_seq).where(Event.id == receipt.primary_event_id)
+                            )
+                        ).scalar_one()
+                    return MutationResult(
+                        effect_key=req.effect_key,
+                        room_id=req.room_ids[0] if req.room_ids else "",
+                        room_seq=replayed_seq,
+                        primary_event_id=receipt.primary_event_id,
+                        result=receipt.result,
+                        replayed=True,
+                    )
+                # 4-5. domain writes (apply performs everything).
+                if req.apply is not None:
+                    await req.apply(session)
+                # 6. correlated events: each advances its own room's sequence, in
+                #    the order the caller listed them (deterministic).
+                primary_event: Event | None = None
+                for ev in req.events:
+                    room = (
+                        await session.execute(select(Room).where(Room.id == ev.room_id).with_for_update())
+                    ).scalar_one()
+                    room.last_seq += 1
+                    event = Event(
+                        room_id=ev.room_id,
+                        room_seq=room.last_seq,
+                        run_id=ev.run_id,
+                        activation_id=None,
+                        actor_type=req.actor_type,
+                        actor_id=req.actor_id,
+                        event_type=ev.event_type,
+                        schema_version=1,
+                        causation_id=None,
+                        correlation_id=req.correlation_id,
+                        payload=ev.payload,
+                    )
+                    session.add(event)
+                    await session.flush()
+                    if primary_event is None:
+                        primary_event = event
+                # 7. receipt (original result, keyed by the stable effect key).
+                session.add(
+                    EffectReceipt(
+                        effect_key=req.effect_key,
+                        input_hash=input_hash,
+                        primary_event_id=primary_event.id if primary_event is not None else None,
+                        result=req.result,
+                    )
+                )
+                # 8. outbox intents (deduped by stable key).
+                for i, intent in enumerate(req.outbox):
+                    session.add(
+                        Outbox(
+                            kind=intent["kind"],
+                            payload=intent["payload"],
+                            deduplication_key=intent.get("deduplication_key", f"{req.effect_key}#{i}"),
+                        )
+                    )
+                # 9. notification hint per room with a new event (hint only).
+                for ev in req.events:
+                    room = (await session.execute(select(Room).where(Room.id == ev.room_id))).scalar_one()
+                    await session.execute(
+                        text("SELECT pg_notify(:channel, :message)"),
+                        {
+                            "channel": "agora.room",
+                            "message": json.dumps(
+                                {"room_id": ev.room_id, "room_seq": room.last_seq},
+                                separators=(",", ":"),
+                            ),
+                        },
+                    )
+                # 10. commit once.
+                await session.commit()
+                return MutationResult(
+                    effect_key=req.effect_key,
+                    room_id=req.room_ids[0] if req.room_ids else "",
+                    room_seq=primary_event.room_seq if primary_event is not None else 0,
+                    primary_event_id=primary_event.id if primary_event is not None else None,
+                    result=req.result,
                     replayed=False,
                 )
             except BaseException:
