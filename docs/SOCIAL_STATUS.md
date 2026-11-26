@@ -25,7 +25,17 @@ Task packets: `docs/tasks/social/`. Handoffs: `docs/handoffs/social/`.
   vote-change protocol). 36/36 unit tests; full canonical 2103 passed /
   18 deselected; ruff+format+mypy clean. Packet
   `docs/tasks/social/SOC-1.md`; handoff `docs/handoffs/social/SOC-1.md`.
-- **SOC-2 (additive migration `soc1` — Map B's 24 tables)** — NEXT.
+- **SOC-2 (additive migration `soc1` — Map B's 24 tables)** — **COMPLETE (PASS)**,
+  2026-11-25. `migrations/versions/soc1_soc_social_schema.py` (down `p98fix`):
+  24 new §5.3 tables + 31 column-adds on 7 existing tables (§5.2) + 2
+  cycle-breaking deferred FKs + 9 indexes (2 partial uniques + FTS GIN ×2).
+  ORM: 24 new model classes + 7 extended in `db/models.py` (single source of
+  truth; T1.1 `create_all` and `soc1` converge). Live-verified: dev DB at
+  `soc1` (69 tables), disposable cycle upgrade→69/downgrade→0/upgrade clean.
+  Full canonical 2105 passed / 18 deselected; ruff+format+mypy clean. Packet
+  `docs/tasks/social/SOC-2.md`; handoff `docs/handoffs/social/SOC-2.md`.
+- **SOC-3 (sessions + controls: `services/forum_sessions.py` /
+  `forum_controls.py`)** — NEXT.
 - SOC-0.3 onward — NOT STARTED (blocked on SOC-G2 gate).
 
 ## Environment notes

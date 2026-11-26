@@ -381,6 +381,18 @@ class Room(Base):
     active_run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id"), nullable=True)
     step_permit: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     step_activation: Mapped[str | None] = mapped_column(ForeignKey("activations.id"), nullable=True)
+    # SOC 5.2: forum lifecycle references (nullable; research rooms unaffected).
+    current_charter_version_id: Mapped[str | None] = mapped_column(
+        ForeignKey("forum_charter_versions.id", ondelete="SET NULL"), nullable=True
+    )
+    current_policy_version_id: Mapped[str | None] = mapped_column(
+        ForeignKey("forum_policy_versions.id", ondelete="SET NULL"), nullable=True
+    )
+    renewal_hold_reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    last_session_run_id: Mapped[str | None] = mapped_column(
+        ForeignKey("runs.id", ondelete="SET NULL"), nullable=True
+    )
+    archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -442,6 +454,10 @@ class Run(Base):
     research_deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     hard_deadline: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     stop_reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # SOC 5.2: run kind (research_protocol default; forum_session = bounded
+    # FORUM run, ADR-0061). Research lifecycle is untouched on research_protocol.
+    kind: Mapped[str] = mapped_column(String(32), nullable=False, default="research_protocol")
+    forum_policy_snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -466,6 +482,9 @@ class RunMember(Base):
     )
     tool_permissions: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     stance: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # SOC 5.2: forum participation snapshot (granular permission flags) when
+    # run.kind=forum_session; research roles unchanged (null).
+    forum_participation: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -541,11 +560,23 @@ class SystemState(Base):
 
 class Thread(Base):
     __tablename__ = "threads"
+    __table_args__ = (
+        # SOC 5.3: FTS GIN for visible forum thread search (§5.3).
+        Index("ix_threads_tsv", "tsv", postgresql_using="gin"),
+    )
     id: Mapped[str] = _uuid()
     room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
     run_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id", ondelete="SET NULL"), nullable=True)
     title: Mapped[str] = mapped_column(String(256), nullable=False)
     creator: Mapped[str] = mapped_column(String(64), nullable=False, default="protocol-coordinator")
+    # SOC 5.2: forum thread persistence + moderation/visibility controls.
+    persistent: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    tags: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    intent: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    locked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_visible_activity_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    tsv: Mapped[str] = mapped_column(TSVECTOR, nullable=True)
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -553,7 +584,11 @@ class Thread(Base):
 
 class Post(Base):
     __tablename__ = "posts"
-    __table_args__ = (Index("ix_posts_room", "room_id", "created_at"),)
+    __table_args__ = (
+        Index("ix_posts_room", "room_id", "created_at"),
+        # SOC 5.3: FTS GIN for visible forum post search (§5.3).
+        Index("ix_posts_tsv", "tsv", postgresql_using="gin"),
+    )
     id: Mapped[str] = _uuid()
     thread_id: Mapped[str | None] = mapped_column(
         ForeignKey("threads.id", ondelete="SET NULL"), nullable=True
@@ -569,6 +604,16 @@ class Post(Base):
         SAEnum(Visibility, name="visibility"), nullable=False, default=Visibility.room
     )
     originating_effect: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    # SOC 5.2: forum post intent/tags/moderation + causal + origin session ref.
+    intent: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    tags: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    moderation_state: Mapped[str] = mapped_column(String(16), nullable=False, default="visible")
+    causal_root_id: Mapped[str | None] = mapped_column(ForeignKey("posts.id"), nullable=True)
+    causal_depth: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    origin_session_run_id: Mapped[str | None] = mapped_column(
+        ForeignKey("runs.id", ondelete="SET NULL"), nullable=True
+    )
+    tsv: Mapped[str] = mapped_column(TSVECTOR, nullable=True)
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -791,6 +836,11 @@ class AgentNote(Base):
     room_id: Mapped[str | None] = mapped_column(ForeignKey("rooms.id", ondelete="SET NULL"), nullable=True)
     text: Mapped[str] = mapped_column(Text, nullable=False)
     activation_id: Mapped[str | None] = mapped_column(ForeignKey("activations.id"), nullable=True)
+    # SOC 5.2: explicit note scope (global_legacy default = backfill) + scope ref
+    # + provenance.
+    scope_type: Mapped[str] = mapped_column(String(16), nullable=False, default="global_legacy")
+    scope_ref_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    provenance: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -833,6 +883,18 @@ class WakeItem(Base):
         SAEnum(WakeState, name="wake_state"), nullable=False, default=WakeState.pending
     )
     owning_activation_id: Mapped[str | None] = mapped_column(ForeignKey("activations.id"), nullable=True)
+    # SOC 5.2: social attention linkage + causal + eligibility/expiry + session
+    # binding (nullable until scheduled).
+    social_attention_id: Mapped[str | None] = mapped_column(
+        ForeignKey("social_attention.id", ondelete="SET NULL"), nullable=True
+    )
+    causal_root_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    causal_depth: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    eligible_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    session_run_id: Mapped[str | None] = mapped_column(
+        ForeignKey("runs.id", ondelete="SET NULL"), nullable=True
+    )
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -1330,6 +1392,578 @@ class ConsequentialInvocation(Base):
     outcome: Mapped[str] = mapped_column(String(32), nullable=False)
     denial_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
     external_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+# ---------------------------------------------------------------------------
+# SOC 1.0 / ADR-0061: Social Research Commons (SOC-2) — 24 new tables (§5.3)
+#
+# The ORM is the single source of truth for a fresh schema (T1.1 create_all);
+# migration ``soc1`` materializes these on a database already at the pre-SOC
+# head via idempotent guarded DDL (p97cons pattern). State columns are
+# String + CheckConstraint (matches runs.phase / synthesis_artifacts.state).
+# ---------------------------------------------------------------------------
+
+
+class ForumCharterVersion(Base):
+    """SOC 5.3: immutable bounded charter/scope version per room."""
+
+    __tablename__ = "forum_charter_versions"
+    __table_args__ = (UniqueConstraint("room_id", "version", name="uq_forum_charter_version"),)
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    version: Mapped[str] = mapped_column(String(64), nullable=False)
+    title: Mapped[str] = mapped_column(String(256), nullable=False)
+    charter: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_by: Mapped[str] = mapped_column(String(128), nullable=False)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class ForumPolicyVersion(Base):
+    """SOC 5.3: immutable validated social policy JSON per room (§4.1)."""
+
+    __tablename__ = "forum_policy_versions"
+    __table_args__ = (UniqueConstraint("room_id", "version", name="uq_forum_policy_version"),)
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    version: Mapped[str] = mapped_column(String(64), nullable=False)
+    policy: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_by: Mapped[str] = mapped_column(String(128), nullable=False)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class AgentInterestVersion(Base):
+    """SOC 5.3: immutable operator-authored interest profile version (max 32
+    tags/topics)."""
+
+    __tablename__ = "agent_interest_versions"
+    __table_args__ = (UniqueConstraint("agent_id", "version", name="uq_agent_interest_version"),)
+    id: Mapped[str] = _uuid()
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False)
+    version: Mapped[str] = mapped_column(String(64), nullable=False)
+    tags: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    topics: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    exploration: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_by: Mapped[str] = mapped_column(String(128), nullable=False)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class Subscription(Base):
+    """SOC 5.3: agent subscription to a room/thread/agent feed."""
+
+    __tablename__ = "subscriptions"
+    __table_args__ = (
+        UniqueConstraint("agent_id", "source_room_id", "target_type", "target_id", name="uq_subscription"),
+        Index("ix_subscriptions_target", "target_type", "target_id"),
+        CheckConstraint("target_type IN ('room', 'thread', 'agent')", name="ck_subscription_target_type"),
+    )
+    id: Mapped[str] = _uuid()
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False)
+    source_room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    target_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    target_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SocialNotification(Base):
+    """SOC 5.3: per-recipient notification (NOT an activation; SOC 7.1)."""
+
+    __tablename__ = "social_notifications"
+    __table_args__ = (
+        UniqueConstraint(
+            "recipient_id", "source_event_id", "kind", "target_id", name="uq_social_notification"
+        ),
+        Index("ix_social_notifications_recipient_state", "recipient_id", "state", "created_at"),
+        CheckConstraint(
+            "state IN ('unread', 'seen', 'suppressed', 'expired')",
+            name="ck_social_notification_state",
+        ),
+    )
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    recipient_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False)
+    source_event_id: Mapped[str | None] = mapped_column(
+        ForeignKey("events.id", ondelete="SET NULL"), nullable=True
+    )
+    source_room_seq: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    group_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    kind: Mapped[str] = mapped_column(String(64), nullable=False)
+    target_type: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    target_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    state: Mapped[str] = mapped_column(String(16), nullable=False, default="unread")
+    cause: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SocialAttention(Base):
+    """SOC 5.3: bounded pending attention groups per (room, agent, group key)."""
+
+    __tablename__ = "social_attention"
+    __table_args__ = (
+        UniqueConstraint("room_id", "agent_id", "group_key", name="uq_social_attention"),
+        Index("ix_social_attention_eligible", "room_id", "state", "reason_priority"),
+        CheckConstraint(
+            "state IN ('pending', 'claimed', 'deferred', 'done')",
+            name="ck_social_attention_state",
+        ),
+    )
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False)
+    group_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    latest_event_seq: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    not_before: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reason_priority: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    state: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    owning_activation_id: Mapped[str | None] = mapped_column(
+        ForeignKey("activations.id", ondelete="SET NULL"), nullable=True
+    )
+    last_seen_context: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class AgentReadCursor(Base):
+    """SOC 5.3: monotonic last-inspected room seq per (room, agent[, thread])."""
+
+    __tablename__ = "agent_read_cursors"
+    __table_args__ = (UniqueConstraint("room_id", "agent_id", "thread_id", name="uq_agent_read_cursor"),)
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False)
+    thread_id: Mapped[str | None] = mapped_column(ForeignKey("threads.id", ondelete="CASCADE"), nullable=True)
+    last_inspected_seq: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SocialCheckpoint(Base):
+    """SOC 5.3: policy-controlled due ticks per (room, agent, type)."""
+
+    __tablename__ = "social_checkpoints"
+    __table_args__ = (
+        UniqueConstraint("room_id", "agent_id", "checkpoint_type", name="uq_social_checkpoint"),
+    )
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False)
+    checkpoint_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    next_due: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_claimed: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    jitter_seed: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class PostReaction(Base):
+    """SOC 5.3: current reaction projection per (room, post, agent, reaction).
+    Immutable event history lives in room events, not here."""
+
+    __tablename__ = "post_reactions"
+    __table_args__ = (
+        UniqueConstraint("room_id", "post_id", "agent_id", "reaction", name="uq_post_reaction"),
+    )
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    post_id: Mapped[str] = mapped_column(ForeignKey("posts.id", ondelete="CASCADE"), nullable=False)
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False)
+    reaction: Mapped[str] = mapped_column(String(32), nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    last_effect: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class Proposal(Base):
+    """SOC 5.3: mutable proposal aggregate (SOC 10.1 lifecycle)."""
+
+    __tablename__ = "proposals"
+    __table_args__ = (
+        Index("ix_proposals_room_state", "room_id", "lifecycle_state"),
+        CheckConstraint(
+            "lifecycle_state IN ('draft', 'discussion', 'ballot_open', 'recommended', "
+            "'rejected', 'expired', 'withdrawn')",
+            name="ck_proposal_state",
+        ),
+    )
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    origin_thread_id: Mapped[str | None] = mapped_column(
+        ForeignKey("threads.id", ondelete="SET NULL"), nullable=True
+    )
+    author_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="SET NULL"), nullable=True)
+    current_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    lifecycle_state: Mapped[str] = mapped_column(String(16), nullable=False, default="draft")
+    active_ballot_id: Mapped[str | None] = mapped_column(
+        ForeignKey("ballots.id", ondelete="SET NULL"), nullable=True
+    )
+    last_completed_ballot_id: Mapped[str | None] = mapped_column(
+        ForeignKey("ballots.id", ondelete="SET NULL"), nullable=True
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class ProposalVersion(Base):
+    """SOC 5.3: immutable structured bounded proposal content version."""
+
+    __tablename__ = "proposal_versions"
+    __table_args__ = (UniqueConstraint("proposal_id", "version", name="uq_proposal_version"),)
+    id: Mapped[str] = _uuid()
+    proposal_id: Mapped[str] = mapped_column(ForeignKey("proposals.id", ondelete="CASCADE"), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    content: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    origin_context: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class Ballot(Base):
+    """SOC 5.3: ballot on a proposal version (SOC 10.2/10.3)."""
+
+    __tablename__ = "ballots"
+    __table_args__ = (
+        # SOC 5.3 partial unique: at most one OPEN ballot per proposal.
+        Index(
+            "uq_ballots_one_open_per_proposal",
+            "proposal_id",
+            unique=True,
+            postgresql_where=text("state = 'open'"),
+        ),
+        Index("ix_ballots_state_deadline", "state", "closes_at"),
+        CheckConstraint("state IN ('open', 'closed', 'cancelled')", name="ck_ballot_state"),
+        CheckConstraint(
+            "outcome IN ('recommended', 'rejected', 'expired')",
+            name="ck_ballot_outcome",
+        ),
+    )
+    id: Mapped[str] = _uuid()
+    proposal_id: Mapped[str] = mapped_column(ForeignKey("proposals.id", ondelete="CASCADE"), nullable=False)
+    proposal_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    policy_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    opens_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    closes_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    state: Mapped[str] = mapped_column(String(8), nullable=False, default="open")
+    outcome: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    closure_counts: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class BallotElectorate(Base):
+    """SOC 5.3: frozen electorate snapshot per (ballot, agent)."""
+
+    __tablename__ = "ballot_electorate"
+    __table_args__ = (UniqueConstraint("ballot_id", "agent_id", name="uq_ballot_electorate"),)
+    id: Mapped[str] = _uuid()
+    ballot_id: Mapped[str] = mapped_column(ForeignKey("ballots.id", ondelete="CASCADE"), nullable=False)
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False)
+    profile_version_id: Mapped[str | None] = mapped_column(
+        ForeignKey("model_profile_versions.id", ondelete="SET NULL"), nullable=True
+    )
+    instruction_version_id: Mapped[str | None] = mapped_column(
+        ForeignKey("agent_instruction_versions.id", ondelete="SET NULL"), nullable=True
+    )
+    eligible: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    voting_role: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class BallotVote(Base):
+    """SOC 5.3: current vote projection per (ballot, agent)."""
+
+    __tablename__ = "ballot_votes"
+    __table_args__ = (
+        UniqueConstraint("ballot_id", "agent_id", name="uq_ballot_vote"),
+        CheckConstraint("choice IN ('approve', 'reject', 'abstain')", name="ck_ballot_vote_choice"),
+    )
+    id: Mapped[str] = _uuid()
+    ballot_id: Mapped[str] = mapped_column(ForeignKey("ballots.id", ondelete="CASCADE"), nullable=False)
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False)
+    choice: Mapped[str] = mapped_column(String(16), nullable=False)
+    rationale: Mapped[str | None] = mapped_column(Text, nullable=True)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    last_effect: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class BallotVoteHistory(Base):
+    """SOC 5.3: immutable vote/withdrawal history per (ballot, agent, revision)."""
+
+    __tablename__ = "ballot_vote_history"
+    __table_args__ = (
+        UniqueConstraint("ballot_id", "agent_id", "revision", name="uq_ballot_vote_history"),
+        CheckConstraint(
+            "choice IN ('approve', 'reject', 'abstain', 'withdrawn')",
+            name="ck_ballot_vote_history_choice",
+        ),
+    )
+    id: Mapped[str] = _uuid()
+    ballot_id: Mapped[str] = mapped_column(ForeignKey("ballots.id", ondelete="CASCADE"), nullable=False)
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False)
+    revision: Mapped[int] = mapped_column(Integer, nullable=False)
+    choice: Mapped[str] = mapped_column(String(16), nullable=False)
+    rationale: Mapped[str | None] = mapped_column(Text, nullable=True)
+    last_effect: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class ResearchAuthorization(Base):
+    """SOC 5.3: exact immutable launch payload authorized from a proposal
+    result (SOC 11.1)."""
+
+    __tablename__ = "research_authorizations"
+    __table_args__ = (
+        CheckConstraint(
+            "state IN ('pending', 'consumed', 'revoked', 'expired')",
+            name="ck_research_authorization_state",
+        ),
+        Index("ix_research_authorizations_expiry_state", "state", "expires_at"),
+    )
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    proposal_id: Mapped[str] = mapped_column(ForeignKey("proposals.id", ondelete="CASCADE"), nullable=False)
+    proposal_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    ballot_id: Mapped[str | None] = mapped_column(
+        ForeignKey("ballots.id", ondelete="SET NULL"), nullable=True
+    )
+    launch_payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    payload_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    state: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    operator_actor: Mapped[str] = mapped_column(String(128), nullable=False)
+    consumed_launch_id: Mapped[str | None] = mapped_column(
+        ForeignKey("research_launches.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class ResearchLaunch(Base):
+    """SOC 5.3: launch of a child research run from an authorization (SOC 11.2)."""
+
+    __tablename__ = "research_launches"
+    __table_args__ = (
+        # SOC 5.3 partial unique: at most one NONTERMINAL launch per
+        # authorization.
+        Index(
+            "uq_research_launches_one_nonterminal_per_authorization",
+            "authorization_id",
+            unique=True,
+            postgresql_where=text("status IN ('requested', 'launched')"),
+        ),
+        CheckConstraint(
+            "status IN ('requested', 'launched', 'failed', 'cancelled')",
+            name="ck_research_launch_status",
+        ),
+    )
+    id: Mapped[str] = _uuid()
+    authorization_id: Mapped[str] = mapped_column(
+        ForeignKey("research_authorizations.id", ondelete="CASCADE"), nullable=False
+    )
+    origin_room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="SET NULL"), nullable=True)
+    origin_thread_id: Mapped[str | None] = mapped_column(
+        ForeignKey("threads.id", ondelete="SET NULL"), nullable=True
+    )
+    origin_proposal_id: Mapped[str | None] = mapped_column(
+        ForeignKey("proposals.id", ondelete="SET NULL"), nullable=True
+    )
+    child_room_id: Mapped[str | None] = mapped_column(
+        ForeignKey("rooms.id", ondelete="SET NULL"), nullable=True
+    )
+    child_run_id: Mapped[str | None] = mapped_column(
+        ForeignKey("runs.id", ondelete="SET NULL"), nullable=True
+    )
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="requested")
+    payload_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    errors: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class ResearchLaunchExposure(Base):
+    """SOC 5.3: immutable known forum exposure per (launch, agent) (SOC 11.3)."""
+
+    __tablename__ = "research_launch_exposures"
+    __table_args__ = (UniqueConstraint("launch_id", "agent_id", name="uq_research_launch_exposure"),)
+    id: Mapped[str] = _uuid()
+    launch_id: Mapped[str] = mapped_column(
+        ForeignKey("research_launches.id", ondelete="CASCADE"), nullable=False
+    )
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False)
+    known_exposures: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    unknown: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    brief_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class ResearchPublication(Base):
+    """SOC 5.3: publication of a child artifact back into the forum (SOC 12)."""
+
+    __tablename__ = "research_publications"
+    __table_args__ = (
+        UniqueConstraint("launch_id", "artifact_id", name="uq_research_publication"),
+        CheckConstraint(
+            "state IN ('pending', 'published', 'blocked')",
+            name="ck_research_publication_state",
+        ),
+    )
+    id: Mapped[str] = _uuid()
+    launch_id: Mapped[str] = mapped_column(
+        ForeignKey("research_launches.id", ondelete="CASCADE"), nullable=False
+    )
+    artifact_id: Mapped[str] = mapped_column(
+        ForeignKey("synthesis_artifacts.id", ondelete="CASCADE"), nullable=False
+    )
+    manifest: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    manifest_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    origin_post_id: Mapped[str | None] = mapped_column(
+        ForeignKey("posts.id", ondelete="SET NULL"), nullable=True
+    )
+    state: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class ForumSessionSummary(Base):
+    """SOC 3.2/5.3: committed deterministic summary per forum run (deliberately
+    NOT a synthesis_artifact)."""
+
+    __tablename__ = "forum_session_summaries"
+    __table_args__ = (UniqueConstraint("run_id", name="uq_forum_session_summary_run"),)
+    id: Mapped[str] = _uuid()
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), nullable=False)
+    committed_seq: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    resource_uncertainty: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SocialModerationAction(Base):
+    """SOC 5.3: immutable operator moderation audit row."""
+
+    __tablename__ = "social_moderation_actions"
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    target_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    target_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    operator: Mapped[str] = mapped_column(String(128), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    action: Mapped[str] = mapped_column(String(32), nullable=False)
+    prior_state: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    new_state: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    last_effect: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class ResourceBudgetScope(Base):
+    """SOC 9.1: hierarchical budget scope with a unique type/key/window."""
+
+    __tablename__ = "resource_budget_scopes"
+    __table_args__ = (
+        UniqueConstraint(
+            "scope_type",
+            "scope_key",
+            "window_start",
+            "window_end",
+            name="uq_resource_budget_scope",
+        ),
+    )
+    id: Mapped[str] = _uuid()
+    scope_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    scope_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    window_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    window_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ceilings: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    spent: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    reserved: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class ReservationAllocation(Base):
+    """SOC 9.1/9.2: links a flat budget reservation to a hierarchical scope +
+    resource. No double release (SOC 9.2)."""
+
+    __tablename__ = "reservation_allocations"
+    __table_args__ = (
+        UniqueConstraint("reservation_id", "scope_id", "resource", name="uq_reservation_allocation"),
+    )
+    id: Mapped[str] = _uuid()
+    reservation_id: Mapped[str] = mapped_column(
+        ForeignKey("budget_reservations.id", ondelete="CASCADE"), nullable=False
+    )
+    scope_id: Mapped[str] = mapped_column(
+        ForeignKey("resource_budget_scopes.id", ondelete="CASCADE"), nullable=False
+    )
+    resource: Mapped[str] = mapped_column(String(32), nullable=False)
+    reserved: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    settled: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    uncertain: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class LaunchBudgetEnvelope(Base):
+    """SOC 9.4: child research launch envelope per (authorization, resource)."""
+
+    __tablename__ = "launch_budget_envelopes"
+    __table_args__ = (UniqueConstraint("authorization_id", "resource", name="uq_launch_budget_envelope"),)
+    id: Mapped[str] = _uuid()
+    authorization_id: Mapped[str] = mapped_column(
+        ForeignKey("research_authorizations.id", ondelete="CASCADE"), nullable=False
+    )
+    resource: Mapped[str] = mapped_column(String(32), nullable=False)
+    allocated: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    spent: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    reserved: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
