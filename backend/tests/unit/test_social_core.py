@@ -460,3 +460,84 @@ def test_vote_change_expected_revision_protocol() -> None:
     assert b.withdrawal_allowed(cur, ballot_open=True) is True
     assert b.withdrawal_allowed(cur, ballot_open=False) is False
     assert b.withdrawal_allowed(None, ballot_open=True) is False
+
+
+# ---------------------------------------------------------------------------
+# SOC-3 bounded-session pure helpers (ADR-0061)
+# ---------------------------------------------------------------------------
+
+
+def _summary_kwargs(**overrides) -> dict:
+    base = dict(
+        run_id="r1",
+        room_id="rm1",
+        reason="operator_stop",
+        member_count=3,
+        thread_count=2,
+        post_count=7,
+        proposal_count=1,
+        activation_count=4,
+        model_call_count=0,
+        tokens_in=1200,
+        tokens_out=300,
+        duration_seconds=42.5,
+    )
+    base.update(overrides)
+    return base
+
+
+def test_forum_summary_payload_deterministic_and_exact() -> None:
+    p = s.forum_summary_payload(**_summary_kwargs())
+    # Stable key order (deterministic byte-for-byte for the same inputs).
+    assert list(p.keys()) == [
+        "run_id",
+        "room_id",
+        "reason",
+        "member_count",
+        "thread_count",
+        "post_count",
+        "proposal_count",
+        "activation_count",
+        "model_call_count",
+        "tokens_in",
+        "tokens_out",
+        "duration_seconds",
+        "phase_path",
+    ]
+    assert p["reason"] == "operator_stop"
+    assert p["model_call_count"] == 0
+    assert p["phase_path"] == ["FORUM", "FORUM_CLOSING", "DONE"]
+    # Identical inputs -> identical payload (deterministic).
+    assert p == s.forum_summary_payload(**_summary_kwargs())
+
+
+def test_forum_summary_payload_accepts_all_closure_reasons() -> None:
+    for reason in sorted(s.CLOSURE_REASONS):
+        p = s.forum_summary_payload(**_summary_kwargs(reason=reason))
+        assert p["reason"] == reason
+
+
+def test_forum_summary_payload_rejects_unknown_reason() -> None:
+    with pytest.raises(ValueError):
+        s.forum_summary_payload(**_summary_kwargs(reason="not_a_reason"))
+
+
+def test_forum_control_status_derives_stopped_and_archived() -> None:
+    fcs = s.forum_control_status
+    # Ordinary states pass through.
+    assert fcs(room_status="active", archived=False, renewal_hold_reason=None) == "active"
+    assert fcs(room_status="paused", archived=False, renewal_hold_reason=None) == "paused"
+    assert fcs(room_status="idle", archived=False, renewal_hold_reason=None) == "idle"
+    # Archived wins over everything (paused + archived_at).
+    assert fcs(room_status="paused", archived=True, renewal_hold_reason="archived") == "archived"
+    assert fcs(room_status="active", archived=True, renewal_hold_reason="archived") == "archived"
+    # Operator-stopped = paused + the operator_stop hold (distinct from pause).
+    assert fcs(room_status="paused", archived=False, renewal_hold_reason="operator_stop") == "stopped"
+    # A non-operator_stop hold does NOT derive "stopped".
+    assert fcs(room_status="paused", archived=False, renewal_hold_reason="failure") == "paused"
+    assert fcs(room_status="paused", archived=False, renewal_hold_reason=None) == "paused"
+
+
+def test_forum_mode_enabled_is_pure() -> None:
+    assert s.forum_mode_enabled(soc_forum_enabled=True) is True
+    assert s.forum_mode_enabled(soc_forum_enabled=False) is False

@@ -145,6 +145,8 @@ def _fill(field) -> object:
         return max(ge) if ge else 1
     if ann is float:
         return 1.0
+    if ann is datetime.datetime:
+        return datetime.datetime(2026, 1, 2, 3, 4, 5, tzinfo=datetime.UTC)
     if ann is str:
         lens = [m.min_length for m in meta if getattr(m, "min_length", None)]
         return "x" * max(12, max(lens) if lens else 0)

@@ -24,10 +24,13 @@ alone is insufficient") comes from:
   consumption (INV-18: one permit authorizes at most one activation) are
   decided under it.
 
-P9.4 / ADR-0039: ``scheduled`` wakes are now eligible — the open-forum
-cadence pass (``runtime/open_forum.py``) is the producer that §11.2
-defers to. Only open-forum rooms create them, so they never cause an
-unauthorized activation in research/debate rooms (§11.2).
+ADR-0061 (SOC-3, Option A): ``scheduled`` wakes remain ELIGIBLE but the
+ADR-0039 cadence producer (``runtime/open_forum.py``) is RETIRED from the
+worker — nothing creates ``scheduled`` wakes until SOC-5 repurposes
+``open_forum.py`` demand-driven. The eligibility branch stays so the
+repurposed producer needs no scheduler change (§11.2 still holds: only
+open-forum rooms create them, so they never cause an unauthorized
+activation in research/debate rooms).
 """
 
 from __future__ import annotations

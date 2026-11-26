@@ -188,6 +188,16 @@ class AgoraSettings(BaseSettings):
     #: wake-churn rate sane under the 0.5s worker tick.
     AGORA_OPEN_FORUM_WAKE_INTERVAL_S: int = Field(default=60, ge=5)
 
+    # --- SOC (ADR-0061) ---
+    #: ADR-0061 / SOC-G2 gate: the ``open_forum`` room mode is Deferred until
+    #: SOC-G2 (base spec §1.4). While False (default), open_forum room
+    #: creation and run start fail explicitly with ``mode_not_enabled``.
+    #: Bounded forum sessions (``FORUM -> FORUM_CLOSING -> DONE``,
+    #: ``runs.kind=forum_session``) are implemented and mode-gated; ADR-0039's
+    #: unbounded ``OPEN_FORUM`` phase + cadence producer are retired (D8
+    #: Option A, operator approval 2026-11-25). SOC-G2 flips this to True.
+    AGORA_SOC_FORUM_ENABLED: bool = Field(default=False)
+
     # --- OTel (Phoenix, loopback) ---
     AGORA_OTLP_ENDPOINT: str = "http://127.0.0.1:4317"
     AGORA_OTEL_ENABLED: bool = True

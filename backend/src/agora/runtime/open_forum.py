@@ -1,4 +1,10 @@
-"""P9.4 — open-forum cadence (ADR-0039).
+"""ADR-0061 (SOC-3, Option A): RETIRED cadence producer (ADR-0039).
+
+RETIRED from the worker in SOC-3: nothing calls `OpenForumScheduler` any
+more — bounded FORUM sessions are demand-driven (operator / SOC-5), not
+cadence-driven. The class stays in-tree so SOC-5 can repurpose it
+demand-driven without a scheduler change, and the `scheduled` wake
+reason stays defined (§11.2: only open-forum rooms create them).
 
 The open-forum scheduler is the producer half of "open-forum
 scheduling": it turns a *running* open-forum room into ``scheduled``

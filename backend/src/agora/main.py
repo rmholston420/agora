@@ -47,6 +47,7 @@ from agora.auth import (
     unauthorized_response,
 )
 from agora.db.session import make_engine, make_session_factory
+from agora.services.forum_sessions import ForumSessionService
 from agora.services.mutations import MutationService
 from agora.services.streaming import RoomBroadcaster
 from agora.settings import AgoraSettings, HealthStatus, UnsafeSettingsError, load_settings
@@ -127,6 +128,11 @@ def create_app(settings: AgoraSettings | None = None) -> FastAPI:
     app.state.engine = engine
     app.state.session_factory = session_factory
     app.state.mutation_service = MutationService(session_factory)
+    # ADR-0061 (SOC-3): bounded FORUM session lifecycle service — the
+    # demand-driven session creator/closer (0 model calls at close). Wired
+    # for any endpoint that opens/closes sessions directly; the §3.3 command
+    # controls use its static close path via forum_controls.
+    app.state.forum_sessions = ForumSessionService(session_factory, settings)
     broadcaster = RoomBroadcaster(session_factory, settings)
     app.state.broadcaster = broadcaster
 

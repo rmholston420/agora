@@ -48,6 +48,7 @@ from agora.api.schemas import (
     RunStart,
     normalize_role,
 )
+from agora.core import social as soc
 from agora.core.budgets import derive_deadlines
 from agora.core.errors import DomainError, ErrorCode
 from agora.core.errors import not_found as _not_found
@@ -78,6 +79,7 @@ from agora.db.session import session_scope
 from agora.protocol import transitions as T
 from agora.services.composition import MemberSpec, framing_actor, validate_composition
 from agora.services.mutations import MutationRequest, MutationService
+from agora.settings import AgoraSettings
 
 router = APIRouter(tags=["rooms"])
 
@@ -161,6 +163,17 @@ def validation_error(message: str, *, details: dict[str, Any] | None = None) -> 
 
 @router.post("/api/rooms", status_code=201, response_model=dict[str, Any])
 async def create_room(body: RoomCreate, request: Request) -> Any:
+    # SOC / ADR-0061 (base spec §1.4 row 142): the open_forum room mode is
+    # Deferred until SOC-G2 — creation MUST fail explicitly with the stable
+    # machine code, never silently degrade to another mode.
+    settings = cast(AgoraSettings, request.app.state.settings)
+    if body.mode is RoomMode.open_forum and not soc.forum_mode_enabled(
+        soc_forum_enabled=settings.AGORA_SOC_FORUM_ENABLED
+    ):
+        raise common.http_error(
+            ErrorCode.mode_not_enabled,
+            "the open_forum mode is Deferred until SOC-G2 (enable AGORA_SOC_FORUM_ENABLED)",
+        )
     key = common.require_idempotency_key(request)
     req_hash = common.canonical_json_hash(body.model_dump(mode="json"))
     existing = await common.guard_idempotent(
@@ -631,6 +644,16 @@ async def start_run(room_id: str, body: RunStart, request: Request) -> Any:
                 f"invalid {room.mode.value} composition for run start",
                 details={"issues": issues},
             )
+        # SOC / ADR-0061 (base spec §1.4 row 142): a Deferred-mode room can
+        # never start a run (creation is gated, so this only guards pre-SOC-3
+        # rows in the shared DB) — the stable machine code, not a 500.
+        if room.mode is RoomMode.open_forum and not soc.forum_mode_enabled(
+            soc_forum_enabled=cast(AgoraSettings, request.app.state.settings).AGORA_SOC_FORUM_ENABLED
+        ):
+            raise common.http_error(
+                ErrorCode.mode_not_enabled,
+                "the open_forum mode is Deferred until SOC-G2 (enable AGORA_SOC_FORUM_ENABLED)",
+            )
         framing_actor_name = framing_actor(room.mode, specs)
         # T9.2 / ADR-0037: validate the per-run profile override map BEFORE
         # building any member row (a bad version rejects the whole run
@@ -684,6 +707,14 @@ async def start_run(room_id: str, body: RunStart, request: Request) -> Any:
             room_id=room_id,
             state=RunState.active,
             phase="OPEN_FORUM" if forum else "FRAMING",
+            # ADR-0061 (SOC-3, Option A): this is the RETIRED ADR-0039
+            # unbounded OPEN_FORUM branch — retained for data-compat with the
+            # 15 existing failed rows and UNREACHABLE in the shipped config
+            # (open_forum creation is mode-gated). It stays kind=research_protocol
+            # on purpose: a bounded FORUM session is created by
+            # ForumSessionService.create_session (kind=forum_session,
+            # phase=FORUM), and the §3.3 controls key on THAT identity. A legacy
+            # OPEN_FORUM run must not be mistaken for a closable session.
             config_snapshot={
                 "mode": room.mode.value,
                 "framing_actor": framing_actor_name,
@@ -765,10 +796,10 @@ async def start_run(room_id: str, body: RunStart, request: Request) -> Any:
     # framing assignment + phase_entry wake for the framing actor. The seed
     # is itself an idempotent mutation effect, so a retried run start cannot
     # double-seed; the scheduler (T3.6) consumes the wake.
-    # P9.4 / ADR-0039: an open forum has no framing — skip the FRAMING seed
-    # and the frame-accepted transition; the run stays OPEN_FORUM (the
-    # phase-exit driver does not advance it) and the OpenForumScheduler
-    # cadence pass supplies `scheduled` wakes.
+    # P9.4 / ADR-0039 (ADR-0061 SOC-3): an open forum has no framing — skip the
+    # FRAMING seed and the frame-accepted transition; the run stays OPEN_FORUM.
+    # The ADR-0039 cadence pass is RETIRED (SOC-3): no scheduled-wake producer
+    # runs until SOC-5 repurposes runtime/open_forum.py demand-driven.
     from agora.services.protocol import ProtocolCoordinator
 
     async with session_scope(request.app.state.session_factory) as session:

@@ -40,6 +40,7 @@ _CODE_STATUS: dict[ErrorCode, int] = {
     ErrorCode.budget_denied: 409,
     ErrorCode.deadline_exhausted: 409,
     ErrorCode.validation_error: 422,
+    ErrorCode.mode_not_enabled: 422,
     ErrorCode.internal_error: 500,
     # families that arrive as 400/502-style today
     ErrorCode.model_error: 502,

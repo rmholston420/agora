@@ -42,6 +42,7 @@ from agora.db.models import (
     Post,
     PostKind,
     Room,
+    RoomMode,
     RoomStatus,
     Run,
     RunMember,
@@ -53,6 +54,18 @@ from agora.db.models import (
 from agora.db.session import session_scope
 from agora.runtime.fault import arm_if_armed
 from agora.services.budgets import active_wall, sync_pause_state
+from agora.services.forum_controls import (
+    apply_archive as forum_archive_fx,
+)
+from agora.services.forum_controls import (
+    apply_forum_resume as forum_resume_fx,
+)
+from agora.services.forum_controls import (
+    apply_forum_stop as forum_stop_fx,
+)
+from agora.services.forum_controls import (
+    apply_unarchive as forum_unarchive_fx,
+)
 from agora.services.mutations import (
     SYSTEM_STATE_ID,
     MutationRequest,
@@ -197,6 +210,77 @@ async def room_command(room_id: str, command: str, request: Request, response: R
                 "step_permit_id": permit_id,
             }
         )
+        await common.store_command_receipt(
+            session,
+            effect_key=effect_key,
+            idempotency_key=key,
+            request_hash=req_hash,
+            command_kind=command_kind,
+            original_response={"status_code": 200, "body": dict(outcome)},
+        )
+
+    # --- SOC 3.3: forum-aware controls (ADR-0061) ---------------------------------
+    # The pure eligibility matrix (social.control_eligibility) gates these in
+    # the forum_controls service; here only the room-MODE decides forum vs
+    # base semantics. open_forum rooms (creation mode-gated until SOC-G2) get
+    # the bounded-session controls: stop closes the session deterministically
+    # (0 model calls) + persistent operator_stop hold; archive/unarchive are
+    # new forum-only commands. A global kill hold is the same fence for all.
+    # The ``apply`` below is reassigned per room-mode (the effect closures
+    # call the service functions directly).
+
+    async def apply_forum_stop(session: AsyncSession) -> None:
+        room = (await session.execute(select(Room).where(Room.id == room_id).with_for_update())).scalar_one()
+        result = await forum_stop_fx(session, room)
+        outcome.update(result)
+        event_payload.update({"run_id": result.get("closed_session_run_id"), "reason": "operator_stop"})
+        await common.store_command_receipt(
+            session,
+            effect_key=effect_key,
+            idempotency_key=key,
+            request_hash=req_hash,
+            command_kind=command_kind,
+            original_response={"status_code": 200, "body": dict(outcome)},
+        )
+
+    async def apply_forum_resume(session: AsyncSession) -> None:
+        room = (await session.execute(select(Room).where(Room.id == room_id).with_for_update())).scalar_one()
+        result = await forum_resume_fx(session, room)
+        outcome.update(result)
+        event_payload.update(
+            {
+                "resumed_session_run_id": result.get("resumed_session_run_id"),
+                "hold_cleared": result.get("hold_cleared"),
+            }
+        )
+        await common.store_command_receipt(
+            session,
+            effect_key=effect_key,
+            idempotency_key=key,
+            request_hash=req_hash,
+            command_kind=command_kind,
+            original_response={"status_code": 200, "body": dict(outcome)},
+        )
+
+    async def apply_archive(session: AsyncSession) -> None:
+        room = (await session.execute(select(Room).where(Room.id == room_id).with_for_update())).scalar_one()
+        result = await forum_archive_fx(session, room)
+        outcome.update(result)
+        event_payload.update({"room_id": room.id, "archived_at": result["archived_at"]})
+        await common.store_command_receipt(
+            session,
+            effect_key=effect_key,
+            idempotency_key=key,
+            request_hash=req_hash,
+            command_kind=command_kind,
+            original_response={"status_code": 200, "body": dict(outcome)},
+        )
+
+    async def apply_unarchive(session: AsyncSession) -> None:
+        room = (await session.execute(select(Room).where(Room.id == room_id).with_for_update())).scalar_one()
+        result = await forum_unarchive_fx(session, room)
+        outcome.update(result)
+        event_payload.update({"room_id": room.id})
         await common.store_command_receipt(
             session,
             effect_key=effect_key,
@@ -540,6 +624,10 @@ async def room_command(room_id: str, command: str, request: Request, response: R
         "message": (apply_content, "operator.message"),
         "nudge": (apply_content, "operator.message"),
         "inject-evidence": (apply_inject_evidence, "operator.evidence_injected"),
+        # SOC 3.3 (ADR-0061): forum-only room controls. The room-mode check
+        # below rejects them for non-forum rooms BEFORE dispatch.
+        "archive": (apply_archive, "forum.room_archived"),
+        "unarchive": (apply_unarchive, "forum.room_unarchived"),
         # P9.7 / ADR-0042: operator consequential-action commands (SEC-7/SEC-8).
         "consequential-register": (apply_consequential_register, "operator.consequential.registered"),
         "consequential-approve": (apply_consequential_approve, "operator.consequential.approved"),
@@ -553,12 +641,48 @@ async def room_command(room_id: str, command: str, request: Request, response: R
     # ``operator.evidence_requested`` (durable job ref + URL). The completion
     # event ``operator.evidence_injected`` (source_version_id + grant_id) is
     # emitted by the worker once the fetch persists.
+    # SOC 3.3: the forum room-mode (read outside the effect transaction for
+    # ROUTING only — the effect re-reads under the row lock) decides forum vs
+    # base control semantics + the durable event type. open_forum rooms are
+    # creation-mode-gated until SOC-G2, so in practice this routing is
+    # exercised by the SOC-3 integration suite with the flag enabled.
+    forum = False
+    async with session_scope(request.app.state.session_factory) as session:
+        _mode = (await session.execute(select(Room.mode).where(Room.id == room_id))).scalar_one_or_none()
+        forum = _mode is RoomMode.open_forum
     if command == "inject-evidence":
         event_type = "operator.evidence_requested"
         event_payload: dict[str, Any] = {
             "job_ref": inject_job_ref,
-            "url": str(raw.get("source", raw.get("url", "") or "")),
+            "url": str(raw.get("source", raw.get("url", ""))),
         }
+    elif forum and command == "stop":
+        # The forum stop's durable event is the 0-model-call close proof:
+        # run_id (null when no nonterminal session) + reason (extra-forbid);
+        # apply() fills the closed run id when a session was closed.
+        apply = apply_forum_stop
+        event_type = "forum.session_closing"
+        event_payload = {"run_id": None, "reason": "operator_stop"}
+    elif forum and command == "resume":
+        # The forum resume's durable event: the resumed session (if any) +
+        # whether the persistent hold was cleared (apply() fills both).
+        apply = apply_forum_resume
+        event_type = "forum.session_resumed"
+        event_payload = {
+            "room_id": room_id,
+            "resumed_session_run_id": None,
+            "hold_cleared": False,
+        }
+    elif command == "archive":
+        if not forum:
+            # Archive is forum-only (§3.3): a research/debate room has no
+            # bounded-session lifecycle to fence.
+            raise _validation("archive requires an open_forum room")
+        event_payload = {}
+    elif command == "unarchive":
+        if not forum:
+            raise _validation("unarchive requires an open_forum room")
+        event_payload = {}
     elif command in ("consequential-register", "consequential-approve", "consequential-revoke"):
         # P9.7 / ADR-0042: the consequential event payloads are extra-forbid
         # (handle / args_fingerprint / approval_id / method). apply() updates

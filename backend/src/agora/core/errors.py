@@ -40,6 +40,9 @@ class ErrorCode(enum.StrEnum):
     control_conflict = "control_conflict"
     room_not_in_state = "room_not_in_state"
     kill_in_progress = "kill_in_progress"
+    # §1.4 (ADR-0061): a Deferred room mode is requested before its gate.
+    # Unsupported enum values MUST fail explicitly, never silently degrade.
+    mode_not_enabled = "mode_not_enabled"
     # §10 model gateway
     model_error = "model_error"
     model_cancelled = "model_cancelled"

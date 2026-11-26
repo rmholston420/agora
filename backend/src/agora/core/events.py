@@ -94,6 +94,67 @@ class RunAwaitingOperatorPayload(_Payload):
     reason: BoundedText
 
 
+# --- SOC 3.1–3.3: bounded forum session lifecycle (ADR-0061) ------------------
+
+
+class ForumSessionStartedPayload(_Payload):
+    """SOC 3.1: a bounded FORUM session was created (``run.kind=forum_session``,
+    phase FORUM). Members + policy snapshot are frozen into the run row; the
+    event carries the run + the frozen member count only (no record contents)."""
+
+    run_id: Uuid7
+    member_count: int = Field(ge=1)
+
+
+class ForumSessionClosingPayload(_Payload):
+    """SOC 3.1: the session entered the system-only ``FORUM_CLOSING`` phase.
+    No model is dispatched at close (this is the 0-model-call proof).
+    ``run_id`` is null when the operator control fired with no nonterminal
+    session to close (an idempotent stop/archive on an already-closed room)."""
+
+    run_id: Uuid7 | None = None
+    reason: BoundedText
+
+
+class ForumSessionSummaryPayload(_Payload):
+    """SOC 3.2: the deterministic summary committed and the run finalized to
+    DONE/failed. ``reason`` is a §3.3 closure reason; the full deterministic
+    payload lives on the ``forum_session_summaries`` row (extra-forbid here)."""
+
+    run_id: Uuid7
+    summary_id: Uuid7
+    reason: BoundedText
+    model_call_count: int = Field(ge=0)
+    duration_seconds: float | None = None
+
+
+class ForumRoomArchivedPayload(_Payload):
+    """SOC 3.3: the room was archived (fenced, ``archived_at`` set, renewal
+    hold ``archived``). All new agent actions are blocked while archived."""
+
+    room_id: Uuid7
+    archived_at: datetime
+
+
+class ForumRoomUnarchivedPayload(_Payload):
+    """SOC 3.3: the room was unarchived — it returns PAUSED with the renewal
+    held until an explicit operator resume (an unarchive never auto-resumes)."""
+
+    room_id: Uuid7
+
+
+class ForumSessionResumedPayload(_Payload):
+    """SOC 3.3: the operator's explicit forum resume — the persistent renewal
+    hold is cleared and/or the nonterminal session resumes on a fresh epoch.
+    A cleared hold still requires the demand-driven renewal checks before a
+    NEW bounded session is created (SOC-5 schedules; the operator calls
+    ``create_session`` explicitly)."""
+
+    room_id: Uuid7
+    resumed_session_run_id: Uuid7 | None = None
+    hold_cleared: bool = False
+
+
 # --- Budget -----------------------------------------------------------------
 
 
@@ -512,6 +573,13 @@ EVENT_PAYLOAD_MODELS: dict[str, type[_Payload]] = {
     "run.completed": RunCompletedPayload,
     "run.failed": RunFailedPayload,
     "run.awaiting_operator": RunAwaitingOperatorPayload,
+    # SOC 3.1–3.3 (ADR-0061): bounded forum session lifecycle
+    "forum.session_started": ForumSessionStartedPayload,
+    "forum.session_closing": ForumSessionClosingPayload,
+    "forum.session_summary": ForumSessionSummaryPayload,
+    "forum.room_archived": ForumRoomArchivedPayload,
+    "forum.room_unarchived": ForumRoomUnarchivedPayload,
+    "forum.session_resumed": ForumSessionResumedPayload,
     # Budget
     "budget.reserved": BudgetReservedPayload,
     "budget.settled": BudgetSettledPayload,

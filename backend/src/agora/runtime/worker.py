@@ -60,7 +60,6 @@ from agora.runtime.consequential_dispatcher import (
 )
 from agora.runtime.dispatcher import ActivationDispatcher, DispatchReport
 from agora.runtime.gate import InferenceGate
-from agora.runtime.open_forum import OpenForumScheduler
 from agora.runtime.phase_exit import PhaseExitDriver
 from agora.runtime.reconcile_dead import make_live_status_reader, reconcile_dead_activations
 from agora.runtime.scheduler import Scheduler
@@ -742,9 +741,11 @@ async def _worker_main() -> None:
     mutation_service = MutationService(session_factory)
     scheduler = Scheduler(settings, session_factory)
     phase_exit = PhaseExitDriver(session_factory)
-    # P9.4 / ADR-0039: open-forum cadence — the producer of `scheduled`
-    # wakes for running open-forum rooms. No-op for every other mode.
-    open_forum = OpenForumScheduler(settings, session_factory)
+    # ADR-0061 (SOC-3, Option A): the ADR-0039 OpenForumScheduler cadence
+    # producer is RETIRED — the `scheduled` wake reason stays defined (SOC-5
+    # repurposes runtime/open_forum.py demand-driven) but NO worker pass
+    # creates scheduled wakes. Bounded FORUM sessions are demand-driven
+    # (operator/SOC-5), not cadence-driven.
     status_reader = make_live_status_reader(settings)
     # §15.6: operator evidence injection is async bounded work on the worker.
     # Fake mode is NOT hermetic with respect to the operator's fixture: the
@@ -856,12 +857,6 @@ async def _worker_main() -> None:
     while not stop.is_set():
         started = time.monotonic()
         sched = await scheduler.run_once()
-        # P9.4 / ADR-0039: open-forum cadence — create due `scheduled`
-        # wakes. Runs BEFORE the dispatch pass so a just-created wake is
-        # claimable by the NEXT scheduler pass; no-op for non-forum rooms.
-        of = await open_forum.run_pass()
-        if of.scheduled:
-            log.info("open-forum: rooms=%d scheduled=%d", of.rooms, of.scheduled)
         dispatch = await worker.dispatch_outbox()
         # P9.7 / ADR-0042: re-issue trust-domain external HTTP calls for
         # consumed consequential actions. Separate kind-scoped pass; no-op when

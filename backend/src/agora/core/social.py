@@ -518,6 +518,92 @@ def session_can_renew(
 
 
 # ---------------------------------------------------------------------------
+# §3.3 controls: renewal holds + closure reasons (SOC-3)
+# ---------------------------------------------------------------------------
+
+#: SOC 3.3: the persistent ``rooms.renewal_hold_reason`` enum. A non-null
+#: hold blocks ALL session creation (operator or automatic) until an
+#: explicit operator control clears it. Timer/scheduler ticks MUST NOT
+#: write or clear this column — only the §3.3 control effects do.
+RENEWAL_HOLD_REASONS = frozenset({"operator_stop", "archived", "failure", "maintenance"})
+
+#: SOC 3.2: stable ``runs.stop_reason`` values a forum session close may
+#: carry. The deterministic summary records the reason verbatim.
+CLOSURE_REASONS = frozenset({"operator_stop", "archived", "failure", "deadline", "budget_exhausted"})
+
+
+def forum_control_status(
+    *,
+    room_status: str,
+    archived: bool,
+    renewal_hold_reason: str | None,
+) -> str:
+    """SOC 3.3 (pure): derive the EFFECTIVE control-status string the
+    :func:`control_eligibility` matrix expects.
+
+    The base ``rooms.status`` enum has no ``archived``/``stopped`` values
+    (they are SOC-derived states, not a schema change): an archived room is
+    ``paused + archived_at``; an operator-stopped room is ``paused +
+    renewal_hold_reason=operator_stop`` (distinct from an ordinary pause:
+    a stopped room allows ``resume`` but NOT ``step`` — step requires a
+    live, nonterminal session to step into)."""
+    if archived:
+        return "archived"
+    if room_status == "paused" and renewal_hold_reason == "operator_stop":
+        return "stopped"
+    return room_status
+
+
+def forum_mode_enabled(*, soc_forum_enabled: bool) -> bool:
+    """SOC / ADR-0061 row 142 (base spec §1.4): the ``open_forum`` room mode is
+    Deferred until SOC-G2. Pure: the caller supplies the settings flag
+    (``AGORA_SOC_FORUM_ENABLED``). While False, open_forum room creation and
+    run start MUST fail explicitly with ``mode_not_enabled`` — never silently
+    degrade to another mode (unsupported enum values fail, they do not map)."""
+    return soc_forum_enabled
+
+
+def forum_summary_payload(
+    *,
+    run_id: str,
+    room_id: str,
+    reason: str,
+    member_count: int,
+    thread_count: int,
+    post_count: int,
+    proposal_count: int,
+    activation_count: int,
+    model_call_count: int,
+    tokens_in: int,
+    tokens_out: int,
+    duration_seconds: float | None,
+) -> dict[str, object]:
+    """SOC 3.2/§18: the deterministic ``forum_session_summaries.payload`` —
+    derived from COMMITTED records only (counts + usage + reason), never
+    from model output. Stable key order (deterministic byte-for-byte for
+    the same inputs); FORUM_CLOSING dispatches no models, so
+    ``model_call_count`` is the authoritative 0-model-call proof when the
+    session closed before any agent act."""
+    if reason not in CLOSURE_REASONS:
+        raise ValueError(f"unknown forum closure reason: {reason!r}")
+    return {
+        "run_id": run_id,
+        "room_id": room_id,
+        "reason": reason,
+        "member_count": member_count,
+        "thread_count": thread_count,
+        "post_count": post_count,
+        "proposal_count": proposal_count,
+        "activation_count": activation_count,
+        "model_call_count": model_call_count,
+        "tokens_in": tokens_in,
+        "tokens_out": tokens_out,
+        "duration_seconds": duration_seconds,
+        "phase_path": ["FORUM", "FORUM_CLOSING", "DONE"],
+    }
+
+
+# ---------------------------------------------------------------------------
 # Pure payload validators (SOC 6.1) — bounds only; ownership, visibility,
 # and quotas are state-dependent commit checks (SOC-2+ services)
 # ---------------------------------------------------------------------------
