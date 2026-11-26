@@ -39,12 +39,14 @@ from dbos import DBOS
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from agora.core.budget_scopes import SCOPE_TOOL_CALLS
 from agora.core.policy import Phase, Role, authorized_tools
 from agora.core.tools import FetchUrlArgs, parse_tool_args, tool_call_logical_key, tool_failure_feedback
 from agora.db.models import (
     Activation,
     BudgetReservation,
     BudgetReservationState,
+    Room,
     Run,
     RunMember,
     ToolCall,
@@ -53,6 +55,7 @@ from agora.db.models import (
 from agora.llm.embedder import make_embedder
 from agora.runtime.fault import arm_if_armed
 from agora.runtime.gate import InferenceGate
+from agora.services.budgets import ScopeLedger, social_scope_lease, tool_call_scope_refs
 from agora.services.mutations import MutationService
 from agora.services.tool_exec import ToolDeps, ToolExecResult, execute_tool
 from agora.services.visibility import resolve_principal
@@ -169,6 +172,47 @@ async def execute_tool_step(
             code="budget_exhausted",
         )
 
+    # SOC-9 (ADR-0061 D3): a forum tool call reserves the tool_calls unit on
+    # the agent-social + session scopes BEFORE execution (locked/current —
+    # the §11 rule: the cap is judged on durable locked rows, not the
+    # per-activation count above). A ceiling denial (default session
+    # max_tool_calls=0) is the forum's tool block; the row is settled at 1
+    # on success, conservatively on a failed execution (no dangling reserved
+    # rows). A research_protocol run skips this (the flat path below).
+    scope_reservation_key = f"tool:{logical_key}"
+    scope_reserved = False
+    lease = None
+    async with session_factory() as session:
+        lease = social_scope_lease(run, room_id=room_id, agent_id=agent_id, now=datetime.now(UTC))
+        if lease is not None:
+            room = (
+                await session.execute(select(Room).where(Room.id == room_id).with_for_update())
+            ).scalar_one()
+            decision = await ScopeLedger().reserve(
+                session,
+                room=room,
+                run=run,
+                reservation_key=scope_reservation_key,
+                quantities={SCOPE_TOOL_CALLS: 1},
+                scope_refs=tool_call_scope_refs(lease),
+                ceilings=lease.ceilings,
+            )
+            await session.commit()
+            scope_reserved = decision.reserved
+            if not decision.reserved:
+                return await _persist_failure(
+                    session_factory,
+                    activation_id=activation_id,
+                    decision_number=decision_number,
+                    room_id=room_id,
+                    run_id=run_id,
+                    agent_id=agent_id,
+                    logical_key=logical_key,
+                    tool=tool,
+                    args_raw=args_raw,
+                    code="budget_exhausted",
+                )
+
     warn = (
         max_tool_calls > 0
         and executed_before / max_tool_calls < BUDGET_WARN_FRACTION
@@ -213,6 +257,7 @@ async def execute_tool_step(
                 args_raw=args_raw,
                 parsed=parsed,
                 warn=warn,
+                scope_reservation_key=scope_reservation_key if scope_reserved else None,
             )
     return await _execute_and_persist(
         session_factory,
@@ -227,6 +272,7 @@ async def execute_tool_step(
         args_raw=args_raw,
         parsed=parsed,
         warn=warn,
+        scope_reservation_key=scope_reservation_key if scope_reserved else None,
     )
 
 
@@ -244,6 +290,7 @@ async def _execute_and_persist(
     args_raw: dict[str, Any],
     parsed: Any,
     warn: bool,
+    scope_reservation_key: str | None = None,
 ) -> ToolStepOut:
     """One session/transaction: the tool's side effects, the ToolCall row,
     and the budget reservation stand or fall together. Re-entrant: a
@@ -290,7 +337,20 @@ async def _execute_and_persist(
                 ended_at=now,
             )
         )
-        if exec_result.ok:
+        if scope_reservation_key is not None:
+            # SOC-9 (ADR-0061 D3): a forum tool call reserved the tool_calls
+            # unit on the agent-social + session scopes BEFORE execution
+            # (execute_tool_step). The scope ledger's own ``scope:<key>``
+            # budget_reservations row (written at reserve) is the operation's
+            # authority — no SEPARATE flat row is written here; it is settled
+            # in the transaction below (1 on success, flagged uncertain on a
+            # failed execution — the unit was consumed by the attempt either
+            # way, and settlement is the only exit from the reserved state,
+            # so no row dangles). Replay idempotent (settle is a no-op). The
+            # flat research write below is the research_protocol path
+            # (unchanged).
+            pass
+        elif exec_result.ok:
             # §11.5: a tool-call unit reserved BEFORE execution, settled
             # with the actual usage (1). Unique per logical operation.
             session.add(
@@ -304,6 +364,27 @@ async def _execute_and_persist(
                 )
             )
         await session.commit()
+    if scope_reservation_key is not None:
+        # The scope projection settles in its own transaction (mirrors the
+        # model path's reserve-then-settle two-transaction structure — the
+        # caller owns the commit). A tool call has no token usage, so the
+        # tool_calls unit settles at the reserved unit (1); it is flagged
+        # uncertain only when the execution failed (the unit was consumed by
+        # a failed attempt). usage=None -> no token charge on this row.
+        async with session_factory() as session:
+            room = (
+                await session.execute(select(Room).where(Room.id == room_id).with_for_update())
+            ).scalar_one()
+            run = (await session.execute(select(Run).where(Run.id == run_id))).scalar_one()
+            await ScopeLedger().settle(
+                session,
+                room=room,
+                run=run,
+                reservation_key=scope_reservation_key,
+                usage=None,
+                uncertain=not exec_result.ok,
+            )
+            await session.commit()
     await svc.record_tool_event(
         room_id=room_id,
         event_type="tool.completed" if outcome is ToolOutcome.ok else "tool.failed",

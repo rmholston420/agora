@@ -98,6 +98,9 @@ class RoomMode(enum.StrEnum):
     #: P9.4 / ADR-0039: open forum — persistent cadence-driven discussion,
     #: no structured phase chain (the §1.4 "Deferred" status is lifted).
     open_forum = "open_forum"
+    #: SOC 1.4 / ADR-0061 (migration soc8a): forum semantics plus the child-
+    #: research launch bridge (§11). Deferred until SOC-G4 (mode-gated).
+    hybrid = "hybrid"
 
 
 class PostKind(enum.StrEnum):
@@ -111,6 +114,11 @@ class PostKind(enum.StrEnum):
     operator_note = "operator_note"
     synthesis = "synthesis"
     framing = "framing"
+    #: §12 (SOC-8 8d): server-authored research result published back into the
+    #: origin forum (a purpose-specific projection, never a raw child artifact).
+    #: A SERVER post kind (core.social.SERVER_POST_KINDS) — an agent action can
+    #: never create it. Live enum value added by migration soc8d.
+    research_result = "research_result"
 
 
 class EvidenceRelation(enum.StrEnum):
@@ -1809,12 +1817,65 @@ class ResearchLaunch(Base):
     child_run_id: Mapped[str | None] = mapped_column(
         ForeignKey("runs.id", ondelete="SET NULL"), nullable=True
     )
+    # SOC 11.2: preallocated stable child IDs — persisted at authorization
+    # consumption, before the retry-sensitive child-creation work, so a
+    # replay creates the SAME child room/run IDs (no orphaned room on retry).
+    # The soc8a migration added these as UUID columns, so they must be mapped
+    # as UUID (not VARCHAR) or asyncpg rejects the INSERT.
+    child_room_id_preallocated: Mapped[str | None] = mapped_column(UUID(as_uuid=False), nullable=True)
+    child_run_id_preallocated: Mapped[str | None] = mapped_column(UUID(as_uuid=False), nullable=True)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="requested")
     payload_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     errors: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class ResearchChallenge(Base):
+    """SOC 11.1: two-step approval challenge for a research launch draft.
+
+    The server resolves the EXACT launch payload from a submitted proposal at
+    challenge time (resolved agent IDs/versions, child mode, roles, ceilings,
+    grants, brief, origin snapshot seq, publication policy, expiry) and stores
+    it with its immutable SHA-256. Confirmation re-resolves everything against
+    live rows; only when the re-resolution is byte-identical (same SHA) is the
+    authorization created from this draft. Single-use: confirming/revoking
+    transitions the row out of ``pending`` (the partial unique index keeps one
+    pending challenge per (proposal, version) — a revision supersedes it).
+    """
+
+    __tablename__ = "research_challenges"
+    __table_args__ = (
+        CheckConstraint(
+            "state IN ('pending', 'confirmed', 'expired', 'revoked')",
+            name="ck_research_challenge_state",
+        ),
+        Index(
+            "uq_research_challenges_one_pending_per_proposal_version",
+            "proposal_id",
+            "proposal_version",
+            unique=True,
+            postgresql_where=text("state = 'pending'"),
+        ),
+        Index("ix_research_challenges_room_state", "room_id", "state"),
+    )
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    proposal_id: Mapped[str] = mapped_column(ForeignKey("proposals.id", ondelete="CASCADE"), nullable=False)
+    proposal_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    draft_payload: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    payload_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    state: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    operator_actor: Mapped[str] = mapped_column(String(128), nullable=False)
+    authorization_id: Mapped[str | None] = mapped_column(
+        ForeignKey("research_authorizations.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class ResearchLaunchExposure(Base):

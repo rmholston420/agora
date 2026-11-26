@@ -20,7 +20,10 @@ effects by ADR-0061 row 3 / SOC-I03).
 from __future__ import annotations
 
 import enum
+import hashlib
+import json
 from datetime import datetime
+from typing import Any
 
 # ---------------------------------------------------------------------------
 # Run kinds and the bounded forum lifecycle (SOC 3.1, Option A)
@@ -370,6 +373,12 @@ class DenialCode(enum.StrEnum):
     NO_ACTIVE_SESSION = "no_active_session"
     ROOM_NOT_PAUSED = "room_not_paused"
     SESSION_NOT_TERMINAL = "session_not_terminal"
+    # SOC 11.1-11.2 research launch authorization + bridge.
+    LAUNCH_PAYLOAD_INVALID = "launch_payload_invalid"
+    LAUNCH_PAYLOAD_DRIFT = "launch_payload_drift"
+    LAUNCH_MEMBER_MISSING = "launch_member_missing"
+    LAUNCH_CHALLENGE_PENDING = "launch_challenge_pending"
+    AUTHORIZATION_TERMINAL = "authorization_terminal"
 
 
 def deny(code: DenialCode) -> str:
@@ -563,6 +572,144 @@ def forum_mode_enabled(*, soc_forum_enabled: bool) -> bool:
     run start MUST fail explicitly with ``mode_not_enabled`` — never silently
     degrade to another mode (unsupported enum values fail, they do not map)."""
     return soc_forum_enabled
+
+
+def hybrid_mode_enabled(*, soc_hybrid_enabled: bool) -> bool:
+    """SOC / ADR-0061 (base spec §1.4 row 143): the ``hybrid`` room mode —
+    forum semantics PLUS the child-research launch bridge (§11) — is Deferred
+    until SOC-G4. Pure: the caller supplies ``AGORA_SOC_HYBRID_ENABLED``. The
+    launch bridge is the hybrid feature, so it is gated here (not on the
+    SOC-G2 forum flag): a forum room can exist (G2) without launches being
+    authorized (pre-G4)."""
+    return soc_hybrid_enabled
+
+
+#: §11.1: the EXACT launch payload contract — the keys a research-launch
+#: authorization must carry (server-resolved from the confirmed challenge).
+#: The payload is the single source of truth the launch tx (§11.2) creates
+#: the child room/run from; it is frozen at challenge-confirm and hash-pinned.
+LAUNCH_PAYLOAD_KEYS: tuple[str, ...] = (
+    "schema_version",  # int — payload contract version (drift detection)
+    "child_mode",  # "research" | "debate" (the child run's mode)
+    "child_title",  # 1-256 — child room title
+    "members",  # list[{agent_id, role, profile_version_id}] resolved IDs
+    "brief",  # 1-4000 — the operator's launch brief (the child's objective)
+    "budget",  # dict — child run budget ceilings (the §11.4 envelope)
+    "grants",  # dict — per-agent tool/permission grants for the child run
+    "origin_room_id",  # the origin forum room (provenance)
+    "origin_proposal_id",  # the proposal the launch was authorized from
+    "origin_snapshot_seq",  # int — origin room.last_seq at confirm (provenance)
+    "publication_policy",  # "none"|"approved_only"|"auto" (§12)
+    "expires_at",  # ISO-8601 str — authorization expiry (calendar time)
+)
+
+
+def canonical_payload_sha256(payload: dict[str, Any]) -> str:
+    """Deterministic SHA-256 over the launch payload (sorted keys, compact
+    JSON). The challenge stores this; confirm/launch recompute it and any
+    mismatch is a ``LAUNCH_PAYLOAD_DRIFT`` denial (never silently re-resolve)."""
+    canon = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(canon.encode("utf-8")).hexdigest()
+
+
+def validate_launch_payload(payload: Any) -> DenialCode | None:
+    """§11.1: the EXACT launch payload must carry every ``LAUNCH_PAYLOAD_KEYS``
+    entry with the right type/bounds (server-resolved; the operator cannot
+    inject raw child-room content). Returns a ``DenialCode`` on violation,
+    None when well-formed. Machine-readable; no record contents leak."""
+    if not isinstance(payload, dict):
+        return DenialCode.LAUNCH_PAYLOAD_INVALID
+    for key in LAUNCH_PAYLOAD_KEYS:
+        if key not in payload:
+            return DenialCode.LAUNCH_PAYLOAD_INVALID
+    if not isinstance(payload["schema_version"], int) or payload["schema_version"] < 1:
+        return DenialCode.LAUNCH_PAYLOAD_INVALID
+    if payload["child_mode"] not in ("research", "debate"):
+        return DenialCode.LAUNCH_PAYLOAD_INVALID
+    title = payload["child_title"]
+    if not (isinstance(title, str) and 1 <= len(title) <= 256):
+        return DenialCode.LAUNCH_PAYLOAD_INVALID
+    members = payload["members"]
+    if not (isinstance(members, list) and 3 <= len(members) <= 6):  # §14.2 composition
+        return DenialCode.LAUNCH_PAYLOAD_INVALID
+    for m in members:
+        if not (
+            isinstance(m, dict)
+            and isinstance(m.get("agent_id"), str)
+            and isinstance(m.get("role"), str)
+            and m.get("profile_version_id") is not None
+        ):
+            return DenialCode.LAUNCH_PAYLOAD_INVALID
+    brief = payload["brief"]
+    if not (isinstance(brief, str) and 1 <= len(brief) <= 4_000):
+        return DenialCode.LAUNCH_PAYLOAD_INVALID
+    if not isinstance(payload["budget"], dict):
+        return DenialCode.LAUNCH_PAYLOAD_INVALID
+    if not isinstance(payload["grants"], dict):
+        return DenialCode.LAUNCH_PAYLOAD_INVALID
+    if not isinstance(payload["origin_room_id"], str):
+        return DenialCode.LAUNCH_PAYLOAD_INVALID
+    if not isinstance(payload["origin_proposal_id"], str):
+        return DenialCode.LAUNCH_PAYLOAD_INVALID
+    if not isinstance(payload["origin_snapshot_seq"], int) or payload["origin_snapshot_seq"] < 0:
+        return DenialCode.LAUNCH_PAYLOAD_INVALID
+    if payload["publication_policy"] not in ("none", "approved_only", "auto"):
+        return DenialCode.LAUNCH_PAYLOAD_INVALID
+    if not isinstance(payload["expires_at"], str) or not payload["expires_at"]:
+        return DenialCode.LAUNCH_PAYLOAD_INVALID
+    return None
+
+
+def launch_payload_drift(draft_payload: dict[str, Any], re_resolved: dict[str, Any]) -> bool:
+    """§11.1: True when the re-resolved launch payload's SUBSTANTIVE fields
+    differ from the stored draft's. The comparison covers the launch content
+    the operator actually approved (child mode, members + pinned profile
+    versions, brief, budget, grants, publication policy, contract version) and
+    EXCLUDES the two environmental fields: ``expires_at`` (wall clock,
+    advances legitimately) and ``origin_snapshot_seq`` (room provenance —
+    advances with unrelated room activity, not launch content). A drift means
+    the proposal/agents/policy changed since the challenge and the
+    authorization must NOT be created (fresh challenge). The confirmed
+    authorization preserves the DRAFT payload verbatim (the exact snapshot the
+    operator saw); the re-resolution exists only to detect drift."""
+    return canonical_payload_sha256(_drift_fields(draft_payload)) != canonical_payload_sha256(
+        _drift_fields(re_resolved)
+    )
+
+
+def _drift_fields(payload: dict[str, Any]) -> dict[str, Any]:
+    """The launch-content subset subject to drift (no wall clock, no
+    snapshot provenance)."""
+    return {k: v for k, v in payload.items() if k not in ("expires_at", "origin_snapshot_seq")}
+
+
+def authorization_expired(*, expires_at: datetime, now: datetime) -> bool:
+    """§11.5: a pending authorization passed its calendar ``expires_at``
+    (deterministic expiry — no model call). Pure: the caller supplies both
+    timestamps (aware UTC)."""
+    return now >= expires_at
+
+
+def derive_execution_state(*, auth_state: str | None, launch_status: str | None) -> ExecutionState:
+    """SOC 10.1: the proposal execution state is DERIVED from the
+    authorization/launch records (never a mutable field on the proposal).
+    A launch record dominates the authorization state (the child is what is
+    executing); a pending authorization means the operator has not launched
+    yet; revoked/expired authorizations block nothing (NONE)."""
+    if launch_status in ("requested", "launched"):
+        return ExecutionState.LAUNCHED
+    if launch_status == "failed":
+        return ExecutionState.FAILED
+    if launch_status == "cancelled":
+        return ExecutionState.CANCELLED
+    if auth_state is None:
+        return ExecutionState.NONE
+    if auth_state == "pending":
+        return ExecutionState.AWAITING_OPERATOR
+    if auth_state == "consumed":
+        return ExecutionState.AUTHORIZED
+    # revoked / expired: no live authorization → nothing blocks.
+    return ExecutionState.NONE
 
 
 def forum_summary_payload(

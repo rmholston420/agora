@@ -8,6 +8,7 @@ validator bounds.
 from __future__ import annotations
 
 import dataclasses
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -541,3 +542,105 @@ def test_forum_control_status_derives_stopped_and_archived() -> None:
 def test_forum_mode_enabled_is_pure() -> None:
     assert s.forum_mode_enabled(soc_forum_enabled=True) is True
     assert s.forum_mode_enabled(soc_forum_enabled=False) is False
+
+
+# --- SOC 8.1: hybrid gate + launch payload contract (pure) -------------------
+
+
+def test_hybrid_mode_enabled_is_pure() -> None:
+    assert s.hybrid_mode_enabled(soc_hybrid_enabled=True) is True
+    assert s.hybrid_mode_enabled(soc_hybrid_enabled=False) is False
+
+
+def _launch_payload(**over: object) -> dict:
+    base: dict = {
+        "schema_version": 1,
+        "child_mode": "research",
+        "child_title": "child run",
+        "members": [
+            {"agent_id": "a1", "role": "investigator", "profile_version_id": "pv1"},
+            {"agent_id": "a2", "role": "critic", "profile_version_id": "pv2"},
+            {"agent_id": "a3", "role": "auditor", "profile_version_id": "pv3"},
+        ],
+        "brief": "investigate the archive question",
+        "budget": {"usd": 5.0},
+        "grants": {"search": True},
+        "origin_room_id": "r1",
+        "origin_proposal_id": "p1",
+        "origin_snapshot_seq": 7,
+        "publication_policy": "approved_only",
+        "expires_at": "2026-11-27T00:00:00+00:00",
+    }
+    base.update(over)
+    return base
+
+
+def test_launch_payload_valid() -> None:
+    assert s.validate_launch_payload(_launch_payload()) is None
+
+
+@pytest.mark.parametrize(
+    "over",
+    [
+        {"child_mode": "debate-x"},
+        {"child_title": ""},
+        {"members": []},
+        {"members": [{"agent_id": "a", "role": "r"}, {"agent_id": "b", "role": "r"}]},
+        {"members": [{"agent_id": "a1", "role": "r"}] * 7},
+        {"members": [{"agent_id": "a1", "role": "r"}]},  # no profile_version_id
+        {"brief": ""},
+        {"budget": []},
+        {"grants": "nope"},
+        {"origin_snapshot_seq": -1},
+        {"publication_policy": "maybe"},
+        {"expires_at": ""},
+        {"schema_version": 0},
+    ],
+)
+def test_launch_payload_bounds(over: dict) -> None:
+    assert s.validate_launch_payload(_launch_payload(**over)) is s.DenialCode.LAUNCH_PAYLOAD_INVALID
+
+
+def test_canonical_payload_sha256_is_order_insensitive() -> None:
+    p = _launch_payload()
+    assert s.canonical_payload_sha256(p) == s.canonical_payload_sha256(dict(reversed(list(p.items()))))
+    assert s.canonical_payload_sha256(p) != s.canonical_payload_sha256(_launch_payload(brief="x"))
+
+
+def test_launch_payload_drift_ignores_env_fields_only() -> None:
+    a = _launch_payload()
+    # Environmental fields: no drift (wall clock advances; snapshot seq
+    # advances with unrelated room activity).
+    assert not s.launch_payload_drift(a, _launch_payload(expires_at="2027-01-01T00:00:00+00:00"))
+    assert not s.launch_payload_drift(a, _launch_payload(origin_snapshot_seq=999))
+    # Substantive changes: drift.
+    assert s.launch_payload_drift(a, _launch_payload(brief="different"))
+    assert s.launch_payload_drift(a, _launch_payload(publication_policy="auto"))
+    drifted_members = _launch_payload(
+        members=[
+            {"agent_id": "a1", "role": "investigator", "profile_version_id": "pv1-new"},
+            {"agent_id": "a2", "role": "critic", "profile_version_id": "pv2"},
+            {"agent_id": "a3", "role": "auditor", "profile_version_id": "pv3"},
+        ]
+    )
+    assert s.launch_payload_drift(a, drifted_members)
+
+
+def test_authorization_expired_boundaries() -> None:
+    t = datetime(2026, 11, 26, 12, 0, 0, tzinfo=UTC)
+    assert s.authorization_expired(expires_at=t, now=t) is True  # inclusive
+    assert s.authorization_expired(expires_at=t, now=t - timedelta(microseconds=1)) is False
+
+
+def test_derive_execution_state_table() -> None:
+    d = s.derive_execution_state
+    assert d(auth_state=None, launch_status=None) is s.ExecutionState.NONE
+    assert d(auth_state="pending", launch_status=None) is s.ExecutionState.AWAITING_OPERATOR
+    assert d(auth_state="consumed", launch_status=None) is s.ExecutionState.AUTHORIZED
+    assert d(auth_state="revoked", launch_status=None) is s.ExecutionState.NONE
+    assert d(auth_state="expired", launch_status=None) is s.ExecutionState.NONE
+    # A launch record dominates the authorization state.
+    assert d(auth_state="consumed", launch_status="requested") is s.ExecutionState.LAUNCHED
+    assert d(auth_state="consumed", launch_status="launched") is s.ExecutionState.LAUNCHED
+    assert d(auth_state="consumed", launch_status="failed") is s.ExecutionState.FAILED
+    assert d(auth_state="consumed", launch_status="cancelled") is s.ExecutionState.CANCELLED

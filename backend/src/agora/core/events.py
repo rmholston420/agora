@@ -406,6 +406,29 @@ class BudgetExhaustedPayload(_Payload):
     resource: BoundedText
 
 
+# SOC-9 (ADR-0061 §9.1/9.2): the hierarchical scope ledger's room events — the
+# cutover routes the social (forum) dispatch onto ScopeLedger, so these are now
+# production-path events and join the catalog. (They were emitted by the SOC-6
+# primitive before the cutover; the flat research path keeps budget.*.)
+class BudgetScopeReservedPayload(_Payload):
+    run_id: Uuid7
+    operation: BoundedText
+    quantities: dict[str, float]
+
+
+class BudgetScopeSettledPayload(_Payload):
+    run_id: Uuid7
+    operation: BoundedText
+    actual: dict[str, float]
+    uncertain: bool
+
+
+class BudgetScopeExhaustedPayload(_Payload):
+    run_id: Uuid7
+    denials: list[BoundedText]
+    resource: BoundedText
+
+
 # --- Activation ---------------------------------------------------------------
 
 
@@ -835,6 +858,10 @@ EVENT_PAYLOAD_MODELS: dict[str, type[_Payload]] = {
     "budget.settled": BudgetSettledPayload,
     "budget.warning": BudgetWarningPayload,
     "budget.exhausted": BudgetExhaustedPayload,
+    # SOC-9: hierarchical scope ledger (social dispatch cutover)
+    "budget.scope_reserved": BudgetScopeReservedPayload,
+    "budget.scope_settled": BudgetScopeSettledPayload,
+    "budget.scope_exhausted": BudgetScopeExhaustedPayload,
     # Activation
     "activation.queued": ActivationQueuedPayload,
     "activation.started": ActivationStartedPayload,
