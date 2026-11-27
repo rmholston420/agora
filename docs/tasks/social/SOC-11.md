@@ -190,8 +190,15 @@ operator-authorized** (launched autonomously, single slot idle, 10-min status
 lines). Fingerprint per §21.5 (endpoint/model/profile/parser/chat-template/
 output-mode/schema/versions).
 
-**Code + tests DONE (this commit); LIVE :8090 execution is the separate pending
-step (11d-live).**
+**Code + tests DONE; LIVE :8090 execution DONE (11d-live) — two independent
+forum runs on the real :8090 `qwen3.8-27b-code`, suite `t7.1/5`, `json_object`:
+run 1 `4ee504e4` → `usable=False` (long_context `structural_rejection` @124,935
+tok, finish=stop); run 2 `8c92554a` → `usable=True` (long_context
+`valid@124935tok`). Identical bundle, struct 19/20 / repair 20/20 / args 19/20 /
+tools 10/10 both runs — the 27B is borderline at ~125k deep context at temp 0.4
+(same class as the research family, ADR-0046). Recorded as a genuine
+capability boundary in ADR-0065 D8; the fail-closed gate tracks the latest
+report. No model swap (forbidden), no test weakening (would game the gate).**
 
 * **`family` threading** — `capability_tests.py` threads a `family` parameter
   (default `research`, **byte-identical** path) through every request/parse
@@ -304,13 +311,14 @@ scheduling_hold` / `thermal_hold`) that the forum dispatch path ALREADY checks
 11f integration 2/2; commands/mutations/forum_soc5 regression 27/27; mypy 3
 source files clean; ruff + format clean. Dev-DB-testable, 0 model calls.
 
-### 11g — ADR-0065 close
+### 11g — ADR-0065 close  [DONE]
 
 ADR-0065 (`docs/adr/0065-soc-11-forum-safety-and-capability.md`) records the
 close: the 12 fixtures, the 7 session-boundary fault points (5× each), the
-social-tables restore assertion, the forum capability suite + live report, the
-§23 forum metrics, and the ops extension. SOC-11 CLOSED; the SOC ladder
-(G2/G4 gates) is the remaining operator decision.
+social-tables restore assertion, the forum capability suite + live report (two
+:8090 runs, borderline ~125k — D8), the §23 forum metrics, and the ops
+extension. **SOC-11 CLOSED**; the SOC ladder's (G2/G4 gates) is the remaining
+operator decision.
 
 ## Decisions (to be recorded as made)
 

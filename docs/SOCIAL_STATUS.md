@@ -123,20 +123,22 @@ Task packets: `docs/tasks/social/`. Handoffs: `docs/handoffs/social/`.
   (client.ts 24 social methods + forum-console component + events.ts +
   OpenAPI regen), 10f ADR-0064 close. 26 routes / 25 paths (reconciles the
   ADR-0061 "27" planning estimate). Mode gate fail-closed (SOC-G4 / SOC-G2).
-- **SOC-11 (forum safety + capability, §19–23)** — **11a–11f + 11d code/tests
-  COMPLETE** (on `main`): 11a 12 fixtures (`f01b0bd`); 11b 3 forum fault
-  points + full `pytest -m fault` 7/7 → 8/8 (`6620895`); 11c backup/restore
-  round-trip over the 25 SOC social tables, restore 7/7 (`bd7ba60`); 11f
-  global-kill + thermal → forum dispatch, fault 8/8 (`a4e342a`); 11e §23
-  forum metrics (kind + uncertain + §23.3 envelope), 42/42 (`6aa2322`);
-  **11d forum capability suite (SOC-T41) code + tests — `family` threading
-  through the §21.5 suite/service/route + the fail-closed family-scoped
-  dispatch gate, `soc11d` migration, unit 27/27 + integration 7/7, full gate
-  ruff clean / mypy 107 files / unit 1749 / integration 740 / fault 8/8 /
-  restore 7/7**.
-- **SOC-11 11d-live (SOC-T41 :8090 forum capability run) — PENDING** (next;
-  needs the idle :8090 slot; launched autonomously with 10-min status lines).
-- **SOC-11 11g (ADR-0065 close) — PENDING** after 11d-live.
+- **SOC-11 (forum safety + capability, §19–23)** — **COMPLETE / CLOSED**
+  (ADR-0065, on `main`): 11a 12 fixtures (`f01b0bd`); 11b 3 forum fault points +
+  full `pytest -m fault` 7/7 → 8/8 (`6620895`); 11c backup/restore round-trip
+  over the 25 SOC social tables, restore 7/7 (`bd7ba60`); 11f global-kill +
+  thermal → forum dispatch, fault 8/8 (`a4e342a`); 11e §23 forum metrics (kind +
+  uncertain + §23.3 envelope), 42/42 (`6aa2322`); **11d forum capability suite
+  (SOC-T41) code + tests — `family` threading through the §21.5 suite/service/
+  route + the fail-closed family-scoped dispatch gate, `soc11d` migration, unit
+  27/27 + integration 7/7, full gate ruff clean / mypy 107 files / unit 1749 /
+  integration 740 / fault 8/8 / restore 7/7** (`b2d211c`); **11d-live — two
+  :8090 forum runs on the real 27B: run 1 `usable=False` (long_context
+  structural_rejection @124,935 tok), run 2 `usable=True` (valid@124935tok) —
+  identical bundle, struct 19/20 / repair 20/20 / args 19/20 / tools 10/10 both
+  runs = borderline ~125k deep context at temp 0.4 (genuine 27B boundary, ADR-0046
+  class; fail-closed gate tracks latest report)**; **11g ADR-0065 close**.
+  **SOC-11 CLOSED.** Remaining ladder item = the operator's G2/G4 gate decision.
 - SOC-0.3 onward — NOT STARTED (blocked on SOC-G2 gate).
 
 
