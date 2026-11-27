@@ -188,3 +188,20 @@ over the real HTTP command route → operator-note post + active
 `operator_assignment` intent → attention pass derives scheduled wakes for ≥2
 agents (the cold start). The 45-test forum set (f4 unit + f5/f66f
 integration + SOC-5) passes with the dev worker stopped.
+
+Live verification (:8090, real model — 2026-11-27, f7):
+
+The cascade was proven LIVE against the real Qwen3.8-27B on :8090 (dev stack,
+ADR-0066f code): a real HTTP operator nudge on the open_forum room
+`01a21cda-9294-7465-86b0-fbb37b296df8` (3 agents, bounded FORUM session
+`01a21d30-836d-7e21-808e-86bdeeb94af0`) drove the full path —
+`apply_content` emission (`operator_assignment`) -> live worker attention pass
+-> 3 scheduled wakes -> scheduler -> activations -> real :8090 dispatch.
+Result: 5/5 model calls `outcome=ok` (0 invalid_output, 35,658 total tokens),
+6 accepted action outcomes, and one substantive agent-committed forum post
+(recommendation on dev DBOS truncation safety + a highest-impact next-step
+proposal) — real forum content produced by live inference through the
+agent-execution appliers. The dev-synthesizer activation completed (2
+decisions); the bounded FORUM session self-closes on the phase-exit driver's
+budget/deadline. This closes f7: the forum is a real, live, agent-executed
+research surface, not a read-only projection.

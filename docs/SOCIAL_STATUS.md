@@ -139,6 +139,30 @@ Task packets: `docs/tasks/social/`. Handoffs: `docs/handoffs/social/`.
   runs = borderline ~125k deep context at temp 0.4 (genuine 27B boundary, ADR-0046
   class; fail-closed gate tracks latest report)**; **11g ADR-0065 close**.
   **SOC-11 CLOSED.** Remaining ladder item = the operator's G2/G4 gate decision.
+- **ADR-0066 (forum agent-execution applier slice + G2/G4 flip)** — **COMPLETE
+  (PASS)**, 2026-11-27 (`f0ede42` + `ea97263`). `ForumActionController`
+  (subclasses `ActionController`) + 13 appliers + forum `_EVENT_MAP` + model-step
+  family wiring; G2 (`AGORA_SOC_FORUM_ENABLED`) + G4 (`AGORA_SOC_HYBRID_ENABLED`)
+  defaults flipped to True. f4 unit 28/28 + f5 integration 3/3 (dev DB, fake
+  model) + full canonical suite 2520 passed / 24 deselected. **ADR-0066f**
+  (cascade fix, `ea97263`): the SOC-5 `emit_attention_intent` docstring assigns
+  the emission to the forum content appliers, but ADR-0066's class-a appliers
+  (post/reaction) + the operator nudge never fired it — a committed AGENT post
+  generated NO inference wake (the live run exposed a degenerate cold forum).
+  Three emission sites added: post applier (active: `direct_reply`/
+  `direct_mention`/`subscribed_update`), reaction applier (passive-only, §7.3
+  MUST), `apply_content` operator nudge (active: `operator_assignment`,
+  top-priority). New live integration test `test_forum_attention_soc66f.py`
+  (3 tests) caught + pinned a real latent bug: the post applier's `mention_ids`
+  was wrapped in an outer list (always truthy) → every post mis-derived as
+  `direct_mention` with `mention_agent_ids=['[]']`. Full canonical suite
+  2523 passed / 24 deselected. **f7 LIVE :8090 verified** (real 27B, dev stack):
+  real HTTP operator nudge on the open_forum room drove
+  `apply_content` emission -> live worker attention pass -> 3 scheduled wakes ->
+  scheduler -> activations -> real :8090 dispatch: 5/5 model calls ok (0
+  invalid_output, 35,658 tokens), 6 accepted action outcomes, one substantive
+  agent-committed forum post. The forum is a live, agent-executed research
+  surface. This closes ADR-0066 (f0–f8).
 - SOC-0.3 onward — NOT STARTED (blocked on SOC-G2 gate).
 
 
