@@ -223,6 +223,29 @@ def participant_permissions(flags: dict[str, bool] | None) -> frozenset[Permissi
     return frozenset(resolved)
 
 
+def participation_identity(
+    participation: dict[str, object] | None,
+) -> tuple[ForumRole, dict[str, bool] | None]:
+    """ADR-0066: the single mapping from a stored ``forum_participation``
+    (``{"role": <ForumRole.value>, "permissions": [<flag values>]}`` — the
+    shape ``create_session`` writes) to the (forum role, flag dict) pair the
+    pure forum policy consumes. ``None`` participation → (participant, None
+    flags = §4.2 defaults). An unknown role string degrades to participant
+    (fail-safe for a corrupted row: the role still has its stored flags)."""
+    if not participation:
+        return ForumRole.PARTICIPANT, None
+    try:
+        role = ForumRole(str(participation.get("role", ForumRole.PARTICIPANT.value)))
+    except ValueError:
+        role = ForumRole.PARTICIPANT
+    raw = participation.get("permissions")
+    if raw is None:
+        return role, None
+    flags_list = raw if isinstance(raw, list) else [raw]
+    flags = {flag.value: (flag.value in flags_list) for flag in PermissionFlag}
+    return role, flags
+
+
 def role_allows(role: ForumRole, flags: dict[str, bool] | None, action_flag: PermissionFlag) -> bool:
     """SOC 4.2: does the role (with its stored flags) permit the action?
     Observers permit nothing; the operator is never resolved here."""
@@ -333,6 +356,9 @@ VOTE_RATIONALE_MAX = 2_000
 
 FORUM_READ_LIMIT_MIN = 1
 FORUM_READ_LIMIT_MAX = 20
+#: SOC 0.1/5: the per-activation forum_read cap — a SEPARATE budget from the
+#: research max_tool_calls (internal reads cost no external unit).
+FORUM_READS_PER_ACTIVATION = 3
 SEARCH_QUERY_MAX = 300
 
 # create_proposal payload (SOC 6.1).

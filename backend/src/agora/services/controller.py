@@ -152,6 +152,12 @@ class BatchExecution:
     outcomes: list[ActionOutcomeInfo] = field(default_factory=list)
     yield_reason: str | None = None
     tool_request: ToolRequest | None = None
+    #: ADR-0066: the forum family's typed internal reads (``forum_read``) —
+    #: the forum twin of ``tool_request``. The schema allows several reads per
+    #: batch (each must be last), so this is a LIST in batch order. ``None``
+    #: for every research execution (additive field; research behavior
+    #: byte-identical).
+    forum_reads: list[Any] | None = None
 
 
 class ActionController:
@@ -437,7 +443,7 @@ class ActionController:
 
     async def _record_rejection(
         self,
-        action: Action,
+        action: Any,
         index: int,
         key: str,
         machine_reason: str,

@@ -190,19 +190,22 @@ class AgoraSettings(BaseSettings):
 
     # --- SOC (ADR-0061) ---
     #: ADR-0061 / SOC-G2 gate: the ``open_forum`` room mode is Deferred until
-    #: SOC-G2 (base spec §1.4). While False (default), open_forum room
-    #: creation and run start fail explicitly with ``mode_not_enabled``.
-    #: Bounded forum sessions (``FORUM -> FORUM_CLOSING -> DONE``,
-    #: ``runs.kind=forum_session``) are implemented and mode-gated; ADR-0039's
-    #: unbounded ``OPEN_FORUM`` phase + cadence producer are retired (D8
-    #: Option A, operator approval 2026-11-25). SOC-G2 flips this to True.
-    AGORA_SOC_FORUM_ENABLED: bool = Field(default=False)
+    #: SOC-G2 (base spec §1.4). While False, open_forum room creation and run
+    #: start fail explicitly with ``mode_not_enabled``. Bounded forum sessions
+    #: (``FORUM -> FORUM_CLOSING -> DONE``, ``runs.kind=forum_session``) are
+    #: implemented and mode-gated; ADR-0039's unbounded ``OPEN_FORUM`` phase +
+    #: cadence producer are retired (D8 Option A, operator approval
+    #: 2026-11-25). **SOC-G2 ACCEPTED (operator, 2026-11-27, ADR-0066):
+    #: default flipped to True** — open_forum rooms are live.
+    AGORA_SOC_FORUM_ENABLED: bool = Field(default=True)
     #: SOC-G4 (base spec §1.4 row 143 / ADR-0061): the ``hybrid`` room mode —
     #: forum semantics plus the child-research LAUNCH BRIDGE (SOC 11). The
     #: launch bridge is the hybrid feature, so it gates on THIS flag (not the
     #: SOC-G2 forum flag): a forum room may exist (G2) with launches still
-    #: unauthorized (pre-G4). SOC-8 ships it mode-gated; SOC-G4 flips True.
-    AGORA_SOC_HYBRID_ENABLED: bool = Field(default=False)
+    #: unauthorized (pre-G4). SOC-8 shipped it mode-gated. **SOC-G4 ACCEPTED
+    #: (operator, 2026-11-27, ADR-0066): default flipped to True** — hybrid
+    #: launch bridge is live.
+    AGORA_SOC_HYBRID_ENABLED: bool = Field(default=True)
 
     # --- OTel (Phoenix, loopback) ---
     AGORA_OTLP_ENDPOINT: str = "http://127.0.0.1:4317"

@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import enum
 from dataclasses import dataclass
+from typing import Any
 
 from agora.core.actions import Action, ActionBatch
 
@@ -298,7 +299,7 @@ def parse_batch(raw: object) -> tuple[ActionBatch | None, str | None]:
         return None, "structural_rejection"
 
 
-def format_batch_error(batch_json: str) -> str | None:
+def format_batch_error(batch_json: str, *, forum: bool = False) -> str | None:
     """A compact, model-readable diagnosis of why ``batch_json`` failed
     structural validation (T8.2 live-run defect fix).
 
@@ -309,11 +310,21 @@ def format_batch_error(batch_json: str) -> str | None:
     error gets the decoder's offset + context; a Pydantic rejection gets the
     per-field error lines. Returns ``None`` when the batch IS valid (nothing
     to feed back) — the caller must only use it on an invalid result.
+
+    ADR-0066: ``forum=True`` validates against the FORUM wire schema
+    (``ForumActionBatch``) — the §21.5 lockstep rule: the repair message
+    must diagnose the schema the model was actually taught.
     """
     import json
 
     from pydantic import ValidationError
 
+    if forum:
+        from agora.core.forum_actions import ForumActionBatch
+
+        batch_model: type[ActionBatch | ForumActionBatch] = ForumActionBatch
+    else:
+        batch_model = ActionBatch
     try:
         raw = json.loads(batch_json)
     except (TypeError, ValueError) as exc:
@@ -328,7 +339,7 @@ def format_batch_error(batch_json: str) -> str | None:
             "that matches the required action-batch schema."
         )
     try:
-        ActionBatch.model_validate(raw)
+        batch_model.model_validate(raw)
         return None
     except ValidationError as exc:
         errs = exc.errors()[:8]
@@ -346,10 +357,17 @@ class BatchVerdict:
     """T-ACT-1 contract: structural failure -> rejected, NO per-action
     decisions (no effects). Structural success -> one decision per action,
     evaluated sequentially; a later semantic rejection does not roll back
-    earlier accepted actions (they are independent decisions)."""
+    earlier accepted actions (they are independent decisions).
+
+    ADR-0066: ``decisions`` is typed loosely (``Any``) because the forum
+    family evaluates to :class:`agora.services.forum_controller.ForumDecision`
+    (a ``DenialCode``-keyed twin of :class:`PolicyDecision`). Both decision
+    types expose the same surface the audit machinery consumes (``.allowed``,
+    ``.reason.value``, ``.message``); the research path is byte-identical.
+    """
 
     structural: bool
-    decisions: tuple[PolicyDecision, ...]
+    decisions: tuple[Any, ...]
     reason: str | None = None
 
     @property

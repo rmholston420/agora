@@ -38,20 +38,29 @@ from agora.core.context import (
     ToolResultItem,
 )
 from agora.core.policy import Phase, Role, authorized_tools
+from agora.core.social import (
+    FORUM_ACTIONS,
+    RunKind,
+    forum_action_allowed,
+    participation_identity,
+)
 from agora.core.synthesis import synthesis_repair_text
 from agora.db.models import (
     ActionOutcome,
     AgentNote,
+    Ballot,
     Claim,
     ClaimVersion,
     ModelProfileVersion,
     Objection,
     Passage,
     Post,
+    Proposal,
     RoomMember,
     Run,
     RunMember,
     SourceAccessGrant,
+    Thread,
     ToolCall,
     Visibility,
 )
@@ -339,11 +348,39 @@ async def load_context_inputs(
         run_frame["assignment"] = ""
     assignment = str(run_frame.pop("assignment", "") or "") or None
 
-    permitted = sorted(authorized_tools(role, Phase(run.phase)))
+    if run.kind == RunKind.FORUM_SESSION.value:
+        # ADR-0066 D3: a forum session's phase is a ForumPhase, NOT the
+        # research Phase — ``Phase(run.phase)`` would raise ValueError (the
+        # exact crash the ADR describes). The permitted set is the
+        # participant's stored permission flags (SOC 4.2), not the research
+        # ``authorized_tools(role, phase)`` matrix, and the role line is the
+        # forum role (participant/observer), not the frozen research role.
+        participation = member.forum_participation or {}
+        forum_role, permissions = participation_identity(participation or None)
+        permitted = sorted(
+            action
+            for action in FORUM_ACTIONS
+            if forum_action_allowed(
+                action,
+                kind=RunKind.FORUM_SESSION,
+                phase=run.phase,
+                role=forum_role,
+                permissions=permissions,
+            )[0]
+        )
+        role_instructions = forum_role.value
+        # Surface the forum's ACTIONABLE structure (IDs + state only — full
+        # content is read via ``forum_read``) into the trusted run frame so the
+        # model knows which threads/proposals/ballots exist without a new
+        # ContextInputs section. Server structure, not untrusted content.
+        run_frame["forum"] = await _forum_structure(session, room_id=run.room_id)
+    else:
+        permitted = sorted(authorized_tools(role, Phase(run.phase)))
+        role_instructions = role.value
 
     inputs = ContextInputs(
         platform_instructions=platform_instructions,
-        role_instructions=role.value,
+        role_instructions=role_instructions,
         action_schema=action_schema,
         run_frame=run_frame,
         permitted_actions=permitted,
@@ -358,6 +395,62 @@ async def load_context_inputs(
         repair_feedback=repair_feedback,
     )
     return inputs, profile
+
+
+async def _forum_structure(session: AsyncSession, *, room_id: str) -> dict[str, Any]:
+    """The forum room's actionable structure for the model's run frame: thread
+    IDs + titles, the open/draft proposals (ID + state + version), and the open
+    ballots (ID + proposal + version + closes_at). IDs + state only — the model
+    reads full content via ``forum_read`` (list_topics / read_proposal /
+    read_ballot). Bounded so the frame never blows the window."""
+    threads = (
+        await session.execute(
+            select(Thread.id, Thread.title)
+            .where(Thread.room_id == room_id)
+            .order_by(Thread.created_at.desc())
+            .limit(50)
+        )
+    ).all()
+    proposals = (
+        await session.execute(
+            select(Proposal.id, Proposal.lifecycle_state, Proposal.current_version, Proposal.active_ballot_id)
+            .where(Proposal.room_id == room_id)
+            .where(Proposal.lifecycle_state.in_(["draft", "discussion", "ballot_open"]))
+            .order_by(Proposal.created_at.desc())
+            .limit(30)
+        )
+    ).all()
+    ballots = (
+        await session.execute(
+            select(Ballot.id, Ballot.proposal_id, Ballot.proposal_version, Ballot.closes_at)
+            .join(Proposal, Proposal.id == Ballot.proposal_id)
+            .where(Proposal.room_id == room_id)
+            .where(Ballot.state == "open")
+            .order_by(Ballot.closes_at.asc())
+            .limit(20)
+        )
+    ).all()
+    return {
+        "threads": [{"id": r.id, "title": r.title} for r in threads],
+        "proposals": [
+            {
+                "id": r.id,
+                "state": r.lifecycle_state,
+                "version": r.current_version,
+                "open_ballot": r.active_ballot_id,
+            }
+            for r in proposals
+        ],
+        "ballots": [
+            {
+                "id": r.id,
+                "proposal_id": r.proposal_id,
+                "proposal_version": r.proposal_version,
+                "closes_at": str(r.closes_at),
+            }
+            for r in ballots
+        ],
+    }
 
 
 def model_settings_for(profile: ModelProfileVersion) -> dict[str, Any]:

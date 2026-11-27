@@ -41,6 +41,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from agora.core.budget_scopes import SCOPE_TOOL_CALLS
 from agora.core.policy import Phase, Role, authorized_tools
+from agora.core.social import ForumRole, PermissionFlag, RunKind, role_allows
 from agora.core.tools import FetchUrlArgs, parse_tool_args, tool_call_logical_key, tool_failure_feedback
 from agora.db.models import (
     Activation,
@@ -70,6 +71,17 @@ TOOL_GATE_BASE_KEY = 0xA7A7
 
 #: §11.5 default run limit (used when the frozen budget omits the key).
 DEFAULT_MAX_TOOL_CALLS = 300
+
+#: ADR-0066: the SOC 4.2 permission flag that authorizes each research tool.
+#: The forum tool gate (SOC 6.1 shared families keep their base gates) is the
+#: participant's stored flags — NOT the research ``authorized_tools`` matrix,
+#: which needs a research ``Phase`` (a forum run's phase is a ForumPhase).
+_TOOL_FLAG_BY_NAME: dict[str, PermissionFlag] = {
+    "web_search": PermissionFlag.USE_WEB,
+    "fetch_url": PermissionFlag.USE_WEB,
+    "library_search": PermissionFlag.USE_LIBRARY,
+    "read_passages": PermissionFlag.USE_LIBRARY,
+}
 
 #: §11.5: warn once per crossed threshold at 80%.
 BUDGET_WARN_FRACTION = 0.8
@@ -118,9 +130,26 @@ async def execute_tool_step(
             )
         ).scalar_one()
         role = Role(member.frozen_role.value)
-        phase = Phase(run.phase)
         budget = dict(run.budget or {})
         max_tool_calls = int(budget.get("max_tool_calls", DEFAULT_MAX_TOOL_CALLS))
+        if run.kind == RunKind.FORUM_SESSION.value:
+            # ADR-0066 D3: a forum run's phase is a ForumPhase — ``Phase(run.phase)``
+            # would raise. The tool gate is the participant's stored
+            # use_web/use_library flags (SOC 4.2), NOT the research
+            # ``authorized_tools(role, phase)`` matrix (which needs a research Phase).
+            participation = member.forum_participation or {}
+            forum_role = ForumRole(participation.get("role", ForumRole.PARTICIPANT.value))
+            perm_list = participation.get("permissions")
+            permissions: dict[str, bool] | None = (
+                None
+                if perm_list is None
+                else {flag.value: (flag.value in perm_list) for flag in PermissionFlag}
+            )
+            tool_flag = _TOOL_FLAG_BY_NAME.get(tool)
+            authorized = tool_flag is not None and role_allows(forum_role, permissions, tool_flag)
+        else:
+            phase = Phase(run.phase)
+            authorized = tool in authorized_tools(role, phase)
         executed_before = (
             await session.execute(
                 select(func.count())
@@ -136,7 +165,7 @@ async def execute_tool_step(
     agent_id = activation.agent_id
     logical_key = tool_call_logical_key(activation_id, decision_number)
 
-    if tool not in authorized_tools(role, phase):
+    if not authorized:
         # Defense in depth: the controller already denied this batch. A
         # replay or a policy change must never turn content into
         # authorization (T-INJ-1). No row, no cap, no budget.

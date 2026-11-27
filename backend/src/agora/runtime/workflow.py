@@ -31,13 +31,14 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from typing import Any
 
 from dbos import DBOS
 from opentelemetry import trace
-from sqlalchemy import select
+from pydantic import TypeAdapter
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agora.core.actions import ToolRequest, action_schema_text
@@ -45,18 +46,35 @@ from agora.core.budget_scopes import SCOPE_TOKENS
 from agora.core.budgets import TOKEN_DIM
 from agora.core.context import build_context_bundle
 from agora.core.errors import DomainError, ErrorCode
+from agora.core.forum_actions import (
+    ForumRead,
+    ListTopicsRead,
+    ReadBallotRead,
+    ReadProposalRead,
+    ReadThreadRead,
+    SearchForumRead,
+    forum_action_schema_text,
+    parse_forum_batch,
+)
 from agora.core.ids import new_id
 from agora.core.policy import Role, format_batch_error, parse_batch
-from agora.core.social import RunKind
+from agora.core.social import FORUM_READS_PER_ACTIVATION, RunKind, participation_identity
+from agora.core.tools import tool_call_logical_key
 from agora.db.models import (
     Activation,
     ActivationState,
+    AgentReadCursor,
     ContextBundle,
+    Event,
     ModelOutcome,
     ModelResponse,
+    Post,
     Room,
     Run,
     RunMember,
+    Thread,
+    ToolCall,
+    ToolOutcome,
 )
 from agora.llm.attempts import logical_key_for, make_db_recorder
 from agora.llm.capability_tests import mode_response_format
@@ -68,7 +86,7 @@ from agora.llm.gateway import (
 )
 from agora.runtime.context_loader import load_context_inputs, model_settings_for
 from agora.runtime.gate import InferenceGate
-from agora.runtime.tools import execute_tool_step
+from agora.runtime.tools import ToolStepOut, execute_tool_step
 from agora.services.budgets import (
     BudgetLedger,
     ScopeLedger,
@@ -77,7 +95,10 @@ from agora.services.budgets import (
     social_scope_lease,
 )
 from agora.services.controller import ActionController
+from agora.services.forum_controller import ForumActionController
 from agora.services.mutations import MutationService
+from agora.services.proposals_ballots import ProposalBallotService
+from agora.services.research_publication import ResearchPublicationService
 from agora.settings import AgoraSettings, endpoint_in_trust_domain
 from agora.telemetry import otel
 
@@ -150,6 +171,17 @@ def _batch_validator(batch_json: str) -> bool:
     return batch is not None
 
 
+def _forum_batch_validator(batch_json: str) -> bool:
+    """ADR-0066 D3: the FORUM twin of :func:`_batch_validator` — a valid
+    model output is a structurally valid ``ForumActionBatch`` (wire v2)."""
+    try:
+        raw = json.loads(batch_json)
+    except (TypeError, ValueError):
+        return False
+    batch, _err = parse_forum_batch(raw)
+    return batch is not None
+
+
 @dataclass
 class ContextStepOut:
     bundle_id: str
@@ -204,6 +236,11 @@ class DecisionStepOut:
     accepted: int
     rejected: int
     idempotency_conflict: bool = False
+    #: ADR-0066 D2c: the forum family's typed internal reads (``forum_read``),
+    #: in batch order — the forum twin of ``tool_request``. ``run_activation``
+    #: executes each against the DB and persists a ToolCall row so the next
+    #: decision's ``tool_results`` carries the result. None for research.
+    forum_reads: list[dict[str, Any]] | None = None
 
 
 async def _load_activation(session: AsyncSession, activation_id: str) -> Activation:
@@ -281,6 +318,16 @@ async def build_context_step(activation_id: str, decision_number: int, repair_nu
             )
         room_id = activation.room_id
         role, _run = await _load_role(session, activation)
+        # ADR-0066 D3 (site 1): a forum session dispatches the FORUM grammar
+        # (the 13-discriminator ForumActionBatch) — NOT the research action
+        # schema, which would teach the model a grammar it must not emit. The
+        # family is the run kind (the same single source the capability gate
+        # uses). load_context_inputs is family-aware and derives the forum
+        # ContextInputs (permitted actions from stored flags, forum role line,
+        # forum structure in the run frame) WITHOUT calling Phase(run.phase).
+        action_schema = (
+            forum_action_schema_text() if _run.kind == RunKind.FORUM_SESSION.value else action_schema_text()
+        )
         with otel.span("agora.context.build", {**_root_span_attrs(activation), **d_attrs}):
             inputs, profile = await load_context_inputs(
                 session,
@@ -290,7 +337,7 @@ async def build_context_step(activation_id: str, decision_number: int, repair_nu
                 agent_id=activation.agent_id,
                 role=role,
                 platform_instructions=PLATFORM_INSTRUCTIONS,
-                action_schema=action_schema_text(),
+                action_schema=action_schema,
             )
 
     bundle = build_context_bundle(
@@ -523,6 +570,11 @@ async def run_model_step(
     # after the capability gate passes; defaulted here so the request build
     # (outside the block) always has a value.
     selected_mode: str | None = None
+    # ADR-0066 D3 (site 3): the batch grammar family for this activation —
+    # the reuse/capability paths return before the run is loaded (line ~573),
+    # so a default is set here and the load refines it; the validator +
+    # repair feedback (built below, outside the session block) branch on it.
+    family = "research"
 
     async with session_factory() as session:
         activation = await _load_activation(session, activation_id)
@@ -641,9 +693,18 @@ async def run_model_step(
         repair_number=repair_number,
         request_id=logical_key,
     )
+    # ADR-0066 D3 (site 3): the structural validator + the invalid-output
+    # repair diagnosis must speak the activation's FAMILY grammar. A forum
+    # session emits the ForumActionBatch wire v2 — validating it against the
+    # research ``parse_batch`` (or diagnosing it with the research schema)
+    # would reject every valid forum batch. Research stays byte-identical
+    # (family="research" → the original validators).
+    is_forum = family == "forum"
+    validator = _forum_batch_validator if is_forum else _batch_validator
+    repair_feedback = (lambda b: format_batch_error(b, forum=True)) if is_forum else format_batch_error
     runner = AttemptRunner(
         gateway,
-        _batch_validator,
+        validator,
         make_db_recorder(
             session_factory,
             profile_version_id=None,
@@ -655,7 +716,7 @@ async def run_model_step(
         # model instead of re-sending the identical request. The live 27B run
         # closed partial because submit_synthesis's malformed JSON repair was
         # blind — the model repeated the same error until the budget ran out.
-        repair_feedback=format_batch_error,
+        repair_feedback=repair_feedback,
     )
     req = ModelRequest(
         logical_key=logical_key,
@@ -758,6 +819,7 @@ async def commit_batch_step(
     keys dedup identical re-commits (T1.3); a changed action for the same
     key is ``idempotency_conflict`` — reported, not a crash."""
     session_factory = _require("session_factory")
+    settings: AgoraSettings = _require("settings")
     svc: MutationService = _require("mutation_service")
     with otel.span(
         "agora.commit",
@@ -768,17 +830,50 @@ async def commit_batch_step(
                 activation = await _load_activation(session, activation_id)
                 commit_span.set_attributes(_root_span_attrs(activation))
                 role, run = await _load_role(session, activation)
-                controller = ActionController(
-                    room_id=activation.room_id,
-                    run_id=activation.run_id,  # type: ignore[arg-type]
-                    activation_id=activation_id,
-                    agent_id=activation.agent_id,
-                    role=role,
-                    phase=run.phase,
-                    decision_number=decision_number,
-                    mutation_service=svc,
-                    session_factory=session_factory,
-                )
+                if run.kind == RunKind.FORUM_SESSION.value:
+                    # ADR-0066 D1/D2: the FORUM twin controller — parse_forum_batch
+                    # + the pure forum policy (ForumRole + stored flags) + the 13
+                    # forum appliers. ``run.phase`` is a ForumPhase (NOT a research
+                    # Phase), so the research ActionController cannot be used.
+                    # Class-b appliers delegate to the SAME durable services the
+                    # SOC-10 REST surface uses (no parallel write path).
+                    member = (
+                        await session.execute(
+                            select(RunMember).where(
+                                RunMember.run_id == activation.run_id,
+                                RunMember.agent_id == activation.agent_id,
+                            )
+                        )
+                    ).scalar_one()
+                    forum_role, permissions = participation_identity(member.forum_participation)
+                    controller: ActionController = ForumActionController(
+                        room_id=activation.room_id,
+                        run_id=activation.run_id,  # type: ignore[arg-type]
+                        activation_id=activation_id,
+                        agent_id=activation.agent_id,
+                        role=role,
+                        phase=run.phase,
+                        decision_number=decision_number,
+                        mutation_service=svc,
+                        session_factory=session_factory,
+                        kind=RunKind.FORUM_SESSION,
+                        forum_role=forum_role,
+                        permissions=permissions,
+                        proposal_ballot_service=ProposalBallotService(session_factory, settings),
+                        research_publication_service=ResearchPublicationService(session_factory, settings),
+                    )
+                else:
+                    controller = ActionController(
+                        room_id=activation.room_id,
+                        run_id=activation.run_id,  # type: ignore[arg-type]
+                        activation_id=activation_id,
+                        agent_id=activation.agent_id,
+                        role=role,
+                        phase=run.phase,
+                        decision_number=decision_number,
+                        mutation_service=svc,
+                        session_factory=session_factory,
+                    )
                 # ADR-0052: pass the RAW string (no pre-json.loads) so a
                 # structurally corrupted batch reaches the salvage path in
                 # parse_batch instead of crashing the step here.
@@ -802,6 +897,11 @@ async def commit_batch_step(
     if exec_.tool_request is not None:
         assert isinstance(exec_.tool_request, ToolRequest)
         tool_request = exec_.tool_request.model_dump(mode="json")
+    forum_reads: list[dict[str, Any]] | None = None
+    if exec_.forum_reads:
+        # ADR-0066 D2c: model_dump each typed read for the DBOS step boundary
+        # (the workflow re-validates with TypeAdapter[ForumRead]).
+        forum_reads = [a.model_dump(mode="json") for a in exec_.forum_reads]
     return DecisionStepOut(
         decision_number=decision_number,
         yield_reason=exec_.yield_reason,
@@ -809,7 +909,286 @@ async def commit_batch_step(
         accepted=accepted,
         rejected=rejected,
         idempotency_conflict=False,
+        forum_reads=forum_reads,
     )
+
+
+@DBOS.step()
+async def execute_forum_read_step(
+    activation_id: str,
+    decision_number: int,
+    read_index: int,
+    read_payload: dict[str, Any],
+) -> ToolStepOut:
+    """ADR-0066 D2c: execute the forum family's typed internal read (the
+    forum twin of the research ``execute_tool_step`` seam) and persist the
+    result on a ToolCall row — the NEXT decision's ``tool_results`` section
+    then carries it (same seam, same re-entrancy: a durable non-denied row
+    for the logical key wins over re-execution).
+
+    Differences from the research tool path (SOC 6.1/6.2): the read is
+    INTERNAL (no external transport, no inference gate, no §11.5 budget unit)
+    and it counts against the SEPARATE per-activation forum read cap
+    (SOC-5, default 3 — the research max_tool_calls cap is untouched).
+    The room-scoped read cursor (SOC 5.3) is advanced on a successful read
+    so the wake scheduler's attention window moves with the agent.
+    """
+    session_factory = _require("session_factory")
+    settings: AgoraSettings = _require("settings")
+    # The logical key is decision-scoped (like the research tool) plus the
+    # read index so a batch carrying several reads (each "last") persists one
+    # durable row per read — recovery replays the step, never the read.
+    logical_key = f"{tool_call_logical_key(activation_id, decision_number)}:r{read_index}"
+
+    async with session_factory() as session:
+        existing = (
+            await session.execute(select(ToolCall).where(ToolCall.logical_key == logical_key))
+        ).scalar_one_or_none()
+        if existing is not None and existing.outcome is not ToolOutcome.denied:
+            # §9.3-style reuse: the outcome is durable — a crashed step
+            # re-runs the body, never the read.
+            return ToolStepOut(
+                decision_number,
+                existing.outcome is ToolOutcome.ok,
+                existing.outcome.value,
+                existing.denial_reason or "",
+            )
+        # Per-activation forum read cap (SOC 5): count this activation's
+        # prior forum_read rows (a cap hit is a DURABLE denied row so the
+        # replay does not re-attempt the read; the model sees the reason).
+        prior = (
+            await session.execute(
+                select(func.count())
+                .select_from(ToolCall)
+                .where(
+                    ToolCall.activation_id == activation_id,
+                    ToolCall.tool_name == "forum_read",
+                    ToolCall.outcome != ToolOutcome.denied,
+                )
+            )
+        ).scalar_one()
+        now = datetime.now(UTC)
+        if prior >= FORUM_READS_PER_ACTIVATION:
+            session.add(
+                ToolCall(
+                    logical_key=logical_key,
+                    attempt=1,
+                    activation_id=activation_id,
+                    decision_number=decision_number,
+                    tool_name="forum_read",
+                    args=dict(read_payload or {}),
+                    outcome=ToolOutcome.denied,
+                    denial_reason="read_cap_exceeded",
+                    result=None,
+                    refs=None,
+                    started_at=now,
+                    ended_at=now,
+                )
+            )
+            await session.commit()
+            return ToolStepOut(decision_number, False, "denied", "read_cap_exceeded")
+
+        read = TypeAdapter(ForumRead).validate_python(read_payload)
+        activation = await _load_activation(session, activation_id)
+        room_id = activation.room_id
+        agent_id = activation.agent_id
+        result, machine_reason = await _run_forum_read(
+            session,
+            room_id=room_id,
+            read=read,
+            settings=settings,
+            session_factory=session_factory,
+        )
+        ok = machine_reason is None
+        if ok:
+            # SOC 5.3: advance the room-scoped read cursor to the room's
+            # current max event seq (the wake scheduler's attention window).
+            room_seq = (
+                await session.execute(select(func.max(Event.room_seq)).where(Event.room_id == room_id))
+            ).scalar_one()
+            cursor = (
+                await session.execute(
+                    select(AgentReadCursor).where(
+                        AgentReadCursor.room_id == room_id,
+                        AgentReadCursor.agent_id == agent_id,
+                    )
+                )
+            ).scalar_one_or_none()
+            if cursor is None:
+                session.add(
+                    AgentReadCursor(
+                        id=new_id(),
+                        room_id=room_id,
+                        agent_id=agent_id,
+                        thread_id=None,
+                        last_inspected_seq=int(room_seq or 0),
+                    )
+                )
+            else:
+                cursor.last_inspected_seq = max(cursor.last_inspected_seq, int(room_seq or 0))
+        session.add(
+            ToolCall(
+                logical_key=logical_key,
+                attempt=1,
+                activation_id=activation_id,
+                decision_number=decision_number,
+                tool_name="forum_read",
+                args=dict(read_payload or {}),
+                outcome=ToolOutcome.ok if ok else ToolOutcome.failed,
+                result=result,
+                refs=None,
+                denial_reason=None if ok else (machine_reason or "failed"),
+                started_at=now,
+                ended_at=now,
+            )
+        )
+        await session.commit()
+    return ToolStepOut(decision_number, ok, "ok" if ok else "failed", "" if ok else (machine_reason or ""))
+
+
+async def _run_forum_read(
+    session: AsyncSession,
+    *,
+    room_id: str,
+    read: ForumRead,
+    settings: AgoraSettings,
+    session_factory: Any,
+) -> tuple[dict[str, Any], str | None]:
+    """ADR-0066 D2c: execute one typed forum read against the DB and return
+    ``(result_dict, machine_reason)`` — ``machine_reason is None`` on success.
+
+    Class-b reads (proposal/ballot/publication) delegate to the SAME durable
+    services the SOC-10 REST surface uses (their ``DomainError`` return is
+    mapped to a machine reason, not a crash). Class-c reads (topics/thread/
+    search) are direct room-scoped queries mirroring the API layer (the posts
+    ``tsv`` is NULL — no trigger — so search is a room-scoped ``ILIKE`` on
+    body, the same fallback the API uses for forum search)."""
+    kind = read.read
+    if isinstance(read, ListTopicsRead):
+        counts = dict(
+            (
+                await session.execute(
+                    select(Post.thread_id, func.count(Post.id))
+                    .where(Post.room_id == room_id, Post.thread_id.is_not(None))
+                    .group_by(Post.thread_id)
+                )
+            ).all()
+        )
+        threads = (
+            (
+                await session.execute(
+                    select(Thread).where(Thread.room_id == room_id).order_by(Thread.created_at)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        rows = threads[: read.limit]
+        return (
+            {
+                "read": kind,
+                "room_id": room_id,
+                "threads": [
+                    {
+                        "id": t.id,
+                        "title": t.title,
+                        "intent": t.intent,
+                        "post_count": counts.get(t.id, 0),
+                    }
+                    for t in rows
+                ],
+                "total_threads": len(threads),
+                "has_more": len(threads) > read.limit,
+            },
+            None,
+        )
+    if isinstance(read, ReadThreadRead):
+        thread = (await session.execute(select(Thread).where(Thread.id == read.thread))).scalar_one_or_none()
+        if thread is None or thread.room_id != room_id:
+            # Uniform not_found (no existence leak) — matches the reference
+            # checks the controller already ran (defense in depth).
+            return {}, "thread_not_found"
+        q = select(Post).where(Post.thread_id == read.thread).order_by(Post.created_at, Post.id)
+        if read.cursor:
+            anchor = (await session.execute(select(Post).where(Post.id == read.cursor))).scalars().first()
+            if anchor is not None:
+                q = q.where(
+                    (Post.created_at > anchor.created_at)
+                    | ((Post.created_at == anchor.created_at) & (Post.id > anchor.id))
+                )
+        posts = (await session.execute(q.limit(read.limit + 1))).scalars().all()
+        has_more = len(posts) > read.limit
+        posts = posts[: read.limit]
+        return (
+            {
+                "read": kind,
+                "thread_id": read.thread,
+                "room_id": room_id,
+                "posts": [_forum_post_row(p) for p in posts],
+                "next_cursor": posts[-1].id if posts else None,
+                "has_more": has_more,
+            },
+            None,
+        )
+    if isinstance(read, SearchForumRead):
+        like = f"%{read.query}%"
+        posts = (
+            (
+                await session.execute(
+                    select(Post)
+                    .where(Post.room_id == room_id, or_(Post.body.ilike(like)))
+                    .order_by(Post.created_at.desc())
+                    .limit(read.limit)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        return (
+            {
+                "read": kind,
+                "room_id": room_id,
+                "query": read.query,
+                "posts": [_forum_post_row(p) for p in posts],
+            },
+            None,
+        )
+    # Class-b: delegate to the durable services (uniform returned-Error
+    # surface → machine reason).
+    if isinstance(read, ReadProposalRead):
+        svc = ProposalBallotService(session_factory, settings)
+        res = await svc.get_proposal(proposal_id=read.proposal)
+        if isinstance(res, DomainError):
+            return {}, res.code.value
+        return {"read": kind, **res}, None
+    if isinstance(read, ReadBallotRead):
+        ballot_svc = ProposalBallotService(session_factory, settings)
+        ballot_res = await ballot_svc.get_ballot_state(ballot_id=read.ballot)
+        if isinstance(ballot_res, DomainError):
+            return {}, ballot_res.code.value
+        return {"read": kind, **asdict(ballot_res)}, None
+    # read_publication
+    pub_svc = ResearchPublicationService(session_factory, settings)
+    pub_res: dict[str, Any] | None = await pub_svc.get_publication(publication_id=read.publication)
+    if pub_res is None:
+        return {}, "publication_not_found"
+    return {"read": kind, **pub_res}, None
+
+
+def _forum_post_row(p: Post) -> dict[str, Any]:
+    """The forum post's model-facing row (mirrors the API ``_post_out``)."""
+    created = p.created_at
+    return {
+        "id": p.id,
+        "thread_id": p.thread_id,
+        "author": p.author,
+        "kind": p.kind.value if hasattr(p.kind, "value") else str(p.kind),
+        "body": p.body,
+        "reply_target": p.reply_target,
+        "intent": p.intent,
+        "tags": list(p.tags or []),
+        "created_at": created.isoformat() if hasattr(created, "isoformat") else str(created),
+    }
 
 
 @DBOS.step()
@@ -933,6 +1312,29 @@ async def run_activation(activation_id: str) -> dict[str, Any]:
                 if out.yield_reason is not None:
                     # A batch cannot carry both (the validator forbids it) —
                     # honor the yield if one somehow rides along.
+                    break
+                continue
+            if out.forum_reads is not None:
+                # ADR-0066 D2c: the forum twin of the tool_request seam —
+                # execute each typed forum read (internal: no gate, no §11.5
+                # unit; capped per-activation SOC-5), persist each on a
+                # ToolCall row, and the NEXT decision's tool_results carries
+                # the result. The loop stays bounded by MAX_DECISIONS.
+                read_outcomes: list[str] = []
+                for r_index, r in enumerate(out.forum_reads):
+                    with otel.span(
+                        "agora.forum_read",
+                        otel.id_attrs(decision_number=decision),
+                    ) as read_span:
+                        read_out = await execute_forum_read_step(
+                            activation_id, decision, r_index, dict(r.get("read") or {})
+                        )
+                        read_span.set_attributes({"agora.forum_read.outcome": read_out.outcome})
+                    read_outcomes.append(read_out.outcome)
+                final["decisions"][-1]["forum_read_outcomes"] = read_outcomes
+                if out.yield_reason is not None:
+                    # A batch cannot carry both a read and a yield (the
+                    # validator forbids it) — honor the yield if one rides along.
                     break
                 continue
             if out.yield_reason is not None:
