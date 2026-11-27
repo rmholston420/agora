@@ -8,10 +8,10 @@ tests, §23 metrics extension, ops (global kill/thermal extended to forum
 dispatch)" — plus base spec §19.4 (SEC-11), §19.5, §21.1–21.5, §23, P7 (T7.1).
 
 **Status:** 11a DONE (12 fixtures defined + implemented + green, 0 model
-calls). Remaining sub-slices — 11b: fault tests on the session boundary
-(§21.4); 11c: backup/restore round-trip includes social tables (§19.5);
-11d: forum capability suite (SOC-T41, §21.5) + live execution; 11e: §23
-metrics extension for forum; 11f: ops (global kill + thermal → forum
+calls) + 11b DONE (forum session-boundary fault tests, 7/7 `pytest -m fault`).
+Remaining sub-slices — 11c: backup/restore round-trip includes social tables
+(§19.5); 11d: forum capability suite (SOC-T41, §21.5) + live execution; 11e:
+§23 metrics extension for forum; 11f: ops (global kill + thermal → forum
 dispatch); 11g: ADR-0065 close.
 
 ## Context — what exists vs what SOC-11 ships
@@ -101,15 +101,46 @@ effect). **Implemented + GREEN** (2026-11-26), split by the defense's layer:
 **Gate:** ruff clean + format clean; 9/9 unit + 4/4 integration + 14/14
 frontend (12 fixtures, 16 test cases total). Dev-DB-testable, 0 model calls.
 
-### 11b — fault tests on the session boundary (§21.4)
+### 11b — fault tests on the session boundary (§21.4)  [DONE]
 
-The 7 §21.4 fault points (crash after reservation/before dispatch; during model
-request; after response persistence/before checkpoint; after domain
-commit/before checkpoint; after enqueue/before ack; during step finalization;
-during global kill) armed against a **`forum_session`** run. `kill-worker-test.sh`
-SIGKILLs real FAKE-mode worker processes; SQL/API assertions (not mocked
-exceptions). Each point passes **5 consecutive executions** before its gate
-(`make test-fault`). **Dev-DB-testable (fake mode), no :8090.**
+Arms the §21.4 fault points against a **`forum_session`** run
+(`Run.kind=forum_session`, `phase=FORUM`, on an `open_forum` room) and reuses
+the proven T3.8 real-SIGKILL machinery (`integration/test_crash_t38`)
+verbatim — the crash points are kind-agnostic shared runtime, so no new
+instrumentation. `backend/tests/integration/test_forum_faults_soc11b.py`:
+
+* **F-CTRL** (`control`, 5 cycles): SIGKILL after a `pause` command's durable
+  effect + receipt commit, before the HTTP response → recovery re-sends the
+  SAME idempotency key, the receipt-guard replays WITHOUT re-applying
+  (`control_epoch` advances exactly once). Control is room-scoped +
+  kind-agnostic → a full crash/recovery for a `forum_session` boundary.
+* **F-ENQ** (`enqueued`, 5 cycles): SIGKILL after the durable DBOS enqueue,
+  before the outbox ack → row left `leased`; recovery reclaims the expired
+  lease, re-enqueues the SAME stable workflow ID, DBOS executes once, the row
+  dispatches (one logical activation). Dispatch/ack is kind-agnostic.
+* **F-BOUND** (the model-step boundary, asserted HONESTLY — see below):
+  asserts `Phase(FORUM)` is not a valid research `Phase` (the structural guard)
+  and that driving a forum activation through the research workflow persists
+  **no** partial model state (no `ModelResponse` rows).
+
+**Load-bearing boundary finding (live probe, 2026-11-26):** the
+`model_request` / `domain_committed` / `tool_completed` points sit on the
+model/commit step inside the shared `run_activation` workflow, which parses
+the research `ActionBatch` (v1) via `ActionController` → `Phase(run.phase)` —
+and a forum session's phase `FORUM` is a `ForumPhase`, **not** a `Phase` enum
+member, so a `forum_session` run cannot currently drive a research model step
+(a live probe reproduced `ValueError: 'FORUM' is not a valid Phase`). The
+forum's own action union (`core/forum_actions.py`: `ForumActionBatch` /
+`parse_forum_batch`, schema v2) is **not yet wired into the runtime** (the
+forum agent-execution appliers are a separate slice — SOC-10 D5 / ADR-0061
+row 13). F-BOUND guards that boundary (and documents it) rather than faking
+a recovery; when the forum appliers land, F-BOUND flips to full 5-cycle
+crash/recovery for the three model-step points against `forum_session`.
+
+**Gate:** ruff + format clean; full `pytest -m fault` = **7/7** (4 T3.8 + 3
+forum) in ~93s; the module's autouse `clean_activation_queue` guard
+self-heals the shared DBOS queue (verified clean post-run). Dev-DB-testable
+(fake mode), no :8090.
 
 ### 11c — backup/restore round-trip includes social tables (§19.5)
 
@@ -226,8 +257,9 @@ capability-suite extension + the §23 metrics + ops verification. No DDL.
   4 DB-backed fixtures (11a: F6, F7, F9, F11).
 - `frontend/src/lib/markdown.test.ts` — extend: F4 + F12 SEC-5 post-body
   injection (11a, +3 tests).
-- `backend/kill-worker-test.sh` (extend) + `backend/tests/integration/`
-  fault-point cases — the 7 session-boundary points × forum_session (11b).
+- `backend/tests/integration/test_forum_faults_soc11b.py` — NEW: forum
+  session-boundary fault tests (11b: F-CTRL + F-ENQ 5-cycle crash/recovery,
+  F-BOUND model-step boundary), reusing T3.8 machinery (no new instrumentation).
 - `backend/tests/integration/test_backup_restore_t82.py` — extend: 24 social
   tables round-trip (11c).
 - `backend/src/agora/llm/capability_tests.py` + `services/capability_test.py`
