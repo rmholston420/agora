@@ -8,7 +8,7 @@ carries the exact wire vocabulary.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -285,3 +285,126 @@ class RunOut(BaseModel):
     started_at: datetime | None
     stop_reason: str | None
     members: list[dict[str, Any]] = []
+
+
+# --- SOC-10 (10b): social (proposals + ballots) wire schemas -----------------------
+# The bounds mirror the SOC 6.1 payload validation (`core.social` PROPOSAL_* /
+# vote rationale bounds) so the OpenAPI contract carries the exact wire vocabulary;
+# the service re-validates (defense in depth — the route never re-implements it).
+
+
+class ProposalIn(BaseModel):
+    """§10.1 / SOC 6.1 `create_proposal` content fields (the immutable
+    `content` of proposal version 1; the service SHA-256's this dict)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=200)
+    question: str = Field(min_length=20, max_length=4000)
+    motivation: str = Field(min_length=1, max_length=3000)
+    expected_value: str = Field(min_length=1, max_length=2000)
+    scope: str = Field(min_length=1, max_length=2000)
+    suggested_method: str = Field(min_length=1, max_length=3000)
+    requested_outcome: str = Field(min_length=1, max_length=2000)
+    known_objections: list[Annotated[str, Field(max_length=1000)]] = Field(default_factory=list, max_length=6)
+    evidence_refs: list[str] = Field(default_factory=list, max_length=12)
+    suggested_agent_handles: list[str] = Field(default_factory=list, max_length=6)
+    requested_mode: Literal["research", "debate"]
+
+    def to_payload(self) -> dict[str, Any]:
+        return self.model_dump(mode="json")
+
+
+class ProposalReviseIn(BaseModel):
+    """§10.1 / SOC 6.1 `revise_proposal`: a NEW DRAFT version. Same content
+    fields as creation + the owner's rationale + the CAS expected version
+    (optimistic concurrency on `current_version`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    agent_id: str = Field(min_length=1)
+    rationale: str = Field(min_length=1, max_length=1000)
+    expected_version: int = Field(ge=1)
+    title: str = Field(min_length=1, max_length=200)
+    question: str = Field(min_length=20, max_length=4000)
+    motivation: str = Field(min_length=1, max_length=3000)
+    expected_value: str = Field(min_length=1, max_length=2000)
+    scope: str = Field(min_length=1, max_length=2000)
+    suggested_method: str = Field(min_length=1, max_length=3000)
+    requested_outcome: str = Field(min_length=1, max_length=2000)
+    known_objections: list[Annotated[str, Field(max_length=1000)]] = Field(default_factory=list, max_length=6)
+    evidence_refs: list[str] = Field(default_factory=list, max_length=12)
+    suggested_agent_handles: list[str] = Field(default_factory=list, max_length=6)
+    requested_mode: Literal["research", "debate"]
+
+
+class ProposalCreateIn(BaseModel):
+    """§10.1 `create_proposal`: the acting participant (the operator names the
+    member who authored it) + the immutable version-1 content. `agent_id` is
+    kept OUT of `content` so it never enters the content SHA-256 (the actor is
+    provenance, not content)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    agent_id: str = Field(min_length=1)
+    content: ProposalIn
+    origin_thread_id: str | None = None
+
+
+class ProposalSubmitIn(BaseModel):
+    """The acting participant for `submit_proposal` (DRAFT -> DISCUSSION, owner
+    only — the service enforces ownership)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    agent_id: str = Field(min_length=1)
+
+
+class ProposalWithdrawIn(BaseModel):
+    """§10.1 `withdraw_proposal`: the owner + a rationale (owner +
+    DRAFT/DISCUSSION + no open ballot)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    agent_id: str = Field(min_length=1)
+    rationale: str = Field(min_length=1, max_length=1000)
+
+
+class BallotOpenIn(BaseModel):
+    """§10.2 `open_ballot`: operator-only. Optional calendar window (seconds
+    from now); the service snapshots the electorate + exact policy."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    duration_seconds: int | None = Field(default=None, ge=1, le=31_536_000)
+
+
+class BallotVoteIn(BaseModel):
+    """§10.2 `cast_ballot`: the operator casts/changes ONE member's vote on an
+    OPEN ballot (choice + rationale + the CAS expected vote revision)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    agent_id: str = Field(min_length=1)
+    choice: Literal["approve", "reject", "abstain"]
+    rationale: str = Field(min_length=10, max_length=2000)
+    expected_vote_revision: int = Field(ge=0)
+
+
+class BallotVoteWithdrawIn(BaseModel):
+    """§10.2 `withdraw_ballot_vote`: withdraw ONE member's vote (open ballot
+    only)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    rationale: str = Field(min_length=10, max_length=2000)
+    expected_vote_revision: int = Field(ge=0)
+
+
+class BallotCancelIn(BaseModel):
+    """§10.4 `cancel_ballot`: operator-only (a ballot is never cancelled by an
+    agent action); the proposal returns to DISCUSSION."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    rationale: str = Field(min_length=1, max_length=1000)

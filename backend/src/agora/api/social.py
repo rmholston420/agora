@@ -20,21 +20,36 @@ House style (mirrors api/claims.py + api/rooms.py):
 
 from __future__ import annotations
 
-from typing import Any, cast
+from dataclasses import asdict
+from typing import Any, NoReturn, cast
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agora.api import common
+from agora.api.schemas import (
+    BallotCancelIn,
+    BallotOpenIn,
+    BallotVoteIn,
+    BallotVoteWithdrawIn,
+    ProposalCreateIn,
+    ProposalReviseIn,
+    ProposalSubmitIn,
+    ProposalWithdrawIn,
+)
 from agora.core.budget_scopes import (
     SCOPE_AGENT_SOCIAL,
     SCOPE_ROOM_SOCIAL,
     SCOPE_SESSION,
     SCOPE_TOKENS,
 )
+from agora.core.errors import DomainError, ErrorCode
 from agora.db.models import (
     BudgetReservation,
+    Proposal,
     ReservationAllocation,
     ResourceBudgetScope,
     Room,
@@ -44,12 +59,70 @@ from agora.db.session import session_scope
 from agora.services.budgets import scope_report
 from agora.services.forum_controls import _nonterminal_forum_session, forum_room_summary
 from agora.services.forum_sessions import ForumSessionService
+from agora.services.proposals_ballots import ProposalBallotService
 
 router = APIRouter(tags=["social"])
 
 
 def _forums(request: Request) -> ForumSessionService:
     return cast(ForumSessionService, request.app.state.forum_sessions)
+
+
+def _pb(request: Request) -> ProposalBallotService:
+    return cast(ProposalBallotService, request.app.state.proposals_ballots)
+
+
+async def _active_forum_run_id(request: Request, room_id: str) -> str | None:
+    """The room's ACTIVE (nonterminal) forum-session run id, or None when the
+    room is unknown / not a forum room / has no active session. Proposal +
+    ballot effects resolve ``run_id`` from here — they authorize the acting
+    member against the CURRENT session (``_agent_allowed``) and snapshot the
+    electorate / policy from it."""
+    async with session_scope(request.app.state.session_factory) as session:
+        room = (await session.execute(select(Room).where(Room.id == room_id))).scalar_one_or_none()
+        if room is None:
+            raise common.not_found_http("room")
+        if room.mode.value != "open_forum":
+            raise common.validation_http("room is not an open_forum room", details={"mode": room.mode.value})
+        active = await _nonterminal_forum_session(session, room)
+    return active.id if active is not None else None
+
+
+async def _store_receipt(
+    request: Request,
+    *,
+    command_kind: str,
+    key: str,
+    req_hash: str,
+    body: dict[str, Any],
+    status_code: int = 200,
+) -> JSONResponse | None:
+    """Store the operator command receipt AFTER a self-contained service effect
+    commits (the 10b proposal/ballot services own their own MutationService
+    transaction, so the receipt rides a separate commit — unlike commands.py,
+    which stores it inside its apply closure). A concurrent same-key duplicate
+    that slipped past the pre-check hits the ``uq_command_scope_key`` unique
+    constraint; the winner's original response is returned (the loser's effect
+    was a no-op under the service's own content-keyed idempotency)."""
+    factory = request.app.state.session_factory
+    try:
+        async with session_scope(factory) as session:
+            await common.store_command_receipt(
+                session,
+                effect_key=common.command_effect_key(command_kind, key),
+                idempotency_key=key,
+                request_hash=req_hash,
+                command_kind=command_kind,
+                original_response={"status_code": status_code, "body": body},
+            )
+        return None
+    except IntegrityError:
+        existing = await common.guard_idempotent(
+            factory, command_kind=command_kind, idempotency_key=key, request_hash=req_hash
+        )
+        if existing is not None and existing.original_response is not None:
+            return common.receipt_replay(existing.original_response)
+        return None
 
 
 # --- 10a: forum session reads ----------------------------------------------------
@@ -250,3 +323,389 @@ async def get_forum_scope_report(room_id: str, request: Request) -> Any:
             "active_session_run_id": active.id if active is not None else None,
             "scopes": entries,
         }
+
+
+# --- 10b: proposals + ballots -----------------------------------------------------
+#
+# The proposal/ballot services (SOC-7) are SELF-CONTAINED: each mutation runs
+# its own MutationService effect internally (a content-keyed effect_key),
+# returning ``dict | DomainError``. The route therefore does not own an
+# ``apply()`` closure (unlike commands.py) — it resolves the acting session's
+# ``run_id``, delegates, and stores the operator ``CommandReceipt`` AFTER the
+# service commits (``_store_receipt``). The pre-check + receipt give the §16.2
+# contract: same key + same body -> original 200; same key + changed body -> 409.
+#
+# Acting identity: the operator NAMES the member acting (``agent_id``); the
+# service authorizes it against the current session (``_agent_allowed``) and,
+# for proposals, enforces ownership. ``open/close/cancel_ballot`` are
+# operator-only (no ``agent_id``).
+
+
+async def _idempotency_preamble(
+    request: Request, *, command_kind: str, room_id: str, input_dict: dict[str, Any]
+) -> tuple[JSONResponse | None, str, str]:
+    """§16.2 mutation preamble: require the key, hash the operator-visible
+    input (path params + body), and resolve a replay. Returns
+    ``(replay_response, key, req_hash)`` — when ``replay_response`` is not None
+    the key was reused (stop and return it); otherwise proceed and store a
+    receipt after the effect using ``key`` / ``req_hash``."""
+    key = common.require_idempotency_key(request)
+    req_hash = common.canonical_json_hash({**input_dict, "room": room_id})
+    existing = await common.guard_idempotent(
+        request.app.state.session_factory,
+        command_kind=command_kind,
+        idempotency_key=key,
+        request_hash=req_hash,
+    )
+    replay = common.resolve_idempotency(existing, req_hash)
+    return replay, key, req_hash
+
+
+def _no_active_session() -> NoReturn:
+    raise common.http_error(
+        ErrorCode.room_not_in_state, "the room has no active forum session for this effect"
+    )
+
+
+@router.post("/api/rooms/{room_id}/proposals", status_code=201, response_model=dict[str, Any])
+async def create_proposal(room_id: str, body: ProposalCreateIn, request: Request) -> Any:
+    """§10.1: the operator submits a proposal on behalf of a member (DRAFT v1,
+    SHA-256'd). The agent applier is a separate slice; this is the operator
+    surface. Requires an active forum session."""
+    replay, key, req_hash = await _idempotency_preamble(
+        request,
+        command_kind="social.proposal.create",
+        room_id=room_id,
+        input_dict={"create": body.model_dump(mode="json")},
+    )
+    if replay is not None:
+        return replay
+    run_id = await _active_forum_run_id(request, room_id)
+    if run_id is None:
+        _no_active_session()
+    result = await _pb(request).create_proposal(
+        room_id=room_id,
+        run_id=run_id,
+        agent_id=body.agent_id,
+        payload=body.content.model_dump(mode="json"),
+        origin_thread_id=body.origin_thread_id,
+    )
+    if isinstance(result, DomainError):
+        raise result
+    replay = await _store_receipt(
+        request,
+        command_kind="social.proposal.create",
+        key=key,
+        req_hash=req_hash,
+        body=result,
+        status_code=201,
+    )
+    return replay if replay is not None else result
+
+
+@router.get("/api/rooms/{room_id}/proposals", response_model=list[dict[str, Any]])
+async def list_proposals(
+    room_id: str,
+    request: Request,
+    state: str | None = Query(default=None, max_length=16),
+    author: str | None = Query(default=None, max_length=64, alias="author_id"),
+) -> Any:
+    """Read side: the room's proposals (filter by lifecycle state and/or
+    author). Lightweight projection — full content via the per-proposal GET."""
+    async with session_scope(request.app.state.session_factory) as session:
+        room = (await session.execute(select(Room).where(Room.id == room_id))).scalar_one_or_none()
+        if room is None:
+            raise common.not_found_http("room")
+        if room.mode.value != "open_forum":
+            raise common.validation_http("room is not an open_forum room", details={"mode": room.mode.value})
+        stmt = select(Proposal).where(Proposal.room_id == room_id)
+        if state is not None:
+            stmt = stmt.where(Proposal.lifecycle_state == state)
+        if author is not None:
+            stmt = stmt.where(Proposal.author_id == author)
+        rows = (await session.execute(stmt.order_by(Proposal.created_at.desc(), Proposal.id))).scalars().all()
+        return [
+            {
+                "proposal_id": p.id,
+                "author_id": p.author_id,
+                "current_version": p.current_version,
+                "state": p.lifecycle_state,
+                "active_ballot_id": p.active_ballot_id,
+                "last_completed_ballot_id": p.last_completed_ballot_id,
+                "created_at": p.created_at,
+            }
+            for p in rows
+        ]
+
+
+@router.get("/api/rooms/{room_id}/proposals/{proposal_id}", response_model=dict[str, Any])
+async def get_proposal(room_id: str, proposal_id: str, request: Request) -> Any:
+    """Read side: the proposal + current content + derived execution state
+    (SOC-8 source)."""
+    result = await _pb(request).get_proposal(proposal_id=proposal_id)
+    if isinstance(result, DomainError):
+        raise result
+    return result
+
+
+@router.post("/api/rooms/{room_id}/proposals/{proposal_id}/submit", response_model=dict[str, Any])
+async def submit_proposal(room_id: str, proposal_id: str, body: ProposalSubmitIn, request: Request) -> Any:
+    """§10.1: DRAFT -> DISCUSSION (the named author; the service enforces
+    ownership + state)."""
+    replay, key, req_hash = await _idempotency_preamble(
+        request,
+        command_kind="social.proposal.submit",
+        room_id=room_id,
+        input_dict={"submit": {"proposal_id": proposal_id, "agent_id": body.agent_id}},
+    )
+    if replay is not None:
+        return replay
+    run_id = await _active_forum_run_id(request, room_id)
+    if run_id is None:
+        _no_active_session()
+    result = await _pb(request).submit_proposal(
+        proposal_id=proposal_id, run_id=run_id, agent_id=body.agent_id
+    )
+    if isinstance(result, DomainError):
+        raise result
+    replay = await _store_receipt(
+        request, command_kind="social.proposal.submit", key=key, req_hash=req_hash, body=result
+    )
+    return replay if replay is not None else result
+
+
+@router.post("/api/rooms/{room_id}/proposals/{proposal_id}/revise", response_model=dict[str, Any])
+async def revise_proposal(room_id: str, proposal_id: str, body: ProposalReviseIn, request: Request) -> Any:
+    """§10.1: revise to a NEW DRAFT version (owner; CAS on expected_version)."""
+    replay, key, req_hash = await _idempotency_preamble(
+        request,
+        command_kind="social.proposal.revise",
+        room_id=room_id,
+        input_dict={"revise": {"proposal_id": proposal_id, **body.model_dump(mode="json")}},
+    )
+    if replay is not None:
+        return replay
+    run_id = await _active_forum_run_id(request, room_id)
+    if run_id is None:
+        _no_active_session()
+    content = {
+        "title": body.title,
+        "question": body.question,
+        "motivation": body.motivation,
+        "expected_value": body.expected_value,
+        "scope": body.scope,
+        "suggested_method": body.suggested_method,
+        "requested_outcome": body.requested_outcome,
+        "known_objections": body.known_objections,
+        "evidence_refs": body.evidence_refs,
+        "suggested_agent_handles": body.suggested_agent_handles,
+        "requested_mode": body.requested_mode,
+    }
+    result = await _pb(request).revise_proposal(
+        proposal_id=proposal_id,
+        run_id=run_id,
+        agent_id=body.agent_id,
+        payload=content,
+        rationale=body.rationale,
+        expected_version=body.expected_version,
+    )
+    if isinstance(result, DomainError):
+        raise result
+    replay = await _store_receipt(
+        request, command_kind="social.proposal.revise", key=key, req_hash=req_hash, body=result
+    )
+    return replay if replay is not None else result
+
+
+@router.post("/api/rooms/{room_id}/proposals/{proposal_id}/withdraw", response_model=dict[str, Any])
+async def withdraw_proposal(
+    room_id: str, proposal_id: str, body: ProposalWithdrawIn, request: Request
+) -> Any:
+    """§10.1: WITHDRAWN (owner + DRAFT/DISCUSSION + no open ballot)."""
+    replay, key, req_hash = await _idempotency_preamble(
+        request,
+        command_kind="social.proposal.withdraw",
+        room_id=room_id,
+        input_dict={
+            "withdraw": {
+                "proposal_id": proposal_id,
+                "agent_id": body.agent_id,
+                "rationale": body.rationale,
+            }
+        },
+    )
+    if replay is not None:
+        return replay
+    run_id = await _active_forum_run_id(request, room_id)
+    if run_id is None:
+        _no_active_session()
+    result = await _pb(request).withdraw_proposal(
+        proposal_id=proposal_id, run_id=run_id, agent_id=body.agent_id, rationale=body.rationale
+    )
+    if isinstance(result, DomainError):
+        raise result
+    replay = await _store_receipt(
+        request, command_kind="social.proposal.withdraw", key=key, req_hash=req_hash, body=result
+    )
+    return replay if replay is not None else result
+
+
+@router.post(
+    "/api/rooms/{room_id}/proposals/{proposal_id}/ballots", status_code=201, response_model=dict[str, Any]
+)
+async def open_ballot(room_id: str, proposal_id: str, body: BallotOpenIn, request: Request) -> Any:
+    """§10.2: OPEN a ballot on a DISCUSSION proposal (operator-only). Snapshots
+    the eligible electorate + the exact policy at opening."""
+    replay, key, req_hash = await _idempotency_preamble(
+        request,
+        command_kind="social.ballot.open",
+        room_id=room_id,
+        input_dict={"open": {"proposal_id": proposal_id, "duration_seconds": body.duration_seconds}},
+    )
+    if replay is not None:
+        return replay
+    run_id = await _active_forum_run_id(request, room_id)
+    if run_id is None:
+        _no_active_session()
+    result = await _pb(request).open_ballot(
+        proposal_id=proposal_id, run_id=run_id, duration_seconds=body.duration_seconds
+    )
+    if isinstance(result, DomainError):
+        raise result
+    replay = await _store_receipt(
+        request, command_kind="social.ballot.open", key=key, req_hash=req_hash, body=result, status_code=201
+    )
+    return replay if replay is not None else result
+
+
+@router.get("/api/rooms/{room_id}/ballots/{ballot_id}", response_model=dict[str, Any])
+async def get_ballot_state(room_id: str, ballot_id: str, request: Request) -> Any:
+    """Read side: the ballot's active-vote tally + electorate size (SOC 10.2
+    public votes)."""
+    result = await _pb(request).get_ballot_state(ballot_id=ballot_id)
+    if isinstance(result, DomainError):
+        raise result
+    return asdict(result)
+
+
+@router.post("/api/rooms/{room_id}/ballots/{ballot_id}/votes", response_model=dict[str, Any])
+async def cast_ballot(room_id: str, ballot_id: str, body: BallotVoteIn, request: Request) -> Any:
+    """§10.2: cast/CHANGE one member's vote on an OPEN ballot (DB time is
+    authoritative for the window)."""
+    replay, key, req_hash = await _idempotency_preamble(
+        request,
+        command_kind="social.ballot.vote",
+        room_id=room_id,
+        input_dict={
+            "vote": {
+                "ballot_id": ballot_id,
+                "agent_id": body.agent_id,
+                "choice": body.choice,
+                "rationale": body.rationale,
+                "expected_vote_revision": body.expected_vote_revision,
+            }
+        },
+    )
+    if replay is not None:
+        return replay
+    run_id = await _active_forum_run_id(request, room_id)
+    if run_id is None:
+        _no_active_session()
+    result = await _pb(request).cast_ballot(
+        ballot_id=ballot_id,
+        run_id=run_id,
+        agent_id=body.agent_id,
+        choice=body.choice,
+        rationale=body.rationale,
+        expected_vote_revision=body.expected_vote_revision,
+    )
+    if isinstance(result, DomainError):
+        raise result
+    replay = await _store_receipt(
+        request, command_kind="social.ballot.vote", key=key, req_hash=req_hash, body=result
+    )
+    return replay if replay is not None else result
+
+
+@router.post(
+    "/api/rooms/{room_id}/ballots/{ballot_id}/votes/{agent_id}/withdraw", response_model=dict[str, Any]
+)
+async def withdraw_ballot_vote(
+    room_id: str, ballot_id: str, agent_id: str, body: BallotVoteWithdrawIn, request: Request
+) -> Any:
+    """§10.2: withdraw one member's vote (open ballot only)."""
+    replay, key, req_hash = await _idempotency_preamble(
+        request,
+        command_kind="social.ballot.vote_withdraw",
+        room_id=room_id,
+        input_dict={
+            "vote_withdraw": {
+                "ballot_id": ballot_id,
+                "agent_id": agent_id,
+                "rationale": body.rationale,
+                "expected_vote_revision": body.expected_vote_revision,
+            }
+        },
+    )
+    if replay is not None:
+        return replay
+    run_id = await _active_forum_run_id(request, room_id)
+    if run_id is None:
+        _no_active_session()
+    result = await _pb(request).withdraw_ballot_vote(
+        ballot_id=ballot_id,
+        run_id=run_id,
+        agent_id=agent_id,
+        rationale=body.rationale,
+        expected_vote_revision=body.expected_vote_revision,
+    )
+    if isinstance(result, DomainError):
+        raise result
+    replay = await _store_receipt(
+        request, command_kind="social.ballot.vote_withdraw", key=key, req_hash=req_hash, body=result
+    )
+    return replay if replay is not None else result
+
+
+@router.post("/api/rooms/{room_id}/ballots/{ballot_id}/close", response_model=dict[str, Any])
+async def close_ballot(room_id: str, ballot_id: str, request: Request) -> Any:
+    """§10.3: normal closure AT/AFTER the deadline (a system timer or operator
+    request). Early closure is denied — the operator cancels, not declares
+    victory."""
+    replay, key, req_hash = await _idempotency_preamble(
+        request,
+        command_kind="social.ballot.close",
+        room_id=room_id,
+        input_dict={"close": {"ballot_id": ballot_id}},
+    )
+    if replay is not None:
+        return replay
+    result = await _pb(request).close_ballot(ballot_id=ballot_id)
+    if isinstance(result, DomainError):
+        raise result
+    body = asdict(result)
+    replay = await _store_receipt(
+        request, command_kind="social.ballot.close", key=key, req_hash=req_hash, body=body
+    )
+    return replay if replay is not None else body
+
+
+@router.post("/api/rooms/{room_id}/ballots/{ballot_id}/cancel", response_model=dict[str, Any])
+async def cancel_ballot(room_id: str, ballot_id: str, body: BallotCancelIn, request: Request) -> Any:
+    """§10.4: the OPERATOR cancels an open ballot (existing votes stay history;
+    the proposal returns to DISCUSSION so it may be revised)."""
+    replay, key, req_hash = await _idempotency_preamble(
+        request,
+        command_kind="social.ballot.cancel",
+        room_id=room_id,
+        input_dict={"cancel": {"ballot_id": ballot_id, "rationale": body.rationale}},
+    )
+    if replay is not None:
+        return replay
+    result = await _pb(request).cancel_ballot(ballot_id=ballot_id, rationale=body.rationale)
+    if isinstance(result, DomainError):
+        raise result
+    replay = await _store_receipt(
+        request, command_kind="social.ballot.cancel", key=key, req_hash=req_hash, body=result
+    )
+    return replay if replay is not None else result
