@@ -10,10 +10,11 @@ dispatch)" — plus base spec §19.4 (SEC-11), §19.5, §21.1–21.5, §23, P7 (
 **Status:** 11a DONE (12 fixtures defined + implemented + green, 0 model
 calls) + 11b DONE (forum session-boundary fault tests, 7/7 `pytest -m fault`)
 + 11c DONE (backup/restore round-trip covers the full SOC social set, 7/7
-`pytest -m restore`). Remaining sub-slices — 11f: ops (global kill + thermal →
-forum dispatch); 11e: §23 metrics extension for forum; 11d: forum capability
-suite (SOC-T41, §21.5) + live execution (LAST — needs the idle :8090 slot);
-11g: ADR-0065 close.
+`pytest -m restore`) + 11f DONE (ops: global kill + thermal → forum dispatch,
+8/8 `pytest -m fault` + 2/2 integration + 27/27 regression). Remaining
+sub-slices — 11e: §23 metrics extension for forum; 11d: forum capability suite
+(SOC-T41, §21.5) + live execution (LAST — needs the idle :8090 slot); 11g:
+ADR-0065 close.
 
 ## Context — what exists vs what SOC-11 ships
 
@@ -197,13 +198,44 @@ Extend `eval/` (collect/metrics/export) so a **forum_session** run produces the
 fingerprint). A fake forum run must export a complete, reproducible metrics
 record. **Dev-DB-testable (fake mode).**
 
-### 11f — ops: global kill + thermal → forum dispatch (SEC-9, T-KILL-1)
+### 11f — ops: global kill + thermal → forum dispatch (SEC-9, T-KILL-1)  [DONE]
 
-Verify/extend the global-kill + thermal guard to **forum dispatch**: SEC-9
-(global kill visible from every page + persists scheduling hold on a forum run),
-T-KILL-1 (crash during kill leaves scheduling held on a forum run), and the
-thermal guard holds/resumes a `forum_session` model step. Reuses the existing
-ops machinery (already on the research path). **Dev-DB-testable (fake mode).**
+The global-kill + thermal fence is SHARED system state (`system_state.
+scheduling_hold` / `thermal_hold`) that the forum dispatch path ALREADY checks
+(`runtime/social_scheduler.py:184` pass-level + `:247` per-intent; the T3.6
+`runtime/scheduler.py:135` + `:182` consumer re-checks under the room lock), so
+11f = forum-specific verification + ONE instrumentation gap (the crash point):
+
+* **SEC-9** (`test_forum_ops_soc11f.py::test_sec9_global_kill_fences_forum_dispatch_and_releases`): a
+  global kill on a running `open_forum` room with a pending `scheduled` wake —
+  visible from the operator surface (`/api/global/state` hold + a durable
+  `run.paused` event with `cause=global_kill` + `kill_generation` on the room
+  feed), the forum room fenced (paused + epoch bump), the forum's pending
+  wake->activation dispatch fenced (`Scheduler.run_once` held, wake NOT
+  consumed), the forum room's resume blocked (503 `kill_in_progress`), and the
+  explicit clear-hold RESUMES forum dispatch (resume 200 + the pending wake
+  becomes a queued activation). 0 model calls.
+* **thermal** (`test_11f_thermal_guard_fences_forum_dispatch_and_releases`): the
+  T7.2 GPU thermal guard via the real `persist_sample` hold/resume path (audit
+  + `system_state.thermal_hold` flip, one transaction) fences BOTH the
+  wake->activation consumer AND the attention producer while `thermal_hold`
+  (pending wake untouched), and resumes on the real resume transition. 0 model
+  calls.
+* **T-KILL-1** (`test_forum_kill_soc11f.py`, `make test-fault`, 5 consecutive
+  real-SIGKILL cycles): the ONE new instrumentation — a `global_kill` fault
+  point (`api/commands.py:827`, after `apply_global_kill`'s single atomic
+  commit, before the HTTP response) + the `fault_api` child gained an
+  `AGORA_GLOBAL_COMMAND` self-trigger (the test process cannot reach the child
+  port under §21.1). Per cycle: seed a running forum room, SIGKILL mid-kill ->
+  the durable effect persists (hold + generation +1 + room paused + epoch +1 +
+  receipt, response lost) and a FRESH app re-sending the SAME idempotency key
+  replays the original response WITHOUT re-applying (generation stays +1, not
+  +2; the hold persists; the room stays paused at epoch+1). Reuses T3.8
+  machinery verbatim.
+
+**Gate:** full `pytest -m fault` = **8/8** (4 T3.8 + 3 11b + 1 11f) in ~96s;
+11f integration 2/2; commands/mutations/forum_soc5 regression 27/27; mypy 3
+source files clean; ruff + format clean. Dev-DB-testable, 0 model calls.
 
 ### 11g — ADR-0065 close
 
@@ -291,8 +323,17 @@ metrics + ops verification. No DDL.
 - `backend/src/agora/llm/capability_tests.py` + `services/capability_test.py`
   — forum action union + forum-scoped report + gate (11d).
 - `backend/src/agora/eval/{collect,metrics,export}.py` — forum metrics (11e).
-- `backend/src/agora/services/forum_controls.py` + `api/commands.py` — global
-  kill / thermal → forum dispatch (11f).
+- `backend/src/agora/api/commands.py` — NEW `global_kill` fault point after
+  the kill's atomic commit (T-KILL-1, 11f).
+- `backend/src/agora/fault_api.py` — `AGORA_GLOBAL_COMMAND` self-trigger so
+  the crash child drives `POST /api/global/kill` (§21.1, 11f).
+- `backend/src/agora/runtime/fault.py` — document the `global_kill` point (11f).
+- `backend/tests/integration/test_forum_ops_soc11f.py` — NEW: SEC-9 (kill
+  visible + hold fences forum dispatch + clear-hold resumes) + the T7.2
+  thermal guard hold/resume on forum dispatch (11f).
+- `backend/tests/integration/test_forum_kill_soc11f.py` — NEW: T-KILL-1
+  real-SIGKILL crash-during-global-kill, 5 cycles, replay without re-bumping
+  the generation (11f).
 - `docs/adr/0065-soc-11-forum-safety-and-capability.md` — the ADR (at close).
 
 ## Sub-slice order

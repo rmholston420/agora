@@ -38,13 +38,15 @@ import time
 import urllib.request
 
 
-def _self_trigger(port: int) -> None:
-    room = os.environ["AGORA_TARGET_ROOM"]
-    command = os.environ["AGORA_COMMAND"]
+def _self_trigger(port: int, *, room: str | None, command: str) -> None:
+    """Send the one command to this process's own API server and record the
+    outcome. Room-scoped command (``room`` set): ``/api/rooms/{room}/commands/{command}``;
+    global command (``room`` is None, e.g. ``kill``): ``/api/global/{command}``."""
     key = os.environ["AGORA_IDEMPOTENCY_KEY"]
     token = os.environ.get("AGORA_OPERATOR_TOKEN", "")
     result_file = os.environ["AGORA_RESULT_FILE"]
-    url = f"http://127.0.0.1:{port}/api/rooms/{room}/commands/{command}"
+    path = f"/api/rooms/{room}/commands/{command}" if room else f"/api/global/{command}"
+    url = f"http://127.0.0.1:{port}{path}"
     req = urllib.request.Request(
         url,
         data=b"{}",
@@ -99,10 +101,15 @@ def main() -> int:
             return 1
         time.sleep(0.1)
 
-    if os.environ.get("AGORA_TARGET_ROOM"):
+    room = os.environ.get("AGORA_TARGET_ROOM")
+    if room:
         # Drive the one command from inside the subprocess (the test process
         # cannot reach the API port under the §21.1 offline guard).
-        _self_trigger(port)
+        _self_trigger(port, room=room, command=os.environ["AGORA_COMMAND"])
+    elif os.environ.get("AGORA_GLOBAL_COMMAND"):
+        # T-KILL-1 (SOC-11 11f): drive the global command (``kill``) from
+        # inside the subprocess, same self-trigger pattern.
+        _self_trigger(port, room=None, command=os.environ["AGORA_GLOBAL_COMMAND"])
 
     print("fault-api: idle (waiting for SIGKILL)", flush=True)
     try:

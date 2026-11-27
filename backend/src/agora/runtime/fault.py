@@ -33,6 +33,14 @@ Armed points (mapped to spec §21.4 fault points / §21.3 recovery tests):
                         (crash during a control command → control recovery;
                         the effect is idempotent and the persistent hold is
                         never cleared on restart).
+  ``global_kill``       after the global kill's durable effect (scheduling
+                        hold + kill generation + every running/stepping room
+                        paused with its epoch bump, one transaction) has
+                        committed, before the HTTP response is returned
+                        (crash during a global kill → T-KILL-1: the hold
+                        persists; a re-send of the same idempotency key
+                        replays the original response without re-bumping the
+                        generation).
 
 Scoping: the fault env is process-global, and the shared dev database
 accumulates leftover work across runs — an unscoped fault could fire for a

@@ -824,6 +824,13 @@ async def global_kill(request: Request) -> Any:
         return replay
     svc = _svc(request)
     gen = await svc.apply_global_kill(idempotency_key=key, request_hash=req_hash)
+    # T-KILL-1 (SOC-11 11f): crash AFTER the global kill's durable effect
+    # (hold + kill generation + every running/stepping room paused with its
+    # epoch bump + the receipt, all one transaction) has committed, BEFORE the
+    # HTTP response returns. The hold persists across the crash; the operator
+    # re-sends the SAME idempotency key and the receipt-guard replays the
+    # original response without re-bumping the generation. No-op unless armed.
+    await arm_if_armed("global_kill")
     return {"kill_generation": gen, "hold": True}
 
 
