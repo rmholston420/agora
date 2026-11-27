@@ -408,3 +408,40 @@ class BallotCancelIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     rationale: str = Field(min_length=1, max_length=1000)
+
+
+# --- SOC-10 (10c): research authorization + launch -------------------------------
+
+
+class LaunchMemberIn(BaseModel):
+    """One launch member: the member's agent handle + its child-run role."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    agent_handle: str = Field(min_length=1, max_length=120)
+    role: str = Field(min_length=1, max_length=40)
+
+
+class ChallengeSpecIn(BaseModel):
+    """§11.1 the operator's launch spec (a RECOMMENDED proposal's research
+    envelope). The service re-validates every bound authoritatively; this model
+    mirrors §14.2/§11.1 so a malformed spec 422s at the edge instead of
+    round-tripping a service denial."""
+
+    members: list[LaunchMemberIn] = Field(min_length=3, max_length=6)
+    child_mode: Literal["research", "debate"]
+    child_title: str | None = Field(default=None, max_length=200)
+    brief: str = Field(min_length=1, max_length=4000)
+    budget: dict[str, Any] | None = None
+    grants: dict[str, Any] | None = None
+    publication_policy: Literal["none", "approved_only", "auto"] = "approved_only"
+    ttl_hours: float | None = Field(default=None, gt=0)
+
+
+class ChallengeCreateIn(BaseModel):
+    """§11.1 `create_challenge`: the RECOMMENDED proposal + the launch spec."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    proposal_id: str = Field(min_length=1)
+    spec: ChallengeSpecIn

@@ -35,6 +35,7 @@ from agora.api.schemas import (
     BallotOpenIn,
     BallotVoteIn,
     BallotVoteWithdrawIn,
+    ChallengeCreateIn,
     ProposalCreateIn,
     ProposalReviseIn,
     ProposalSubmitIn,
@@ -60,6 +61,8 @@ from agora.services.budgets import scope_report
 from agora.services.forum_controls import _nonterminal_forum_session, forum_room_summary
 from agora.services.forum_sessions import ForumSessionService
 from agora.services.proposals_ballots import ProposalBallotService
+from agora.services.research_authorizations import ResearchAuthorizationService
+from agora.services.research_launch import ResearchLaunchService
 
 router = APIRouter(tags=["social"])
 
@@ -70,6 +73,14 @@ def _forums(request: Request) -> ForumSessionService:
 
 def _pb(request: Request) -> ProposalBallotService:
     return cast(ProposalBallotService, request.app.state.proposals_ballots)
+
+
+def _authz(request: Request) -> ResearchAuthorizationService:
+    return cast(ResearchAuthorizationService, request.app.state.research_authorizations)
+
+
+def _launch(request: Request) -> ResearchLaunchService:
+    return cast(ResearchLaunchService, request.app.state.research_launch)
 
 
 async def _active_forum_run_id(request: Request, room_id: str) -> str | None:
@@ -709,3 +720,154 @@ async def cancel_ballot(room_id: str, ballot_id: str, body: BallotCancelIn, requ
         request, command_kind="social.ballot.cancel", key=key, req_hash=req_hash, body=result
     )
     return replay if replay is not None else result
+
+
+# --- 10c: research authorization + launch ----------------------------------------
+#
+# The research_authorizations + research_launch services (SOC-8) are
+# SELF-CONTAINED like the proposal/ballot services: each mutation runs its own
+# MutationService effect (a content-keyed effect_key) and resolves its own room
+# from the proposal / authorization, so the route takes NO run_id and does not
+# own an apply() closure. The room path param is the operator's addressing
+# surface; the service's authoritative room check is the real authority.
+#
+# The hybrid launch bridge is gated on AGORA_SOC_HYBRID_ENABLED (SOC-G4,
+# default off until G2 accepted): the four mutation routes RAISE the
+# mode_not_enabled gate (a 422 via the DomainError handler) while reads stay
+# ungated. open/close/cancel are operator-only; confirm/revoke/launch likewise
+# take no agent_id (the operator is the actor).
+
+
+@router.post("/api/rooms/{room_id}/research/challenges", status_code=201, response_model=dict[str, Any])
+async def create_research_challenge(room_id: str, body: ChallengeCreateIn, request: Request) -> Any:
+    """§11.1: create the pending launch draft from a RECOMMENDED proposal
+    (config scope — no room-local event). The launch spec is validated at the
+    edge (422) and again authoritatively by the service."""
+    replay, key, req_hash = await _idempotency_preamble(
+        request,
+        command_kind="social.research.challenge",
+        room_id=room_id,
+        input_dict={"challenge": body.model_dump(mode="json")},
+    )
+    if replay is not None:
+        return replay
+    result = await _authz(request).create_challenge(
+        proposal_id=body.proposal_id, spec=body.spec.model_dump(mode="json")
+    )
+    if isinstance(result, DomainError):
+        raise result
+    replay = await _store_receipt(
+        request,
+        command_kind="social.research.challenge",
+        key=key,
+        req_hash=req_hash,
+        body=asdict(result),
+        status_code=201,
+    )
+    return replay if replay is not None else asdict(result)
+
+
+@router.post(
+    "/api/rooms/{room_id}/research/challenges/{challenge_id}/confirm",
+    response_model=dict[str, Any],
+)
+async def confirm_research_challenge(room_id: str, challenge_id: str, request: Request) -> Any:
+    """§11.1: re-resolve the exact draft + create the PENDING authorization
+    (the ``research.authorization_created`` room event). Operator-only."""
+    replay, key, req_hash = await _idempotency_preamble(
+        request,
+        command_kind="social.research.confirm",
+        room_id=room_id,
+        input_dict={"confirm": {"challenge_id": challenge_id}},
+    )
+    if replay is not None:
+        return replay
+    result = await _authz(request).confirm_challenge(challenge_id=challenge_id)
+    if isinstance(result, DomainError):
+        raise result
+    body = asdict(result)
+    replay = await _store_receipt(
+        request, command_kind="social.research.confirm", key=key, req_hash=req_hash, body=body
+    )
+    return replay if replay is not None else body
+
+
+@router.get(
+    "/api/rooms/{room_id}/research/authorizations/{authorization_id}",
+    response_model=dict[str, Any],
+)
+async def get_research_authorization(room_id: str, authorization_id: str, request: Request) -> Any:
+    """Read side: the authorization (state, launch payload, consumed launch)."""
+    result = await _authz(request).get_authorization(authorization_id=authorization_id)
+    if result is None:
+        raise common.not_found_http("research_authorization")
+    return result
+
+
+@router.post(
+    "/api/rooms/{room_id}/research/authorizations/{authorization_id}/revoke",
+    response_model=dict[str, Any],
+)
+async def revoke_research_authorization(room_id: str, authorization_id: str, request: Request) -> Any:
+    """§11.1: revoke a PENDING authorization before consumption
+    (``research.authorization_revoked``). Operator-only."""
+    replay, key, req_hash = await _idempotency_preamble(
+        request,
+        command_kind="social.research.revoke",
+        room_id=room_id,
+        input_dict={"revoke": {"authorization_id": authorization_id}},
+    )
+    if replay is not None:
+        return replay
+    result = await _authz(request).revoke_authorization(authorization_id=authorization_id)
+    if isinstance(result, DomainError):
+        raise result
+    body = asdict(result)
+    replay = await _store_receipt(
+        request, command_kind="social.research.revoke", key=key, req_hash=req_hash, body=body
+    )
+    return replay if replay is not None else body
+
+
+@router.post(
+    "/api/rooms/{room_id}/research/authorizations/{authorization_id}/launch",
+    status_code=201,
+    response_model=dict[str, Any],
+)
+async def launch_research(room_id: str, authorization_id: str, request: Request) -> Any:
+    """§11.2: consume a PENDING authorization into a child room + run in one
+    atomic two-room transaction (``research.launched``). Operator-only. A
+    §11.5 launch failure is a 422 (the authorization stays pending)."""
+    replay, key, req_hash = await _idempotency_preamble(
+        request,
+        command_kind="social.research.launch",
+        room_id=room_id,
+        input_dict={"launch": {"authorization_id": authorization_id}},
+    )
+    if replay is not None:
+        return replay
+    result = await _launch(request).launch(authorization_id=authorization_id)
+    if isinstance(result, DomainError):
+        raise result
+    body = asdict(result)
+    replay = await _store_receipt(
+        request, command_kind="social.research.launch", key=key, req_hash=req_hash, body=body, status_code=201
+    )
+    return replay if replay is not None else body
+
+
+@router.get("/api/rooms/{room_id}/research/launches", response_model=list[dict[str, Any]])
+async def list_research_launches(
+    room_id: str, request: Request, authorization_id: str = Query(min_length=1)
+) -> Any:
+    """Read side: the launches for an authorization (requested/launched/failed)."""
+    return await _launch(request).launches_for_authorization(authorization_id=authorization_id)
+
+
+@router.get("/api/rooms/{room_id}/research/launches/{launch_id}", response_model=dict[str, Any])
+async def get_research_launch(room_id: str, launch_id: str, request: Request) -> Any:
+    """Read side: a single launch (status + child room/run ids)."""
+    result = await _launch(request).get_launch(launch_id=launch_id)
+    if result is None:
+        raise common.not_found_http("research_launch")
+    return result

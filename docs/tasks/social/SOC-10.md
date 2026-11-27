@@ -10,6 +10,12 @@ route; 10b: proposals + ballots routes; 10c: research authorization/launch
 routes; 10d: publication routes + event-catalog completeness test; 10e: UI
 (forum console panels) + OpenAPI regen. 10f: ADR-0064 close.
 
+**Progress:** 10a DONE (`bf1ae4b`, 9/9 integration + 47/47 regression). 10b
+DONE (`fb9c22a`, 13 proposal+ballot routes; 8/8 integration + 55/55
+regression; ruff/format/mypy clean). 10c DONE (7 research
+authorization/launch routes; 5/5 integration + 60/60 regression;
+ruff/format/mypy clean). 10d IN PROGRESS.
+
 ## Context — what exists vs what SOC-10 ships
 
 SOC-3→SOC-8 built the ENTIRE social service layer, and all five services are
