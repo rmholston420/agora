@@ -53,6 +53,7 @@ from agora.db.models import (
 )
 from agora.db.session import session_scope
 from agora.runtime.fault import arm_if_armed
+from agora.runtime.social_scheduler import emit_attention_intent
 from agora.services.budgets import active_wall, sync_pause_state
 from agora.services.forum_controls import (
     apply_archive as forum_archive_fx,
@@ -403,6 +404,22 @@ async def room_command(room_id: str, command: str, request: Request, response: R
         )
         session.add(post)
         await session.flush()
+        # ADR-0066f / §7.1: operator demand (nudge) is ACTIVE forum content —
+        # it must actually wake the agents. Without this, a nudge on a forum
+        # room committed the operator-note post but produced NO wake (the
+        # spec's ``operator`` demand path was inert: the post is never a
+        # committed *agent* event, and no other producer fired on it).
+        # ``operator_assignment`` is the highest attention-priority reason
+        # (social.ATTENTION_PRIORITY_ORDER[0]) and the post's committed seq is
+        # pre-commit ``last_seq + 1`` (mutations.py step 6 runs after apply()).
+        emit_attention_intent(
+            session,
+            room_id=room.id,
+            event_seq=room.last_seq + 1,
+            thread_id=thread_id,
+            author_agent_id=None,
+            reason="operator_assignment",
+        )
         outcome.update({"room_id": room.id, "post_id": post.id, "command": command})
         await common.store_command_receipt(
             session,

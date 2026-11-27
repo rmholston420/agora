@@ -66,6 +66,7 @@ from agora.core.social import (
     role_allows,
 )
 from agora.db.models import (
+    Agent,
     AgentNote,
     Ballot,
     Post,
@@ -73,11 +74,13 @@ from agora.db.models import (
     PostKind,
     PostReaction,
     Proposal,
+    Room,
     Subscription,
     Thread,
     Visibility,
 )
 from agora.runtime.fault import arm_if_armed, is_armed
+from agora.runtime.social_scheduler import emit_attention_intent
 from agora.services.controller import (
     ActionController,
     ActionOutcomeInfo,
@@ -449,6 +452,42 @@ async def _forum_apply_post(
         session.add(post)
         await session.flush()
         ids["post_id"] = post.id
+        # ADR-0066f / §7.1: a committed agent post emits the forum content
+        # attention intent (the emission contract the SOC-5
+        # ``emit_attention_intent`` docstring assigns to the forum-execution
+        # slice). ``post.created`` is ACTIVE content (not §7.3 passive) — the
+        # worker's demand-driven attention pass derives the durable attention
+        # group + the ``scheduled`` inference wake without a model call.
+        # The mutation service increments the locked room's ``last_seq``
+        # AFTER apply() (mutations.py step 6), so the committed event's seq is
+        # pre-commit ``last_seq + 1`` — the same convention
+        # ``proposals_ballots.py`` uses.
+        room = (
+            await session.execute(select(Room).where(Room.id == c.room_id).with_for_update())
+        ).scalar_one()
+        mention_ids = (
+            (await session.execute(select(Agent.id).where(Agent.handle.in_([str(m) for m in a.mentions]))))
+            .scalars()
+            .all()
+            if a.mentions
+            else []
+        )
+        if a.reply_target is not None:
+            reason = "direct_reply"
+        elif mention_ids:
+            reason = "direct_mention"
+        else:
+            reason = "subscribed_update"
+        emit_attention_intent(
+            session,
+            room_id=c.room_id,
+            event_seq=room.last_seq + 1,
+            thread_id=thread_id,
+            author_agent_id=c.agent_id,
+            reason=reason,
+            mention_agent_ids=[str(m) for m in mention_ids],
+            reply_target_agent_id=None,
+        )
         # Citations are verified against the full stored passage at attachment
         # time (mirror of the research applier; the forum schema reuses the
         # base passage_id/quote citation shape).
@@ -578,6 +617,22 @@ async def _forum_apply_reaction(
             existing.last_effect = key
             await session.flush()
             ids["reaction_id"] = existing.id
+        # ADR-0066f / §7.3 MUST: a reaction is PASSIVE content — a passive
+        # notification / attention-group update only, NEVER an inference wake.
+        post = (await session.execute(select(Post).where(Post.id == a.post_id))).scalar_one_or_none()
+        if post is not None:
+            room = (
+                await session.execute(select(Room).where(Room.id == c.room_id).with_for_update())
+            ).scalar_one()
+            emit_attention_intent(
+                session,
+                room_id=c.room_id,
+                event_seq=room.last_seq + 1,
+                thread_id=post.thread_id,
+                author_agent_id=c.agent_id,
+                reason="subscribed_update",
+                passive_only=True,
+            )
 
     result = await c._svc.execute(
         MutationRequest(

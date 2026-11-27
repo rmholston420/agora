@@ -141,3 +141,50 @@ ADR-0064 D1 for forum agent execution; the SOC-G2/G4 deferral in ADR-0065
 (rows 142/143 of ADR-0061). The SOC-11 close (ADR-0065) is unaffected — this
 is a NEW functional slice on top of the closed SOC ladder, the final step to
 "the app is completed."
+
+## ADR-0066f — attention-intent emission (the cascade the live run exposed)
+
+During the f7 live :8090 attempt the forum produced no inference cascade: a
+committed AGENT post — the forum's main content path — generated no wake for
+any peer. Root cause: the SOC-5 `emit_attention_intent` docstring assigns the
+emission contract to "the forum content applier (the forum-execution slice)",
+i.e. THIS slice, but only the class-b services (`proposals_ballots.py`)
+emitted it — and all class-b emissions are passive-only. Class-a appliers
+(`publish_post`, `set_reaction`) and the operator nudge path emitted nothing,
+so the demand-driven attention pass (`social_scheduler._derive_intent`) had
+no `forum.attention.derive` intents to derive: §7.1 fan-out was dead, and the
+spec's `operator` demand path (nudge) was inert for cold start (create_session
+seeds no wake, by design).
+
+Fix (spec-faithful, mirrors the class-b emission convention `event_seq =
+room.last_seq + 1` pre-commit):
+
+- `_forum_apply_post` (class-a, `forum_controller.py`): ACTIVE emission.
+  Reason is `direct_reply` (reply target set) > `direct_mention` (resolved
+  `mentions`) > `subscribed_update`. `mention_agent_ids` resolves the
+  posted handles to agent ids.
+- `_forum_apply_reaction` (class-a): PASSIVE-ONLY emission
+  (`passive_only=True`) — the §7.3 MUST (reactions update projections /
+  passive notifications, never inference wakes).
+- `apply_content` (nudge/message, `api/commands.py`): ACTIVE emission with
+  reason `operator_assignment` (top of `ATTENTION_PRIORITY_ORDER`) — the
+  operator demand path now actually wakes agents, giving a bounded forum
+  session its cold-start wake.
+
+Latent bug caught by the new live test (f7 regression pin): the post
+applier's `mention_ids` was wrapped in an outer list —
+`[(… .all() if a.mentions else [])]` — so it was ALWAYS truthy (`[[]]` for a
+mention-free post) and EVERY post mis-derived as `direct_mention` with
+`mention_agent_ids=['[]']` (a list containing the string `'[]'`). Fixed to a
+bare conditional expression; the test asserts a mention-free post derives as
+`subscribed_update` with an empty `mention_agent_ids`.
+
+Live tests (dev DB, fake model — `tests/integration/test_forum_attention_soc66f.py`):
+(a) real worker-committed post → outbox intent (active, author, thread) →
+SOC-5 attention pass derives a real `scheduled` wake for the PEER (author
+excluded); (b) real worker-committed reaction → passive-only intent → NO
+scheduled wake, attention group still upserted (§7.3); (c) operator nudge
+over the real HTTP command route → operator-note post + active
+`operator_assignment` intent → attention pass derives scheduled wakes for ≥2
+agents (the cold start). The 45-test forum set (f4 unit + f5/f66f
+integration + SOC-5) passes with the dev worker stopped.
