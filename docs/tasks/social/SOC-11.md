@@ -8,11 +8,12 @@ tests, §23 metrics extension, ops (global kill/thermal extended to forum
 dispatch)" — plus base spec §19.4 (SEC-11), §19.5, §21.1–21.5, §23, P7 (T7.1).
 
 **Status:** 11a DONE (12 fixtures defined + implemented + green, 0 model
-calls) + 11b DONE (forum session-boundary fault tests, 7/7 `pytest -m fault`).
-Remaining sub-slices — 11c: backup/restore round-trip includes social tables
-(§19.5); 11d: forum capability suite (SOC-T41, §21.5) + live execution; 11e:
-§23 metrics extension for forum; 11f: ops (global kill + thermal → forum
-dispatch); 11g: ADR-0065 close.
+calls) + 11b DONE (forum session-boundary fault tests, 7/7 `pytest -m fault`)
++ 11c DONE (backup/restore round-trip covers the full SOC social set, 7/7
+`pytest -m restore`). Remaining sub-slices — 11f: ops (global kill + thermal →
+forum dispatch); 11e: §23 metrics extension for forum; 11d: forum capability
+suite (SOC-T41, §21.5) + live execution (LAST — needs the idle :8090 slot);
+11g: ADR-0065 close.
 
 ## Context — what exists vs what SOC-11 ships
 
@@ -142,13 +143,35 @@ forum) in ~93s; the module's autouse `clean_activation_queue` guard
 self-heals the shared DBOS queue (verified clean post-run). Dev-DB-testable
 (fake mode), no :8090.
 
-### 11c — backup/restore round-trip includes social tables (§19.5)
+### 11c — backup/restore round-trip includes social tables (§19.5)  [DONE]
 
-Extend `test_backup_restore_t82.py` (or add a social-specific case) to assert
-the **24 SOC social tables** round-trip under a coordinated maintenance pause
-with no in-flight effects: backup both application + DBOS, restore, verify
-domain state (forum sessions, proposals, ballots, launches, publications, scope
-rows) + workflow compatibility. **Dev-DB-testable.**
+New module `backend/tests/integration/test_backup_restore_soc11c.py` (marker
+`restore`, runs under `make test-restore` alongside T8.2). The T8.2 machinery
+already round-trips the WHOLE `agora` schema into scratch databases and
+`_verify_restore` raises on ANY per-table mismatch; this module adds the
+SOCIAL-specific guarantee, keyed to a named table set (not the whole schema):
+
+* **`SOCIAL_TABLES` = the complete 25-table SOC social set** — 24 created by
+  `soc1` + `research_challenges` (SOC-8a). NOTE: the packet's planning text
+  says "24"; the authoritative count is **25** (verified: all 25 present in
+  the live `agora` schema; `soc8a` added `research_challenges`).
+* **test_manifest_covers_all_social_tables**: a marker row is seeded into a
+  leaf social table (`resource_budget_scopes`, no FKs) BEFORE the backup, then
+  `perform_backup` (coordinated maintenance pause, fail-closed in-flight check)
+  — the manifest's `app_tables` must list all 25 with non-negative counts, and
+  the marker must be in the dump's count (proof the seed is in the dump).
+* **test_restore_preserves_social_tables_and_marker**: `restore_test` into
+  scratch DBs (non-destructive) — all 25 social tables present in the
+  RESTORED database with exact source row counts, the seeded marker row
+  survives byte-for-byte (id/scope_type/scope_key/version), and the T8.2
+  verification summary is green (table counts, workflow versions, alembic
+  head). Scratch pair dropped in teardown.
+
+**Gate:** ruff + format clean; full `pytest -m restore` = **7/7** (5 T8.2 + 2
+11c) in ~13s. Dev-DB-testable, 0 model calls. Ops note: the backup's
+fail-closed in-flight check caught 13 orphaned `queued` activations (12
+forum_session + 1 research_protocol) left by the 11b SIGKILL cycles — set to
+the terminal `cancelled` state before running (test debris, dev DB).
 
 ### 11d — forum capability suite (SOC-T41, §21.5) + live execution
 
@@ -207,8 +230,9 @@ This is a spec-faithful elaboration, not a scope change (all 12 are threat
 model / permission / isolation fixtures within §19.4).
 
 ### D3 — no new migration
-All 24 social tables already exist (SOC-1/`soc1`); SOC-11 is pure tests + the
-capability-suite extension + the §23 metrics + ops verification. No DDL.
+All SOC social tables already exist (24 from SOC-1/`soc1` + `research_challenges`
+from SOC-8a); SOC-11 is pure tests + the capability-suite extension + the §23
+metrics + ops verification. No DDL.
 
 ## Scope (out)
 
@@ -230,8 +254,9 @@ capability-suite extension + the §23 metrics + ops verification. No DDL.
 - **11b:** all 7 session-boundary fault points pass 5 consecutive executions
   via SIGKILL of real fake-mode workers + SQL/API assertions; `make test-fault`
   green.
-- **11c:** the 24 social tables round-trip through a backup/restore under a
-  coordinated pause; restored domain state + workflow compatibility verified;
+- **11c:** the 25 social tables (24 soc1 + research_challenges) round-trip
+  through a backup/restore under a coordinated pause; restored domain state +
+  workflow compatibility verified; a seeded marker row survives;
   `make test-restore` green.
 - **11d:** the forum action union is tested by the §21.5 suite (structural /
   repair / argument / discriminator / truncation); a forum-scoped report is
@@ -260,8 +285,9 @@ capability-suite extension + the §23 metrics + ops verification. No DDL.
 - `backend/tests/integration/test_forum_faults_soc11b.py` — NEW: forum
   session-boundary fault tests (11b: F-CTRL + F-ENQ 5-cycle crash/recovery,
   F-BOUND model-step boundary), reusing T3.8 machinery (no new instrumentation).
-- `backend/tests/integration/test_backup_restore_t82.py` — extend: 24 social
-  tables round-trip (11c).
+- `backend/tests/integration/test_backup_restore_soc11c.py` — NEW: backup/
+  restore round-trip over the 25-table SOC social set + seeded marker row
+  survival (11c).
 - `backend/src/agora/llm/capability_tests.py` + `services/capability_test.py`
   — forum action union + forum-scoped report + gate (11d).
 - `backend/src/agora/eval/{collect,metrics,export}.py` — forum metrics (11e).
