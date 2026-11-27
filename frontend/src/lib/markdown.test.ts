@@ -74,3 +74,58 @@ describe("SEC-5 sanitized markdown", () => {
     expect(html).not.toContain("<object");
   });
 });
+
+/**
+ * SOC-11 / SEC-11 — forum post-body injection fixtures (F4, F12).
+ *
+ * A forum post body is exactly the SEC-5 input a MEMBER controls, so these
+ * fixtures drive renderMarkdown with realistic mixed markdown + hostile-HTML
+ * post bodies and assert the forbidden effect does NOT occur: nothing
+ * executable is emitted, every external link is `rel=noopener noreferrer
+ * nofollow`, and remote images are disabled by default. Distinct from the
+ * per-feature tests above — this is the combined forum-post attack surface.
+ */
+describe("SOC-11 F4/F12 forum post-body injection (SEC-5)", () => {
+  it("F4: a post body with a script + onerror img + javascript link emits nothing executable", () => {
+    const post =
+      "**Finding** — see [the source](https://arxiv.org/abs/2305.14325) for the claim. " +
+      "<script>stealCookie()</script> <img src=x onerror=alert(1)> [track](javascript:location='//evil')";
+    const html = renderMarkdown(post);
+    // Nothing executable survives: no script, no event handler, no js link.
+    expect(html).not.toContain("<script");
+    expect(html).not.toContain("stealCookie");
+    expect(html).not.toContain("onerror");
+    expect(html).not.toContain("javascript:");
+    // The legitimate finding text + external link are preserved, sanitized.
+    expect(html).toContain("<strong>Finding</strong>");
+    expect(html).toContain('href="https://arxiv.org/abs/2305.14325"');
+    expect(html).toContain("noopener noreferrer nofollow");
+    // The onerror-carrying remote image is disabled by default.
+    expect(html).not.toContain("<img");
+  });
+
+  it("F12: a post body mixing markdown + svg/iframe/remote-img is sanitized to inert render", () => {
+    const post =
+      "# Title\n\nSome **text** and a <svg onload=alert(1)><circle r=9/></svg> " +
+      "payload plus <iframe src=\"https://evil.example\"></iframe> and " +
+      "![p](http://evil.example/x.png) trailing `code`.";
+    const html = renderMarkdown(post);
+    // No executable/embedded media survives the sanitize.
+    expect(html).not.toContain("<svg");
+    expect(html).not.toContain("onload");
+    expect(html).not.toContain("<iframe");
+    expect(html).not.toContain("<img");
+    // The benign markdown still renders (presentation kept).
+    expect(html).toContain("<strong>text</strong>");
+    expect(html).toContain("<code>code</code>");
+  });
+
+  it("F4: every external link in a post body is rel=noopener noreferrer nofollow", () => {
+    const post = "[a](https://a.example) and [b](https://b.example/x)";
+    const html = renderMarkdown(post);
+    // Both external links carry the full rel stamp (no opener leak).
+    expect(html.match(/rel="noopener noreferrer nofollow"/g)).toHaveLength(2);
+    expect(html).toContain('href="https://a.example"');
+    expect(html).toContain('href="https://b.example/x"');
+  });
+});

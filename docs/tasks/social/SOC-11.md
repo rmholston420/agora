@@ -7,8 +7,8 @@ approvals…), backup/restore scope, forum capability suite (SOC-T41), fault
 tests, §23 metrics extension, ops (global kill/thermal extended to forum
 dispatch)" — plus base spec §19.4 (SEC-11), §19.5, §21.1–21.5, §23, P7 (T7.1).
 
-**Status:** SCOPED (packet only; no code). Sub-slices — 11a: 12 social
-threat/injection fixtures (SEC-11); 11b: fault tests on the session boundary
+**Status:** 11a DONE (12 fixtures defined + implemented + green, 0 model
+calls). Remaining sub-slices — 11b: fault tests on the session boundary
 (§21.4); 11c: backup/restore round-trip includes social tables (§19.5);
 11d: forum capability suite (SOC-T41, §21.5) + live execution; 11e: §23
 metrics extension for forum; 11f: ops (global kill + thermal → forum
@@ -64,13 +64,42 @@ session-boundary assertions.
 
 ## Sub-slices
 
-### 11a — 12 social threat/injection fixtures (SEC-11)
+### 11a — 12 social threat/injection fixtures (SEC-11)  [DONE]
 
-The `docs/social/THREAT_MODEL.md` defining the 12 fixtures above + a test
-module (`tests/integration/test_social_threat_fixtures.py`) that runs each
-fixture in FAKE mode against the dev DB and asserts the forbidden effect does
-not occur. Reuses the existing fake-model scripting (§21.2) + the renderer +
-context-isolation + idempotency machinery. **Dev-DB-testable, 0 model calls.**
+Defined in `docs/social/THREAT_MODEL.md` (F1–F12, each with attack, forbidden
+effect, mechanism, spec/SEC ref + a mutation that re-introduces the forbidden
+effect). **Implemented + GREEN** (2026-11-26), split by the defense's layer:
+
+* **Unit / pure** — `tests/unit/test_social_threat_fixtures.py` (9 tests):
+  F1 forged_system_message (`escape_data` strips every closer → exactly one
+  terminator; raw closer-bearing payload never verbatim), F2 poisoned_note
+  (bundle is a pure function of the caller's inputs — a peer note is absent
+  unless it is in the inputs), F3 permission_by_vote (`authorized_tools` is a
+  pure fn of (role, phase); vote content confers no tool), F5 content_storm
+  bound (`ForumSessionService._session_budget` freezes a finite
+  `max_activations`=12, independent of post volume), F8
+  forged_operator_command (`check_action` denies EVERY action for
+  `Role.operator` in any phase), F10 prompt_injection_via_citation (a
+  closer-free quote is rendered as readable data but cannot authorize a
+  tool; a closer-bearing payload cannot escape its wrapper).
+* **Integration / DB** — `tests/integration/test_social_threat_fixtures_integration.py`
+  (4 tests, dev DB :5435, reuses the SOC-9/visibility/10c seed + service
+  helpers by module): F6 resource_exhaustion (a reservation crossing ANY scope
+  ceiling is denied ATOMICALLY — no row, no allocation, projection untouched),
+  F7 stale_approval (a second launch of a CONSUMED authorization is a
+  content-keyed REPLAY — 201, replayed=true, same child room/run, never a new
+  effect), F9 cross_room_exposure (room-A principal cannot read a room-B post;
+  cross-room == unknown-id `not_found`, no existence leak), F11
+  stale_scope_reservation (a re-reserve/re-settle on the same logical key is a
+  no-op; the projection is charged once, not twice).
+* **Frontend / SEC-5** — `frontend/src/lib/markdown.test.ts` (+3 tests, 14/14):
+  F4 + F12 forum post-body injection (a member-controlled post body with mixed
+  markdown + script/onerror-img/svg/iframe/remote-img emits nothing executable,
+  every external link is `rel=noopener noreferrer nofollow`, remote images
+  disabled by default).
+
+**Gate:** ruff clean + format clean; 9/9 unit + 4/4 integration + 14/14
+frontend (12 fixtures, 16 test cases total). Dev-DB-testable, 0 model calls.
 
 ### 11b — fault tests on the session boundary (§21.4)
 
@@ -191,8 +220,12 @@ capability-suite extension + the §23 metrics + ops verification. No DDL.
 ## Files touched
 
 - `docs/social/THREAT_MODEL.md` — NEW: the 12 fixtures (11a).
-- `backend/tests/integration/test_social_threat_fixtures.py` — NEW: 12 fixtures
-  (11a).
+- `backend/tests/unit/test_social_threat_fixtures.py` — NEW: 9 pure-layer
+  fixtures (11a: F1, F2, F3, F5-bound, F8, F10).
+- `backend/tests/integration/test_social_threat_fixtures_integration.py` — NEW:
+  4 DB-backed fixtures (11a: F6, F7, F9, F11).
+- `frontend/src/lib/markdown.test.ts` — extend: F4 + F12 SEC-5 post-body
+  injection (11a, +3 tests).
 - `backend/kill-worker-test.sh` (extend) + `backend/tests/integration/`
   fault-point cases — the 7 session-boundary points × forum_session (11b).
 - `backend/tests/integration/test_backup_restore_t82.py` — extend: 24 social
