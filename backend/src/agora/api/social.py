@@ -40,6 +40,7 @@ from agora.api.schemas import (
     ProposalReviseIn,
     ProposalSubmitIn,
     ProposalWithdrawIn,
+    PublicationApproveIn,
 )
 from agora.core.budget_scopes import (
     SCOPE_AGENT_SOCIAL,
@@ -63,6 +64,7 @@ from agora.services.forum_sessions import ForumSessionService
 from agora.services.proposals_ballots import ProposalBallotService
 from agora.services.research_authorizations import ResearchAuthorizationService
 from agora.services.research_launch import ResearchLaunchService
+from agora.services.research_publication import ResearchPublicationService
 
 router = APIRouter(tags=["social"])
 
@@ -81,6 +83,10 @@ def _authz(request: Request) -> ResearchAuthorizationService:
 
 def _launch(request: Request) -> ResearchLaunchService:
     return cast(ResearchLaunchService, request.app.state.research_launch)
+
+
+def _publication(request: Request) -> ResearchPublicationService:
+    return cast(ResearchPublicationService, request.app.state.research_publication)
 
 
 async def _active_forum_run_id(request: Request, room_id: str) -> str | None:
@@ -870,4 +876,102 @@ async def get_research_launch(room_id: str, launch_id: str, request: Request) ->
     result = await _launch(request).get_launch(launch_id=launch_id)
     if result is None:
         raise common.not_found_http("research_launch")
+    return result
+
+
+# --- 10d: research publication ----------------------------------------------------
+#
+# The research_publication service (SOC-8 8d) is SELF-CONTAINED like the other
+# SOC-8 services: approve + publish each run their own MutationService effect
+# (content-keyed) and resolve their own room from the launch / publication, so
+# the route takes NO run_id and owns no apply() closure. approve revalidates the
+# source at approval time and freezes ONE manifest + SHA-256 (state pending);
+# publish authors the deterministic research_result post from that FROZEN
+# manifest (never the live artifact). Both RAISE the mode_not_enabled gate (the
+# §21.5/SOC-G4 fail-closed circuit breaker) while the reads stay ungated —
+# mirroring the 10c authorization/launch routes.
+
+
+@router.post(
+    "/api/rooms/{room_id}/research/launches/{launch_id}/publications/approve",
+    response_model=dict[str, Any],
+)
+async def approve_research_publication(
+    room_id: str, launch_id: str, body: PublicationApproveIn, request: Request
+) -> Any:
+    """§12: approve publication of a child artifact — revalidate the source,
+    freeze ONE immutable manifest + SHA-256 (state pending), emit
+    ``research.publication_approved`` on the origin room. Operator-only."""
+    replay, key, req_hash = await _idempotency_preamble(
+        request,
+        command_kind="social.research.publication_approve",
+        room_id=room_id,
+        input_dict={"approve": {"launch_id": launch_id, "artifact_id": body.artifact_id}},
+    )
+    if replay is not None:
+        return replay
+    result = await _publication(request).approve_publication(
+        launch_id=launch_id, artifact_id=body.artifact_id
+    )
+    if isinstance(result, DomainError):
+        raise result
+    body_out = asdict(result)
+    replay = await _store_receipt(
+        request,
+        command_kind="social.research.publication_approve",
+        key=key,
+        req_hash=req_hash,
+        body=body_out,
+    )
+    return replay if replay is not None else body_out
+
+
+@router.post(
+    "/api/rooms/{room_id}/research/publications/{publication_id}/publish",
+    response_model=dict[str, Any],
+)
+async def publish_research_result(room_id: str, publication_id: str, request: Request) -> Any:
+    """§12: author the deterministic research_result post from the FROZEN
+    manifest, bind it, flip the publication to published, emit
+    ``research.result_published`` on the origin room. Operator-only."""
+    replay, key, req_hash = await _idempotency_preamble(
+        request,
+        command_kind="social.research.result_publish",
+        room_id=room_id,
+        input_dict={"publish": {"publication_id": publication_id}},
+    )
+    if replay is not None:
+        return replay
+    result = await _publication(request).publish_result(publication_id=publication_id)
+    if isinstance(result, DomainError):
+        raise result
+    body_out = asdict(result)
+    replay = await _store_receipt(
+        request,
+        command_kind="social.research.result_publish",
+        key=key,
+        req_hash=req_hash,
+        body=body_out,
+    )
+    return replay if replay is not None else body_out
+
+
+@router.get(
+    "/api/rooms/{room_id}/research/launches/{launch_id}/publications",
+    response_model=list[dict[str, Any]],
+)
+async def list_research_publications(room_id: str, launch_id: str, request: Request) -> Any:
+    """Read side: the publications for a launch (pending/published)."""
+    return await _publication(request).publications_for_launch(launch_id=launch_id)
+
+
+@router.get(
+    "/api/rooms/{room_id}/research/publications/{publication_id}",
+    response_model=dict[str, Any],
+)
+async def get_research_publication(room_id: str, publication_id: str, request: Request) -> Any:
+    """Read side: a single publication (manifest, sha, bound post, state)."""
+    result = await _publication(request).get_publication(publication_id=publication_id)
+    if result is None:
+        raise common.not_found_http("research_publication")
     return result

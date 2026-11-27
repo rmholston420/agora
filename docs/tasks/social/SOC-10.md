@@ -14,7 +14,11 @@ routes; 10d: publication routes + event-catalog completeness test; 10e: UI
 DONE (`fb9c22a`, 13 proposal+ballot routes; 8/8 integration + 55/55
 regression; ruff/format/mypy clean). 10c DONE (7 research
 authorization/launch routes; 5/5 integration + 60/60 regression;
-ruff/format/mypy clean). 10d IN PROGRESS.
+ruff/format/mypy clean). 10d DONE (4 research publication routes +
+event-catalog completeness standing gate `test_event_catalog_soc10.py`;
+5/5 integration + 97/97 catalog unit; broad integration regression 116/116
+green; ruff/format/mypy 107 files clean; the catalog gate was proven to fail
+on an injected uncataloged emission). 10e IN PROGRESS.
 
 ## Context — what exists vs what SOC-10 ships
 

@@ -445,3 +445,13 @@ class ChallengeCreateIn(BaseModel):
 
     proposal_id: str = Field(min_length=1)
     spec: ChallengeSpecIn
+
+
+class PublicationApproveIn(BaseModel):
+    """§12 `approve_publication`: the child artifact to publish (the launch is
+    the route's path param; the service revalidates the source at approval
+    time — the artifact must belong to the launch's child run)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    artifact_id: str = Field(min_length=1)
