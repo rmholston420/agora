@@ -453,6 +453,245 @@ export interface ActivationDetail {
   events: InspectorEvent[];
 }
 
+// --- SOC-10 social (forum / proposals / ballots / research) wire shapes ---------
+// The social routes return untyped (`dict`) payloads, so the wire shapes live
+// here (house pattern: capability reports, claim ledger, gpu telemetry). A
+// backend contract change surfaces as a type error at build time.
+
+// 10a: forum reads
+export interface ForumRoomSummary {
+  room_id: string;
+  mode: string;
+  status: string;
+  base_status: string;
+  archived: boolean;
+  archived_at: string | null;
+  renewal_hold_reason: string | null;
+  active_session_run_id: string | null;
+  last_session_run_id: string | null;
+  thread_count: number;
+}
+
+export interface ForumRenewal {
+  room_id: string;
+  can_renew: boolean;
+  renewal_hold_reason: string | null;
+  auto_renew: boolean;
+}
+
+export interface ScopeReportEntry {
+  scope: string;
+  scope_id: string;
+  key: string;
+  window: [string | null, string | null];
+  report: Record<string, { spent: number; reserved: number; uncertain: number }>;
+}
+
+export interface ForumScopeReport {
+  room_id: string;
+  active_session_run_id: string | null;
+  scopes: ScopeReportEntry[];
+}
+
+// 10b: proposals + ballots
+export interface ProposalListItem {
+  proposal_id: string;
+  author_id: string;
+  current_version: number;
+  state: string;
+  active_ballot_id: string | null;
+  last_completed_ballot_id: string | null;
+  created_at: string;
+}
+
+export interface ProposalDetail {
+  proposal_id: string;
+  room_id: string;
+  author_id: string;
+  origin_thread_id: string | null;
+  current_version: number;
+  state: string;
+  active_ballot_id: string | null;
+  last_completed_ballot_id: string | null;
+  content: Record<string, unknown>;
+  content_sha256: string;
+  execution_state: string;
+}
+
+export interface BallotTally {
+  ballot_id: string;
+  proposal_id: string;
+  proposal_version: number;
+  state: string;
+  closes_at: string;
+  approve: number;
+  reject: number;
+  abstain: number;
+  electorate_size: number;
+}
+
+// 10c/10d: research lifecycle
+export interface ResearchAuthorizationOut {
+  id: string;
+  room_id: string;
+  proposal_id: string;
+  proposal_version: number;
+  state: string;
+  payload_sha256: string;
+  launch_payload: Record<string, unknown> | null;
+  consumed_launch_id: string | null;
+  expires_at: string | null;
+}
+
+export interface ResearchLaunchOut {
+  id: string;
+  authorization_id: string;
+  origin_room_id: string;
+  child_room_id: string | null;
+  child_run_id: string | null;
+  status: string;
+  payload_sha256: string;
+  errors: Record<string, unknown>;
+}
+
+export interface ResearchPublicationOut {
+  id: string;
+  launch_id: string;
+  artifact_id: string;
+  manifest: Record<string, unknown>;
+  manifest_sha256: string;
+  origin_post_id: string | null;
+  state: string;
+}
+
+// Mutation result shapes (`asdict` of the service result dataclasses)
+export interface ChallengeCreated {
+  challenge_id: string;
+  payload_sha256: string;
+  expires_at: string;
+  replayed: boolean;
+}
+
+export interface AuthorizationOut {
+  authorization_id: string;
+  state: string;
+  payload_sha256: string;
+  replayed: boolean;
+}
+
+export interface ResearchLaunched {
+  launch_id: string;
+  authorization_id: string;
+  child_room_id: string;
+  child_run_id: string;
+  replayed: boolean;
+}
+
+export interface PublicationApproved {
+  publication_id: string;
+  launch_id: string;
+  manifest_sha256: string;
+  replayed: boolean;
+}
+
+export interface ResearchPublished {
+  publication_id: string;
+  post_id: string;
+  replayed: boolean;
+}
+
+// Request body shapes (mirror the `*In` Pydantic schemas)
+export interface ProposalContent {
+  title: string;
+  question: string;
+  motivation: string;
+  expected_value: string;
+  scope: string;
+  suggested_method: string;
+  requested_outcome: string;
+  requested_mode: "research" | "debate";
+  known_objections?: string[];
+  evidence_refs?: string[];
+  suggested_agent_handles?: string[];
+}
+
+export interface ProposalCreateIn {
+  agent_id: string;
+  content: ProposalContent;
+  origin_thread_id?: string | null;
+}
+
+export interface ProposalReviseIn {
+  agent_id: string;
+  rationale: string;
+  expected_version: number;
+  title: string;
+  question: string;
+  motivation: string;
+  expected_value: string;
+  scope: string;
+  suggested_method: string;
+  requested_outcome: string;
+  requested_mode: "research" | "debate";
+  known_objections?: string[];
+  evidence_refs?: string[];
+  suggested_agent_handles?: string[];
+}
+
+export interface ProposalSubmitIn {
+  agent_id: string;
+}
+
+export interface ProposalWithdrawIn {
+  agent_id: string;
+  rationale: string;
+}
+
+export interface BallotOpenIn {
+  duration_seconds?: number | null;
+}
+
+export interface BallotVoteIn {
+  agent_id: string;
+  choice: "approve" | "reject" | "abstain";
+  rationale: string;
+  expected_vote_revision: number;
+}
+
+export interface BallotVoteWithdrawIn {
+  rationale: string;
+  expected_vote_revision: number;
+}
+
+export interface BallotCancelIn {
+  rationale: string;
+}
+
+export interface LaunchMemberIn {
+  agent_handle: string;
+  role: string;
+}
+
+export interface ChallengeSpecIn {
+  members: LaunchMemberIn[];
+  child_mode: "research" | "debate";
+  brief: string;
+  child_title?: string | null;
+  budget?: Record<string, unknown> | null;
+  grants?: Record<string, unknown> | null;
+  publication_policy?: "none" | "approved_only" | "auto";
+  ttl_hours?: number | null;
+}
+
+export interface ChallengeCreateIn {
+  proposal_id: string;
+  spec: ChallengeSpecIn;
+}
+
+export interface PublicationApproveIn {
+  artifact_id: string;
+}
+
 export const api = {
   health: (signal?: AbortSignal) => getJson<HealthStatus>("/health", signal),
   version: (signal?: AbortSignal) => getJson<VersionInfo>("/api/version", signal),
@@ -584,6 +823,155 @@ export const api = {
     ),
   getPassage: (passageId: string, signal?: AbortSignal) =>
     getJson<PassageDetail>(`/api/passages/${encodeURIComponent(passageId)}`, signal),
+
+  // --- SOC-10 social: forum reads (10a) ---
+  forumSummary: (roomId: string, signal?: AbortSignal) =>
+    getJson<ForumRoomSummary>(`/api/rooms/${encodeURIComponent(roomId)}/forum`, signal),
+  forumRenewal: (roomId: string, signal?: AbortSignal) =>
+    getJson<ForumRenewal>(`/api/rooms/${encodeURIComponent(roomId)}/forum/renewal`, signal),
+  forumScopeReport: (roomId: string, signal?: AbortSignal) =>
+    getJson<ForumScopeReport>(`/api/rooms/${encodeURIComponent(roomId)}/scope-report`, signal),
+
+  // --- SOC-10 social: proposals + ballots (10b) ---
+  listProposals: (roomId: string, opts: { state?: string; authorId?: string; signal?: AbortSignal } = {}) =>
+    getJson<ProposalListItem[]>(
+      query(`/api/rooms/${encodeURIComponent(roomId)}/proposals`, {
+        state: opts.state,
+        author_id: opts.authorId,
+      }),
+      opts.signal,
+    ),
+  getProposal: (roomId: string, proposalId: string, signal?: AbortSignal) =>
+    getJson<ProposalDetail>(
+      `/api/rooms/${encodeURIComponent(roomId)}/proposals/${encodeURIComponent(proposalId)}`,
+      signal,
+    ),
+  createProposal: (roomId: string, body: ProposalCreateIn, signal?: AbortSignal) =>
+    postJson<ProposalCreateIn, ProposalDetail>(`/api/rooms/${encodeURIComponent(roomId)}/proposals`, body, {
+      signal,
+      idempotencyKey: newIdempotencyKey(),
+    }),
+  submitProposal: (roomId: string, proposalId: string, body: ProposalSubmitIn, signal?: AbortSignal) =>
+    postJson<ProposalSubmitIn, ProposalDetail>(
+      `/api/rooms/${encodeURIComponent(roomId)}/proposals/${encodeURIComponent(proposalId)}/submit`,
+      body,
+      { signal, idempotencyKey: newIdempotencyKey() },
+    ),
+  reviseProposal: (roomId: string, proposalId: string, body: ProposalReviseIn, signal?: AbortSignal) =>
+    postJson<ProposalReviseIn, ProposalDetail>(
+      `/api/rooms/${encodeURIComponent(roomId)}/proposals/${encodeURIComponent(proposalId)}/revise`,
+      body,
+      { signal, idempotencyKey: newIdempotencyKey() },
+    ),
+  withdrawProposal: (roomId: string, proposalId: string, body: ProposalWithdrawIn, signal?: AbortSignal) =>
+    postJson<ProposalWithdrawIn, ProposalDetail>(
+      `/api/rooms/${encodeURIComponent(roomId)}/proposals/${encodeURIComponent(proposalId)}/withdraw`,
+      body,
+      { signal, idempotencyKey: newIdempotencyKey() },
+    ),
+  openBallot: (roomId: string, proposalId: string, body: BallotOpenIn, signal?: AbortSignal) =>
+    postJson<BallotOpenIn, BallotTally>(
+      `/api/rooms/${encodeURIComponent(roomId)}/proposals/${encodeURIComponent(proposalId)}/ballots`,
+      body,
+      { signal, idempotencyKey: newIdempotencyKey() },
+    ),
+  getBallot: (roomId: string, ballotId: string, signal?: AbortSignal) =>
+    getJson<BallotTally>(`/api/rooms/${encodeURIComponent(roomId)}/ballots/${encodeURIComponent(ballotId)}`, signal),
+  castBallot: (roomId: string, ballotId: string, body: BallotVoteIn, signal?: AbortSignal) =>
+    postJson<BallotVoteIn, unknown>(
+      `/api/rooms/${encodeURIComponent(roomId)}/ballots/${encodeURIComponent(ballotId)}/votes`,
+      body,
+      { signal, idempotencyKey: newIdempotencyKey() },
+    ),
+  withdrawBallotVote: (
+    roomId: string,
+    ballotId: string,
+    agentId: string,
+    body: BallotVoteWithdrawIn,
+    signal?: AbortSignal,
+  ) =>
+    postJson<BallotVoteWithdrawIn, unknown>(
+      `/api/rooms/${encodeURIComponent(roomId)}/ballots/${encodeURIComponent(ballotId)}/votes/${encodeURIComponent(agentId)}/withdraw`,
+      body,
+      { signal, idempotencyKey: newIdempotencyKey() },
+    ),
+  closeBallot: (roomId: string, ballotId: string, signal?: AbortSignal) =>
+    postJson<null, unknown>(
+      `/api/rooms/${encodeURIComponent(roomId)}/ballots/${encodeURIComponent(ballotId)}/close`,
+      null,
+      { signal, idempotencyKey: newIdempotencyKey() },
+    ),
+  cancelBallot: (roomId: string, ballotId: string, body: BallotCancelIn, signal?: AbortSignal) =>
+    postJson<BallotCancelIn, unknown>(
+      `/api/rooms/${encodeURIComponent(roomId)}/ballots/${encodeURIComponent(ballotId)}/cancel`,
+      body,
+      { signal, idempotencyKey: newIdempotencyKey() },
+    ),
+
+  // --- SOC-10 social: research lifecycle (10c) + publication (10d) ---
+  createResearchChallenge: (roomId: string, body: ChallengeCreateIn, signal?: AbortSignal) =>
+    postJson<ChallengeCreateIn, ChallengeCreated>(
+      `/api/rooms/${encodeURIComponent(roomId)}/research/challenges`,
+      body,
+      { signal, idempotencyKey: newIdempotencyKey() },
+    ),
+  confirmResearchChallenge: (roomId: string, challengeId: string, signal?: AbortSignal) =>
+    postJson<null, AuthorizationOut>(
+      `/api/rooms/${encodeURIComponent(roomId)}/research/challenges/${encodeURIComponent(challengeId)}/confirm`,
+      null,
+      { signal, idempotencyKey: newIdempotencyKey() },
+    ),
+  getResearchAuthorization: (roomId: string, authorizationId: string, signal?: AbortSignal) =>
+    getJson<ResearchAuthorizationOut>(
+      `/api/rooms/${encodeURIComponent(roomId)}/research/authorizations/${encodeURIComponent(authorizationId)}`,
+      signal,
+    ),
+  revokeResearchAuthorization: (roomId: string, authorizationId: string, signal?: AbortSignal) =>
+    postJson<null, AuthorizationOut>(
+      `/api/rooms/${encodeURIComponent(roomId)}/research/authorizations/${encodeURIComponent(authorizationId)}/revoke`,
+      null,
+      { signal, idempotencyKey: newIdempotencyKey() },
+    ),
+  launchResearch: (roomId: string, authorizationId: string, signal?: AbortSignal) =>
+    postJson<null, ResearchLaunched>(
+      `/api/rooms/${encodeURIComponent(roomId)}/research/authorizations/${encodeURIComponent(authorizationId)}/launch`,
+      null,
+      { signal, idempotencyKey: newIdempotencyKey() },
+    ),
+  listResearchLaunches: (roomId: string, opts: { authorizationId?: string; signal?: AbortSignal } = {}) =>
+    getJson<ResearchLaunchOut[]>(
+      query(`/api/rooms/${encodeURIComponent(roomId)}/research/launches`, {
+        authorization_id: opts.authorizationId,
+      }),
+      opts.signal,
+    ),
+  getResearchLaunch: (roomId: string, launchId: string, signal?: AbortSignal) =>
+    getJson<ResearchLaunchOut>(
+      `/api/rooms/${encodeURIComponent(roomId)}/research/launches/${encodeURIComponent(launchId)}`,
+      signal,
+    ),
+  listPublications: (roomId: string, launchId: string, signal?: AbortSignal) =>
+    getJson<ResearchPublicationOut[]>(
+      `/api/rooms/${encodeURIComponent(roomId)}/research/launches/${encodeURIComponent(launchId)}/publications`,
+      signal,
+    ),
+  approvePublication: (roomId: string, launchId: string, body: PublicationApproveIn, signal?: AbortSignal) =>
+    postJson<PublicationApproveIn, PublicationApproved>(
+      `/api/rooms/${encodeURIComponent(roomId)}/research/launches/${encodeURIComponent(launchId)}/publications/approve`,
+      body,
+      { signal, idempotencyKey: newIdempotencyKey() },
+    ),
+  publishResearchResult: (roomId: string, publicationId: string, signal?: AbortSignal) =>
+    postJson<null, ResearchPublished>(
+      `/api/rooms/${encodeURIComponent(roomId)}/research/publications/${encodeURIComponent(publicationId)}/publish`,
+      null,
+      { signal, idempotencyKey: newIdempotencyKey() },
+    ),
+  getPublication: (roomId: string, publicationId: string, signal?: AbortSignal) =>
+    getJson<ResearchPublicationOut>(
+      `/api/rooms/${encodeURIComponent(roomId)}/research/publications/${encodeURIComponent(publicationId)}`,
+      signal,
+    ),
 
   // --- claim ledger (T5.6, §16.2 / §17.2) ---
   // The ledger routes return untyped (dict) payloads; the wire shapes live here.

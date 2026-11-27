@@ -18,7 +18,10 @@ ruff/format/mypy clean). 10d DONE (4 research publication routes +
 event-catalog completeness standing gate `test_event_catalog_soc10.py`;
 5/5 integration + 97/97 catalog unit; broad integration regression 116/116
 green; ruff/format/mypy 107 files clean; the catalog gate was proven to fail
-on an injected uncataloged emission). 10e IN PROGRESS.
+on an injected uncataloged emission). 10e DONE (UI: `client.ts` 24 social
+methods + `forum-console/` panels + `RoomDetail` integration + OpenAPI
+regen 59 paths/37 schemas; pnpm lint/typecheck clean, `pnpm test` 33 files /
+267 tests pass).
 
 ## Context — what exists vs what SOC-10 ships
 
@@ -119,12 +122,43 @@ every event type emitted anywhere in `src/` (grep the `event_type=` literals)
 is a catalog key. This makes "event-catalog completeness" a standing gate, not
 a one-time audit.
 
-### 10e — UI + OpenAPI
+### 10e — UI + OpenAPI ✅ DONE
 
 Frontend: `client.ts` gains the social namespaces (forum/proposals/ballots/
 research); the forum console gains panels for proposals, ballots (tally),
 research lifecycle, and the scope report. pnpm lint/typecheck/test. OpenAPI
 types regenerated (`generated/openapi.d.ts`).
+
+**Built (10e):**
+- `frontend/openapi.json` + `frontend/src/api/generated/openapi.d.ts` —
+  regenerated via `scripts/export-openapi.py` + `pnpm typegen`: **59 paths /
+  37 schemas** (was 34/34, stale from Nov 22). All 25 social paths present.
+- `frontend/src/api/client.ts` — 24 social wire methods + `export interface`
+  wire shapes (flat `api` object, house pattern; social routes return
+  untyped `dict` so shapes live here): forum `summary/renewal/scopeReport`;
+  proposals `list/create/get/revise/submit/withdraw`; ballots
+  `open/get/castVote/close/cancel`; research `createChallenge/getAuth/confirm/
+  revokeAuth/listLaunches/getLaunch/approvePublication/listPublications/
+  getPublication/publishResult`.
+- `frontend/src/api/events.ts` — the 24 SOC-10 social event families added to
+  `EVENT_TYPES` (the catalog must name every emitted type, per its docstring).
+- `frontend/src/components/forum-console/{forum-console-model.ts,ForumConsole.tsx,
+  ForumConsole.test.tsx}` — NEW. Model file holds query keys (all extend the
+  `["social", roomId]` prefix so one invalidation reaches every panel) + the
+  `SOCIAL_INVALIDATING_EVENTS` set + state-label maps. Console renders four
+  panels: **status** (forum status + renewal eligibility), **scope report**
+  (non-additive per-scope rows, room headline), **proposals** (list → detail
+  card → submit/withdraw/open-ballot + live ballot tally), **research**
+  (challenge→confirm→launch + per-launch publications approve/publish). Wired
+  into `RoomDetail.tsx`, rendered only for `mode === "open_forum"`.
+- `RoomDetail.tsx` — imports + conditionally renders `<ForumConsole/>` after
+  `<Forum/>` for open-forum rooms (members mapped from room data).
+
+**Gate (10e):** pnpm lint clean; typecheck (`tsc -b`) clean; `pnpm test`
+**33 files / 267 tests pass** (was 259 before the console + test file).
+Console test: status, scope rows, proposal list→card, launch→publications,
+live-invalidation refetch (social event → refetch; identical id → no
+double-pass; non-invalidating → no refetch).
 
 ## Decisions (recorded as made)
 
@@ -202,8 +236,10 @@ ADR; SOC-10 records this in ADR-0064 rather than inventing event types.
 - `backend/tests/integration/test_social_api_soc10.py` — NEW: HTTP-level
   contract tests (ASGI transport against the real app + dev DB).
 - `backend/tests/unit/test_event_catalog_soc10.py` — NEW: catalog completeness.
-- `frontend/src/api/client.ts` + `frontend/src/routes/Forum.tsx` (+ new
-  components) — 10e.
+- `frontend/src/api/client.ts` + `frontend/src/api/events.ts` +
+  `frontend/src/components/forum-console/` (NEW: model + console + test) +
+  `frontend/src/routes/RoomDetail.tsx` — 10e. `frontend/openapi.json` +
+  `frontend/src/api/generated/openapi.d.ts` regenerated.
 - `docs/adr/0064-soc-10-social-api-ui.md` — the ADR (at close).
 
 ## Sub-slice order

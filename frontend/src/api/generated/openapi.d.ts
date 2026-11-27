@@ -694,6 +694,545 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{room_id}/forum": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Forum
+         * @description The forum room's derived status (§3.3, SOC-10 surfaces it): base +
+         *     derived state, archive/renewal-hold, active/last session run ids, thread
+         *     count. Non-forum rooms and unknown rooms are a stable 404/422 — the
+         *     operator is never handed a misleading summary for a non-forum room.
+         */
+        get: operations["get_forum_api_rooms__room_id__forum_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/forum/renewal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Forum Renewal
+         * @description Advisory: may this room start the next session? Wraps
+         *     ``can_renew`` (a persistent renewal hold blocks; ``auto_renew`` must be
+         *     on in the frozen policy; the prior session must be terminal). Pure read.
+         */
+        get: operations["get_forum_renewal_api_rooms__room_id__forum_renewal_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/scope-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Forum Scope Report
+         * @description The non-additive §9.2 budget report for a forum room.
+         *
+         *     Each scope row is reported INDEPENDENTLY (``scope_report`` is single-row):
+         *     the room-social row is the headline; the active session's row and each
+         *     participating agent's agent-social row are the detail entries. Nested
+         *     scopes are NEVER summed (the SOC-6 invariant — the same tokens are not
+         *     counted four times); a client wanting a total reads the room row.
+         *
+         *     ``uncertain`` per row is the row's own uncertain token actuals (derived
+         *     from the row's allocations — see ``_uncertain_for_scope``).
+         */
+        get: operations["get_forum_scope_report_api_rooms__room_id__scope_report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Proposals
+         * @description Read side: the room's proposals (filter by lifecycle state and/or
+         *     author). Lightweight projection — full content via the per-proposal GET.
+         */
+        get: operations["list_proposals_api_rooms__room_id__proposals_get"];
+        put?: never;
+        /**
+         * Create Proposal
+         * @description §10.1: the operator submits a proposal on behalf of a member (DRAFT v1,
+         *     SHA-256'd). The agent applier is a separate slice; this is the operator
+         *     surface. Requires an active forum session.
+         */
+        post: operations["create_proposal_api_rooms__room_id__proposals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/proposals/{proposal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Proposal
+         * @description Read side: the proposal + current content + derived execution state
+         *     (SOC-8 source).
+         */
+        get: operations["get_proposal_api_rooms__room_id__proposals__proposal_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/proposals/{proposal_id}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit Proposal
+         * @description §10.1: DRAFT -> DISCUSSION (the named author; the service enforces
+         *     ownership + state).
+         */
+        post: operations["submit_proposal_api_rooms__room_id__proposals__proposal_id__submit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/proposals/{proposal_id}/revise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revise Proposal
+         * @description §10.1: revise to a NEW DRAFT version (owner; CAS on expected_version).
+         */
+        post: operations["revise_proposal_api_rooms__room_id__proposals__proposal_id__revise_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/proposals/{proposal_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw Proposal
+         * @description §10.1: WITHDRAWN (owner + DRAFT/DISCUSSION + no open ballot).
+         */
+        post: operations["withdraw_proposal_api_rooms__room_id__proposals__proposal_id__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/proposals/{proposal_id}/ballots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open Ballot
+         * @description §10.2: OPEN a ballot on a DISCUSSION proposal (operator-only). Snapshots
+         *     the eligible electorate + the exact policy at opening.
+         */
+        post: operations["open_ballot_api_rooms__room_id__proposals__proposal_id__ballots_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/ballots/{ballot_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Ballot State
+         * @description Read side: the ballot's active-vote tally + electorate size (SOC 10.2
+         *     public votes).
+         */
+        get: operations["get_ballot_state_api_rooms__room_id__ballots__ballot_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/ballots/{ballot_id}/votes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cast Ballot
+         * @description §10.2: cast/CHANGE one member's vote on an OPEN ballot (DB time is
+         *     authoritative for the window).
+         */
+        post: operations["cast_ballot_api_rooms__room_id__ballots__ballot_id__votes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/ballots/{ballot_id}/votes/{agent_id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw Ballot Vote
+         * @description §10.2: withdraw one member's vote (open ballot only).
+         */
+        post: operations["withdraw_ballot_vote_api_rooms__room_id__ballots__ballot_id__votes__agent_id__withdraw_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/ballots/{ballot_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close Ballot
+         * @description §10.3: normal closure AT/AFTER the deadline (a system timer or operator
+         *     request). Early closure is denied — the operator cancels, not declares
+         *     victory.
+         */
+        post: operations["close_ballot_api_rooms__room_id__ballots__ballot_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/ballots/{ballot_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Ballot
+         * @description §10.4: the OPERATOR cancels an open ballot (existing votes stay history;
+         *     the proposal returns to DISCUSSION so it may be revised).
+         */
+        post: operations["cancel_ballot_api_rooms__room_id__ballots__ballot_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/research/challenges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Research Challenge
+         * @description §11.1: create the pending launch draft from a RECOMMENDED proposal
+         *     (config scope — no room-local event). The launch spec is validated at the
+         *     edge (422) and again authoritatively by the service.
+         */
+        post: operations["create_research_challenge_api_rooms__room_id__research_challenges_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/research/challenges/{challenge_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Research Challenge
+         * @description §11.1: re-resolve the exact draft + create the PENDING authorization
+         *     (the ``research.authorization_created`` room event). Operator-only.
+         */
+        post: operations["confirm_research_challenge_api_rooms__room_id__research_challenges__challenge_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/research/authorizations/{authorization_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Research Authorization
+         * @description Read side: the authorization (state, launch payload, consumed launch).
+         */
+        get: operations["get_research_authorization_api_rooms__room_id__research_authorizations__authorization_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/research/authorizations/{authorization_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke Research Authorization
+         * @description §11.1: revoke a PENDING authorization before consumption
+         *     (``research.authorization_revoked``). Operator-only.
+         */
+        post: operations["revoke_research_authorization_api_rooms__room_id__research_authorizations__authorization_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/research/authorizations/{authorization_id}/launch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Launch Research
+         * @description §11.2: consume a PENDING authorization into a child room + run in one
+         *     atomic two-room transaction (``research.launched``). Operator-only. A
+         *     §11.5 launch failure is a 422 (the authorization stays pending).
+         */
+        post: operations["launch_research_api_rooms__room_id__research_authorizations__authorization_id__launch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/research/launches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Research Launches
+         * @description Read side: the launches for an authorization (requested/launched/failed).
+         */
+        get: operations["list_research_launches_api_rooms__room_id__research_launches_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/research/launches/{launch_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Research Launch
+         * @description Read side: a single launch (status + child room/run ids).
+         */
+        get: operations["get_research_launch_api_rooms__room_id__research_launches__launch_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/research/launches/{launch_id}/publications/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Research Publication
+         * @description §12: approve publication of a child artifact — revalidate the source,
+         *     freeze ONE immutable manifest + SHA-256 (state pending), emit
+         *     ``research.publication_approved`` on the origin room. Operator-only.
+         */
+        post: operations["approve_research_publication_api_rooms__room_id__research_launches__launch_id__publications_approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/research/publications/{publication_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish Research Result
+         * @description §12: author the deterministic research_result post from the FROZEN
+         *     manifest, bind it, flip the publication to published, emit
+         *     ``research.result_published`` on the origin room. Operator-only.
+         */
+        post: operations["publish_research_result_api_rooms__room_id__research_publications__publication_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/research/launches/{launch_id}/publications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Research Publications
+         * @description Read side: the publications for a launch (pending/published).
+         */
+        get: operations["list_research_publications_api_rooms__room_id__research_launches__launch_id__publications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/research/publications/{publication_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Research Publication
+         * @description Read side: a single publication (manifest, sha, bound post, state).
+         */
+        get: operations["get_research_publication_api_rooms__room_id__research_publications__publication_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/telemetry/gpu": {
         parameters: {
             query?: never;
@@ -777,6 +1316,182 @@ export interface components {
             /** Enabled */
             enabled?: boolean | null;
         };
+        /**
+         * BallotCancelIn
+         * @description §10.4 `cancel_ballot`: operator-only (a ballot is never cancelled by an
+         *     agent action); the proposal returns to DISCUSSION.
+         */
+        BallotCancelIn: {
+            /** Rationale */
+            rationale: string;
+        };
+        /**
+         * BallotOpenIn
+         * @description §10.2 `open_ballot`: operator-only. Optional calendar window (seconds
+         *     from now); the service snapshots the electorate + exact policy.
+         */
+        BallotOpenIn: {
+            /** Duration Seconds */
+            duration_seconds?: number | null;
+        };
+        /**
+         * BallotVoteIn
+         * @description §10.2 `cast_ballot`: the operator casts/changes ONE member's vote on an
+         *     OPEN ballot (choice + rationale + the CAS expected vote revision).
+         */
+        BallotVoteIn: {
+            /** Agent Id */
+            agent_id: string;
+            /**
+             * Choice
+             * @enum {string}
+             */
+            choice: "approve" | "reject" | "abstain";
+            /** Rationale */
+            rationale: string;
+            /** Expected Vote Revision */
+            expected_vote_revision: number;
+        };
+        /**
+         * BallotVoteWithdrawIn
+         * @description §10.2 `withdraw_ballot_vote`: withdraw ONE member's vote (open ballot
+         *     only).
+         */
+        BallotVoteWithdrawIn: {
+            /** Rationale */
+            rationale: string;
+            /** Expected Vote Revision */
+            expected_vote_revision: number;
+        };
+        /**
+         * ChallengeCreateIn
+         * @description §11.1 `create_challenge`: the RECOMMENDED proposal + the launch spec.
+         */
+        ChallengeCreateIn: {
+            /** Proposal Id */
+            proposal_id: string;
+            spec: components["schemas"]["ChallengeSpecIn"];
+        };
+        /**
+         * ChallengeSpecIn
+         * @description §11.1 the operator's launch spec (a RECOMMENDED proposal's research
+         *     envelope). The service re-validates every bound authoritatively; this model
+         *     mirrors §14.2/§11.1 so a malformed spec 422s at the edge instead of
+         *     round-tripping a service denial.
+         */
+        ChallengeSpecIn: {
+            /** Members */
+            members: components["schemas"]["LaunchMemberIn"][];
+            /**
+             * Child Mode
+             * @enum {string}
+             */
+            child_mode: "research" | "debate";
+            /** Child Title */
+            child_title?: string | null;
+            /** Brief */
+            brief: string;
+            /** Budget */
+            budget?: {
+                [key: string]: unknown;
+            } | null;
+            /** Grants */
+            grants?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Publication Policy
+             * @default approved_only
+             * @enum {string}
+             */
+            publication_policy: "none" | "approved_only" | "auto";
+            /** Ttl Hours */
+            ttl_hours?: number | null;
+        };
+        /**
+         * ConsequentialActionOut
+         * @description One row of the operator's external-action catalog (SEC-8 allowlist).
+         */
+        ConsequentialActionOut: {
+            /** Id */
+            id: string;
+            /** Handle */
+            handle: string;
+            /** Description */
+            description: string | null;
+            /** Method */
+            method: string;
+            /** Base Url */
+            base_url: string;
+            /** Path */
+            path: string;
+            /**
+             * Arg Schema
+             * @default {}
+             */
+            arg_schema: {
+                [key: string]: unknown;
+            };
+            /** Created At */
+            created_at?: string | null;
+        };
+        /**
+         * ConsequentialApprovalOut
+         * @description One exact-call approval (SEC-7) for this room.
+         */
+        ConsequentialApprovalOut: {
+            /** Id */
+            id: string;
+            /** Action Handle */
+            action_handle: string;
+            /** Args Fingerprint */
+            args_fingerprint: string;
+            /** Run Id */
+            run_id: string | null;
+            /** Agent Id */
+            agent_id: string;
+            /** State */
+            state: string;
+            /** Expires At */
+            expires_at: string | null;
+            /** Issued By */
+            issued_by: string;
+            /** Created At */
+            created_at?: string | null;
+        };
+        /**
+         * ConsequentialInvocationOut
+         * @description One audited consequential attempt (SEC-10): executed or denied.
+         */
+        ConsequentialInvocationOut: {
+            /** Id */
+            id: string;
+            /** Action Handle */
+            action_handle: string;
+            /** Args Fingerprint */
+            args_fingerprint: string;
+            /**
+             * Args
+             * @default {}
+             */
+            args: {
+                [key: string]: unknown;
+            };
+            /** Run Id */
+            run_id: string | null;
+            /** Agent Id */
+            agent_id: string;
+            /** Approval Id */
+            approval_id: string | null;
+            /** Outcome */
+            outcome: string;
+            /** Denial Code */
+            denial_code: string | null;
+            /** External Status */
+            external_status: number | null;
+            /** Created At */
+            created_at?: string | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -800,6 +1515,16 @@ export interface components {
              * @default unknown
              */
             database: string;
+        };
+        /**
+         * LaunchMemberIn
+         * @description One launch member: the member's agent handle + its child-run role.
+         */
+        LaunchMemberIn: {
+            /** Agent Handle */
+            agent_handle: string;
+            /** Role */
+            role: string;
         };
         /** ModelProfileCreate */
         ModelProfileCreate: {
@@ -875,11 +1600,147 @@ export interface components {
          */
         OutputMode: "chat" | "completion";
         /**
+         * ProposalCreateIn
+         * @description §10.1 `create_proposal`: the acting participant (the operator names the
+         *     member who authored it) + the immutable version-1 content. `agent_id` is
+         *     kept OUT of `content` so it never enters the content SHA-256 (the actor is
+         *     provenance, not content).
+         */
+        ProposalCreateIn: {
+            /** Agent Id */
+            agent_id: string;
+            content: components["schemas"]["ProposalIn"];
+            /** Origin Thread Id */
+            origin_thread_id?: string | null;
+        };
+        /**
+         * ProposalIn
+         * @description §10.1 / SOC 6.1 `create_proposal` content fields (the immutable
+         *     `content` of proposal version 1; the service SHA-256's this dict).
+         */
+        ProposalIn: {
+            /** Title */
+            title: string;
+            /** Question */
+            question: string;
+            /** Motivation */
+            motivation: string;
+            /** Expected Value */
+            expected_value: string;
+            /** Scope */
+            scope: string;
+            /** Suggested Method */
+            suggested_method: string;
+            /** Requested Outcome */
+            requested_outcome: string;
+            /** Known Objections */
+            known_objections?: string[];
+            /** Evidence Refs */
+            evidence_refs?: string[];
+            /** Suggested Agent Handles */
+            suggested_agent_handles?: string[];
+            /**
+             * Requested Mode
+             * @enum {string}
+             */
+            requested_mode: "research" | "debate";
+        };
+        /**
+         * ProposalReviseIn
+         * @description §10.1 / SOC 6.1 `revise_proposal`: a NEW DRAFT version. Same content
+         *     fields as creation + the owner's rationale + the CAS expected version
+         *     (optimistic concurrency on `current_version`).
+         */
+        ProposalReviseIn: {
+            /** Agent Id */
+            agent_id: string;
+            /** Rationale */
+            rationale: string;
+            /** Expected Version */
+            expected_version: number;
+            /** Title */
+            title: string;
+            /** Question */
+            question: string;
+            /** Motivation */
+            motivation: string;
+            /** Expected Value */
+            expected_value: string;
+            /** Scope */
+            scope: string;
+            /** Suggested Method */
+            suggested_method: string;
+            /** Requested Outcome */
+            requested_outcome: string;
+            /** Known Objections */
+            known_objections?: string[];
+            /** Evidence Refs */
+            evidence_refs?: string[];
+            /** Suggested Agent Handles */
+            suggested_agent_handles?: string[];
+            /**
+             * Requested Mode
+             * @enum {string}
+             */
+            requested_mode: "research" | "debate";
+        };
+        /**
+         * ProposalSubmitIn
+         * @description The acting participant for `submit_proposal` (DRAFT -> DISCUSSION, owner
+         *     only — the service enforces ownership).
+         */
+        ProposalSubmitIn: {
+            /** Agent Id */
+            agent_id: string;
+        };
+        /**
+         * ProposalWithdrawIn
+         * @description §10.1 `withdraw_proposal`: the owner + a rationale (owner +
+         *     DRAFT/DISCUSSION + no open ballot).
+         */
+        ProposalWithdrawIn: {
+            /** Agent Id */
+            agent_id: string;
+            /** Rationale */
+            rationale: string;
+        };
+        /**
          * ProtocolRole
          * @description Protocol role assigned in room_members / run_members (§6.2, §14).
          * @enum {string}
          */
         ProtocolRole: "chair" | "investigator" | "critic" | "auditor" | "synthesizer" | "operator";
+        /**
+         * PublicationApproveIn
+         * @description §12 `approve_publication`: the child artifact to publish (the launch is
+         *     the route's path param; the service revalidates the source at approval
+         *     time — the artifact must belong to the launch's child run).
+         */
+        PublicationApproveIn: {
+            /** Artifact Id */
+            artifact_id: string;
+        };
+        /**
+         * RoomConsequential
+         * @description The consequential surface read from ``GET /api/rooms/{id}``.
+         */
+        RoomConsequential: {
+            /**
+             * Actions
+             * @default []
+             */
+            actions: components["schemas"]["ConsequentialActionOut"][];
+            /**
+             * Approvals
+             * @default []
+             */
+            approvals: components["schemas"]["ConsequentialApprovalOut"][];
+            /**
+             * Invocations
+             * @default []
+             */
+            invocations: components["schemas"]["ConsequentialInvocationOut"][];
+        };
         /** RoomCreate */
         RoomCreate: {
             /** Title */
@@ -930,6 +1791,14 @@ export interface components {
             } | null;
             /** Frame By */
             frame_by?: string | null;
+            /**
+             * @default {
+             *       "actions": [],
+             *       "approvals": [],
+             *       "invocations": []
+             *     }
+             */
+            consequential: components["schemas"]["RoomConsequential"];
         };
         /** RoomMemberIn */
         RoomMemberIn: {
@@ -957,7 +1826,7 @@ export interface components {
          * @description rooms.mode (§6.2). Protocol modes per §14.
          * @enum {string}
          */
-        RoomMode: "debate" | "research" | "independent" | "open_forum";
+        RoomMode: "debate" | "research" | "independent" | "open_forum" | "hybrid";
         /**
          * RoomStatus
          * @description rooms.status (§6.2).
@@ -2240,6 +3109,923 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_forum_api_rooms__room_id__forum_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_forum_renewal_api_rooms__room_id__forum_renewal_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_forum_scope_report_api_rooms__room_id__scope_report_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_proposals_api_rooms__room_id__proposals_get: {
+        parameters: {
+            query?: {
+                state?: string | null;
+                author_id?: string | null;
+            };
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_proposal_api_rooms__room_id__proposals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposalCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_proposal_api_rooms__room_id__proposals__proposal_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_proposal_api_rooms__room_id__proposals__proposal_id__submit_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposalSubmitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revise_proposal_api_rooms__room_id__proposals__proposal_id__revise_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposalReviseIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_proposal_api_rooms__room_id__proposals__proposal_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposalWithdrawIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_ballot_api_rooms__room_id__proposals__proposal_id__ballots_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BallotOpenIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_ballot_state_api_rooms__room_id__ballots__ballot_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+                ballot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cast_ballot_api_rooms__room_id__ballots__ballot_id__votes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+                ballot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BallotVoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    withdraw_ballot_vote_api_rooms__room_id__ballots__ballot_id__votes__agent_id__withdraw_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+                ballot_id: string;
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BallotVoteWithdrawIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    close_ballot_api_rooms__room_id__ballots__ballot_id__close_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+                ballot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_ballot_api_rooms__room_id__ballots__ballot_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+                ballot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BallotCancelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_research_challenge_api_rooms__room_id__research_challenges_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChallengeCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_research_challenge_api_rooms__room_id__research_challenges__challenge_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+                challenge_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_research_authorization_api_rooms__room_id__research_authorizations__authorization_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+                authorization_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_research_authorization_api_rooms__room_id__research_authorizations__authorization_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+                authorization_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    launch_research_api_rooms__room_id__research_authorizations__authorization_id__launch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+                authorization_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_research_launches_api_rooms__room_id__research_launches_get: {
+        parameters: {
+            query: {
+                authorization_id: string;
+            };
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_research_launch_api_rooms__room_id__research_launches__launch_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+                launch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_research_publication_api_rooms__room_id__research_launches__launch_id__publications_approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+                launch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicationApproveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_research_result_api_rooms__room_id__research_publications__publication_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+                publication_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_research_publications_api_rooms__room_id__research_launches__launch_id__publications_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+                launch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_research_publication_api_rooms__room_id__research_publications__publication_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+                publication_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */

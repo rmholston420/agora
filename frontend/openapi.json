@@ -1672,6 +1672,1501 @@
         }
       }
     },
+    "/api/rooms/{room_id}/forum": {
+      "get": {
+        "tags": [
+          "social"
+        ],
+        "summary": "Get Forum",
+        "description": "The forum room's derived status (\u00a73.3, SOC-10 surfaces it): base +\nderived state, archive/renewal-hold, active/last session run ids, thread\ncount. Non-forum rooms and unknown rooms are a stable 404/422 \u2014 the\noperator is never handed a misleading summary for a non-forum room.",
+        "operationId": "get_forum_api_rooms__room_id__forum_get",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Get Forum Api Rooms  Room Id  Forum Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{room_id}/forum/renewal": {
+      "get": {
+        "tags": [
+          "social"
+        ],
+        "summary": "Get Forum Renewal",
+        "description": "Advisory: may this room start the next session? Wraps\n``can_renew`` (a persistent renewal hold blocks; ``auto_renew`` must be\non in the frozen policy; the prior session must be terminal). Pure read.",
+        "operationId": "get_forum_renewal_api_rooms__room_id__forum_renewal_get",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Get Forum Renewal Api Rooms  Room Id  Forum Renewal Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{room_id}/scope-report": {
+      "get": {
+        "tags": [
+          "social"
+        ],
+        "summary": "Get Forum Scope Report",
+        "description": "The non-additive \u00a79.2 budget report for a forum room.\n\nEach scope row is reported INDEPENDENTLY (``scope_report`` is single-row):\nthe room-social row is the headline; the active session's row and each\nparticipating agent's agent-social row are the detail entries. Nested\nscopes are NEVER summed (the SOC-6 invariant \u2014 the same tokens are not\ncounted four times); a client wanting a total reads the room row.\n\n``uncertain`` per row is the row's own uncertain token actuals (derived\nfrom the row's allocations \u2014 see ``_uncertain_for_scope``).",
+        "operationId": "get_forum_scope_report_api_rooms__room_id__scope_report_get",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "title": "Response Get Forum Scope Report Api Rooms  Room Id  Scope Report Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{room_id}/proposals": {
+      "post": {
+        "tags": [
+          "social"
+        ],
+        "summary": "Create Proposal",
+        "description": "\u00a710.1: the operator submits a proposal on behalf of a member (DRAFT v1,\nSHA-256'd). The agent applier is a separate slice; this is the operator\nsurface. Requires an active forum session.",
+        "operationId": "create_proposal_api_rooms__room_id__proposals_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalCreateIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Create Proposal Api Rooms  Room Id  Proposals Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "social"
+        ],
+        "summary": "List Proposals",
+        "description": "Read side: the room's proposals (filter by lifecycle state and/or\nauthor). Lightweight projection \u2014 full content via the per-proposal GET.",
+        "operationId": "list_proposals_api_rooms__room_id__proposals_get",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 16
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "State"
+            }
+          },
+          {
+            "name": "author_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Author Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "title": "Response List Proposals Api Rooms  Room Id  Proposals Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{room_id}/proposals/{proposal_id}": {
+      "get": {
+        "tags": [
+          "social"
+        ],
+        "summary": "Get Proposal",
+        "description": "Read side: the proposal + current content + derived execution state\n(SOC-8 source).",
+        "operationId": "get_proposal_api_rooms__room_id__proposals__proposal_id__get",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Proposal Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Proposal Api Rooms  Room Id  Proposals  Proposal Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{room_id}/proposals/{proposal_id}/submit": {
+      "post": {
+        "tags": [
+          "social"
+        ],
+        "summary": "Submit Proposal",
+        "description": "\u00a710.1: DRAFT -> DISCUSSION (the named author; the service enforces\nownership + state).",
+        "operationId": "submit_proposal_api_rooms__room_id__proposals__proposal_id__submit_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Proposal Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalSubmitIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Submit Proposal Api Rooms  Room Id  Proposals  Proposal Id  Submit Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{room_id}/proposals/{proposal_id}/revise": {
+      "post": {
+        "tags": [
+          "social"
+        ],
+        "summary": "Revise Proposal",
+        "description": "\u00a710.1: revise to a NEW DRAFT version (owner; CAS on expected_version).",
+        "operationId": "revise_proposal_api_rooms__room_id__proposals__proposal_id__revise_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Proposal Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalReviseIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Revise Proposal Api Rooms  Room Id  Proposals  Proposal Id  Revise Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{room_id}/proposals/{proposal_id}/withdraw": {
+      "post": {
+        "tags": [
+          "social"
+        ],
+        "summary": "Withdraw Proposal",
+        "description": "\u00a710.1: WITHDRAWN (owner + DRAFT/DISCUSSION + no open ballot).",
+        "operationId": "withdraw_proposal_api_rooms__room_id__proposals__proposal_id__withdraw_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Proposal Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalWithdrawIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Withdraw Proposal Api Rooms  Room Id  Proposals  Proposal Id  Withdraw Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{room_id}/proposals/{proposal_id}/ballots": {
+      "post": {
+        "tags": [
+          "social"
+        ],
+        "summary": "Open Ballot",
+        "description": "\u00a710.2: OPEN a ballot on a DISCUSSION proposal (operator-only). Snapshots\nthe eligible electorate + the exact policy at opening.",
+        "operationId": "open_ballot_api_rooms__room_id__proposals__proposal_id__ballots_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Proposal Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BallotOpenIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Open Ballot Api Rooms  Room Id  Proposals  Proposal Id  Ballots Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{room_id}/ballots/{ballot_id}": {
+      "get": {
+        "tags": [
+          "social"
+        ],
+        "summary": "Get Ballot State",
+        "description": "Read side: the ballot's active-vote tally + electorate size (SOC 10.2\npublic votes).",
+        "operationId": "get_ballot_state_api_rooms__room_id__ballots__ballot_id__get",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "ballot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ballot Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Ballot State Api Rooms  Room Id  Ballots  Ballot Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{room_id}/ballots/{ballot_id}/votes": {
+      "post": {
+        "tags": [
+          "social"
+        ],
+        "summary": "Cast Ballot",
+        "description": "\u00a710.2: cast/CHANGE one member's vote on an OPEN ballot (DB time is\nauthoritative for the window).",
+        "operationId": "cast_ballot_api_rooms__room_id__ballots__ballot_id__votes_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "ballot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ballot Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BallotVoteIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Cast Ballot Api Rooms  Room Id  Ballots  Ballot Id  Votes Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{room_id}/ballots/{ballot_id}/votes/{agent_id}/withdraw": {
+      "post": {
+        "tags": [
+          "social"
+        ],
+        "summary": "Withdraw Ballot Vote",
+        "description": "\u00a710.2: withdraw one member's vote (open ballot only).",
+        "operationId": "withdraw_ballot_vote_api_rooms__room_id__ballots__ballot_id__votes__agent_id__withdraw_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "ballot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ballot Id"
+            }
+          },
+          {
+            "name": "agent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Agent Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BallotVoteWithdrawIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Withdraw Ballot Vote Api Rooms  Room Id  Ballots  Ballot Id  Votes  Agent Id  Withdraw Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{room_id}/ballots/{ballot_id}/close": {
+      "post": {
+        "tags": [
+          "social"
+        ],
+        "summary": "Close Ballot",
+        "description": "\u00a710.3: normal closure AT/AFTER the deadline (a system timer or operator\nrequest). Early closure is denied \u2014 the operator cancels, not declares\nvictory.",
+        "operationId": "close_ballot_api_rooms__room_id__ballots__ballot_id__close_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "ballot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ballot Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Close Ballot Api Rooms  Room Id  Ballots  Ballot Id  Close Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{room_id}/ballots/{ballot_id}/cancel": {
+      "post": {
+        "tags": [
+          "social"
+        ],
+        "summary": "Cancel Ballot",
+        "description": "\u00a710.4: the OPERATOR cancels an open ballot (existing votes stay history;\nthe proposal returns to DISCUSSION so it may be revised).",
+        "operationId": "cancel_ballot_api_rooms__room_id__ballots__ballot_id__cancel_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "ballot_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ballot Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BallotCancelIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Cancel Ballot Api Rooms  Room Id  Ballots  Ballot Id  Cancel Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{room_id}/research/challenges": {
+      "post": {
+        "tags": [
+          "social"
+        ],
+        "summary": "Create Research Challenge",
+        "description": "\u00a711.1: create the pending launch draft from a RECOMMENDED proposal\n(config scope \u2014 no room-local event). The launch spec is validated at the\nedge (422) and again authoritatively by the service.",
+        "operationId": "create_research_challenge_api_rooms__room_id__research_challenges_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChallengeCreateIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Create Research Challenge Api Rooms  Room Id  Research Challenges Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{room_id}/research/challenges/{challenge_id}/confirm": {
+      "post": {
+        "tags": [
+          "social"
+        ],
+        "summary": "Confirm Research Challenge",
+        "description": "\u00a711.1: re-resolve the exact draft + create the PENDING authorization\n(the ``research.authorization_created`` room event). Operator-only.",
+        "operationId": "confirm_research_challenge_api_rooms__room_id__research_challenges__challenge_id__confirm_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "challenge_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Challenge Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Confirm Research Challenge Api Rooms  Room Id  Research Challenges  Challenge Id  Confirm Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{room_id}/research/authorizations/{authorization_id}": {
+      "get": {
+        "tags": [
+          "social"
+        ],
+        "summary": "Get Research Authorization",
+        "description": "Read side: the authorization (state, launch payload, consumed launch).",
+        "operationId": "get_research_authorization_api_rooms__room_id__research_authorizations__authorization_id__get",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "authorization_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Authorization Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Research Authorization Api Rooms  Room Id  Research Authorizations  Authorization Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{room_id}/research/authorizations/{authorization_id}/revoke": {
+      "post": {
+        "tags": [
+          "social"
+        ],
+        "summary": "Revoke Research Authorization",
+        "description": "\u00a711.1: revoke a PENDING authorization before consumption\n(``research.authorization_revoked``). Operator-only.",
+        "operationId": "revoke_research_authorization_api_rooms__room_id__research_authorizations__authorization_id__revoke_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "authorization_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Authorization Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Revoke Research Authorization Api Rooms  Room Id  Research Authorizations  Authorization Id  Revoke Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{room_id}/research/authorizations/{authorization_id}/launch": {
+      "post": {
+        "tags": [
+          "social"
+        ],
+        "summary": "Launch Research",
+        "description": "\u00a711.2: consume a PENDING authorization into a child room + run in one\natomic two-room transaction (``research.launched``). Operator-only. A\n\u00a711.5 launch failure is a 422 (the authorization stays pending).",
+        "operationId": "launch_research_api_rooms__room_id__research_authorizations__authorization_id__launch_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "authorization_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Authorization Id"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Launch Research Api Rooms  Room Id  Research Authorizations  Authorization Id  Launch Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{room_id}/research/launches": {
+      "get": {
+        "tags": [
+          "social"
+        ],
+        "summary": "List Research Launches",
+        "description": "Read side: the launches for an authorization (requested/launched/failed).",
+        "operationId": "list_research_launches_api_rooms__room_id__research_launches_get",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "authorization_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Authorization Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "title": "Response List Research Launches Api Rooms  Room Id  Research Launches Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{room_id}/research/launches/{launch_id}": {
+      "get": {
+        "tags": [
+          "social"
+        ],
+        "summary": "Get Research Launch",
+        "description": "Read side: a single launch (status + child room/run ids).",
+        "operationId": "get_research_launch_api_rooms__room_id__research_launches__launch_id__get",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "launch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Launch Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Research Launch Api Rooms  Room Id  Research Launches  Launch Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{room_id}/research/launches/{launch_id}/publications/approve": {
+      "post": {
+        "tags": [
+          "social"
+        ],
+        "summary": "Approve Research Publication",
+        "description": "\u00a712: approve publication of a child artifact \u2014 revalidate the source,\nfreeze ONE immutable manifest + SHA-256 (state pending), emit\n``research.publication_approved`` on the origin room. Operator-only.",
+        "operationId": "approve_research_publication_api_rooms__room_id__research_launches__launch_id__publications_approve_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "launch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Launch Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicationApproveIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Approve Research Publication Api Rooms  Room Id  Research Launches  Launch Id  Publications Approve Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{room_id}/research/publications/{publication_id}/publish": {
+      "post": {
+        "tags": [
+          "social"
+        ],
+        "summary": "Publish Research Result",
+        "description": "\u00a712: author the deterministic research_result post from the FROZEN\nmanifest, bind it, flip the publication to published, emit\n``research.result_published`` on the origin room. Operator-only.",
+        "operationId": "publish_research_result_api_rooms__room_id__research_publications__publication_id__publish_post",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "publication_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Publication Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Publish Research Result Api Rooms  Room Id  Research Publications  Publication Id  Publish Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{room_id}/research/launches/{launch_id}/publications": {
+      "get": {
+        "tags": [
+          "social"
+        ],
+        "summary": "List Research Publications",
+        "description": "Read side: the publications for a launch (pending/published).",
+        "operationId": "list_research_publications_api_rooms__room_id__research_launches__launch_id__publications_get",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "launch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Launch Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "title": "Response List Research Publications Api Rooms  Room Id  Research Launches  Launch Id  Publications Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/rooms/{room_id}/research/publications/{publication_id}": {
+      "get": {
+        "tags": [
+          "social"
+        ],
+        "summary": "Get Research Publication",
+        "description": "Read side: a single publication (manifest, sha, bound post, state).",
+        "operationId": "get_research_publication_api_rooms__room_id__research_publications__publication_id__get",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Room Id"
+            }
+          },
+          {
+            "name": "publication_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Publication Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Research Publication Api Rooms  Room Id  Research Publications  Publication Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/telemetry/gpu": {
       "get": {
         "tags": [
@@ -1933,6 +3428,459 @@
         "title": "AgentPatch",
         "description": "PATCH creates a NEW immutable instruction version (\u00a716.2)."
       },
+      "BallotCancelIn": {
+        "properties": {
+          "rationale": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Rationale"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "rationale"
+        ],
+        "title": "BallotCancelIn",
+        "description": "\u00a710.4 `cancel_ballot`: operator-only (a ballot is never cancelled by an\nagent action); the proposal returns to DISCUSSION."
+      },
+      "BallotOpenIn": {
+        "properties": {
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 31536000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Seconds"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "BallotOpenIn",
+        "description": "\u00a710.2 `open_ballot`: operator-only. Optional calendar window (seconds\nfrom now); the service snapshots the electorate + exact policy."
+      },
+      "BallotVoteIn": {
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Agent Id"
+          },
+          "choice": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "reject",
+              "abstain"
+            ],
+            "title": "Choice"
+          },
+          "rationale": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Rationale"
+          },
+          "expected_vote_revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Expected Vote Revision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "agent_id",
+          "choice",
+          "rationale",
+          "expected_vote_revision"
+        ],
+        "title": "BallotVoteIn",
+        "description": "\u00a710.2 `cast_ballot`: the operator casts/changes ONE member's vote on an\nOPEN ballot (choice + rationale + the CAS expected vote revision)."
+      },
+      "BallotVoteWithdrawIn": {
+        "properties": {
+          "rationale": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 10,
+            "title": "Rationale"
+          },
+          "expected_vote_revision": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Expected Vote Revision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "rationale",
+          "expected_vote_revision"
+        ],
+        "title": "BallotVoteWithdrawIn",
+        "description": "\u00a710.2 `withdraw_ballot_vote`: withdraw ONE member's vote (open ballot\nonly)."
+      },
+      "ChallengeCreateIn": {
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Proposal Id"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/ChallengeSpecIn"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "proposal_id",
+          "spec"
+        ],
+        "title": "ChallengeCreateIn",
+        "description": "\u00a711.1 `create_challenge`: the RECOMMENDED proposal + the launch spec."
+      },
+      "ChallengeSpecIn": {
+        "properties": {
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/LaunchMemberIn"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "minItems": 3,
+            "title": "Members"
+          },
+          "child_mode": {
+            "type": "string",
+            "enum": [
+              "research",
+              "debate"
+            ],
+            "title": "Child Mode"
+          },
+          "child_title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Child Title"
+          },
+          "brief": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Brief"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget"
+          },
+          "grants": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grants"
+          },
+          "publication_policy": {
+            "type": "string",
+            "enum": [
+              "none",
+              "approved_only",
+              "auto"
+            ],
+            "title": "Publication Policy",
+            "default": "approved_only"
+          },
+          "ttl_hours": {
+            "anyOf": [
+              {
+                "type": "number",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ttl Hours"
+          }
+        },
+        "type": "object",
+        "required": [
+          "members",
+          "child_mode",
+          "brief"
+        ],
+        "title": "ChallengeSpecIn",
+        "description": "\u00a711.1 the operator's launch spec (a RECOMMENDED proposal's research\nenvelope). The service re-validates every bound authoritatively; this model\nmirrors \u00a714.2/\u00a711.1 so a malformed spec 422s at the edge instead of\nround-tripping a service denial."
+      },
+      "ConsequentialActionOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "handle": {
+            "type": "string",
+            "title": "Handle"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "method": {
+            "type": "string",
+            "title": "Method"
+          },
+          "base_url": {
+            "type": "string",
+            "title": "Base Url"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "arg_schema": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Arg Schema",
+            "default": {}
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "handle",
+          "description",
+          "method",
+          "base_url",
+          "path"
+        ],
+        "title": "ConsequentialActionOut",
+        "description": "One row of the operator's external-action catalog (SEC-8 allowlist)."
+      },
+      "ConsequentialApprovalOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "action_handle": {
+            "type": "string",
+            "title": "Action Handle"
+          },
+          "args_fingerprint": {
+            "type": "string",
+            "title": "Args Fingerprint"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "agent_id": {
+            "type": "string",
+            "title": "Agent Id"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "issued_by": {
+            "type": "string",
+            "title": "Issued By"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "action_handle",
+          "args_fingerprint",
+          "run_id",
+          "agent_id",
+          "state",
+          "expires_at",
+          "issued_by"
+        ],
+        "title": "ConsequentialApprovalOut",
+        "description": "One exact-call approval (SEC-7) for this room."
+      },
+      "ConsequentialInvocationOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "action_handle": {
+            "type": "string",
+            "title": "Action Handle"
+          },
+          "args_fingerprint": {
+            "type": "string",
+            "title": "Args Fingerprint"
+          },
+          "args": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Args",
+            "default": {}
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "agent_id": {
+            "type": "string",
+            "title": "Agent Id"
+          },
+          "approval_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Id"
+          },
+          "outcome": {
+            "type": "string",
+            "title": "Outcome"
+          },
+          "denial_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Denial Code"
+          },
+          "external_status": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Status"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "action_handle",
+          "args_fingerprint",
+          "run_id",
+          "agent_id",
+          "approval_id",
+          "outcome",
+          "denial_code",
+          "external_status"
+        ],
+        "title": "ConsequentialInvocationOut",
+        "description": "One audited consequential attempt (SEC-10): executed or denied."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1978,6 +3926,30 @@
           "search_provider"
         ],
         "title": "HealthStatus"
+      },
+      "LaunchMemberIn": {
+        "properties": {
+          "agent_handle": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Agent Handle"
+          },
+          "role": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Role"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "agent_handle",
+          "role"
+        ],
+        "title": "LaunchMemberIn",
+        "description": "One launch member: the member's agent handle + its child-run role."
       },
       "ModelProfileCreate": {
         "properties": {
@@ -2225,6 +4197,281 @@
         "title": "OutputMode",
         "description": "model_profile_versions.output_mode (\u00a76.2)."
       },
+      "ProposalCreateIn": {
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Agent Id"
+          },
+          "content": {
+            "$ref": "#/components/schemas/ProposalIn"
+          },
+          "origin_thread_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin Thread Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "agent_id",
+          "content"
+        ],
+        "title": "ProposalCreateIn",
+        "description": "\u00a710.1 `create_proposal`: the acting participant (the operator names the\nmember who authored it) + the immutable version-1 content. `agent_id` is\nkept OUT of `content` so it never enters the content SHA-256 (the actor is\nprovenance, not content)."
+      },
+      "ProposalIn": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 20,
+            "title": "Question"
+          },
+          "motivation": {
+            "type": "string",
+            "maxLength": 3000,
+            "minLength": 1,
+            "title": "Motivation"
+          },
+          "expected_value": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Expected Value"
+          },
+          "scope": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Scope"
+          },
+          "suggested_method": {
+            "type": "string",
+            "maxLength": 3000,
+            "minLength": 1,
+            "title": "Suggested Method"
+          },
+          "requested_outcome": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Requested Outcome"
+          },
+          "known_objections": {
+            "items": {
+              "type": "string",
+              "maxLength": 1000
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Known Objections"
+          },
+          "evidence_refs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Evidence Refs"
+          },
+          "suggested_agent_handles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Suggested Agent Handles"
+          },
+          "requested_mode": {
+            "type": "string",
+            "enum": [
+              "research",
+              "debate"
+            ],
+            "title": "Requested Mode"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title",
+          "question",
+          "motivation",
+          "expected_value",
+          "scope",
+          "suggested_method",
+          "requested_outcome",
+          "requested_mode"
+        ],
+        "title": "ProposalIn",
+        "description": "\u00a710.1 / SOC 6.1 `create_proposal` content fields (the immutable\n`content` of proposal version 1; the service SHA-256's this dict)."
+      },
+      "ProposalReviseIn": {
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Agent Id"
+          },
+          "rationale": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Rationale"
+          },
+          "expected_version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Expected Version"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 20,
+            "title": "Question"
+          },
+          "motivation": {
+            "type": "string",
+            "maxLength": 3000,
+            "minLength": 1,
+            "title": "Motivation"
+          },
+          "expected_value": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Expected Value"
+          },
+          "scope": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Scope"
+          },
+          "suggested_method": {
+            "type": "string",
+            "maxLength": 3000,
+            "minLength": 1,
+            "title": "Suggested Method"
+          },
+          "requested_outcome": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Requested Outcome"
+          },
+          "known_objections": {
+            "items": {
+              "type": "string",
+              "maxLength": 1000
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Known Objections"
+          },
+          "evidence_refs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "title": "Evidence Refs"
+          },
+          "suggested_agent_handles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Suggested Agent Handles"
+          },
+          "requested_mode": {
+            "type": "string",
+            "enum": [
+              "research",
+              "debate"
+            ],
+            "title": "Requested Mode"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "agent_id",
+          "rationale",
+          "expected_version",
+          "title",
+          "question",
+          "motivation",
+          "expected_value",
+          "scope",
+          "suggested_method",
+          "requested_outcome",
+          "requested_mode"
+        ],
+        "title": "ProposalReviseIn",
+        "description": "\u00a710.1 / SOC 6.1 `revise_proposal`: a NEW DRAFT version. Same content\nfields as creation + the owner's rationale + the CAS expected version\n(optimistic concurrency on `current_version`)."
+      },
+      "ProposalSubmitIn": {
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Agent Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "agent_id"
+        ],
+        "title": "ProposalSubmitIn",
+        "description": "The acting participant for `submit_proposal` (DRAFT -> DISCUSSION, owner\nonly \u2014 the service enforces ownership)."
+      },
+      "ProposalWithdrawIn": {
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Agent Id"
+          },
+          "rationale": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Rationale"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "agent_id",
+          "rationale"
+        ],
+        "title": "ProposalWithdrawIn",
+        "description": "\u00a710.1 `withdraw_proposal`: the owner + a rationale (owner +\nDRAFT/DISCUSSION + no open ballot)."
+      },
       "ProtocolRole": {
         "type": "string",
         "enum": [
@@ -2237,6 +4484,53 @@
         ],
         "title": "ProtocolRole",
         "description": "Protocol role assigned in room_members / run_members (\u00a76.2, \u00a714)."
+      },
+      "PublicationApproveIn": {
+        "properties": {
+          "artifact_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Artifact Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "artifact_id"
+        ],
+        "title": "PublicationApproveIn",
+        "description": "\u00a712 `approve_publication`: the child artifact to publish (the launch is\nthe route's path param; the service revalidates the source at approval\ntime \u2014 the artifact must belong to the launch's child run)."
+      },
+      "RoomConsequential": {
+        "properties": {
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/ConsequentialActionOut"
+            },
+            "type": "array",
+            "title": "Actions",
+            "default": []
+          },
+          "approvals": {
+            "items": {
+              "$ref": "#/components/schemas/ConsequentialApprovalOut"
+            },
+            "type": "array",
+            "title": "Approvals",
+            "default": []
+          },
+          "invocations": {
+            "items": {
+              "$ref": "#/components/schemas/ConsequentialInvocationOut"
+            },
+            "type": "array",
+            "title": "Invocations",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "RoomConsequential",
+        "description": "The consequential surface read from ``GET /api/rooms/{id}``."
       },
       "RoomCreate": {
         "properties": {
@@ -2371,6 +4665,14 @@
               }
             ],
             "title": "Frame By"
+          },
+          "consequential": {
+            "$ref": "#/components/schemas/RoomConsequential",
+            "default": {
+              "actions": [],
+              "approvals": [],
+              "invocations": []
+            }
           }
         },
         "type": "object",
@@ -2473,7 +4775,8 @@
           "debate",
           "research",
           "independent",
-          "open_forum"
+          "open_forum",
+          "hybrid"
         ],
         "title": "RoomMode",
         "description": "rooms.mode (\u00a76.2). Protocol modes per \u00a714."

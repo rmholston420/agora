@@ -14,6 +14,7 @@ import { useRoomStream } from "../api/useRoomStream";
 import { orderedEvents, roomEventsKey, type RoomEventCache } from "../api/room-cache";
 import { EVENT_TYPES } from "../api/events";
 import { Forum } from "../components/forum/Forum";
+import { ForumConsole } from "../components/forum-console/ForumConsole";
 import { ControlRail } from "../components/ControlRail";
 import { BudgetBars } from "../components/BudgetBars";
 import { SynthesisNotebook } from "../components/SynthesisNotebook";
@@ -163,6 +164,14 @@ export function RoomDetail() {
       <ClaimLedger roomId={roomId} />
 
       <Forum roomId={roomId} feed={{ events: latest }} />
+
+      {room.data?.mode === "open_forum" && (
+        <ForumConsole
+          roomId={roomId}
+          feed={{ events: latest }}
+          members={(room.data?.members ?? []).map((m) => ({ agent_id: m.agent_id, handle: m.handle ?? null }))}
+        />
+      )}
 
       <OperatorComposer roomId={roomId} hasRun={room.data?.active_run_id !== null && room.data?.active_run_id !== undefined} />
 
