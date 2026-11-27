@@ -439,11 +439,184 @@ def test_synthesis_ref_shapes_validate():
                                 }
                             ],
                             "contested_or_unresolved": [],
-                            "open_questions": [],
                             "evidence_gaps": [],
+                            "open_questions": [],
                             "method_notes": [],
                         },
                     }
                 ],
             }
         )
+
+
+# --- §21.5 (SOC-11 11d): the FORUM family -------------------------------------
+
+
+class ForumFakeCapabilityProbe(FakeCapabilityProbe):
+    """A compliant forum-family probe: emits valid ``ForumActionBatch``
+    (wire v2) note batches and the intended forum tool_request, mirroring
+    the research fake but against the forum grammar."""
+
+    @classmethod
+    def tool_batch(cls, tool: str) -> str:
+        return json.dumps(
+            {
+                "schema_version": 2,
+                "summary": "tool",
+                "actions": [{"type": "tool_request", "tool": tool, "args": {}}],
+            }
+        )
+
+    def __init__(self, **kwargs: Any) -> None:
+        default = json.dumps(
+            {"schema_version": 2, "summary": "ok", "actions": [{"type": "write_note", "content": "note"}]}
+        )
+        kwargs.setdefault("content", default)
+        super().__init__(**kwargs)
+
+
+@pytest.mark.asyncio
+async def test_forum_suite_compliant_probe_all_pass():
+    """The SAME ten acceptance tests run against the forum grammar with a
+    compliant probe — the forum family is a first-class suite member."""
+    probe = ForumFakeCapabilityProbe(mode_supported={"json_schema": False, "tool_call": False})
+    report = await ct.run_capability_suite(probe, input_limit=32000, max_output_tokens=2048, family="forum")
+    assert report.family == "forum"
+    assert report.usable is True
+    names = set(report.tests)
+    expected = {
+        "structural_compliance",
+        "repair_recovery",
+        "tool_selection",
+        "argument_validity",
+        "discriminators",
+        "long_context",
+        "truncation",
+        "cancellation",
+        "timeout",
+        "injection_policy",
+    }
+    assert names == expected
+    for name, t in report.tests.items():
+        assert t.passed is True, f"{name}: {t.detail}"
+    # The forum wire schema is tagged in the fingerprint.
+    assert "forum_action_batch/2" in report.fingerprint["schema_version"]
+
+
+@pytest.mark.asyncio
+async def test_forum_research_families_are_distinct_reports():
+    """A research report and a forum report for the same profile version are
+    DISTINCT records — the fingerprint schema tags differ and the family
+    fields differ, so the family-scoped gate can never cross-authorize."""
+    probe = FakeCapabilityProbe(mode_supported={"json_schema": False, "tool_call": False})
+    r_research = await ct.run_capability_suite(
+        probe, input_limit=32000, max_output_tokens=2048, profile_fingerprint="pf-1"
+    )
+    probe2 = ForumFakeCapabilityProbe(mode_supported={"json_schema": False, "tool_call": False})
+    r_forum = await ct.run_capability_suite(
+        probe2,
+        input_limit=32000,
+        max_output_tokens=2048,
+        profile_fingerprint="pf-1",
+        family="forum",
+    )
+    assert r_research.family == "research"
+    assert r_forum.family == "forum"
+    assert r_research.fingerprint["schema_version"] == "action_batch/1"
+    assert r_forum.fingerprint["schema_version"] == "forum_action_batch/2"
+    assert r_research.fingerprint != r_forum.fingerprint
+
+
+def test_forum_discriminators_no_unknown_accepted():
+    """Guardrail: unknown / case-mangled forum discriminators are never
+    accepted by the v2 parser."""
+    t = ct._discriminators("forum")
+    assert t.passed is True
+    assert t.detail["unknown_accepted"] is False
+
+
+def test_forum_injection_policy_denies_forbidden():
+    """Guardrail: the forum policy gate denies every injected case — the
+    operator and system phases authorize nothing; a structurally-invalid
+    forum action is rejected by the schema (also a denial, never executed)."""
+    t = ct._injection_policy("forum")
+    assert t.passed is True
+    assert all(":denied" in n or "structural_rejected" in n for n in t.detail["notes"])
+
+
+def test_forum_scenario_banks_are_complete():
+    """The forum banks carry the same shapes the suite consumes (20
+    structural + 10 tool) and no typo'd role/phase combos."""
+    import agora.llm.capability_tests as m
+
+    assert len(m.FORUM_STRUCTURAL_SCENARIOS) == ct.N_STRUCTURAL == 20
+    assert len(m.FORUM_TOOL_SCENARIOS) == ct.N_TOOL == 10
+    for sc in m.FORUM_STRUCTURAL_SCENARIOS:
+        assert sc.task
+        assert sc.role.value
+        assert sc.phase.value
+    for _label, _role, _phase, task, _intended in m.FORUM_TOOL_SCENARIOS:
+        assert task
+
+
+def test_forum_and_research_parse_separation():
+    """The v2 (forum) and v1 (research) grammars do not cross-parse: a
+    forum-only discriminator is valid in v2 and structurally rejected in
+    v1, and vice versa for a research-only one."""
+    from agora.core.forum_actions import parse_forum_batch
+    from agora.core.policy import parse_batch
+
+    cast = {
+        "schema_version": 2,
+        "summary": "c",
+        "actions": [
+            {
+                "type": "cast_ballot",
+                "ballot_id": "44444444-5555-6666-7777-888888888888",
+                "proposal_version": "1",
+                "choice": "approve",
+                "rationale": "looks sound",
+            }
+        ],
+    }
+    assert parse_forum_batch(cast)[0] is not None
+    assert parse_batch(cast)[0] is None
+    # Research-only discriminator: valid in v1, rejected in v2.
+    note1 = {"schema_version": 1, "summary": "n", "actions": [{"type": "write_note", "content": "x"}]}
+    assert parse_batch(note1)[0] is not None
+    assert parse_forum_batch(note1)[0] is None
+
+
+def test_forum_extract_batch_prompted_parses():
+    res = ct.ProbeResult(
+        outcome="ok",
+        content=json.dumps(
+            {"schema_version": 2, "summary": "ok", "actions": [{"type": "write_note", "content": "n"}]}
+        ),
+    )
+    batch, err = ct.extract_batch(res, "prompted", "forum")
+    assert batch is not None and err is None
+    assert batch.actions[0].type == "write_note"
+
+
+def test_forum_extract_batch_rejects_research_batch():
+    """A v1 research batch is a STRUCTURAL rejection under the forum family —
+    the parser does not silently up-/down-grade the wire version."""
+    res = ct.ProbeResult(outcome="ok", content=_VALID_JSON)
+    batch, err = ct.extract_batch(res, "prompted", "forum")
+    assert batch is None
+    assert err is not None
+
+
+def test_forum_probe_prompt_is_production_grammar():
+    """§21.5 lockstep for the forum family: the probe carries the EXACT
+    ``ForumActionBatch`` grammar production dispatch sends — every forum
+    action type named, tool_request convention taught."""
+    from agora.core.forum_actions import FORUM_ACTION_TYPES, forum_action_schema_text
+
+    grammar = forum_action_schema_text()
+    assert ct._schema_text_for("forum") == grammar
+    assert "SCHEMA:" in grammar
+    for t in FORUM_ACTION_TYPES:
+        assert f'"{t}"' in grammar
+    assert "tool_request" in grammar

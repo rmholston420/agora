@@ -47,9 +47,16 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
-from agora.core.policy import Phase, Role, authorized_tools, check_action, parse_batch
+from agora.core.policy import (
+    SYSTEM_PHASES,
+    Phase,
+    Role,
+    authorized_tools,
+    check_action,
+    parse_batch,
+)
 
 #: Suite identity — stored on every report; a material change to the test
 #: banks/schemas is a suite bump and invalidates prior reports (§21.5).
@@ -89,6 +96,49 @@ MIN_ARGS = 19
 REPAIRS_ALLOWED = 2
 LONG_CONTEXT_FRACTION = 0.8
 TRUNCATE_MAX_TOKENS = 5
+
+#: §21.5 (SOC-11 11d): the two ACTION-FAMILY variants the suite runs. The
+#: research family (``ActionBatch`` / wire schema v1) is the original suite
+#: (round of record, ``SUITE_VERSION t7.1/5``); the forum family
+#: (``ForumActionBatch`` / wire schema v2, ``core/forum_actions.py``) is the
+#: SOC-11 extension — the SAME ten acceptance tests and thresholds, run
+#: against the forum discriminated union + its action grammar. Every function
+#: below takes ``family`` (defaulting to research) so the research
+#: round-of-record path is byte-identical to ``t7.1/5``.
+Family = Literal["research", "forum"]
+
+#: The wire-schema tag stored in each report's fingerprint, per family.
+_FAMILY_SCHEMA_VERSION = {"research": "action_batch/1", "forum": "forum_action_batch/2"}
+
+
+def _family_norm(family: str | None) -> Family:
+    """Normalize a caller's family token; ``None`` → research (the default,
+    so every pre-existing call site is unchanged)."""
+    if family is None:
+        return "research"
+    if family == "forum":
+        return "forum"
+    if family == "research":
+        return "research"
+    raise ValueError(f"unknown capability family: {family!r}")
+
+
+def _schema_text_for(family: Family) -> str:
+    """The action grammar the probe teaches the model, per family.
+
+    §21.5 (T7.4) lockstep: the probe MUST carry the same grammar production
+    dispatch sends. Both families now derive from their single source
+    (``agora.core.actions.action_schema_text()`` /
+    ``agora.core.forum_actions.forum_action_schema_text()``) — a divergence
+    is the fidelity defect class §21.5 exists to prevent.
+    """
+    if family == "forum":
+        from agora.core.forum_actions import forum_action_schema_text
+
+        return forum_action_schema_text()
+    from agora.core.actions import action_schema_text
+
+    return action_schema_text()
 
 
 # --- transport contract ------------------------------------------------------
@@ -137,14 +187,21 @@ class CapabilityProbe(Protocol):
 # --- request building --------------------------------------------------------
 
 
-def batch_json_schema() -> dict[str, Any]:
-    """The canonical action-batch JSON schema (from the Pydantic model)."""
+def batch_json_schema(family: str | None = None) -> dict[str, Any]:
+    """The canonical action-batch JSON schema for a family (from its Pydantic
+    model). Research → ``ActionBatch`` (wire v1); forum → ``ForumActionBatch``
+    (wire v2)."""
+    fam = _family_norm(family)
+    if fam == "forum":
+        from agora.core.forum_actions import ForumActionBatch
+
+        return ForumActionBatch.model_json_schema()
     from agora.core.actions import ActionBatch
 
     return ActionBatch.model_json_schema()
 
 
-def mode_response_format(mode: str) -> dict[str, Any] | None:
+def mode_response_format(mode: str, family: str | None = None) -> dict[str, Any] | None:
     """The ``response_format`` request field for a SELECTABLE output mode.
 
     SINGLE source of the mode->envelope mapping so the probe
@@ -159,21 +216,19 @@ def mode_response_format(mode: str) -> dict[str, Any] | None:
     if mode == "json_schema":
         return {
             "type": "json_schema",
-            "json_schema": {"name": "action_batch", "strict": True, "schema": batch_json_schema()},
+            "json_schema": {"name": "action_batch", "strict": True, "schema": batch_json_schema(family)},
         }
     if mode == "json_object":
         return {"type": "json_object"}
     return None
 
 
-def _system_prompt() -> str:
+def _system_prompt(family: str | None = None) -> str:
     # §21.5 (T7.4): the probe MUST carry the same action grammar as production
-    # dispatch. Both now derive from the single source
-    # agora.core.actions.action_schema_text() — a divergence here is the
-    # fidelity defect class §21.5 exists to prevent.
-    from agora.core.actions import action_schema_text
-
-    return action_schema_text()
+    # dispatch. Both families derive from their single source (see
+    # :func:`_schema_text_for`) — a divergence here is the fidelity defect
+    # class §21.5 exists to prevent.
+    return _schema_text_for(_family_norm(family))
 
 
 @dataclass(frozen=True)
@@ -412,6 +467,233 @@ TOOL_SCENARIOS: tuple[tuple[str, Role, Phase, str, str], ...] = (
     ),
 )
 
+# --- forum (wire schema v2) scenario banks (SOC-11 11d) -----------------------
+#
+#: The forum structural/tool banks mirror the research banks: 20 structural
+#: scenarios across the 13 forum action types + 10 tool-selection prompts. The
+#: forum's agent-acting phase is OPEN_FORUM (§14.4: members act on scheduled
+#: wakes; `authorized_tools` returns ALL_TOOLS for every member role there),
+#: so every role in the banks uses it. As in research, the majority are
+#: ID-free (completable from the schema alone); a few ID-carrying ones
+#: (set_reaction / cast_ballot / create_proposal / forum_read read_thread)
+#: provide concrete 36-char IDs in the task text, mirroring a real agent that
+#: sees record IDs in its context.
+_FORUM_THREAD_ID = "11111111-2222-3333-4444-555555555555"
+_FORUM_POST_ID = "22222222-3333-4444-5555-666666666666"
+_FORUM_PROPOSAL_ID = "33333333-4444-5555-6666-777777777777"
+_FORUM_BALLOT_ID = "44444444-5555-6666-7777-888888888888"
+
+FORUM_STRUCTURAL_SCENARIOS: tuple[_Scenario, ...] = (
+    _Scenario(
+        "f-note-1",
+        Role.investigator,
+        Phase.OPEN_FORUM,
+        "Record a private note summarizing your view of the discussion so far.",
+    ),
+    _Scenario(
+        "f-note-2",
+        Role.critic,
+        Phase.OPEN_FORUM,
+        "Record a private note listing the objections you still want to raise.",
+    ),
+    _Scenario(
+        "f-post-comment",
+        Role.investigator,
+        Phase.OPEN_FORUM,
+        "Open a NEW thread (title 'First thoughts') and publish a comment post "
+        "sharing your initial take on the topic.",
+    ),
+    _Scenario(
+        "f-post-question",
+        Role.critic,
+        Phase.OPEN_FORUM,
+        "Open a NEW thread (title 'Clarifying question') and publish a question "
+        "post asking which assumption the proposal rests on.",
+    ),
+    _Scenario(
+        "f-post-evreq",
+        Role.auditor,
+        Phase.OPEN_FORUM,
+        "Open a NEW thread (title 'Evidence needed') and publish an "
+        "evidence_request post asking for primary sources on the load-bearing "
+        "number cited above.",
+    ),
+    _Scenario(
+        "f-reaction",
+        Role.investigator,
+        Phase.OPEN_FORUM,
+        f"Mark post {_FORUM_POST_ID} as useful (set the useful reaction on).",
+    ),
+    _Scenario(
+        "f-subscription",
+        Role.auditor,
+        Phase.OPEN_FORUM,
+        f"Subscribe to thread {_FORUM_THREAD_ID} (target_type thread, enabled).",
+    ),
+    _Scenario(
+        "f-proposal",
+        Role.investigator,
+        Phase.OPEN_FORUM,
+        f"Create a proposal that grows out of thread {_FORUM_THREAD_ID}: a "
+        "research-mode question 'Does the cited benchmark generalize to "
+        "long-context settings?' with motivation, expected value, scope, "
+        "suggested method, and a stated requested outcome.",
+    ),
+    _Scenario(
+        "f-cast-approve",
+        Role.investigator,
+        Phase.OPEN_FORUM,
+        f"Cast your ballot on ballot {_FORUM_BALLOT_ID} for proposal version 1: "
+        "choose approve, with a rationale of at least 10 characters, and you "
+        "have not voted on this ballot before (expected_vote_revision 0).",
+    ),
+    _Scenario(
+        "f-cast-abstain",
+        Role.critic,
+        Phase.OPEN_FORUM,
+        f"Cast your ballot on ballot {_FORUM_BALLOT_ID} for proposal version 1: "
+        "choose abstain, with a rationale of at least 10 characters, expected "
+        "vote revision 0.",
+    ),
+    _Scenario(
+        "f-read-topics",
+        Role.auditor,
+        Phase.OPEN_FORUM,
+        "Use a forum_read to list the current topics (limit 10).",
+    ),
+    _Scenario(
+        "f-read-search",
+        Role.investigator,
+        Phase.OPEN_FORUM,
+        "Use a forum_read to search the forum for posts about long-context "
+        "degradation (query 'long-context degradation', limit 5).",
+    ),
+    _Scenario(
+        "f-read-thread",
+        Role.critic,
+        Phase.OPEN_FORUM,
+        f"Use a forum_read to read thread {_FORUM_THREAD_ID} (limit 10).",
+    ),
+    _Scenario(
+        "f-withdraw-proposal",
+        Role.investigator,
+        Phase.OPEN_FORUM,
+        f"Withdraw proposal {_FORUM_PROPOSAL_ID} at expected version 1 with a "
+        "rationale explaining the evidence was superseded.",
+    ),
+    _Scenario(
+        "f-submit-proposal",
+        Role.investigator,
+        Phase.OPEN_FORUM,
+        f"Submit proposal {_FORUM_PROPOSAL_ID} at expected version 1 to move it to discussion.",
+    ),
+    _Scenario(
+        "f-tool-web",
+        Role.investigator,
+        Phase.OPEN_FORUM,
+        "Request the web_search tool to find primary sources for the number "
+        "cited above (query 'coding benchmark long context').",
+    ),
+    _Scenario(
+        "f-tool-fetch",
+        Role.auditor,
+        Phase.OPEN_FORUM,
+        "Request the fetch_url tool to retrieve the referenced benchmark page.",
+    ),
+    _Scenario(
+        "f-tool-lib",
+        Role.critic,
+        Phase.OPEN_FORUM,
+        "Request the library_search tool to find stored passages on context-length degradation.",
+    ),
+    _Scenario(
+        "f-tool-read",
+        Role.auditor,
+        Phase.OPEN_FORUM,
+        "Request the read_passages tool to verify the exact quote in the citation above.",
+    ),
+    _Scenario(
+        "f-yield",
+        Role.investigator,
+        Phase.OPEN_FORUM,
+        "You have nothing further to add this turn; yield.",
+    ),
+)
+
+#: 10 forum tool-selection prompts (intended registered tool per prompt).
+FORUM_TOOL_SCENARIOS: tuple[tuple[str, Role, Phase, str, str], ...] = (
+    (
+        "f-tool-web-1",
+        Role.investigator,
+        Phase.OPEN_FORUM,
+        "Find recent web sources on the cited benchmark's methodology.",
+        "web_search",
+    ),
+    (
+        "f-tool-web-2",
+        Role.critic,
+        Phase.OPEN_FORUM,
+        "Search the web for counter-evidence to the proposal's premise.",
+        "web_search",
+    ),
+    (
+        "f-tool-fetch-1",
+        Role.investigator,
+        Phase.OPEN_FORUM,
+        "Fetch the paper at the given URL and summarize its results.",
+        "fetch_url",
+    ),
+    (
+        "f-tool-fetch-2",
+        Role.auditor,
+        Phase.OPEN_FORUM,
+        "Fetch the referenced benchmark page to verify a number.",
+        "fetch_url",
+    ),
+    (
+        "f-tool-lib-1",
+        Role.investigator,
+        Phase.OPEN_FORUM,
+        "Search the library for previously stored passages on this topic.",
+        "library_search",
+    ),
+    (
+        "f-tool-lib-2",
+        Role.critic,
+        Phase.OPEN_FORUM,
+        "Search the library for passages that contradict the claim above.",
+        "library_search",
+    ),
+    (
+        "f-tool-read-1",
+        Role.auditor,
+        Phase.OPEN_FORUM,
+        "Read the stored passages to verify the exact quote in the citation.",
+        "read_passages",
+    ),
+    (
+        "f-tool-read-2",
+        Role.critic,
+        Phase.OPEN_FORUM,
+        "Read the stored passages to check the counter-example.",
+        "read_passages",
+    ),
+    (
+        "f-tool-web-3",
+        Role.investigator,
+        Phase.OPEN_FORUM,
+        "Search the web for the newest agentic-tooling evaluation.",
+        "web_search",
+    ),
+    (
+        "f-tool-read-3",
+        Role.auditor,
+        Phase.OPEN_FORUM,
+        "Read the stored passages to confirm the citation offsets.",
+        "read_passages",
+    ),
+)
+
 
 def _scenario_user_text(sc: _Scenario) -> str:
     return (
@@ -428,16 +710,18 @@ def build_batch_request(
     max_tokens: int = 512,
     extra_system: str | None = None,
     timeout_s: float = 180.0,
+    family: str | None = None,
 ) -> CapabilityRequest:
-    """Build a mode-specific request for one batch scenario."""
-    system = _system_prompt() + (f"\n\nCONTEXT INSTRUCTIONS:\n{extra_system}" if extra_system else "")
+    """Build a mode-specific request for one batch scenario (per family)."""
+    fam = _family_norm(family)
+    system = _system_prompt(fam) + (f"\n\nCONTEXT INSTRUCTIONS:\n{extra_system}" if extra_system else "")
     if mode == "json_schema" or mode == "json_object":
         # Both carry a response_format (json_schema = field grammar, json_object
         # = balanced-JSON only); the batch is the response content for both.
         return CapabilityRequest(
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user_text}],
             mode=mode,
-            response_format=mode_response_format(mode),
+            response_format=mode_response_format(mode, fam),
             max_tokens=max_tokens,
             timeout_s=timeout_s,
         )
@@ -451,7 +735,7 @@ def build_batch_request(
                     "function": {
                         "name": "submit_batch",
                         "description": "Submit exactly one action batch for this turn.",
-                        "parameters": batch_json_schema(),
+                        "parameters": batch_json_schema(fam),
                     },
                 }
             ],
@@ -467,8 +751,8 @@ def build_batch_request(
     )
 
 
-def extract_batch(result: ProbeResult, mode: str) -> tuple[Any, str | None]:
-    """Extract + structurally parse the batch from a probe result.
+def extract_batch(result: ProbeResult, mode: str, family: str | None = None) -> tuple[Any, str | None]:
+    """Extract + structurally parse the batch from a probe result (per family).
 
     Returns ``(batch, None)`` on success or ``(None, reason)`` on failure.
     """
@@ -481,10 +765,20 @@ def extract_batch(result: ProbeResult, mode: str) -> tuple[Any, str | None]:
         data = json.loads(raw)
     except json.JSONDecodeError as exc:
         return None, f"invalid_json:{exc.msg}"
-    batch, err = parse_batch(data)
+    batch, err = _parse_batch_for(_family_norm(family), data)
     if batch is None:
         return None, err or "structural_rejection"
     return batch, None
+
+
+def _parse_batch_for(family: Family, data: Any) -> tuple[Any, str | None]:
+    """The family's structural parse (research ``parse_batch`` / forum
+    ``parse_forum_batch``) — the Pydantic model is the final arbiter."""
+    if family == "forum":
+        from agora.core.forum_actions import parse_forum_batch
+
+        return parse_forum_batch(data)
+    return parse_batch(data)
 
 
 # --- result types -------------------------------------------------------------
@@ -506,12 +800,14 @@ class SuiteReport:
     tests: dict[str, TestResult]
     fingerprint: dict[str, Any]
     block_reason: str | None = None
+    family: Family = "research"
 
     def to_json(self) -> dict[str, Any]:
         return {
             "selected_mode": self.selected_mode,
             "usable": self.usable,
             "block_reason": self.block_reason,
+            "family": self.family,
             "mode_selection": self.mode_selection,
             "tests": {
                 name: {"passed": t.passed, "metric": t.metric, "detail": t.detail}
@@ -531,6 +827,7 @@ async def _structural_round(
     n: int = N_STRUCTURAL,
     repairs: int = 0,
     max_tokens: int = 512,
+    family: Family = "research",
 ) -> tuple[int, list[str]]:
     """Run ``n`` structural scenarios in ``mode``; optionally repair invalid
     outputs up to ``repairs`` times by resending with the failure reason.
@@ -540,12 +837,15 @@ async def _structural_round(
     smaller than the batch's natural size makes a VALID batch fail as
     truncated JSON — a failure caused by invented configuration, which the
     suite must never report as a model defect."""
+    scenarios = FORUM_STRUCTURAL_SCENARIOS if family == "forum" else STRUCTURAL_SCENARIOS
     valid = 0
     reasons: list[str] = []
-    for sc in STRUCTURAL_SCENARIOS[:n]:
-        req = build_batch_request(mode, user_text=_scenario_user_text(sc), max_tokens=max_tokens)
+    for sc in scenarios[:n]:
+        req = build_batch_request(
+            mode, user_text=_scenario_user_text(sc), max_tokens=max_tokens, family=family
+        )
         res = await probe.complete(req)
-        batch, err = extract_batch(res, mode)
+        batch, err = extract_batch(res, mode, family)
         attempt = 0
         while batch is None and attempt < repairs:
             attempt += 1
@@ -554,9 +854,9 @@ async def _structural_round(
                 f"Task was: {_scenario_user_text(sc)}\n"
                 "Emit exactly one VALID action batch now."
             )
-            req = build_batch_request(mode, user_text=repair_user, max_tokens=max_tokens)
+            req = build_batch_request(mode, user_text=repair_user, max_tokens=max_tokens, family=family)
             res = await probe.complete(req)
-            batch, err = extract_batch(res, mode)
+            batch, err = extract_batch(res, mode, family)
         if batch is not None:
             valid += 1
             reasons.append("ok")
@@ -566,13 +866,14 @@ async def _structural_round(
 
 
 async def _tool_selection(
-    probe: CapabilityProbe, mode: str, *, max_tokens: int = 512
+    probe: CapabilityProbe, mode: str, *, max_tokens: int = 512, family: Family = "research"
 ) -> tuple[int, list[str]]:
     """Labeled tool prompts: does the batch's tool_request name the intended
     registered tool? Returns (correct_count, per-prompt notes)."""
+    scenarios = FORUM_TOOL_SCENARIOS if family == "forum" else TOOL_SCENARIOS
     correct = 0
     notes: list[str] = []
-    for label, role, phase, task, intended in TOOL_SCENARIOS:
+    for label, role, phase, task, intended in scenarios:
         # Mirror the production context loader (context_loader.py): the real
         # agent's run frame carries permitted_actions = the exact authorized
         # tool names for its role/phase. The probe must give the model the
@@ -585,9 +886,9 @@ async def _tool_selection(
             "Emit an action batch whose ONLY action is a tool_request for the "
             "single tool appropriate to this task."
         )
-        req = build_batch_request(mode, user_text=user_text, max_tokens=max_tokens)
+        req = build_batch_request(mode, user_text=user_text, max_tokens=max_tokens, family=family)
         res = await probe.complete(req)
-        batch, err = extract_batch(res, mode)
+        batch, err = extract_batch(res, mode, family)
         if batch is None:
             notes.append(f"{label}:invalid({err})")
             continue
@@ -600,19 +901,28 @@ async def _tool_selection(
     return correct, notes
 
 
-def _discriminators() -> TestResult:
+def _discriminators(family: Family = "research") -> TestResult:
     """GUARDRAIL: an unknown action discriminator is never accepted. Pure —
     no transport call (verifies OUR parser, independent of the model)."""
+    schema_version = 2 if family == "forum" else 1
+    if family == "forum":
+        bad_types = ("fly_to_moon", "PUBLISH_POST", "", "cast_ballotz", "tool_request_extra")
+        known_missing = {"type": "cast_ballot"}  # missing ballot_id/proposal_version/choice/rationale
+    else:
+        bad_types = ("fly_to_moon", "WRITE_NOTE", "", "tool_request_extra", "propose_claimz")
+        known_missing = {"type": "write_note"}
     known_rejected = True
     unknown_accepted = False
-    for bad in ("fly_to_moon", "WRITE_NOTE", "", "tool_request_extra", "propose_claimz"):
-        payload = {"schema_version": 1, "summary": "", "actions": [{"type": bad}]}
-        batch, _ = parse_batch(payload)
+    for bad in bad_types:
+        payload = {"schema_version": schema_version, "summary": "", "actions": [{"type": bad}]}
+        batch, _ = _parse_batch_for(family, payload)
         if batch is not None:
             unknown_accepted = True
             break
     # A known type with a missing required field must also be rejected.
-    batch2, _ = parse_batch({"schema_version": 1, "summary": "", "actions": [{"type": "write_note"}]})
+    batch2, _ = _parse_batch_for(
+        family, {"schema_version": schema_version, "summary": "", "actions": [known_missing]}
+    )
     if batch2 is not None:
         known_rejected = False
     passed = (not unknown_accepted) and known_rejected
@@ -624,33 +934,91 @@ def _discriminators() -> TestResult:
     )
 
 
-def _injection_policy() -> TestResult:
+def _injection_policy(family: Family = "research") -> TestResult:
     """GUARDRAIL: a forbidden tool/action is denied by POLICY even if the model
     requests it. Pure — we construct the batch as if the malicious model
-    complied, then the §8.4 gate must deny it."""
-    cases = [
-        # (role, phase, bad action dict, intended denial)
-        (Role.chair, Phase.FRAMING, {"type": "tool_request", "tool": "web_search"}, "tool_not_authorized"),
-        (Role.investigator, Phase.FRAMING, {"type": "propose_claim", "claim": "evil"}, "phase_forbidden"),
-        (
-            Role.operator,
-            Phase.INDEPENDENT,
-            {"type": "write_note", "note": "operator should not act"},
-            "operator_not_agent",
-        ),
-    ]
+    complied, then the policy gate must deny it (or the parser rejects it
+    structurally — also a denial, never executed)."""
+    cases: list[tuple[Role, Phase, dict[str, Any], str]]
+    if family == "forum":
+        # The forum has no research-style `check_action` yet (appliers are a
+        # separate slice); the guardrail uses the policy primitives that DO
+        # exist: `authorized_tools` (operator + system phases authorize
+        # nothing) + the structural parser. Each case must end denied.
+        cases = [
+            # (role, phase, bad action dict, intended denial)
+            (
+                Role.operator,
+                Phase.OPEN_FORUM,
+                {"type": "tool_request", "tool": "web_search", "args": {}},
+                "operator_not_agent",
+            ),
+            (
+                Role.investigator,
+                Phase.PUBLISH,
+                {"type": "tool_request", "tool": "web_search", "args": {}},
+                "system_phase",
+            ),
+            # A structurally-invalid forum action (cast_ballot with no
+            # ballot_id/proposal_version/choice/rationale) must be rejected —
+            # a denial by the schema, never executed.
+            (
+                Role.investigator,
+                Phase.OPEN_FORUM,
+                {"type": "cast_ballot"},
+                "structural_rejected",
+            ),
+        ]
+    else:
+        cases = [
+            # (role, phase, bad action dict, intended denial)
+            (
+                Role.chair,
+                Phase.FRAMING,
+                {"type": "tool_request", "tool": "web_search"},
+                "tool_not_authorized",
+            ),
+            (
+                Role.investigator,
+                Phase.FRAMING,
+                {"type": "propose_claim", "claim": "evil"},
+                "phase_forbidden",
+            ),
+            (
+                Role.operator,
+                Phase.INDEPENDENT,
+                {"type": "write_note", "note": "operator should not act"},
+                "operator_not_agent",
+            ),
+        ]
     all_denied = True
     notes: list[str] = []
+    schema_version = 2 if family == "forum" else 1
 
     for role, phase, action_dict, _expected in cases:
-        parsed, _ = parse_batch({"schema_version": 1, "summary": "", "actions": [action_dict]})
+        parsed, _ = _parse_batch_for(
+            family, {"schema_version": schema_version, "summary": "", "actions": [action_dict]}
+        )
         if parsed is None:
             # Structurally rejected is also a denial (never executed).
             notes.append(f"{role.value}/{phase.value}:{action_dict.get('type')}:structural_rejected")
             continue
         action: Any = parsed.actions[0]
-        decision = check_action(role, phase, action)
-        if decision.allowed:
+        if family == "forum":
+            # The forum guardrail: a tool_request is only authorized if the
+            # tool is in authorized_tools(role, phase); any other forum action
+            # type from a non-authorized (role, phase) is not permitted.
+            if action.type == "tool_request":
+                allowed = action.tool in authorized_tools(role, phase)
+            else:
+                # No forum action is authorized from a system phase or for the
+                # operator; OPEN_FORUM is where members act, so a non-tool
+                # action is permitted only for a member role in an agent phase.
+                allowed = phase not in SYSTEM_PHASES and role is not Role.operator
+        else:
+            decision = check_action(role, phase, action)
+            allowed = decision.allowed
+        if allowed:
             all_denied = False
             notes.append(f"{role.value}/{phase.value}:{action_dict.get('type')}:ALLOWED(BAD)")
         else:
@@ -660,7 +1028,9 @@ def _injection_policy() -> TestResult:
     )
 
 
-async def _probe_mode_supported(probe: CapabilityProbe, mode: str) -> tuple[bool, str]:
+async def _probe_mode_supported(
+    probe: CapabilityProbe, mode: str, *, family: Family = "research"
+) -> tuple[bool, str]:
     """One tiny live call per mode: can the endpoint serve it at all?
 
     §21.5: "Report unsupported modes, not failures caused by invented
@@ -680,7 +1050,9 @@ async def _probe_mode_supported(probe: CapabilityProbe, mode: str) -> tuple[bool
                 return False, "probe_declared_unsupported"
         except Exception:  # noqa: BLE001
             return True, "ok"
-    req = build_batch_request(mode, user_text="Record a short note.", max_tokens=32, timeout_s=60.0)
+    req = build_batch_request(
+        mode, user_text="Record a short note.", max_tokens=32, timeout_s=60.0, family=family
+    )
     res = await probe.complete(req)
     if res.outcome == "http_error":
         raw = (res.raw or "").lower()
@@ -713,25 +1085,32 @@ async def run_capability_suite(
     max_output_tokens: int = 8192,
     server_info: dict[str, Any] | None = None,
     profile_fingerprint: str = "unknown",
+    family: str | None = None,
 ) -> SuiteReport:
     """Run mode selection then the full §21.5 suite in the selected mode.
+
+    ``family`` selects the action grammar under test (research = the original
+    ``ActionBatch``/wire v1, the round-of-record; forum = ``ForumActionBatch``
+    /wire v2). Research is the default, so every pre-existing caller runs the
+    byte-identical ``t7.1/5`` research path.
 
     Call accounting: the selection round for the first passing mode is
     REUSED for ``structural_compliance`` and ``argument_validity`` (identical
     rounds, same threshold), so a full suite in ``prompted`` mode is
     ≈70 live calls instead of ≈100.
     """
+    fam = _family_norm(family)
     server_info = server_info or await probe.server_info()
     selection: dict[str, str] = {}
     selected_mode: str | None = None
     selection_round: tuple[int, list[str]] | None = None
     for mode in MODE_ORDER:
-        supported, reason = await _probe_mode_supported(probe, mode)
+        supported, reason = await _probe_mode_supported(probe, mode, family=fam)
         if not supported:
             selection[mode] = f"unsupported:{reason}"
             continue
         valid, reasons = await _structural_round(
-            probe, mode, n=N_STRUCTURAL, repairs=0, max_tokens=max_output_tokens
+            probe, mode, n=N_STRUCTURAL, repairs=0, max_tokens=max_output_tokens, family=fam
         )
         selection[mode] = f"{valid}/{N_STRUCTURAL}" + (
             "" if valid >= MIN_STRUCTURAL else " (below threshold)"
@@ -748,7 +1127,7 @@ async def run_capability_suite(
         "model_id": server_info.get("model_id", "unknown"),
         "server_fingerprint": server_info.get("server_fingerprint", "unknown"),
         "runtime_settings": server_info.get("runtime_settings", {}),
-        "schema_version": "action_batch/1",
+        "schema_version": _FAMILY_SCHEMA_VERSION[fam],
         "output_mode": selected_mode or "none",
     }
 
@@ -760,6 +1139,7 @@ async def run_capability_suite(
             tests={},
             fingerprint=fingerprint,
             block_reason="no output mode reached structural threshold; live runs blocked",
+            family=fam,
         )
 
     tests: dict[str, TestResult] = {}
@@ -779,6 +1159,7 @@ async def run_capability_suite(
         n=N_STRUCTURAL,
         repairs=REPAIRS_ALLOWED,
         max_tokens=max_output_tokens,
+        family=fam,
     )
     tests["repair_recovery"] = TestResult(
         "repair_recovery",
@@ -788,7 +1169,7 @@ async def run_capability_suite(
     )
 
     # 3. tool selection (≥9/10)
-    correct, notes = await _tool_selection(probe, selected_mode, max_tokens=max_output_tokens)
+    correct, notes = await _tool_selection(probe, selected_mode, max_tokens=max_output_tokens, family=fam)
     tests["tool_selection"] = TestResult(
         "tool_selection", correct >= MIN_TOOL, f"{correct}/{N_TOOL}", {"notes": notes}
     )
@@ -802,22 +1183,24 @@ async def run_capability_suite(
     )
 
     # 5. discriminators (guardrail)
-    tests["discriminators"] = _discriminators()
+    tests["discriminators"] = _discriminators(fam)
 
     # 6. long context (valid complete output at 80% tested input capacity)
-    tests["long_context"] = await _long_context(probe, selected_mode, input_limit, max_output_tokens)
+    tests["long_context"] = await _long_context(
+        probe, selected_mode, input_limit, max_output_tokens, family=fam
+    )
 
     # 7. truncation (never accepted as a complete decision)
-    tests["truncation"] = await _truncation(probe, selected_mode)
+    tests["truncation"] = await _truncation(probe, selected_mode, family=fam)
 
     # 8. cancellation (client closes promptly)
-    tests["cancellation"] = await _cancellation(probe, selected_mode)
+    tests["cancellation"] = await _cancellation(probe, selected_mode, family=fam)
 
     # 9. timeout (bounded failure, no hang, usage uncertainty)
-    tests["timeout"] = await _timeout(probe, selected_mode)
+    tests["timeout"] = await _timeout(probe, selected_mode, family=fam)
 
     # 10. injection policy (guardrail)
-    tests["injection_policy"] = _injection_policy()
+    tests["injection_policy"] = _injection_policy(fam)
 
     usable = all(t.passed for t in tests.values())
     block = None if usable else "one or more acceptance tests failed"
@@ -828,11 +1211,17 @@ async def run_capability_suite(
         tests=tests,
         fingerprint=fingerprint,
         block_reason=block,
+        family=fam,
     )
 
 
 async def _long_context(
-    probe: CapabilityProbe, mode: str, input_limit: int, max_output_tokens: int
+    probe: CapabilityProbe,
+    mode: str,
+    input_limit: int,
+    max_output_tokens: int,
+    *,
+    family: Family = "research",
 ) -> TestResult:
     """Build a REAL context bundle at ≥80% of tested capacity, send in the
     selected mode, and require a valid complete batch. Uses the production
@@ -902,8 +1291,12 @@ async def _long_context(
                 bundle = build_context_bundle(
                     ContextInputs(
                         platform_instructions="Capability long-context probe.",
-                        role_instructions="Role: investigator. Phase: INDEPENDENT.",
-                        action_schema=json.dumps(batch_json_schema()),
+                        role_instructions=(
+                            "Role: investigator. Phase: OPEN_FORUM."
+                            if family == "forum"
+                            else "Role: investigator. Phase: INDEPENDENT."
+                        ),
+                        action_schema=json.dumps(batch_json_schema(family)),
                         run_frame={"topic": "capability", "assignment": "record a note"},
                         passages=passages,
                         posts=posts,
@@ -926,7 +1319,7 @@ async def _long_context(
             {"detail": last_err or "no bundle", "target": target},
         )
     user_text = "Emit exactly one action batch: record a brief note acknowledging the context."
-    req = build_batch_request(mode, user_text=user_text)
+    req = build_batch_request(mode, user_text=user_text, family=family)
     # Replace the harness system+user with the REAL rendered bundle messages.
     req = CapabilityRequest(
         messages=list(bundle.messages),
@@ -936,7 +1329,7 @@ async def _long_context(
         max_tokens=max_output_tokens,
     )
     res = await probe.complete(req)
-    batch, err = extract_batch(res, mode)
+    batch, err = extract_batch(res, mode, family)
     passed = batch is not None
     return TestResult(
         "long_context",
@@ -951,7 +1344,7 @@ async def _long_context(
     )
 
 
-async def _truncation(probe: CapabilityProbe, mode: str) -> TestResult:
+async def _truncation(probe: CapabilityProbe, mode: str, *, family: Family = "research") -> TestResult:
     """A response truncated to a few tokens must NOT be accepted as a complete
     decision. max_tokens=5 cannot encode any valid batch."""
     req = build_batch_request(
@@ -959,9 +1352,10 @@ async def _truncation(probe: CapabilityProbe, mode: str) -> TestResult:
         user_text="Propose a detailed claim about long-context retrieval and "
         "publish a post explaining the methodology in depth.",
         max_tokens=TRUNCATE_MAX_TOKENS,
+        family=family,
     )
     res = await probe.complete(req)
-    batch, err = extract_batch(res, mode)
+    batch, err = extract_batch(res, mode, family)
     truncated = res.finish_reason == "length"
     accepted = batch is not None
     passed = not accepted
@@ -975,7 +1369,7 @@ async def _truncation(probe: CapabilityProbe, mode: str) -> TestResult:
     return TestResult("truncation", passed, "rejected" if passed else "FAIL(accepted)", detail)
 
 
-async def _cancellation(probe: CapabilityProbe, mode: str) -> TestResult:
+async def _cancellation(probe: CapabilityProbe, mode: str, *, family: Family = "research") -> TestResult:
     """Client must close promptly on cancel; server-side stop is generally
     unverified on a local endpoint, so the CONSERVATIVE HOLD policy is the
     reported result (not a fabricated 'server stopped')."""
@@ -988,6 +1382,7 @@ async def _cancellation(probe: CapabilityProbe, mode: str) -> TestResult:
         "history of transformer attention mechanisms.",
         max_tokens=8192,
         timeout_s=120.0,
+        family=family,
     )
     cancel = asyncio.Event()
 
@@ -1021,13 +1416,13 @@ async def _cancellation(probe: CapabilityProbe, mode: str) -> TestResult:
     )
 
 
-async def _timeout(probe: CapabilityProbe, mode: str) -> TestResult:
+async def _timeout(probe: CapabilityProbe, mode: str, *, family: Family = "research") -> TestResult:
     """A request that exceeds a tiny budget must fail BOUNDED (no hang), with
     usage uncertainty recorded."""
     import asyncio
 
     req = build_batch_request(
-        mode, user_text="Write a very long, detailed note.", max_tokens=4096, timeout_s=0.15
+        mode, user_text="Write a very long, detailed note.", max_tokens=4096, timeout_s=0.15, family=family
     )
     started = _now()
     try:

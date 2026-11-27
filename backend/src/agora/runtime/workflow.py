@@ -47,6 +47,7 @@ from agora.core.context import build_context_bundle
 from agora.core.errors import DomainError, ErrorCode
 from agora.core.ids import new_id
 from agora.core.policy import Role, format_batch_error, parse_batch
+from agora.core.social import RunKind
 from agora.db.models import (
     Activation,
     ActivationState,
@@ -366,9 +367,18 @@ def _model_settings_with_mode(base: dict[str, Any], selected_mode: str | None) -
     return settings
 
 
-async def _profile_capability_ok(session: AsyncSession, profile_version_id: str) -> bool:
+async def _profile_capability_ok(
+    session: AsyncSession, profile_version_id: str, *, family: str = "research"
+) -> bool:
     """§21.5: True iff the profile version has a USABLE capability report
-    (the latest fingerprinted result for exactly this version)."""
+    (the latest fingerprinted result for exactly this version AND family).
+
+    SOC-11 11d: the family (research | forum) is part of the gate key — a
+    forum dispatch needs a forum report (``ForumActionBatch`` grammar) and a
+    research dispatch a research report; the two families' grammars are
+    distinct wire schemas, so a research report does NOT authorize forum
+    dispatch. No report for the family → ``False`` → fail-closed (the
+    activation stops ``capability_blocked`` before any inference)."""
     from agora.db.models import CapabilityReport
 
     settings: AgoraSettings = _require("settings")
@@ -380,7 +390,10 @@ async def _profile_capability_ok(session: AsyncSession, profile_version_id: str)
         (
             await session.execute(
                 select(CapabilityReport)
-                .where(CapabilityReport.profile_version_id == profile_version_id)
+                .where(
+                    CapabilityReport.profile_version_id == profile_version_id,
+                    CapabilityReport.family == family,
+                )
                 .order_by(CapabilityReport.tested_at.desc(), CapabilityReport.created_at.desc())
                 .limit(1)
             )
@@ -391,13 +404,18 @@ async def _profile_capability_ok(session: AsyncSession, profile_version_id: str)
     return row is not None and row.usable
 
 
-async def _profile_selected_mode(session: AsyncSession, profile_version_id: str) -> str | None:
+async def _profile_selected_mode(
+    session: AsyncSession, profile_version_id: str, *, family: str = "research"
+) -> str | None:
     """ADR-0044 / §21.5: the structured-output mode the capability report
     SELECTED for this profile version (``json_schema`` | ``json_object`` |
     ``prompted``), or ``None`` when there is no usable report. Production
     dispatch applies the SAME mode the probe validated — a divergence is the
     §21.5 fidelity defect class. Only LIVE dispatch reads this; hermetic (fake)
     mode is unconstrained by definition and sends no ``response_format``.
+
+    SOC-11 11d: family-aware — reads the latest usable report for the SAME
+    family (a forum dispatch must not inherit a research family's mode).
     """
     from agora.db.models import CapabilityReport
 
@@ -405,7 +423,10 @@ async def _profile_selected_mode(session: AsyncSession, profile_version_id: str)
         (
             await session.execute(
                 select(CapabilityReport)
-                .where(CapabilityReport.profile_version_id == profile_version_id)
+                .where(
+                    CapabilityReport.profile_version_id == profile_version_id,
+                    CapabilityReport.family == family,
+                )
                 .order_by(CapabilityReport.tested_at.desc(), CapabilityReport.created_at.desc())
                 .limit(1)
             )
@@ -416,6 +437,13 @@ async def _profile_selected_mode(session: AsyncSession, profile_version_id: str)
     if row is None or not row.usable:
         return None
     return row.selected_mode
+
+
+def _family_for_run(run: Run) -> str:
+    """SOC-11 11d: the capability family of a run — ``forum_session`` runs
+    dispatch the ``ForumActionBatch`` grammar (family ``forum``); every other
+    kind (all research, including pre-SOC rows) is the research family."""
+    return "forum" if run.kind == RunKind.FORUM_SESSION.value else "research"
 
 
 def dispatch_target(
@@ -514,19 +542,26 @@ async def run_model_step(
         ).scalar_one_or_none()
         if existing is not None:
             return ModelStepOut(request_id=existing.logical_key, batch_json=existing.batch_json, reused=True)
-        if not await _profile_capability_ok(session, context.profile_version_id):
+        # SOC-11 11d: the capability gate is FAMILY-SCOPED — the family is
+        # the activation's run kind (forum_session → the ForumActionBatch
+        # grammar; everything else research). Load the run once here (the
+        # ledger block below reuses it) and gate on the family: a research
+        # report does NOT authorize a forum dispatch (fail-closed).
+        run = (await session.execute(select(Run).where(Run.id == activation.run_id))).scalar_one()
+        family = _family_for_run(run)
+        if not await _profile_capability_ok(session, context.profile_version_id, family=family):
             # T7.1/§21.5: the live capability gate is closed for this
-            # profile version — NO inference is dispatched (the reuse path
-            # above already returned for decided requests; replaying an
-            # already-decided request is not a live dispatch).
+            # profile version AND family — NO inference is dispatched (the
+            # reuse path above already returned for decided requests;
+            # replaying an already-decided request is not a live dispatch).
             return ModelStepOut(request_id="", batch_json="", reused=False, rejected_capability=True)
-        # ADR-0046 / §21.5: the mode the probe SELECTED for this version —
-        # applied to the request settings so production dispatches the SAME
-        # way it was probed (json_object → response_format; prompted/None →
-        # unconstrained, today's behavior). Read in this session after the
-        # gate passed (a report landing between gate-check and this read is
-        # still the latest-usable for the frozen version).
-        selected_mode = await _profile_selected_mode(session, context.profile_version_id)
+        # ADR-0046 / §21.5: the mode the probe SELECTED for this version AND
+        # family — applied to the request settings so production dispatches
+        # the SAME way it was probed (json_object → response_format;
+        # prompted/None → unconstrained, today's behavior). Read in this
+        # session after the gate passed (a report landing between gate-check
+        # and this read is still the latest-usable for the frozen version).
+        selected_mode = await _profile_selected_mode(session, context.profile_version_id, family=family)
         # P9.6/ADR-0041: defense in depth at dispatch — the frozen profile
         # endpoint is re-validated against the trust domain (profile
         # create/PATCH reject it too; a pre-gate or mis-edited row cannot
@@ -549,7 +584,7 @@ async def run_model_step(
             # §11.5: reserve input + bounded output tokens BEFORE inference
             # (locked/current accounting, room locked above). A replay sees
             # the existing reservation row and re-reservation is a no-op.
-            run = (await session.execute(select(Run).where(Run.id == activation.run_id))).scalar_one()
+            # The run was loaded above for the family gate (SOC-11 11d).
             if research_exhausted(run) is not None:
                 # §11.6: a hard cap (research tokens / active wall / research
                 # deadline) forbids ANOTHER request — no inference, no new

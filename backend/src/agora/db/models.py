@@ -292,6 +292,13 @@ class CapabilityReport(Base):
     # NOT a room protocol mode. VARCHAR after the T7.1 re-type migration
     # (j8e5f7a9c1d3); the T1.1 room_mode typing predates the suite.
     selected_mode: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # §21.5 (SOC-11 11d): the ACTION FAMILY this report was tested against —
+    # "research" (ActionBatch / wire v1, the round of record) or "forum"
+    # (ForumActionBatch / wire v2). Distinguishes forum capability reports
+    # from research ones per profile version so the §21.5 dispatch gate
+    # (family-aware) never lets a research report unblock a forum run.
+    # Defaults to "research": every pre-11d report is research.
+    family: Mapped[str] = mapped_column(String(16), nullable=False, default="research")
     usable: Mapped[bool] = mapped_column(Boolean, nullable=False)
     tested_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     created_at: Mapped[str] = mapped_column(
@@ -324,6 +331,10 @@ class CapabilityTestJob(Base):
         ForeignKey("model_profile_versions.id", ondelete="CASCADE"), nullable=False
     )
     idempotency_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    # §21.5 (SOC-11 11d): the action family this job runs the suite against
+    # (research = the round of record, the default; forum = wire v2). The
+    # resulting report row carries the same family (see CapabilityReport).
+    family: Mapped[str] = mapped_column(String(16), nullable=False, default="research")
     state: Mapped[str] = mapped_column(String(32), nullable=False, default="pending")
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

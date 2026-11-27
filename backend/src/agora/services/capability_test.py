@@ -227,6 +227,7 @@ class CapabilityTestProcessor:
                 input_limit=int(profile.input_limit),
                 max_output_tokens=int(profile.output_limit),
                 profile_fingerprint=profile.fingerprint,
+                family=job.family,
             )
             report_row = await self._store_report(job, report)
             await self._finish(
@@ -288,6 +289,7 @@ class CapabilityTestProcessor:
             suite_version=ct.SUITE_VERSION,
             test_results=report.to_json(),
             selected_mode=report.selected_mode,
+            family=report.family,
             usable=report.usable,
         )
         async with self._session_factory() as session:

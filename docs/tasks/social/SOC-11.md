@@ -190,6 +190,47 @@ operator-authorized** (launched autonomously, single slot idle, 10-min status
 lines). Fingerprint per §21.5 (endpoint/model/profile/parser/chat-template/
 output-mode/schema/versions).
 
+**Code + tests DONE (this commit); LIVE :8090 execution is the separate pending
+step (11d-live).**
+
+* **`family` threading** — `capability_tests.py` threads a `family` parameter
+  (default `research`, **byte-identical** path) through every request/parse
+  helper: `_structural_round`, `_tool_selection`, `_injection_policy`,
+  `_long_context`, `_truncation`, `_cancellation`, `_timeout`. The forum banks
+  `FORUM_STRUCTURAL_SCENARIOS` / `FORUM_TOOL_SCENARIOS` mirror the research
+  banks. The forum guardrail uses `authorized_tools(operator, SYSTEM_PHASES)`
+  (authorizes nothing → default-deny) + the structural parser
+  (`parse_forum_batch`) since the forum `check_action` appliers are a separate
+  slice. `_parse_batch_for` dispatches research `parse_batch` vs forum
+  `parse_forum_batch`. Cross-family rejection is pinned (a `cast_ballot` batch
+  is valid in forum, rejected by the research parser).
+* **`family`-scoped report + gate** — `soc11d` migration adds
+  `capability_reports.family` + `capability_test_jobs.family`
+  (`VARCHAR(16) NOT NULL DEFAULT 'research'`); the service persists
+  `report.family`; the `?family=` route is part of the request identity (a
+  forum and research job are distinct idempotency scopes); both report-read
+  routes surface `family`. `workflow.py::_profile_capability_ok` /
+  `_profile_selected_mode` take `*, family: str = "research"` and filter the
+  report by it; `run_model_step` derives `family` from `run.kind`
+  (`FORUM_SESSION → forum`, else `research`) and loads the run once upfront
+  (reused by the ledger block). A forum run therefore requires a matching
+  usable **forum** report before live dispatch — fail-closed per §21.5.
+
+**Gate:** 11d unit 27/27 (18 research regression unchanged + 9 forum);
+11d integration 7/7 (`test_capability_families_soc11d`: forum gate fail-closed
+without a forum report, family persistence on job+report, route surfaces
+family); research gate integration 15/15 unchanged; **full gate** ruff clean,
+mypy 107 files clean, unit **1749** passed, integration **740** passed, fault
+8/8, restore 7/7. (This commit also closes three pre-existing main-debt
+failures that surfaced on the soc11d head: the §16.2 OpenAPI contract table
+was missing the 26 shipped SOC-10 social routes (ADR-0064); the migration-head
+pin in test_schema/test_forum_metrics was stale at soc8d; and the outbox
+duplicate-lease test raced the shared dev DB's stale pending rows — now
+drained in a module fixture. A shared `tests/unit/conftest.py` autouse fixture
+scrubs leaked `AGORA_*`/`DBOS_*` shell env, de-duplicating the
+test_settings.py fixture.)
+
+
 ### 11e — §23 metrics extension for forum  [DONE]
 
 The §23 pipeline (`eval/collect.py` / `metrics.py` / `export.py` / `run.py`)

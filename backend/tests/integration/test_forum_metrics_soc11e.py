@@ -306,8 +306,9 @@ async def test_reproducibility_envelope_in_report(session_factory, engine, tmp_p
     repro["migration_head"] = await run_module._migration_head(engine)
     assert repro["workflow_version"] == run_module._workflow_version()
     assert repro["workflow_version"] != ""
-    # dev DB is at the soc8d migration head (schema `agora`)
-    assert repro["migration_head"] == "soc8d"
+    # dev DB is at the soc11d migration head (schema `agora`; SOC-11 11d added
+    # the capability family columns and advanced the head from soc8d).
+    assert repro["migration_head"] == "soc11d"
     # nonsecret config present, and NO secret material leaked
     assert repro["model_fake"] in ("True", "False")
     assert repro["search_provider"] in ("fake", "searxng", "tavily")
@@ -323,7 +324,7 @@ async def test_reproducibility_envelope_in_report(session_factory, engine, tmp_p
     text = md_p.read_text(encoding="utf-8")
     assert "Workflow version" in text
     assert repro["workflow_version"] in text
-    assert "soc8d" in text  # migration head rendered
+    assert "soc11d" in text  # migration head rendered
     assert "Model mode (fake)" in text
     assert repro["search_provider"] in text
     # the forum kind is in the report (via the row) and the caveats survive

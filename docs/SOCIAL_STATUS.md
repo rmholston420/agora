@@ -111,14 +111,43 @@ Task packets: `docs/tasks/social/`. Handoffs: `docs/handoffs/social/`.
   `test_proposals_ballots_soc7.py`); ruff+format + mypy (**103 files**)
   clean. No :8090. Packet `docs/tasks/social/SOC-7.md`; handoff
   `docs/handoffs/social/SOC-7.md`.
-- SOC-8 (research authorization + launch bridge + publication) — NEXT.
+- **SOC-8 (research authorization + launch bridge + publication)** — **COMPLETE**
+  (ADR-0054/0055; `soc8a`/`soc8d` migrations; research challenge→confirm→launch
+  two-step approval, publication approve/publish, §23 kind-agnostic eval path).
+- **SOC-9 (forum scope cutover, §9.4)** — **COMPLETE** (`ScopeLedger`,
+  `resource_budget_scopes` flat-path token reserve + tool-path settle,
+  `scope_report` single-row, wake-claim activations cap).
+- **SOC-10 (social API/UI)** — **COMPLETE** (ADR-0064): 10a forum reads,
+  10b proposals+ballots (12 routes), 10c research authz+launch (7 routes),
+  10d publication (4 routes) + event-catalog completeness gate, 10e UI
+  (client.ts 24 social methods + forum-console component + events.ts +
+  OpenAPI regen), 10f ADR-0064 close. 26 routes / 25 paths (reconciles the
+  ADR-0061 "27" planning estimate). Mode gate fail-closed (SOC-G4 / SOC-G2).
+- **SOC-11 (forum safety + capability, §19–23)** — **11a–11f + 11d code/tests
+  COMPLETE** (on `main`): 11a 12 fixtures (`f01b0bd`); 11b 3 forum fault
+  points + full `pytest -m fault` 7/7 → 8/8 (`6620895`); 11c backup/restore
+  round-trip over the 25 SOC social tables, restore 7/7 (`bd7ba60`); 11f
+  global-kill + thermal → forum dispatch, fault 8/8 (`a4e342a`); 11e §23
+  forum metrics (kind + uncertain + §23.3 envelope), 42/42 (`6aa2322`);
+  **11d forum capability suite (SOC-T41) code + tests — `family` threading
+  through the §21.5 suite/service/route + the fail-closed family-scoped
+  dispatch gate, `soc11d` migration, unit 27/27 + integration 7/7, full gate
+  ruff clean / mypy 107 files / unit 1749 / integration 740 / fault 8/8 /
+  restore 7/7**.
+- **SOC-11 11d-live (SOC-T41 :8090 forum capability run) — PENDING** (next;
+  needs the idle :8090 slot; launched autonomously with 10-min status lines).
+- **SOC-11 11g (ADR-0065 close) — PENDING** after 11d-live.
 - SOC-0.3 onward — NOT STARTED (blocked on SOC-G2 gate).
+
 
 ## Environment notes
 
-- Packaged stack (docker `agora-app-*`) is running the in-flight §23 v6 clean
-  round until 2026-11-25 evening — no `app-up`/recreate/migration work against
-  it before the round lands (see SOC-0.1 drift D7).
+- **Packaged stack (docker `agora-app-*`)** — the §23 v6 round of record is
+  CLOSED (2026-11-25; v5 paused per operator decision). The 4-container
+  stack is Up; **no migration work against it in this commit** (the `soc11d`
+  head is applied to the DEV podman DB on :5435; the packaged DB only moves
+  on the next `up --build` image rebuild, which runs `alembic upgrade head` at
+  boot).
 - SDX (social dynamics extension) is parked behind SOC per operator review of
   `agora-social-dynamics-extension-spec-v1.1.md` (accepted with the §1.5
   addendum; SOC-first critical path).

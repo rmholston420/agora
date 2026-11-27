@@ -85,6 +85,37 @@ SPEC_TABLE: set[tuple[str, str]] = {
     ("GET", "/api/telemetry/gpu"),  # T7.2
     ("GET", "/api/health/live"),  # T2.1 (done)
     ("GET", "/api/health"),  # T2.1 (done)
+    # --- SOC-10 social API (ADR-0064): 26 routes / 25 paths ---
+    # forum reads
+    ("GET", "/api/rooms/{id}/forum"),  # SOC-10 10a
+    ("GET", "/api/rooms/{id}/forum/renewal"),  # SOC-10 10a
+    ("GET", "/api/rooms/{id}/scope-report"),  # SOC-10 10a
+    # proposals + ballots
+    ("GET", "/api/rooms/{id}/proposals"),  # SOC-10 10b
+    ("GET", "/api/rooms/{id}/proposals/{id}"),  # SOC-10 10b
+    ("POST", "/api/rooms/{id}/proposals"),  # SOC-10 10b
+    ("POST", "/api/rooms/{id}/proposals/{id}/submit"),  # SOC-10 10b
+    ("POST", "/api/rooms/{id}/proposals/{id}/revise"),  # SOC-10 10b
+    ("POST", "/api/rooms/{id}/proposals/{id}/withdraw"),  # SOC-10 10b
+    ("POST", "/api/rooms/{id}/proposals/{id}/ballots"),  # SOC-10 10b
+    ("GET", "/api/rooms/{id}/ballots/{id}"),  # SOC-10 10b
+    ("POST", "/api/rooms/{id}/ballots/{id}/votes"),  # SOC-10 10b
+    ("POST", "/api/rooms/{id}/ballots/{id}/votes/{id}/withdraw"),  # SOC-10 10b
+    ("POST", "/api/rooms/{id}/ballots/{id}/close"),  # SOC-10 10b
+    ("POST", "/api/rooms/{id}/ballots/{id}/cancel"),  # SOC-10 10b
+    # research authorization + launch (SOC-G4 / SOC-G2 gated)
+    ("POST", "/api/rooms/{id}/research/challenges"),  # SOC-10 10c
+    ("POST", "/api/rooms/{id}/research/challenges/{id}/confirm"),  # SOC-10 10c
+    ("GET", "/api/rooms/{id}/research/authorizations/{id}"),  # SOC-10 10c
+    ("POST", "/api/rooms/{id}/research/authorizations/{id}/launch"),  # SOC-10 10c
+    ("POST", "/api/rooms/{id}/research/authorizations/{id}/revoke"),  # SOC-10 10c
+    ("GET", "/api/rooms/{id}/research/launches"),  # SOC-10 10c
+    ("GET", "/api/rooms/{id}/research/launches/{id}"),  # SOC-10 10c
+    ("GET", "/api/rooms/{id}/research/launches/{id}/publications"),  # SOC-10 10d
+    # publication (SOC-G4 gated)
+    ("POST", "/api/rooms/{id}/research/launches/{id}/publications/approve"),  # SOC-10 10d
+    ("POST", "/api/rooms/{id}/research/publications/{id}/publish"),  # SOC-10 10d
+    ("GET", "/api/rooms/{id}/research/publications/{id}"),  # SOC-10 10d
 }
 
 # P2 scope: what T2.2 implements today.
@@ -130,6 +161,33 @@ P2_SCOPE: set[tuple[str, str]] = {
     ("GET", "/api/telemetry/gpu"),  # T7.2
     ("GET", "/api/health/live"),
     ("GET", "/api/health"),
+    # --- SOC-10 social API (ADR-0064): 26 routes / 25 paths (implemented) ---
+    ("GET", "/api/rooms/{id}/forum"),  # SOC-10 10a
+    ("GET", "/api/rooms/{id}/forum/renewal"),  # SOC-10 10a
+    ("GET", "/api/rooms/{id}/scope-report"),  # SOC-10 10a
+    ("GET", "/api/rooms/{id}/proposals"),  # SOC-10 10b
+    ("GET", "/api/rooms/{id}/proposals/{id}"),  # SOC-10 10b
+    ("POST", "/api/rooms/{id}/proposals"),  # SOC-10 10b
+    ("POST", "/api/rooms/{id}/proposals/{id}/submit"),  # SOC-10 10b
+    ("POST", "/api/rooms/{id}/proposals/{id}/revise"),  # SOC-10 10b
+    ("POST", "/api/rooms/{id}/proposals/{id}/withdraw"),  # SOC-10 10b
+    ("POST", "/api/rooms/{id}/proposals/{id}/ballots"),  # SOC-10 10b
+    ("GET", "/api/rooms/{id}/ballots/{id}"),  # SOC-10 10b
+    ("POST", "/api/rooms/{id}/ballots/{id}/votes"),  # SOC-10 10b
+    ("POST", "/api/rooms/{id}/ballots/{id}/votes/{id}/withdraw"),  # SOC-10 10b
+    ("POST", "/api/rooms/{id}/ballots/{id}/close"),  # SOC-10 10b
+    ("POST", "/api/rooms/{id}/ballots/{id}/cancel"),  # SOC-10 10b
+    ("POST", "/api/rooms/{id}/research/challenges"),  # SOC-10 10c
+    ("POST", "/api/rooms/{id}/research/challenges/{id}/confirm"),  # SOC-10 10c
+    ("GET", "/api/rooms/{id}/research/authorizations/{id}"),  # SOC-10 10c
+    ("POST", "/api/rooms/{id}/research/authorizations/{id}/launch"),  # SOC-10 10c
+    ("POST", "/api/rooms/{id}/research/authorizations/{id}/revoke"),  # SOC-10 10c
+    ("GET", "/api/rooms/{id}/research/launches"),  # SOC-10 10c
+    ("GET", "/api/rooms/{id}/research/launches/{id}"),  # SOC-10 10c
+    ("GET", "/api/rooms/{id}/research/launches/{id}/publications"),  # SOC-10 10d
+    ("POST", "/api/rooms/{id}/research/launches/{id}/publications/approve"),  # SOC-10 10d
+    ("POST", "/api/rooms/{id}/research/publications/{id}/publish"),  # SOC-10 10d
+    ("GET", "/api/rooms/{id}/research/publications/{id}"),  # SOC-10 10d
 }
 
 # Unauthenticated ops endpoints that are not in the §16.2 table but are

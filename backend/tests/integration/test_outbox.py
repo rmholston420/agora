@@ -17,7 +17,7 @@ import uuid
 from datetime import timedelta
 
 import pytest
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, text
 
 from agora.core.errors import DomainError
 from agora.db.models import Event, Outbox, Room
@@ -41,6 +41,31 @@ def engine():
 @pytest.fixture(scope="module")
 def session_factory(engine):
     return make_session_factory(engine)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _drain_stale_outbox(engine):
+    """The shared dev DB accumulates pending/leased outbox rows from prior
+    test runs. ``claim_eligible`` orders by ``created_at`` ASC, so stale rows
+    are leased ahead of the rows this module seeds and the duplicate-claim and
+    ack/fail tests observe zero of their own rows. Move any non-terminal rows
+    to the terminal ``dispatched`` state up front (the same disposal the tests
+    already apply to their own rows) so each run starts from a clean outbox."""
+    import asyncio
+
+    async def _drain():
+        factory = make_session_factory(engine)
+        async with factory() as session:
+            await session.execute(
+                text(
+                    "UPDATE outbox SET state = 'dispatched', lease_owner = NULL, "
+                    "lease_expires_at = NULL WHERE state IN ('pending', 'leased')"
+                )
+            )
+            await session.commit()
+
+    asyncio.new_event_loop().run_until_complete(_drain())
+    yield
 
 
 async def _seed_room(session_factory, title: str) -> str:

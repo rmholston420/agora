@@ -37,6 +37,7 @@ from agora.db.models import (
     ModelProfileVersion,
 )
 from agora.db.session import session_scope
+from agora.llm import capability_tests as ct
 from agora.services.mutations import MutationRequest, MutationService
 from agora.settings import AgoraSettings, endpoint_in_trust_domain
 
@@ -153,6 +154,9 @@ async def _latest_report(session: AsyncSession, profile_version_id: str) -> dict
         "runtime_fingerprint": row.runtime_fingerprint,
         "tested_at": _ts(row.tested_at),
         "test_results": row.test_results,
+        # SOC-11 11d: which action family this report tested (the dispatch
+        # gate keys on it — a research report does not authorize forum runs).
+        "family": row.family,
     }
 
 
@@ -416,7 +420,11 @@ async def patch_profile(profile_id: str, body: ModelProfilePatch, request: Reque
 
 
 @router.post("/{profile_id}/capability-test", status_code=202)
-async def capability_test(profile_id: str, request: Request) -> Any:
+async def capability_test(
+    profile_id: str,
+    request: Request,
+    family: str = "research",
+) -> Any:
     """§16.2: authorized asynchronous capability run.
 
     Creates a durable ``capability_test_jobs`` row in the SAME transaction
@@ -425,9 +433,28 @@ async def capability_test(profile_id: str, request: Request) -> Any:
     endpoint. The operator's HTTP response never waits on ~70 model calls.
     Live authorization is enforced at execution time (§21.5): a worker that
     is not running with AGORA_LIVE=1 + AGORA_LIVE_AUTH terminal-denies the
-    job with ``live_not_authorized`` — the stable machine error."""
+    job with ``live_not_authorized`` — the stable machine error.
+
+    §21.5 (SOC-11 11d): ``family`` selects the action grammar under test —
+    ``research`` (ActionBatch / wire v1, the default, the round of record) or
+    ``forum`` (ForumActionBatch / wire v2). The stored report carries the
+    family so the dispatch gate (family-aware) never lets a research report
+    unblock a forum run, or vice versa.
+    """
     key = common.require_idempotency_key(request)
-    req_hash = common.canonical_json_hash({})  # bodyless command: key-scoped
+    try:
+        family = ct._family_norm(family)
+    except ValueError as exc:
+        raise common.validation_http(str(exc)) from exc
+    # §21.5 (SOC-11 11d): the family is part of the request identity for the
+    # NON-DEFAULT family — a forum run for a profile is a DIFFERENT command
+    # from a research one (different report row, different dispatch gate).
+    # The research family keeps the historical bodyless hash so every
+    # existing research receipt/replay is byte-identical (round of record).
+    if family == "research":
+        req_hash = common.canonical_json_hash({})  # bodyless command: key-scoped
+    else:
+        req_hash = common.canonical_json_hash({"family": family})
     # T8.6: resolve a name ref to its canonical UUID BEFORE the effect_key /
     # receipt, so a name-form and id-form of the same profile share one key.
     async with session_scope(request.app.state.session_factory) as session:
@@ -475,6 +502,7 @@ async def capability_test(profile_id: str, request: Request) -> Any:
             "profile_version_id": p.current_version,
             "job_ref": job_id,
             "command_id": receipt.id,
+            "family": family,
             "accepted": True,
             "state": "accepted",
         }
@@ -484,6 +512,7 @@ async def capability_test(profile_id: str, request: Request) -> Any:
                 id=job_id,
                 profile_version_id=p.current_version,
                 idempotency_key=key,
+                family=family,
                 state="pending",
                 attempts=0,
             )
@@ -533,4 +562,8 @@ async def get_capability_report(report_id: str, request: Request) -> Any:
             "tested_at": _ts(row.tested_at),
             "created_at": _ts(row.created_at),
             "test_results": row.test_results,
+            # SOC-11 11d: which action family this report tested (the
+            # dispatch gate keys on it — a research report does not
+            # authorize forum runs, or vice versa).
+            "family": row.family,
         }
