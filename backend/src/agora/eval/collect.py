@@ -38,7 +38,7 @@ async def collect_run(
             await c.execute(
                 text(
                     "SELECT id, room_id, state, stop_reason, budget, spent, uncertain, "
-                    "started_at, ended_at, paused_seconds_total, wall_elapsed_seconds "
+                    "started_at, ended_at, paused_seconds_total, wall_elapsed_seconds, kind "
                     "FROM runs WHERE id=:r"
                 ),
                 {"r": run_id},
@@ -267,6 +267,7 @@ async def collect_run(
             topic_id=topic_id,
             arm=arm,
             mode=mode,
+            kind=str(run[11] or "research_protocol"),
             state=run[2],
             stop_reason=run[3],
             profile_version_id=profile_version_id,
@@ -277,6 +278,7 @@ async def collect_run(
             code_revision=code_revision,
             budget=_jv(run[4]) or {},
             spent=_jv(run[5]) or {},
+            uncertain=_jv(run[6]) or {},
             wall_s=float(wall) if wall is not None else None,
             paused_s=float(paused) if paused is not None else None,
             active_s=active,

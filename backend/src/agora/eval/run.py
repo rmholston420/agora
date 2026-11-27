@@ -76,6 +76,39 @@ def _default_api() -> str:
     return os.environ.get("AGORA_EVAL_API", "http://127.0.0.1:8400")
 
 
+def _workflow_version() -> str:
+    from agora.runtime.workflow import WORKFLOW_VERSION
+
+    return WORKFLOW_VERSION
+
+
+async def _migration_head(eng: AsyncEngine) -> str:
+    """The alembic head the runs' DB actually sits at (schema-qualified; the
+    app runs in schema ``agora``). A report that does not name its migrations
+    is unreadable once the schema moves (§23.3)."""
+    from sqlalchemy import text
+
+    async with eng.connect() as conn:
+        row = (await conn.execute(text("SELECT version_num FROM agora.alembic_version LIMIT 1"))).fetchone()
+        if row is None:
+            row = (await conn.execute(text("SELECT version_num FROM alembic_version LIMIT 1"))).fetchone()
+    return row[0] if row else "unknown"
+
+
+def _repro_envelope(settings: object) -> dict[str, str]:
+    """§23.3 nonsecret runtime config the runs were produced under (11e). Only
+    NON-SECRET fields (SEC-4): no API keys, no DB passwords, no tokens."""
+    return {
+        "workflow_version": _workflow_version(),
+        "model_fake": str(bool(getattr(settings, "AGORA_MODEL_FAKE", True))),
+        "search_provider": str(getattr(settings, "AGORA_SEARCH_PROVIDER", "fake")),
+        "global_inference_slots": str(getattr(settings, "AGORA_GLOBAL_INFERENCE_SLOTS", 1)),
+        "global_tool_slots": str(getattr(settings, "AGORA_GLOBAL_TOOL_SLOTS", 2)),
+        "library_search_mode": str(getattr(settings, "AGORA_LIBRARY_SEARCH_MODE", "fts")),
+        "model_base_url": str(getattr(settings, "AGORA_MODEL_BASE_URL", "")),
+    }
+
+
 def _eval_engine(database_url: str | None) -> AsyncEngine:
     """Engine for collection. An explicit operator URL wins (the packaged
     stack's internal-only DB); otherwise the host settings'
@@ -132,23 +165,32 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
         for rid, tid, arm, ri in zip(args.run, args.topic, args.arm, rep_idx, strict=True)
     ]
 
-    async def run() -> list[RunSnapshot]:
-        snaps = []
-        for r in runs:
-            snap = await _evaluate_one(
-                r["run_id"],
-                r["topic_id"],
-                r["arm"],
-                topic_version=args.topic_version,
-                repeat_index=r["repeat_index"],
-                repeated=len(runs) > 1,
-                code_revision=_code_revision(),
-            )
-            snaps.append(snap)
-            print(f"  collected {r['arm']}/{r['run_id']} -> state={snap.state}")
-        return snaps
+    async def run() -> tuple[list[RunSnapshot], dict[str, str]]:
+        from agora.settings import load_settings
 
-    snaps = asyncio.run(run())
+        eng = _eval_engine(getattr(args, "database_url", None))
+        try:
+            repro = _repro_envelope(load_settings())
+            repro["migration_head"] = await _migration_head(eng)
+            snaps = [
+                await _evaluate_one(
+                    r["run_id"],
+                    r["topic_id"],
+                    r["arm"],
+                    topic_version=args.topic_version,
+                    repeat_index=r["repeat_index"],
+                    repeated=len(runs) > 1,
+                    code_revision=_code_revision(),
+                )
+                for r in runs
+            ]
+            for r, snap in zip(runs, snaps, strict=True):
+                print(f"  collected {r['arm']}/{r['run_id']} -> state={snap.state} kind={snap.kind}")
+            return snaps, repro
+        finally:
+            await eng.dispose()
+
+    snaps, repro = asyncio.run(run())
     repeated = len(snaps) > 1
     rows = [
         export.run_row(s, topic_version=args.topic_version, repeated=repeated, repeat_index=snap_ri)
@@ -160,6 +202,7 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
         code_revision=_code_revision(),
         rows=rows,
         base_name=f"eval-{args.run[0][:13]}",
+        repro=repro,
     )
     print(f"wrote {csv_p}")
     print(f"wrote {md_p}")
@@ -443,23 +486,31 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
     # Evaluate all.
     code_rev = _code_revision()
 
-    async def collect_all() -> list[tuple[RunSnapshot, int]]:
-        out = []
-        for item in launched:
-            snap = await _evaluate_one(
-                item["run_id"],
-                item["topic"].id,
-                item["arm"].key,
-                topic_version=doc.version,
-                repeat_index=item["repeat"],
-                repeated=item["repeat"] > 0 or args.repeats > 1,
-                code_revision=code_rev,
-                database_url=args.database_url,
-            )
-            out.append((snap, item["repeat"]))
-        return out
+    async def collect_all() -> tuple[list[tuple[RunSnapshot, int]], dict[str, str]]:
+        from agora.settings import load_settings
 
-    snaps_reps = asyncio.run(collect_all())
+        eng = _eval_engine(args.database_url)
+        try:
+            repro = _repro_envelope(load_settings())
+            repro["migration_head"] = await _migration_head(eng)
+            out = []
+            for item in launched:
+                snap = await _evaluate_one(
+                    item["run_id"],
+                    item["topic"].id,
+                    item["arm"].key,
+                    topic_version=doc.version,
+                    repeat_index=item["repeat"],
+                    repeated=item["repeat"] > 0 or args.repeats > 1,
+                    code_revision=code_rev,
+                    database_url=args.database_url,
+                )
+                out.append((snap, item["repeat"]))
+            return out, repro
+        finally:
+            await eng.dispose()
+
+    snaps_reps, repro = asyncio.run(collect_all())
     repeated = args.repeats > 1
     rows = [
         export.run_row(s, topic_version=doc.version, repeated=repeated, repeat_index=ri)
@@ -481,6 +532,7 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
             "A ledger `supported` label is not objective truth (§23.2).",
             "Seeding does not prove deterministic live inference (§23.3).",
         ],
+        repro=repro,
     )
     print(f"wrote {csv_p}")
     print(f"wrote {md_p}")
@@ -509,6 +561,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ev.add_argument("--topic-version", type=int, default=1)
     ev.add_argument("--out", required=True, help="output directory")
+    ev.add_argument(
+        "--database-url",
+        default=None,
+        help="explicit DB the runs live in (default: the host settings' AGORA_DATABASE_URL)",
+    )
     ev.set_defaults(func=cmd_evaluate)
 
     bm = sub.add_parser("benchmark", help="launch §23.1 arms + wait + evaluate (live)")

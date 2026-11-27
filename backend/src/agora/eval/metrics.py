@@ -63,6 +63,7 @@ class RunSnapshot:
     mode: str
     state: str  # final run.state
     stop_reason: str | None
+    kind: str  # runs.kind (SOC 3.1) — research_protocol | forum_session (NOT NULL)
     profile_version_id: str | None
     profile_model_id: str | None = None
     server_fingerprint: str | None = None
@@ -90,7 +91,11 @@ class RunSnapshot:
     gpu_max_power: int | None = None
     gpu_thermal_holds: int = 0
     unknown_usage_calls: int = 0  # model_calls with a null/estimated usage field
-    # auditor-assessed support (§23.2) — from assessments with target_type='claim'
+    #: runs.uncertain projection (§11.5 BudgetLedger.recompute): per-dimension
+    #: amounts SETTLED without reliable usage (unknown/estimated). The §23.2
+    #: "unknown/estimated usage" metric reads this, not just null model_calls.
+    uncertain: dict[str, Any] = field(default_factory=dict)
+    #: auditor-assessed support (§23.2) — from assessments with target_type='claim'
     assess_claim_total: int = 0
     assess_supported: int = 0
     assess_partially_supported: int = 0
@@ -103,6 +108,7 @@ class RunSnapshot:
             "topic_id": self.topic_id,
             "arm": self.arm,
             "mode": self.mode,
+            "kind": self.kind,
             "state": self.state,
             "stop_reason": self.stop_reason,
             "profile_version_id": self.profile_version_id,
@@ -161,6 +167,18 @@ def compute_metrics(s: RunSnapshot) -> dict[str, Any]:
         active_s = max(0.0, s.wall_s - s.paused_s)
 
     coverage = _rate(s.gpu_covered, s.gpu_samples)
+
+    # --- uncertainty (§23.2 "unknown/estimated usage"): the per-dimension
+    # amounts settled WITHOUT reliable usage (runs.uncertain, §11.5). This is
+    # the ledger's own uncertainty projection — distinct from (and in addition
+    # to) the null-usage model_calls counted as unknown_usage_calls.
+    uncertain_max_tokens = 0.0
+    uncertain_dims = 0
+    for k, v in (s.uncertain or {}).items():
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0:
+            uncertain_dims += 1
+            if k == "max_tokens":
+                uncertain_max_tokens = float(v)
 
     # --- auditor-assessed support (§23.2; a ledger label, NOT ground truth) ---
     ass_total = s.assess_claim_total
@@ -224,7 +242,11 @@ def compute_metrics(s: RunSnapshot) -> dict[str, Any]:
         # --- unknown / estimated usage ---
         "unknown_usage_calls": s.unknown_usage_calls,
         "unknown_usage_rate": _rate(s.unknown_usage_calls, total_calls),
+        # --- uncertainty (runs.uncertain projection, §11.5 / §23.2) ---
+        "uncertain_dimensions": uncertain_dims,
+        "uncertain_max_tokens": uncertain_max_tokens,
         # --- run outcome ---
+        "kind": s.kind,
         "state": s.state,
         "stop_reason": s.stop_reason,
     }
@@ -281,8 +303,11 @@ INT_KEYS = frozenset(
         "gpu_max_power_w",
         "gpu_thermal_holds",
         "unknown_usage_calls",
+        "uncertain_dimensions",
     }
 )
 
 #: Metric keys shown as floats.
-FLOAT_KEYS = frozenset({"tokens_per_supported_finding", "wall_s", "paused_s", "active_s"})
+FLOAT_KEYS = frozenset(
+    {"tokens_per_supported_finding", "wall_s", "paused_s", "active_s", "uncertain_max_tokens"}
+)

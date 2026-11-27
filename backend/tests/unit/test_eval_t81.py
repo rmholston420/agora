@@ -162,6 +162,7 @@ def _snap(**kw: object) -> RunSnapshot:
         "mode": "research",
         "state": "completed",
         "stop_reason": None,
+        "kind": "research_protocol",
         "profile_version_id": "pv1",
     }
     base.update(kw)

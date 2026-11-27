@@ -11,10 +11,10 @@ dispatch)" — plus base spec §19.4 (SEC-11), §19.5, §21.1–21.5, §23, P7 (
 calls) + 11b DONE (forum session-boundary fault tests, 7/7 `pytest -m fault`)
 + 11c DONE (backup/restore round-trip covers the full SOC social set, 7/7
 `pytest -m restore`) + 11f DONE (ops: global kill + thermal → forum dispatch,
-8/8 `pytest -m fault` + 2/2 integration + 27/27 regression). Remaining
-sub-slices — 11e: §23 metrics extension for forum; 11d: forum capability suite
-(SOC-T41, §21.5) + live execution (LAST — needs the idle :8090 slot); 11g:
-ADR-0065 close.
+8/8 `pytest -m fault` + 2/2 integration + 27/27 regression) + 11e DONE (§23
+forum metrics + reproducibility envelope, 42/42 eval suite + live CLI smoke).
+Remaining sub-slices — **11d: forum capability suite (SOC-T41, §21.5) + live
+execution (LAST — needs the idle :8090 slot)**; 11g: ADR-0065 close.
 
 ## Context — what exists vs what SOC-11 ships
 
@@ -190,13 +190,39 @@ operator-authorized** (launched autonomously, single slot idle, 10-min status
 lines). Fingerprint per §21.5 (endpoint/model/profile/parser/chat-template/
 output-mode/schema/versions).
 
-### 11e — §23 metrics extension for forum
+### 11e — §23 metrics extension for forum  [DONE]
 
-Extend `eval/` (collect/metrics/export) so a **forum_session** run produces the
-§23.2 metrics (attempt/tool/GPU/uncertainty report) + the §23.3 export
-(code revision + workflow version + migrations + nonsecret config +
-fingerprint). A fake forum run must export a complete, reproducible metrics
-record. **Dev-DB-testable (fake mode).**
+The §23 pipeline (`eval/collect.py` / `metrics.py` / `export.py` / `run.py`)
+is kind-AGNOSTIC — it reads the shared ledger with no `run.kind` filter, so a
+`forum_session` run flows through the same authoritative-reads path as a
+`research_protocol` run. 11e = surface the two forum-relevant gaps + the §23.3
+reproducibility envelope:
+
+* **`kind` surfaced** — `collect_run` now reads `runs.kind` (was SELECTed-then
+  dropped) into `RunSnapshot.kind`, and it flows onto the metric row (`kind`),
+  the CSV column, and the report — so a forum record is distinguishable from a
+  research record (SOC 3.1).
+* **`uncertain` surfaced** — the `runs.uncertain` projection (§11.5
+  `BudgetLedger.recompute`) was SELECTed at `collect.py:40` but DISCARDED. It
+  is now `RunSnapshot.uncertain` → the §23.2 "unknown/estimated usage" metric
+  (`uncertain_dimensions` = per-dimension counts of amounts settled WITHOUT
+  reliable usage, `uncertain_max_tokens` = the token-dimension value). Distinct
+  from (and in addition to) the null-usage `unknown_usage_calls`.
+* **§23.3 reproducibility envelope** — `run.py` builds a nonsecret envelope
+  (`_repro_envelope`: workflow version + model-fake + search provider +
+  inference/tool slots + library-search mode + model endpoint; NO keys/passwords
+  — SEC-4) + `_migration_head` (the real alembic head of the runs' DB, schema
+  `agora`). `export.write_markdown`/`write_reports` gain a `repro` block that
+  renders it under the topic/code-revision header. `evaluate` (now with
+  `--database-url`) and `benchmark` both write it. A record that names its code
+  tree but not the workflow/migrations/config is not reproducible.
+
+**Gate:** 11e integration 3/3 (collect kind+uncertain, export row+CSV kind,
+report envelope w/ real `soc8d` head + no-secret-leak assertion); existing eval
+unit+integration 39/39 unchanged; mypy `src/agora/eval/` 9 files clean; ruff +
+format clean; LIVE `agora-eval evaluate` smoke on a seeded forum run wrote the
+envelope (code `a4e342a`, workflow 1.0.0, head `soc8d`) + `kind=forum_session`
++ `uncertain_max_tokens=137.0` in the CSV. 0 model calls.
 
 ### 11f — ops: global kill + thermal → forum dispatch (SEC-9, T-KILL-1)  [DONE]
 
@@ -322,7 +348,13 @@ metrics + ops verification. No DDL.
   survival (11c).
 - `backend/src/agora/llm/capability_tests.py` + `services/capability_test.py`
   — forum action union + forum-scoped report + gate (11d).
-- `backend/src/agora/eval/{collect,metrics,export}.py` — forum metrics (11e).
+- `backend/src/agora/eval/{collect,metrics,export,run}.py` — forum metrics:
+  surface `runs.kind` + `runs.uncertain`, add the §23.3 reproducibility
+  envelope (workflow version + alembic head + nonsecret config) to the export
+  (11e).
+- `backend/tests/integration/test_forum_metrics_soc11e.py` — NEW: a fake
+  `forum_session` run through the full collect→metrics→export pipeline
+  (kind + uncertainty + §23.3 envelope, no-secret-leak) (11e).
 - `backend/src/agora/api/commands.py` — NEW `global_kill` fault point after
   the kill's atomic commit (T-KILL-1, 11f).
 - `backend/src/agora/fault_api.py` — `AGORA_GLOBAL_COMMAND` self-trigger so

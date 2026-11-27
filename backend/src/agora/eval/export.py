@@ -27,6 +27,7 @@ _META_COLS = (
     "topic_version",
     "arm",
     "mode",
+    "kind",
     "code_revision",
     "profile_version_id",
     "profile_model_id",
@@ -69,6 +70,7 @@ def run_row(
             "topic_id",
             "arm",
             "mode",
+            "kind",
             "code_revision",
             "profile_version_id",
             "profile_model_id",
@@ -142,6 +144,7 @@ def write_markdown(
     code_revision: str,
     rows: list[dict[str, Any]],
     notes: list[str] | None = None,
+    repro: dict[str, str] | None = None,
 ) -> Path:
     """Write the §23.3 Markdown report (variability + failure reasons + caveats)."""
     p = Path(path)
@@ -156,6 +159,23 @@ def write_markdown(
     lines.append("")
     lines.append(f"- **Topic version:** {topic_version}")
     lines.append(f"- **Code revision:** {code_revision}")
+    # §23.3 reproducibility envelope (11e): workflow version, migration head,
+    # and the nonsecret runtime config the runs were produced under. A record
+    # that names its code tree but not the workflow/migrations/config is not
+    # reproducible — the same CSV is unreadable when the workflow or schema
+    # has moved since export.
+    if repro:
+        lines.append(f"- **Workflow version:** {repro.get('workflow_version', 'n/a')}")
+        lines.append(f"- **Migrations (alembic head):** {repro.get('migration_head', 'n/a')}")
+        for key, label in (
+            ("model_fake", "Model mode (fake)"),
+            ("search_provider", "Search provider"),
+            ("global_inference_slots", "Global inference slots"),
+            ("global_tool_slots", "Global tool slots"),
+            ("library_search_mode", "Library search mode"),
+            ("model_base_url", "Model endpoint"),
+        ):
+            lines.append(f"- **{label}:** {repro.get(key, 'n/a')}")
     fingerprints = sorted({r["server_fingerprint"] for r in rows if r.get("server_fingerprint")})
     models = sorted({r["profile_model_id"] for r in rows if r.get("profile_model_id")})
     suites = sorted({r["suite_version"] for r in rows if r.get("suite_version")})
@@ -255,6 +275,7 @@ def write_reports(
     rows: list[dict[str, Any]],
     notes: list[str] | None = None,
     base_name: str = "eval",
+    repro: dict[str, str] | None = None,
 ) -> tuple[Path, Path]:
     """Write both the CSV and Markdown reports into ``out_dir``."""
     out = Path(out_dir)
@@ -265,5 +286,6 @@ def write_reports(
         code_revision=code_revision,
         rows=rows,
         notes=notes,
+        repro=repro,
     )
     return csv_path, md_path
