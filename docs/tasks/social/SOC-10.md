@@ -5,10 +5,11 @@ amendment row 10–11 (line 62): "social API/UI (27 new routes: `/forums`,
 proposals, ballots, research-launches) + room-local `forum.*` event families
 + API contract tests + event-catalog completeness."
 
-**Status:** IN PROGRESS. Sub-slices — 10a: forum session reads + scope-report
-route; 10b: proposals + ballots routes; 10c: research authorization/launch
-routes; 10d: publication routes + event-catalog completeness test; 10e: UI
-(forum console panels) + OpenAPI regen. 10f: ADR-0064 close.
+**Status:** ✅ COMPLETE (closed 2026-11-26 by ADR-0064). Sub-slices — 10a:
+forum session reads + scope-report route; 10b: proposals + ballots routes;
+10c: research authorization/launch routes; 10d: publication routes +
+event-catalog completeness test; 10e: UI (forum console panels) + OpenAPI
+regen. 10f: ADR-0064 close.
 
 **Progress:** 10a DONE (`bf1ae4b`, 9/9 integration + 47/47 regression). 10b
 DONE (`fb9c22a`, 13 proposal+ballot routes; 8/8 integration + 55/55
@@ -159,6 +160,18 @@ types regenerated (`generated/openapi.d.ts`).
 Console test: status, scope rows, proposal list→card, launch→publications,
 live-invalidation refetch (social event → refetch; identical id → no
 double-pass; non-invalidating → no refetch).
+
+### 10f — ADR-0064 close ✅ DONE
+
+ADR-0064 (`docs/adr/0064-soc-10-social-api-ui.md`) records the close: the
+26-route / 25-path surface (reconciling ADR-0061's "27" estimate), idempotency
+(pre-check + post-hoc CommandReceipt), run_id resolution + the code→status map,
+research composition + the content-keyed launch replay, the standing
+event-catalog completeness gate, the UI (console + client + event catalog),
+and the D8 note that the "moderation" family is NOT a SOC-10 deliverable.
+Everything was built directly on `main` (no feature branch), so the 10f
+"merge" step is a no-op. SOC-10 CLOSED; SOC-11 (capability suite + fault
+tests) is next in the ladder.
 
 ## Decisions (recorded as made)
 
