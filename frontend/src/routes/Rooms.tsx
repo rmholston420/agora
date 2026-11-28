@@ -23,9 +23,14 @@ function fmtDate(iso: string | null | undefined): string {
 
 export function Rooms() {
   const [q, setQ] = useState("");
+  const [showArchived, setShowArchived] = useState(false);
   const rooms = useQuery({
-    queryKey: ["rooms", q],
-    queryFn: ({ signal }) => api.listRooms(q.trim() || undefined, signal),
+    queryKey: ["rooms", q, showArchived],
+    queryFn: ({ signal }) =>
+      api.listRooms(q.trim() || undefined, {
+        includeArchived: showArchived,
+        signal,
+      }),
   });
 
   return (
@@ -40,6 +45,15 @@ export function Rooms() {
           onChange={(e) => setQ(e.target.value)}
           aria-label="search rooms"
         />
+        <label className="row muted">
+          <input
+            type="checkbox"
+            data-testid="rooms-show-archived"
+            checked={showArchived}
+            onChange={(e) => setShowArchived(e.target.checked)}
+          />{" "}
+          show archived
+        </label>
         <Link to="/rooms/new" className="btn" data-testid="new-room">
           + New room
         </Link>
@@ -70,6 +84,7 @@ export function Rooms() {
             {rooms.data.map((r: RoomDetail) => {
               const created = (r as RoomDetail & { created_at?: string }).created_at;
               const lastActivity = (r as RoomDetail & { last_activity_at?: string | null }).last_activity_at;
+              const archived = (r as RoomDetail & { archived?: boolean }).archived === true;
               return (
                 <tr key={r.id}>
                   <td>
@@ -79,7 +94,10 @@ export function Rooms() {
                     {r.topic ? <div className="muted room-topic">{r.topic}</div> : null}
                   </td>
                   <td>{r.mode}</td>
-                  <td data-testid={`room-status-${r.id}`}>{r.status}</td>
+                  <td data-testid={`room-status-${r.id}`}>
+                    {r.status}
+                    {archived ? <span className="muted"> · archived</span> : null}
+                  </td>
                   <td data-testid={`room-created-${r.id}`}>{fmtDate(created)}</td>
                   <td data-testid={`room-activity-${r.id}`}>{fmtDate(lastActivity)}</td>
                   <td>{r.last_seq}</td>

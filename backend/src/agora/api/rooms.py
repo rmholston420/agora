@@ -94,17 +94,21 @@ def _mutation_service(request: Request) -> MutationService:
 
 
 @router.get("/api/rooms", response_model=list[dict[str, Any]])
-async def list_rooms(request: Request, q: str | None = None, limit: int = 200) -> Any:
+async def list_rooms(
+    request: Request, q: str | None = None, limit: int = 200, include_archived: bool = False
+) -> Any:
     """Room discovery list.
 
-    Additive (T4.2 follow-up): each row now carries ``created_at`` and
+    Additive (T4.2 follow-up): each row now carries ``created_at``,
     ``last_activity_at`` (the room's most recent event, null when the room
-    has none) so the GUI can answer "when did this run?". ``q`` filters
-    case-insensitively against title/topic; ordering is last-activity desc
-    (rooms with no events fall back to created_at) so recently used rooms
-    surface first — the old id-sorted dump buried them. Capped at
-    ``limit`` (default 200, max 1000) because the dev DB carries thousands
-    of test-residue rooms.
+    has none) and ``archived`` so the GUI can answer "when did this run?".
+    ``q`` filters case-insensitively against title/topic. Archived rooms
+    (the §3.3 ``archived_at`` state — used to fence off the dev DB's
+    ~12k test-residue rooms) are hidden by default and re-appear with
+    ``include_archived=true``. Ordering is last-activity desc (rooms with no
+    events fall back to created_at) so recently used rooms surface first —
+    the old id-sorted dump buried them. Capped at ``limit`` (default 200,
+    max 1000).
     """
     limit = max(1, min(int(limit), 1000))
 
@@ -117,6 +121,8 @@ async def list_rooms(request: Request, q: str | None = None, limit: int = 200) -
 
     async with session_scope(request.app.state.session_factory) as session:
         stmt = select(Room)
+        if not include_archived:
+            stmt = stmt.where(Room.archived_at.is_(None))
         if q and q.strip():
             like = f"%{q.strip()}%"
             stmt = stmt.where(or_(Room.title.ilike(like), Room.topic.ilike(like)))
@@ -155,6 +161,7 @@ async def list_rooms(request: Request, q: str | None = None, limit: int = 200) -
                     "member_count": member_count[r.id],
                     "created_at": _iso(r.created_at),
                     "last_activity_at": last_activity.get(r.id),
+                    "archived": r.archived_at is not None,
                 }
             )
         out.sort(key=lambda x: x["last_activity_at"] or x["created_at"] or "", reverse=True)

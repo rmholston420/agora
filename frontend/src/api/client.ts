@@ -770,8 +770,13 @@ export const api = {
     getJson<CapabilityReport>(`/api/capability-reports/${encodeURIComponent(reportId)}`, signal),
 
   // --- rooms ---
-  listRooms: (q?: string, signal?: AbortSignal) =>
-    getJson<Schemas["RoomDetail"][]>("/api/rooms" + (q ? `?q=${encodeURIComponent(q)}` : ""), signal),
+  listRooms: (q?: string, opts?: { includeArchived?: boolean; signal?: AbortSignal }) => {
+    const params = new URLSearchParams();
+    if (q) params.set("q", q);
+    if (opts?.includeArchived) params.set("include_archived", "true");
+    const qs = params.toString();
+    return getJson<Schemas["RoomDetail"][]>("/api/rooms" + (qs ? `?${qs}` : ""), opts?.signal);
+  },
   getRoom: (roomId: string, signal?: AbortSignal) =>
     getJson<Schemas["RoomDetail"]>(`/api/rooms/${encodeURIComponent(roomId)}`, signal),
   createRoom: (body: Schemas["RoomCreate"], opts: { signal?: AbortSignal } = {}) =>
