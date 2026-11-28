@@ -20,6 +20,9 @@ export default defineConfig({
   fullyParallel: false, // the dev DB is shared; keep operator flows serial
   workers: 1,
   reporter: [["list"]],
+  // After every run, archive the fixture rooms the suite left in the shared
+  // dev DB (§3.3 archive state; see global-teardown.ts). Non-fatal.
+  globalTeardown: "./global-teardown.ts",
   use: {
     baseURL: FRONTEND,
     trace: "retain-on-failure",
