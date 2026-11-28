@@ -62,6 +62,10 @@ from agora.runtime.dispatcher import ActivationDispatcher, DispatchReport
 from agora.runtime.gate import InferenceGate
 from agora.runtime.phase_exit import PhaseExitDriver
 from agora.runtime.reconcile_dead import make_live_status_reader, reconcile_dead_activations
+from agora.runtime.reconcile_detached import (
+    make_orphan_status_reader,
+    reconcile_detached_states,
+)
 from agora.runtime.scheduler import Scheduler
 from agora.runtime.tools import tool_gate_for
 from agora.runtime.workflow import WORKFLOW_VERSION, run_activation
@@ -759,6 +763,9 @@ async def _worker_main() -> None:
     # (demand-driven, mode-gated), replacing the retired cadence. Bounded FORUM
     # sessions are demand-driven (operator + SOC-5 attention), not cadence-driven.
     status_reader = make_live_status_reader(settings)
+    # §9.5 step 2b: the detached-state reader (same dbos.workflow_status
+    # contract) decides orphan liveness for queued activations.
+    orphan_status_reader = make_orphan_status_reader(settings)
     # §15.6: operator evidence injection is async bounded work on the worker.
     # Fake mode is NOT hermetic with respect to the operator's fixture: the
     # dev worker serves the §16.6 evidence document on loopback and the
@@ -950,6 +957,30 @@ async def _worker_main() -> None:
                 dead_rep.running,
                 dead_rep.finalized,
             )
+        # §9.5 step 2b: reconcile DETACHED states — orphaned `queued`
+        # activations (no outbox intent AND no DBOS workflow, past grace) that
+        # pin the global activation slot forever, and detached nonterminal runs
+        # (room idle/paused, active_run_id no longer pointing at them) that no
+        # operator control or scheduler pass can move. Conservative + idempotent;
+        # wrapped in containment so a transient DB error skips this pass rather
+        # than killing the worker (per-pass robustness, MAJOR-5 class).
+        try:
+            detached_rep = await reconcile_detached_states(
+                session_factory,
+                settings=settings,
+                status_reader=orphan_status_reader,
+            )
+            if detached_rep.orphan_cancelled or detached_rep.detached_closed:
+                log.info(
+                    "reconcile-detached: queued_considered=%d orphan_cancelled=%d "
+                    "detached_considered=%d detached_closed=%d",
+                    detached_rep.orphan_queued,
+                    detached_rep.orphan_cancelled,
+                    detached_rep.detached_runs,
+                    detached_rep.detached_closed,
+                )
+        except Exception:  # noqa: BLE001 - degrade to a skipped pass, never kill the loop
+            log.exception("reconcile-detached pass failed; skipping this tick")
         if sched.scheduled or dispatch.enqueued:
             log.info(
                 "pass: scheduler scheduled=%d dispatch enqueued=%d acked=%d",
