@@ -4,3 +4,4 @@ playwright-report/
 *.tsbuildinfo
 .env.local
 .DS_Store
+.e2e-pre-run-rooms.json

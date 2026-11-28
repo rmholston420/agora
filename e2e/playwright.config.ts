@@ -20,8 +20,11 @@ export default defineConfig({
   fullyParallel: false, // the dev DB is shared; keep operator flows serial
   workers: 1,
   reporter: [["list"]],
-  // After every run, archive the fixture rooms the suite left in the shared
-  // dev DB (§3.3 archive state; see global-teardown.ts). Non-fatal.
+  // Before the run: snapshot pre-existing visible room IDs so the teardown
+  // can archive exactly the rooms the run created (ID-based; no title
+  // heuristics). After the run: archive that delta in the shared dev DB
+  // (§3.3 archive state). Both non-fatal.
+  globalSetup: "./global-setup.ts",
   globalTeardown: "./global-teardown.ts",
   use: {
     baseURL: FRONTEND,
