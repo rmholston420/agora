@@ -20,6 +20,7 @@ import {
   type MemberDraft,
   type RoomMode,
 } from "../lib/composition";
+import { filteredCapped } from "../lib/combobox";
 
 interface AgentRow {
   id: string;
@@ -58,6 +59,15 @@ export function RoomWizard() {
 
   const agents = useQuery({ queryKey: ["agents"], queryFn: ({ signal }) => api.listAgents(signal) });
   const agentsList = useMemo<AgentRow[]>(() => agents.data ?? [], [agents.data]);
+  // P1: the agent list is unbounded (20k+) — rendering every one as an <option>
+  // per member row makes the native select janky to open. A shared search
+  // field narrows each select to matches; unsearched, each shows a bounded
+  // default (the full list is still reachable by typing the handle).
+  const [agentQuery, setAgentQuery] = useState("");
+  const agentOptions = useMemo(
+    () => filteredCapped(agentsList, agentQuery, (a) => `${a.handle} ${a.display_name}`),
+    [agentsList, agentQuery],
+  );
 
   const localIssues = validateComposition(mode, members);
   const issues = serverIssues ?? localIssues;
@@ -188,6 +198,17 @@ export function RoomWizard() {
             Failed to load agents — create agents first (Agents tab).
           </p>
         )}
+        <label className="row">
+          <span className="muted">Find agent</span>
+          <input
+            data-testid="agent-search"
+            value={agentQuery}
+            onChange={(e) => setAgentQuery(e.target.value)}
+            placeholder="Type a handle or name to narrow the pickers…"
+            aria-label="Filter agents"
+            style={{ maxWidth: 320 }}
+          />
+        </label>
         <table className="list" data-testid="member-rows">
           <thead>
             <tr>
@@ -208,7 +229,7 @@ export function RoomWizard() {
                     onChange={(e) => setMember(i, { agentId: e.target.value })}
                   >
                     <option value="">— pick agent —</option>
-                    {agentsList.map((a) => (
+                    {agentOptions.map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.handle}
                       </option>

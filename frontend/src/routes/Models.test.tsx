@@ -128,4 +128,27 @@ describe("Models", () => {
     render(routes, { wrapper });
     expect(await screen.findByRole("alert")).toHaveTextContent("Failed to load model profiles");
   });
+
+  it("paginates: caps the mounted profiles to a page and reveals more on demand (P1)", async () => {
+    // 30 profiles > the 25-row page → the tail is hidden behind "Load more".
+    const many = Array.from({ length: 30 }, (_, i) => ({
+      id: `p${i}`,
+      name: `model-${String(i).padStart(2, "0")}`,
+      enabled: true,
+      current_version: "1",
+      current_version_id: `pv-${i}`,
+      current_config: { model_id: `m${i}` },
+      latest_capability_report: null,
+    })) as never[];
+    wrap(many);
+    // First page: 25 rows mounted, the 30th is not.
+    expect(await screen.findByTestId("profile-p0")).toBeTruthy();
+    expect(screen.getByTestId("profile-p24")).toBeTruthy();
+    expect(screen.queryByTestId("profile-p29")).toBeNull();
+    expect(screen.getByTestId("models-count")).toHaveTextContent("showing 25 of 30");
+    // "Load more" reveals the remainder.
+    fireEvent.click(screen.getByTestId("models-load-more"));
+    expect(await screen.findByTestId("profile-p29")).toBeTruthy();
+    expect(screen.queryByTestId("models-load-more")).toBeNull();
+  });
 });

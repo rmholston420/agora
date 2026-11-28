@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ActivationMeta } from "../api/client";
+import { entityError } from "../lib/errors";
 import {
   emptyRoomEventCache,
   roomEventsKey,
@@ -115,7 +116,7 @@ export function Activity() {
     return (
       <main className="card">
         <h1>Activity</h1>
-        <p role="alert">Room not found.</p>
+        <p role="alert">{entityError(room.error, "Room")}</p>
       </main>
     );
   }

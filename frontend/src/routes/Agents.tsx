@@ -6,11 +6,16 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
+import { VirtualList } from "../components/VirtualList";
 import { ROLES, type ProtocolRole } from "../lib/composition";
+import { computeWindow, windowRowCount } from "../lib/virtual";
 import type { components } from "../api/generated/openapi";
 
-type AgentOut = components["schemas"]["AgentOut"];
 type ProfileOut = components["schemas"]["ModelProfileOut"];
+
+/** Virtual list geometry (spec §17.3): fixed-height rows, viewport + overscan. */
+const ROW = 32;
+const HEIGHT = 480;
 
 export function Agents() {
   const qc = useQueryClient();
@@ -24,6 +29,19 @@ export function Agents() {
   const [displayName, setDisplayName] = useState("");
   const [role, setRole] = useState<ProtocolRole>("investigator");
   const [instructions, setInstructions] = useState("");
+  const [query, setQuery] = useState("");
+
+  // Client-side filter: the backend returns the full list (already cached), so
+  // "find one agent" never pays for mounting all 20k rows — VirtualList caps
+  // the default case and the search caps the "known handle" case.
+  const filtered = useMemo(() => {
+    const all = agents.data ?? [];
+    const q = query.trim().toLowerCase();
+    if (!q) return all;
+    return all.filter((a) =>
+      `${a.handle} ${a.display_name}`.toLowerCase().includes(q),
+    );
+  }, [agents.data, query]);
 
   const profileId = useMemo(() => {
     const list = profiles.data ?? [];
@@ -56,30 +74,51 @@ export function Agents() {
       {agents.isError ? (
         <p role="alert">Failed to load agents.</p>
       ) : agents.data && agents.data.length > 0 ? (
-        <table className="list" data-testid="agents-list">
-          <thead>
-            <tr>
-              <th>Handle</th>
-              <th>Display name</th>
-              <th>Default role</th>
-              <th>Enabled</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(agents.data as AgentOut[]).map((a) => (
-              <tr key={a.id}>
-                <td data-testid={`agent-${a.handle}`}>
-                  <Link to={`/agents/${a.id}`} data-testid={`agent-link-${a.handle}`}>
-                    {a.handle}
-                  </Link>
-                </td>
-                <td>{a.display_name}</td>
-                <td>{a.default_role}</td>
-                <td>{a.enabled ? "yes" : "no"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <div data-testid="agents-list">
+          <div className="row agents-toolbar">
+            <input
+              data-testid="agent-search"
+              placeholder="Filter by handle or name…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              aria-label="Filter agents"
+            />
+            <span className="muted" data-testid="agents-count">
+              {filtered.length} of {agents.data.length} ·{" "}
+              {windowRowCount(computeWindow({ total: filtered.length, scrollTop: 0, viewportHeight: HEIGHT, rowHeight: ROW }))}{" "}
+              mounted
+            </span>
+          </div>
+          <div className="agents-grid agents-grid-head">
+            <span>Handle</span>
+            <span>Display name</span>
+            <span>Default role</span>
+            <span>Enabled</span>
+          </div>
+          {filtered.length > 0 ? (
+            <VirtualList
+              items={filtered}
+              rowHeight={ROW}
+              height={HEIGHT}
+              testId="agents-virtual"
+              keyFor={(a) => a.id}
+              renderRow={(a) => (
+                <div className="agents-grid agents-grid-row">
+                  <span data-testid={`agent-${a.handle}`}>
+                    <Link to={`/agents/${a.id}`} data-testid={`agent-link-${a.handle}`}>
+                      {a.handle}
+                    </Link>
+                  </span>
+                  <span>{a.display_name}</span>
+                  <span>{a.default_role}</span>
+                  <span>{a.enabled ? "yes" : "no"}</span>
+                </div>
+              )}
+            />
+          ) : (
+            <p className="muted">No agents match “{query}”.</p>
+          )}
+        </div>
       ) : (
         <p className="muted">{agents.data ? "No agents yet." : "loading…"}</p>
       )}

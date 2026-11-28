@@ -15,6 +15,7 @@
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
+import { entityError } from "../lib/errors";
 import { VirtualList } from "../components/VirtualList";
 
 const ROW = 24;
@@ -31,7 +32,7 @@ export function ActivationDetail() {
     return (
       <main className="card">
         <h1>Activation</h1>
-        <p role="alert">Activation not found.</p>
+        <p role="alert">{entityError(q.error, "Activation")}</p>
         <Link to="/" data-testid="back-to-rooms">
           ← rooms
         </Link>

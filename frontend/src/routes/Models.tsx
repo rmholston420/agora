@@ -12,12 +12,17 @@
  * to run live (AGORA_LIVE=1 + matching AGORA_LIVE_AUTH). The page polls the
  * profile so the new report appears when the run completes.
  */
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type CapabilityReport } from "../api/client";
 import type { components } from "../api/generated/openapi";
 
 type ProfileOut = components["schemas"]["ModelProfileOut"];
+
+/** §21.5 cards are variable-height, so we paginate rather than virtualize —
+ *  capping the per-row `useQuery`/`useMutation` hook pairs to one page at a
+ *  time (was: every profile's hook pair mounted simultaneously). */
+const PAGE = 25;
 
 /** The report rides the profile as an untyped dict on the wire. */
 type ReportOnProfile = Partial<CapabilityReport> | null | undefined;
@@ -257,6 +262,21 @@ export function Models() {
     queryKey: ["model-profiles"],
     queryFn: ({ signal }) => api.listProfiles(signal),
   });
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(PAGE);
+
+  const all = useMemo<ProfileOut[]>(() => (profiles.data ?? []) as ProfileOut[], [profiles.data]);
+  // Client-side search (mirrors Rooms.tsx): the full list is already cached, so
+  // filtering here costs nothing and lets an operator jump to a known model.
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return all;
+    return all.filter((p) =>
+      `${p.name} ${String(p.current_config?.model_id ?? "")}`.toLowerCase().includes(q),
+    );
+  }, [all, query]);
+  // Reset the window when the filter changes so we start at page one.
+  const visible = filtered.slice(0, limit);
 
   return (
     <main className="card cap-page" data-testid="models-page">
@@ -267,10 +287,52 @@ export function Models() {
         reported as unsupported, and a profile without a usable report is
         blocked from live runs.
       </p>
+      {all.length > 0 && (
+        <div className="row models-toolbar">
+          <input
+            data-testid="model-search"
+            placeholder="Filter by name or model id…"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setLimit(PAGE);
+            }}
+            aria-label="Filter models"
+          />
+          <span className="muted" data-testid="models-count">
+            showing {Math.min(limit, filtered.length)} of {filtered.length}
+          </span>
+        </div>
+      )}
       {profiles.isError ? (
         <p role="alert">Failed to load model profiles.</p>
+      ) : profiles.isLoading ? (
+        <p className="muted" data-testid="models-loading">
+          loading…
+        </p>
+      ) : all.length === 0 ? (
+        <p className="muted" data-testid="models-empty">
+          No model profiles yet.
+        </p>
       ) : (
-        (profiles.data ?? []).map((p) => <ProfileRow key={p.id} profile={p} />)
+        <>
+          {visible.map((p) => (
+            <ProfileRow key={p.id} profile={p} />
+          ))}
+          {filtered.length > limit && (
+            <button
+              type="button"
+              className="btn"
+              data-testid="models-load-more"
+              onClick={() => setLimit((n) => n + PAGE)}
+            >
+              Load more ({filtered.length - limit} remaining)
+            </button>
+          )}
+          {filtered.length === 0 && (
+            <p className="muted">No profiles match “{query}”.</p>
+          )}
+        </>
       )}
       <ReportLookup />
     </main>

@@ -3,10 +3,12 @@
  * (patchAgent — §16.2: an instruction change creates a NEW immutable
  * version; the CAS `expected_version` guards concurrent edits).
  */
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
+import { entityError } from "../lib/errors";
+import { filteredCapped, OPTION_CAP } from "../lib/combobox";
 import type { components } from "../api/generated/openapi";
 
 type AgentOut = components["schemas"]["AgentOut"];
@@ -21,6 +23,27 @@ export function AgentDetail() {
   const [instructions, setInstructions] = useState<string | null>(null);
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [profileVersionId, setProfileVersionId] = useState<string | null>(null);
+  const [profileQuery, setProfileQuery] = useState("");
+
+  // P1: the profile list is unbounded (each profile → 2 options). Render a
+  // bounded default and let a search field narrow it; the currently-selected
+  // version is always kept visible so the controlled <select> never loses its
+  // value to the cap.
+  const profileOptions = useMemo(() => {
+    const all = (profiles.data ?? []).flatMap((p) =>
+      [p.current_version_id ?? null, p.id]
+        .map((id, i) =>
+          id ? { key: `${p.id}-${i}`, id, label: `profile ${p.name} (${i === 0 ? "current" : p.id.slice(0, 8)})` } : null,
+        )
+        .filter((x): x is { key: string; id: string; label: string } => x !== null),
+    );
+    const capped = filteredCapped(all, profileQuery, (o) => o.label, OPTION_CAP);
+    if (profileVersionId !== null && profileVersionId !== "" && !capped.some((o) => o.id === profileVersionId)) {
+      const cur = all.find((o) => o.id === profileVersionId);
+      if (cur) capped.push(cur);
+    }
+    return capped;
+  }, [profiles.data, profileQuery, profileVersionId]);
 
   const patchMut = useMutation({
     mutationFn: () =>
@@ -48,7 +71,7 @@ export function AgentDetail() {
     return (
       <main className="card">
         <h1>Agent</h1>
-        <p role="alert" data-testid="agent-detail-error">Agent not found.</p>
+        <p role="alert" data-testid="agent-detail-error">{entityError(agent.error, "Agent")}</p>
         <Link to="/agents" data-testid="back-to-agents">← agents</Link>
       </main>
     );
@@ -118,11 +141,18 @@ export function AgentDetail() {
         </label>
         <label>
           Instructions
+          {a?.current_instruction_version && (
+            <span className="muted"> — editing replaces version {a.current_instruction_version}</span>
+          )}
           <textarea
             data-testid="agent-instructions"
             rows={4}
             value={instructions ?? ""}
-            placeholder="(current instructions not editable inline — type new text to replace)"
+            placeholder={
+              a?.current_instruction_version
+                ? "(empty — leave blank to keep the current instruction; typing here REPLACES it and creates a new version)"
+                : "(no instruction yet — optional)"
+            }
             onChange={(e) => setInstructions(e.target.value)}
           />
         </label>
@@ -139,17 +169,28 @@ export function AgentDetail() {
         </label>
         <label>
           Profile version
+          {profiles.data && (profiles.data as unknown[]).length > OPTION_CAP && (
+            <span className="muted"> — type to narrow {profiles.data.length} profiles</span>
+          )}
+          <input
+            data-testid="agent-profile-search"
+            value={profileQuery}
+            onChange={(e) => setProfileQuery(e.target.value)}
+            placeholder="Filter profiles by name…"
+            aria-label="Filter profiles"
+            style={{ maxWidth: 280 }}
+          />
           <select
             data-testid="agent-profile-select"
             value={profileVersionId ?? a?.profile_version_id ?? ""}
             onChange={(e) => setProfileVersionId(e.target.value || null)}
           >
             <option value="">(unchanged)</option>
-            {(profiles.data ?? []).flatMap((p) =>
-              [p.current_version_id ?? null, p.id].map((id, i) =>
-                id ? <option key={`${p.id}-${i}`} value={id}>{`profile ${p.name} (${i === 0 ? "current" : p.id.slice(0, 8)})`}</option> : null,
-              ),
-            )}
+            {profileOptions.map((o) => (
+              <option key={o.key} value={o.id}>
+                {o.label}
+              </option>
+            ))}
           </select>
         </label>
         <button

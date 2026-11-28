@@ -119,4 +119,17 @@ describe("Agents", () => {
     // The form is not cleared on failure.
     expect(screen.getByTestId("agent-handle")).toHaveValue("investigator-1");
   });
+
+  it("search narrows the agent list (client-side filter over the cached dump)", async () => {
+    vi.spyOn(api, "listAgents").mockResolvedValue(agents);
+    vi.spyOn(api, "listProfiles").mockResolvedValue(profiles);
+    wrap();
+    await screen.findByTestId("agent-investigator-1");
+    // Type a partial handle → only matching rows remain mounted.
+    fireEvent.change(screen.getByTestId("agent-search"), { target: { value: "critic" } });
+    expect(await screen.findByTestId("agent-critic-1")).toBeTruthy();
+    expect(screen.queryByTestId("agent-investigator-1")).toBeNull();
+    // The count line reflects the filter.
+    expect(screen.getByTestId("agents-count")).toHaveTextContent("1 of 2");
+  });
 });

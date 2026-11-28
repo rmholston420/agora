@@ -10,6 +10,7 @@ import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 import { api } from "../api/client";
+import { entityError } from "../lib/errors";
 import { useRoomStream } from "../api/useRoomStream";
 import { orderedEvents, roomEventsKey, type RoomEventCache } from "../api/room-cache";
 import { EVENT_TYPES } from "../api/events";
@@ -103,7 +104,7 @@ export function RoomDetail() {
     return (
       <main className="card">
         <h1>Room</h1>
-        <p role="alert">Room not found.</p>
+        <p role="alert">{entityError(room.error, "Room")}</p>
       </main>
     );
   }
