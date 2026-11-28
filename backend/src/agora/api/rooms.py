@@ -31,7 +31,7 @@ from typing import Any, cast
 
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agora.api import common
@@ -94,14 +94,54 @@ def _mutation_service(request: Request) -> MutationService:
 
 
 @router.get("/api/rooms", response_model=list[dict[str, Any]])
-async def list_rooms(request: Request) -> Any:
+async def list_rooms(request: Request, q: str | None = None, limit: int = 200) -> Any:
+    """Room discovery list.
+
+    Additive (T4.2 follow-up): each row now carries ``created_at`` and
+    ``last_activity_at`` (the room's most recent event, null when the room
+    has none) so the GUI can answer "when did this run?". ``q`` filters
+    case-insensitively against title/topic; ordering is last-activity desc
+    (rooms with no events fall back to created_at) so recently used rooms
+    surface first — the old id-sorted dump buried them. Capped at
+    ``limit`` (default 200, max 1000) because the dev DB carries thousands
+    of test-residue rooms.
+    """
+    limit = max(1, min(int(limit), 1000))
+
+    def _iso(v: Any) -> str | None:
+        """Normalize a timestamptz (the Room model maps created_at as str,
+        the event aggregate comes back as datetime) to a sortable ISO str."""
+        if v is None:
+            return None
+        return v.isoformat() if hasattr(v, "isoformat") else str(v)
+
     async with session_scope(request.app.state.session_factory) as session:
-        rows = (await session.execute(select(Room).order_by(Room.id))).scalars().all()
+        stmt = select(Room)
+        if q and q.strip():
+            like = f"%{q.strip()}%"
+            stmt = stmt.where(or_(Room.title.ilike(like), Room.topic.ilike(like)))
+        rows = (await session.execute(stmt)).scalars().all()
+        if not rows:
+            return []
+        ids = [r.id for r in rows]
+        members = (
+            (await session.execute(select(RoomMember.room_id).where(RoomMember.room_id.in_(ids))))
+            .scalars()
+            .all()
+        )
+        member_count = {mid: 0 for mid in ids}
+        for mid in members:
+            member_count[mid] += 1
+        activity = (
+            await session.execute(
+                select(Event.room_id, func.max(Event.created_at))
+                .where(Event.room_id.in_(ids))
+                .group_by(Event.room_id)
+            )
+        ).all()
+        last_activity = {rid: _iso(ts) for rid, ts in activity}
         out = []
         for r in rows:
-            members = (
-                (await session.execute(select(RoomMember).where(RoomMember.room_id == r.id))).scalars().all()
-            )
             out.append(
                 {
                     "id": r.id,
@@ -112,10 +152,13 @@ async def list_rooms(request: Request) -> Any:
                     "control_epoch": r.control_epoch,
                     "last_seq": r.last_seq,
                     "active_run_id": r.active_run_id,
-                    "member_count": len(members),
+                    "member_count": member_count[r.id],
+                    "created_at": _iso(r.created_at),
+                    "last_activity_at": last_activity.get(r.id),
                 }
             )
-        return out
+        out.sort(key=lambda x: x["last_activity_at"] or x["created_at"] or "", reverse=True)
+        return out[:limit]
 
 
 async def _load_members(session: AsyncSession, room_id: str) -> list[RoomMember]:

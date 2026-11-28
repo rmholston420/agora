@@ -770,7 +770,8 @@ export const api = {
     getJson<CapabilityReport>(`/api/capability-reports/${encodeURIComponent(reportId)}`, signal),
 
   // --- rooms ---
-  listRooms: (signal?: AbortSignal) => getJson<Schemas["RoomDetail"][]>("/api/rooms", signal),
+  listRooms: (q?: string, signal?: AbortSignal) =>
+    getJson<Schemas["RoomDetail"][]>("/api/rooms" + (q ? `?q=${encodeURIComponent(q)}` : ""), signal),
   getRoom: (roomId: string, signal?: AbortSignal) =>
     getJson<Schemas["RoomDetail"]>(`/api/rooms/${encodeURIComponent(roomId)}`, signal),
   createRoom: (body: Schemas["RoomCreate"], opts: { signal?: AbortSignal } = {}) =>

@@ -1,7 +1,13 @@
 /**
  * Rooms list (T4.2): server state via TanStack Query; the "New room" button
  * opens the creation wizard.
+ *
+ * Discovery improvements: a title/topic search box (server-side `q`), and
+ * Created / Last activity date columns — the server now carries
+ * `created_at` and `last_activity_at` per room and orders by recency, so
+ * recently used rooms surface first instead of an id-sorted dump.
  */
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
@@ -9,13 +15,31 @@ import type { components } from "../api/generated/openapi";
 
 type RoomDetail = components["schemas"]["RoomDetail"];
 
+function fmtDate(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString();
+}
+
 export function Rooms() {
-  const rooms = useQuery({ queryKey: ["rooms"], queryFn: ({ signal }) => api.listRooms(signal) });
+  const [q, setQ] = useState("");
+  const rooms = useQuery({
+    queryKey: ["rooms", q],
+    queryFn: ({ signal }) => api.listRooms(q.trim() || undefined, signal),
+  });
 
   return (
     <main className="card">
       <header className="row">
         <h1>Rooms</h1>
+        <input
+          data-testid="rooms-search"
+          className="input"
+          placeholder="search title or topic…"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          aria-label="search rooms"
+        />
         <Link to="/rooms/new" className="btn" data-testid="new-room">
           + New room
         </Link>
@@ -27,7 +51,9 @@ export function Rooms() {
       ) : !rooms.data ? (
         <p className="muted">loading…</p>
       ) : rooms.data.length === 0 ? (
-        <p className="muted">No rooms yet.</p>
+        <p className="muted" data-testid="rooms-empty">
+          {q ? `No rooms match “${q}”.` : "No rooms yet."}
+        </p>
       ) : (
         <table className="list" data-testid="rooms-list">
           <thead>
@@ -35,22 +61,31 @@ export function Rooms() {
               <th>Title</th>
               <th>Mode</th>
               <th>Status</th>
+              <th>Created</th>
+              <th>Last activity</th>
               <th>Seq</th>
             </tr>
           </thead>
           <tbody>
-            {rooms.data.map((r: RoomDetail) => (
-              <tr key={r.id}>
-                <td>
-                  <Link to={`/rooms/${r.id}`} data-testid={`room-${r.id}`}>
-                    {r.title}
-                  </Link>
-                </td>
-                <td>{r.mode}</td>
-                <td data-testid={`room-status-${r.id}`}>{r.status}</td>
-                <td>{r.last_seq}</td>
-              </tr>
-            ))}
+            {rooms.data.map((r: RoomDetail) => {
+              const created = (r as RoomDetail & { created_at?: string }).created_at;
+              const lastActivity = (r as RoomDetail & { last_activity_at?: string | null }).last_activity_at;
+              return (
+                <tr key={r.id}>
+                  <td>
+                    <Link to={`/rooms/${r.id}`} data-testid={`room-${r.id}`}>
+                      {r.title}
+                    </Link>
+                    {r.topic ? <div className="muted room-topic">{r.topic}</div> : null}
+                  </td>
+                  <td>{r.mode}</td>
+                  <td data-testid={`room-status-${r.id}`}>{r.status}</td>
+                  <td data-testid={`room-created-${r.id}`}>{fmtDate(created)}</td>
+                  <td data-testid={`room-activity-${r.id}`}>{fmtDate(lastActivity)}</td>
+                  <td>{r.last_seq}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       )}

@@ -108,7 +108,9 @@ test("Agents: /agents/:id edit (patchAgent) persists a display-name change", asy
 
   await page.goto(`/agents/${info.id}`);
   await expect(page.getByTestId("agent-facts")).toBeVisible();
-  const fresh = `${info.name} · live-e2e ${Date.now()}`;
+  // REPLACE the name (not append): the test always edits list[0], so
+  // appending a suffix per run grows the name until it hits the length cap.
+  const fresh = `live-e2e ${Date.now()}`;
   await page.getByTestId("agent-display-name").fill(fresh);
   await page.getByTestId("agent-save").click();
   await expect(page.getByTestId("agent-patch-ok")).toBeVisible({ timeout: 15_000 });
