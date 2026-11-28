@@ -27,12 +27,18 @@ Liveness rule (conservative — never touches live work):
   it); workflow row present → live (DBOS owns it); neither, and the
   activation's own grace window (``AGORA_ACTIVATION_RECONCILE_GRACE_S``,
   anchored on ``created_at``) has elapsed → orphan → cancel as ``failed``.
-  Rooms that are ``running`` / ``stepping`` are never considered (their
-  queued activations may simply be waiting for a free slot).
+  Rooms that are ``running`` / ``stepping`` AND not archived are never
+  considered (their queued activations may simply be waiting for a free
+  slot); an ARCHIVED room can never schedule regardless of its ``status``
+  column (test archives via raw SQL can leave ``status='running'`` behind),
+  so its queued activations are eligible orphans.
 * detached run: room must be ``idle`` / ``paused`` with
-  ``active_run_id != run.id``; closed deterministically as ``failed`` with
-  ``stop_reason='detached_room'`` + a ``run.closure`` event. Rooms that are
-  ``running`` / ``stepping`` / ``completed`` / ``failed`` are never touched.
+  ``active_run_id != run.id``, OR the room must be archived (a real archive
+  closes the session run; one that bypassed it leaves the run stuck behind a
+  renewal hold that can never resume); closed deterministically as ``failed``
+  with ``stop_reason='detached_room'`` / ``'archived_room'`` + a
+  ``run.closure`` event. Rooms that are ``running`` / ``stepping`` /
+  ``completed`` / ``failed`` and not archived are never touched.
 
 Both passes are idempotent: a concurrent finalizer/closer that wins the room
 lock first finds the row already terminal and is a no-op.
@@ -144,7 +150,10 @@ async def reconcile_orphaned_queued(
                     .join(Room, Room.id == Activation.room_id)
                     .where(
                         Activation.state == ActivationState.queued,
-                        Room.status.notin_([RoomStatus.running, RoomStatus.stepping]),
+                        or_(
+                            Room.status.notin_([RoomStatus.running, RoomStatus.stepping]),
+                            Room.archived_at.is_not(None),
+                        ),
                     )
                 )
             )
@@ -191,8 +200,12 @@ async def reconcile_orphaned_queued(
             room = (
                 await session.execute(select(Room).where(Room.id == room_id).with_for_update())
             ).scalar_one()
-            # Re-verify under the lock: a concurrent stop may have advanced the room.
-            if room.status in (RoomStatus.running, RoomStatus.stepping):
+            # Re-verify under the lock: a concurrent stop may have advanced the
+            # room. An archived room can never schedule regardless of status.
+            if room.archived_at is None and room.status in (
+                RoomStatus.running,
+                RoomStatus.stepping,
+            ):
                 await session.rollback()
                 continue
             activation = (

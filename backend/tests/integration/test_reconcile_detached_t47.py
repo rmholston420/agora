@@ -97,7 +97,8 @@ async def _isolate(session_factory):
             text(
                 "UPDATE activations SET state = 'cancelled', ended_at = now() "
                 "WHERE state = 'queued' AND room_id IN ("
-                "  SELECT id FROM rooms WHERE status NOT IN ('running','stepping'))"
+                "  SELECT id FROM rooms WHERE status NOT IN ('running','stepping') "
+                "  OR archived_at IS NOT NULL)"
             )
         )
         await session.execute(
@@ -368,6 +369,20 @@ async def test_queued_in_running_room_is_live(session_factory, settings) -> None
     await _run_pass(session_factory, settings, table={})
 
     assert await _activation_state(session_factory, act) == "queued"
+
+
+async def test_queued_in_archived_running_room_is_orphan(session_factory, settings) -> None:
+    # Raw-SQL test archives can leave status='running' behind the archived_at
+    # flag. An archived room can never schedule regardless of status, so its
+    # queued activation is an orphan (the 7-row gate residue class).
+    room_id = await _seed_room(session_factory, status="running", archived=True)
+    run_id = await _seed_run(session_factory, room_id, reattach=True)
+    agent_id = await _seed_agent(session_factory, f"inv-{uuid.uuid4().hex[:8]}")
+    act = await _seed_queued_activation(session_factory, room_id, run_id, agent_id)
+
+    await _run_pass(session_factory, settings, table={})
+
+    assert await _activation_state(session_factory, act) == "failed"
 
 
 # --- DETACHED-RUN: run parks forever, no operator escape ------------------------
