@@ -16,9 +16,13 @@ import {
   type BallotTally,
   type ForumRoomSummary,
   type ProposalDetail,
+  type ProposalContent,
+  type ResearchAuthorizationOut,
+  type ResearchLaunchOut,
   type ResearchPublicationOut,
 } from "../../api/client";
 import {
+  AUTHZ_STATE_LABELS,
   BALLOT_CHOICE_LABELS,
   DISCUSSION_STATES,
   LAUNCH_STATUS_LABELS,
@@ -26,6 +30,7 @@ import {
   PUBLICATION_STATE_LABELS,
   RESEARCH_ROLES,
   SOCIAL_INVALIDATING_EVENTS,
+  socialAuthorizationKey,
   socialBallotKey,
   socialLaunchesKey,
   socialProposalKey,
@@ -231,6 +236,105 @@ function ProposalsPanel({ roomId, members }: { roomId: string; members: ForumMem
       {selected && (
         <ProposalCard roomId={roomId} proposalId={selected} members={members} onChanged={refresh} onClose={() => setSelected(null)} />
       )}
+      <CreateProposalForm roomId={roomId} members={members} onChanged={refresh} />
+    </div>
+  );
+}
+
+/** §10.1 create_proposal: the operator names the acting member + author content. */
+function CreateProposalForm({
+  roomId,
+  members,
+  onChanged,
+}: {
+  roomId: string;
+  members: ForumMember[];
+  onChanged: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [agentId, setAgentId] = useState(members[0]?.agent_id ?? "");
+  const [title, setTitle] = useState("");
+  const [question, setQuestion] = useState("");
+  const [motivation, setMotivation] = useState("");
+  const [expectedValue, setExpectedValue] = useState("");
+  const [scope, setScope] = useState("");
+  const [method, setMethod] = useState("");
+  const [outcome, setOutcome] = useState("");
+  const [mode, setMode] = useState<"research" | "debate">("research");
+  const [error, setError] = useState<string | null>(null);
+
+  const valid =
+    agentId.length > 0 &&
+    title.trim().length > 0 &&
+    question.trim().length >= 20 &&
+    [motivation, expectedValue, scope, method, outcome].every((v) => v.trim().length > 0);
+
+  return (
+    <div className="proposal-create" data-testid="proposal-create">
+      <button type="button" className="muted" data-testid="action-create-proposal" onClick={() => setOpen(!open)}>
+        {open ? "hide new proposal" : "new proposal"}
+      </button>
+      {open && (
+        <div className="proposal-create-form" data-testid="proposal-create-form">
+          <MemberSelect members={members} value={agentId} onChange={setAgentId} />
+          <input data-testid="create-title" placeholder="title" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <textarea
+            data-testid="create-question"
+            placeholder="the question to resolve (min 20 chars)"
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+          />
+          <input data-testid="create-motivation" placeholder="motivation" value={motivation} onChange={(e) => setMotivation(e.target.value)} />
+          <input data-testid="create-expected" placeholder="expected value" value={expectedValue} onChange={(e) => setExpectedValue(e.target.value)} />
+          <input data-testid="create-scope" placeholder="scope" value={scope} onChange={(e) => setScope(e.target.value)} />
+          <input data-testid="create-method" placeholder="suggested method" value={method} onChange={(e) => setMethod(e.target.value)} />
+          <input data-testid="create-outcome" placeholder="requested outcome" value={outcome} onChange={(e) => setOutcome(e.target.value)} />
+          <label>
+            <span className="muted">requested mode</span>{" "}
+            <select value={mode} onChange={(e) => setMode(e.target.value as "research" | "debate")}>
+              <option value="research">research</option>
+              <option value="debate">debate</option>
+            </select>
+          </label>
+          {error && <p role="alert" data-testid="proposal-create-error">{error}</p>}
+          <button
+            type="button"
+            data-testid="action-do-create-proposal"
+            disabled={!valid}
+            onClick={async () => {
+              setError(null);
+              try {
+                await api.createProposal(roomId, {
+                  agent_id: agentId,
+                  content: {
+                    title: title.trim(),
+                    question: question.trim(),
+                    motivation: motivation.trim(),
+                    expected_value: expectedValue.trim(),
+                    scope: scope.trim(),
+                    suggested_method: method.trim(),
+                    requested_outcome: outcome.trim(),
+                    requested_mode: mode,
+                  },
+                });
+                setTitle("");
+                setQuestion("");
+                setMotivation("");
+                setExpectedValue("");
+                setScope("");
+                setMethod("");
+                setOutcome("");
+                setOpen(false);
+                onChanged();
+              } catch (e) {
+                setError(errMsg(e));
+              }
+            }}
+          >
+            create proposal
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -291,19 +395,15 @@ function ProposalCard({
       {error && <p role="alert" data-testid="proposal-error">{error}</p>}
 
       <div className="proposal-actions" data-testid="proposal-actions">
+        <MemberSelect members={members} value={agentId} onChange={setAgentId} />
         {state === "draft" && (
-          <>
-            <MemberSelect members={members} value={agentId} onChange={setAgentId} />
-            <button type="button" data-testid="action-submit" onClick={run(() => api.submitProposal(roomId, proposalId, { agent_id: agentId }))}>
-              submit
-            </button>
-            <input
-              data-testid="rationale-input"
-              placeholder="revision rationale"
-              value={rationale}
-              onChange={(e) => setRationale(e.target.value)}
-            />
-          </>
+          <ReviseProposalForm
+            roomId={roomId}
+            proposalId={proposalId}
+            proposal={proposal}
+            agentId={agentId}
+            onChanged={onChanged}
+          />
         )}
         {DISCUSSION_STATES.has(state) && proposal.active_ballot_id == null && (
           <button type="button" data-testid="action-open-ballot" onClick={run(() => api.openBallot(roomId, proposalId, {}))}>
@@ -311,9 +411,17 @@ function ProposalCard({
           </button>
         )}
         {(state === "draft" || state === "discussion") && (
-          <button type="button" data-testid="action-withdraw" disabled={rationale.trim().length < 10} onClick={run(() => api.withdrawProposal(roomId, proposalId, { agent_id: agentId || proposal.author_id, rationale: rationale.trim() || "withdrawn by operator" }))}>
-            withdraw
-          </button>
+          <>
+            <input
+              data-testid="rationale-input"
+              placeholder="withdraw rationale (min 10 chars)"
+              value={rationale}
+              onChange={(e) => setRationale(e.target.value)}
+            />
+            <button type="button" data-testid="action-withdraw" disabled={rationale.trim().length < 10} onClick={run(() => api.withdrawProposal(roomId, proposalId, { agent_id: agentId || proposal.author_id, rationale: rationale.trim() }))}>
+              withdraw
+            </button>
+          </>
         )}
       </div>
 
@@ -329,6 +437,110 @@ function ProposalCard({
       <button type="button" className="muted" data-testid="proposal-close" onClick={onClose}>
         close
       </button>
+    </div>
+  );
+}
+
+/** §10.1 revise_proposal: edit a DRAFT's content (owner; CAS on expected_version). */
+function ReviseProposalForm({
+  roomId,
+  proposalId,
+  proposal,
+  agentId,
+  onChanged,
+}: {
+  roomId: string;
+  proposalId: string;
+  proposal: ProposalDetail;
+  agentId: string;
+  onChanged: () => void;
+}) {
+  const content = proposal.content as Partial<Record<keyof ProposalContent, unknown>>;
+  const [rationale, setRationale] = useState("");
+  const [title, setTitle] = useState(String(content.title ?? ""));
+  const [question, setQuestion] = useState(String(content.question ?? ""));
+  const [motivation, setMotivation] = useState(String(content.motivation ?? ""));
+  const [expectedValue, setExpectedValue] = useState(String(content.expected_value ?? ""));
+  const [scope, setScope] = useState(String(content.scope ?? ""));
+  const [method, setMethod] = useState(String(content.suggested_method ?? ""));
+  const [outcome, setOutcome] = useState(String(content.requested_outcome ?? ""));
+  const [mode, setMode] = useState<"research" | "debate">(
+    content.requested_mode === "debate" ? "debate" : "research",
+  );
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = (fn: () => Promise<unknown>) =>
+    async () => {
+      setError(null);
+      try {
+        await fn();
+        onChanged();
+      } catch (e) {
+        setError(errMsg(e));
+      }
+    };
+
+  return (
+    <div className="proposal-draft-actions" data-testid="proposal-draft-actions">
+      <button type="button" data-testid="action-submit" onClick={run(() => api.submitProposal(roomId, proposalId, { agent_id: agentId || proposal.author_id }))}>
+        submit
+      </button>
+      <button
+        type="button"
+        className="muted"
+        data-testid="action-revise-toggle"
+        onClick={() => setOpen(!open)}
+      >
+        {open ? "hide revise" : "revise draft"}
+      </button>
+      {open && (
+        <div className="proposal-revise" data-testid="proposal-revise">
+          <input data-testid="revise-title" placeholder="title" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <textarea data-testid="revise-question" placeholder="question (min 20 chars)" value={question} onChange={(e) => setQuestion(e.target.value)} />
+          <input data-testid="revise-motivation" placeholder="motivation" value={motivation} onChange={(e) => setMotivation(e.target.value)} />
+          <input data-testid="revise-expected" placeholder="expected value" value={expectedValue} onChange={(e) => setExpectedValue(e.target.value)} />
+          <input data-testid="revise-scope" placeholder="scope" value={scope} onChange={(e) => setScope(e.target.value)} />
+          <input data-testid="revise-method" placeholder="suggested method" value={method} onChange={(e) => setMethod(e.target.value)} />
+          <input data-testid="revise-outcome" placeholder="requested outcome" value={outcome} onChange={(e) => setOutcome(e.target.value)} />
+          <label>
+            <span className="muted">requested mode</span>{" "}
+            <select value={mode} onChange={(e) => setMode(e.target.value as "research" | "debate")}>
+              <option value="research">research</option>
+              <option value="debate">debate</option>
+            </select>
+          </label>
+          <input
+            data-testid="rationale-input"
+            placeholder="revision rationale (min 10 chars)"
+            value={rationale}
+            onChange={(e) => setRationale(e.target.value)}
+          />
+          {error && <p role="alert" data-testid="revise-error">{error}</p>}
+          <button
+            type="button"
+            data-testid="action-revise"
+            disabled={rationale.trim().length < 10 || question.trim().length < 20}
+            onClick={run(() =>
+              api.reviseProposal(roomId, proposalId, {
+                agent_id: agentId || proposal.author_id,
+                rationale: rationale.trim(),
+                expected_version: proposal.current_version,
+                title: title.trim(),
+                question: question.trim(),
+                motivation: motivation.trim(),
+                expected_value: expectedValue.trim(),
+                scope: scope.trim(),
+                suggested_method: method.trim(),
+                requested_outcome: outcome.trim(),
+                requested_mode: mode,
+              }),
+            )}
+          >
+            save revision (v{proposal.current_version} → v{proposal.current_version + 1})
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -375,6 +587,8 @@ function BallotTallyPanel({
   const [choice, setChoice] = useState<"approve" | "reject" | "abstain">("approve");
   const [rationale, setRationale] = useState("");
   const [revision, setRevision] = useState(0);
+  const [cancelRationale, setCancelRationale] = useState("");
+  const [withdrawRationale, setWithdrawRationale] = useState("");
 
   const run = (fn: () => Promise<unknown>) => async () => {
     try {
@@ -429,6 +643,43 @@ function BallotTallyPanel({
           <button type="button" data-testid="action-close-ballot" onClick={run(() => api.closeBallot(roomId, ballotId))}>
             close
           </button>
+          <input
+            data-testid="cancel-ballot-rationale"
+            placeholder="cancel ballot rationale (min 1 char)"
+            value={cancelRationale}
+            onChange={(e) => setCancelRationale(e.target.value)}
+          />
+          <button
+            type="button"
+            data-testid="action-cancel-ballot"
+            disabled={cancelRationale.trim().length < 1}
+            onClick={run(() => api.cancelBallot(roomId, ballotId, { rationale: cancelRationale.trim() }))}
+          >
+            cancel ballot
+          </button>
+        </div>
+      )}
+      {ballot?.state === "open" && ballot.votes.length > 0 && (
+        <div className="ballot-votes" data-testid="ballot-votes">
+          {ballot.votes.map((v) => (
+            <div key={v.agent_id} className="ballot-vote" data-testid={`ballot-vote-${v.agent_id}`} data-choice={v.choice}>
+              <span>{v.agent_id.slice(0, 8)}</span> · {BALLOT_CHOICE_LABELS[v.choice] ?? v.choice} (rev {v.revision}){" "}
+              <button
+                type="button"
+                data-testid={`action-withdraw-vote-${v.agent_id}`}
+                disabled={withdrawRationale.trim().length < 10}
+                onClick={run(() => api.withdrawBallotVote(roomId, ballotId, v.agent_id, { rationale: withdrawRationale.trim(), expected_vote_revision: v.revision }))}
+              >
+                withdraw
+              </button>
+            </div>
+          ))}
+          <input
+            data-testid="withdraw-vote-rationale"
+            placeholder="withdraw vote rationale (min 10 chars)"
+            value={withdrawRationale}
+            onChange={(e) => setWithdrawRationale(e.target.value)}
+          />
         </div>
       )}
     </div>
@@ -443,7 +694,17 @@ function ResearchPanel({ roomId, members }: { roomId: string; members: ForumMemb
     queryKey: socialLaunchesKey(roomId),
     queryFn: ({ signal }) => api.listResearchLaunches(roomId, { signal }),
   });
+  // The challenge is created FROM a RECOMMENDED proposal (§11.1) — the operator
+  // picks it from the room's proposals; the card's id goes in the request.
+  const proposals = useQuery({
+    queryKey: socialProposalsKey(roomId),
+    queryFn: ({ signal }) => api.listProposals(roomId, { signal }),
+  });
+  const recommended = (proposals.data ?? []).filter((p) => p.state === "recommended");
+  const [selectedProposal, setSelectedProposal] = useState<string>("");
   const [selectedLaunch, setSelectedLaunch] = useState<string | null>(null);
+  // The pending research authorization, once confirm resolves the exact draft.
+  const [selectedAuthorization, setSelectedAuthorization] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [brief, setBrief] = useState("");
   // Seed the composition to the first 3 members with the research roles, once
@@ -459,6 +720,8 @@ function ResearchPanel({ roomId, members }: { roomId: string; members: ForumMemb
 
   const setRole = (agentId: string, role: string) => setRoleByHandle({ ...roleByHandle, [agentId]: role });
   const launchMembers = members.slice(0, 3);
+  const rolesComplete =
+    launchMembers.length >= 3 && launchMembers.every((m) => (roleByHandle[m.agent_id] ?? "").length > 0);
 
   return (
     <div className="console-research" data-testid="research-panel">
@@ -468,12 +731,33 @@ function ResearchPanel({ roomId, members }: { roomId: string; members: ForumMemb
 
       {error && <p role="alert" data-testid="research-error">{error}</p>}
 
-      {/* 10c: challenge → confirm → launch (the mode gate 422s when SOC-G4 is off) */}
+      {/* 10c: challenge → confirm → authorization → launch (the mode gate 422s
+          when SOC-G4 is off; the proposal picker is the §11.1 precondition). */}
       <div className="research-challenge" data-testid="research-challenge">
         <p className="muted">
           Launch a research child (needs a Recommended proposal + 3 members:{" "}
           {RESEARCH_ROLES.join(", ")}).
         </p>
+        <label>
+          <span className="muted">recommended proposal</span>{" "}
+          <select
+            data-testid="challenge-proposal"
+            value={selectedProposal}
+            onChange={(e) => setSelectedProposal(e.target.value)}
+          >
+            <option value="">—</option>
+            {recommended.map((p) => (
+              <option key={p.proposal_id} value={p.proposal_id}>
+                {p.proposal_id.slice(0, 8)} (v{p.current_version})
+              </option>
+            ))}
+          </select>
+        </label>
+        {recommended.length === 0 && (
+          <p className="muted" data-testid="challenge-no-recommended">
+            No recommended proposals yet — ballot one into Recommended state first.
+          </p>
+        )}
         <input
           data-testid="challenge-brief"
           placeholder="brief for the child run (min 1 char)"
@@ -498,12 +782,12 @@ function ResearchPanel({ roomId, members }: { roomId: string; members: ForumMemb
         <button
           type="button"
           data-testid="action-create-challenge"
-          disabled={brief.trim().length < 1 || launchMembers.length < 3}
+          disabled={selectedProposal.length === 0 || brief.trim().length < 1 || !rolesComplete}
           onClick={async () => {
             setError(null);
             try {
-              await api.createResearchChallenge(roomId, {
-                proposal_id: "",
+              const created = await api.createResearchChallenge(roomId, {
+                proposal_id: selectedProposal,
                 spec: {
                   members: launchMembers.map((m) => ({ agent_handle: m.handle ?? m.agent_id, role: roleByHandle[m.agent_id] })),
                   child_mode: "research",
@@ -511,14 +795,27 @@ function ResearchPanel({ roomId, members }: { roomId: string; members: ForumMemb
                 },
               });
               await refresh();
+              // Confirm the exact draft — the authorization id drives launch/revoke.
+              const auth = await api.confirmResearchChallenge(roomId, created.challenge_id);
+              setSelectedAuthorization(auth.authorization_id);
+              await refresh();
             } catch (e) {
               setError(errMsg(e));
             }
           }}
         >
-          create challenge
+          create + confirm challenge
         </button>
       </div>
+
+      {selectedAuthorization && (
+        <AuthorizationCard
+          roomId={roomId}
+          authorizationId={selectedAuthorization}
+          onChanged={refresh}
+          onConsumed={() => setSelectedAuthorization(null)}
+        />
+      )}
 
       <ul data-testid="launch-list">
         {launches.data?.map((l) => (
@@ -539,7 +836,108 @@ function ResearchPanel({ roomId, members }: { roomId: string; members: ForumMemb
           No research launches yet.
         </p>
       )}
+      {selectedLaunch && (
+        <LaunchDetailCard roomId={roomId} launchId={selectedLaunch} onChanged={refresh} />
+      )}
       {selectedLaunch && <PublicationsPanel roomId={roomId} launchId={selectedLaunch} onChanged={refresh} />}
+    </div>
+  );
+}
+
+/** The pending/exact research authorization: its state + launch / revoke. */
+function AuthorizationCard({
+  roomId,
+  authorizationId,
+  onChanged,
+  onConsumed,
+}: {
+  roomId: string;
+  authorizationId: string;
+  onChanged: () => void;
+  onConsumed: () => void;
+}) {
+  const auth = useQuery({
+    queryKey: socialAuthorizationKey(roomId, authorizationId),
+    queryFn: ({ signal }) => api.getResearchAuthorization(roomId, authorizationId, signal),
+  });
+  const [error, setError] = useState<string | null>(null);
+  const run = (fn: () => Promise<unknown>) =>
+    async () => {
+      setError(null);
+      try {
+        await fn();
+        onChanged();
+      } catch (e) {
+        setError(errMsg(e));
+      }
+    };
+  const a = auth.data as ResearchAuthorizationOut | undefined;
+  const pending = a?.state === "pending";
+  return (
+    <div className="research-authorization" data-testid="authorization-card" data-state={a?.state ?? "loading"}>
+      <h4>
+        Authorization <code>{short(authorizationId)}</code>{" "}
+        <span className="muted">{a ? (AUTHZ_STATE_LABELS[a.state] ?? a.state) : "…"}</span>
+      </h4>
+      {a?.launch_payload && (
+        <p className="muted" data-testid="authorization-payload">
+          {a.proposal_version ? `proposal v${a.proposal_version} · ` : ""}
+          sha <code>{a.payload_sha256.slice(0, 12)}</code>
+          {a.expires_at ? ` · expires ${a.expires_at}` : ""}
+        </p>
+      )}
+      {error && <p role="alert" data-testid="authorization-error">{error}</p>}
+      {pending && (
+        <div className="authorization-actions" data-testid="authorization-actions">
+          <button
+            type="button"
+            data-testid="action-launch-research"
+            onClick={async () => {
+              await run(() => api.launchResearch(roomId, authorizationId))();
+              onConsumed();
+            }}
+          >
+            launch research
+          </button>
+          <button type="button" data-testid="action-revoke-authorization" onClick={run(() => api.revokeResearchAuthorization(roomId, authorizationId))}>
+            revoke
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A launch's detail row (child run / errors) — wires getResearchLaunch. */
+function LaunchDetailCard({
+  roomId,
+  launchId,
+  onChanged,
+}: {
+  roomId: string;
+  launchId: string;
+  onChanged: () => void;
+}) {
+  const launch = useQuery({
+    queryKey: [...socialLaunchesKey(roomId), "detail", launchId],
+    queryFn: ({ signal }) => api.getResearchLaunch(roomId, launchId, signal),
+  });
+  void onChanged;
+  const l = launch.data as ResearchLaunchOut | undefined;
+  if (!l) return <p className="muted">Loading launch…</p>;
+  return (
+    <div className="launch-detail" data-testid={`launch-detail-${launchId}`} data-status={l.status}>
+      <p>
+        child room <code>{short(l.child_room_id)}</code> · child run <code>{short(l.child_run_id)}</code> · sha{" "}
+        <code>{l.payload_sha256.slice(0, 12)}</code>
+      </p>
+      {Object.keys(l.errors ?? {}).length > 0 && (
+        <p role="alert" data-testid="launch-errors">
+          {Object.entries(l.errors)
+            .map(([k, v]) => `${k}: ${String(v)}`)
+            .join("; ")}
+        </p>
+      )}
     </div>
   );
 }
@@ -574,7 +972,12 @@ function PublicationsPanel({
       <h4>Publications for launch {short(launchId)}</h4>
       {error && <p role="alert" data-testid="publication-error">{error}</p>}
       {pubs.data?.map((p) => (
-        <PublicationLine key={p.id} p={p} onPublish={run(() => api.publishResearchResult(roomId, p.id))} />
+        <PublicationLine
+          key={p.id}
+          roomId={roomId}
+          p={p}
+          onPublish={run(() => api.publishResearchResult(roomId, p.id))}
+        />
       ))}
       {pubs.data && pubs.data.length === 0 && <p className="muted">No publications for this launch.</p>}
       <div className="publication-approve" data-testid="publication-approve">
@@ -597,8 +1000,24 @@ function PublicationsPanel({
   );
 }
 
-function PublicationLine({ p, onPublish }: { p: ResearchPublicationOut; onPublish: () => Promise<void> }) {
+function PublicationLine({
+  roomId,
+  p,
+  onPublish,
+}: {
+  roomId: string;
+  p: ResearchPublicationOut;
+  onPublish: () => Promise<void>;
+}) {
   const m = p.manifest as { body?: string; provenance?: { child_run_id?: string } };
+  const [expanded, setExpanded] = useState(false);
+  const detail = useQuery({
+    queryKey: [...socialPublicationsKey(roomId, ""), "detail", p.id],
+    queryFn: ({ signal }) => api.getPublication(roomId, p.id, signal),
+    enabled: expanded,
+  });
+  const full = detail.data as ResearchPublicationOut | undefined;
+  const fullManifest = (full?.manifest ?? p.manifest) as { body?: string; provenance?: { child_run_id?: string } };
   return (
     <div className="publication" data-testid={`publication-${p.id}`} data-state={p.state}>
       <p>
@@ -612,6 +1031,17 @@ function PublicationLine({ p, onPublish }: { p: ResearchPublicationOut; onPublis
         ) : null}
       </p>
       {m?.body && <p className="muted" data-testid="publication-body">{m.body.slice(0, 280)}{m.body.length > 280 ? "…" : ""}</p>}
+      {m?.body && m.body.length > 280 && (
+        <button type="button" data-testid="publication-expand" onClick={() => setExpanded(true)}>
+          {expanded ? "hide full body" : "show full body"}
+        </button>
+      )}
+      {expanded && fullManifest?.body && (
+        <pre className="muted publication-full" data-testid="publication-full-body" style={{ whiteSpace: "pre-wrap" }}>
+          {fullManifest.body}
+        </pre>
+      )}
+      {expanded && detail.isError && <p role="alert">Failed to load full publication.</p>}
       {p.state === "pending" && (
         <button type="button" data-testid="action-publish" onClick={onPublish}>
           publish result

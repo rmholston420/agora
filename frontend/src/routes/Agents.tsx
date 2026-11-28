@@ -3,6 +3,7 @@
  * version — the form lists existing profiles and defaults to the first.
  */
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { ROLES, type ProtocolRole } from "../lib/composition";
@@ -67,7 +68,11 @@ export function Agents() {
           <tbody>
             {(agents.data as AgentOut[]).map((a) => (
               <tr key={a.id}>
-                <td data-testid={`agent-${a.handle}`}>{a.handle}</td>
+                <td data-testid={`agent-${a.handle}`}>
+                  <Link to={`/agents/${a.id}`} data-testid={`agent-link-${a.handle}`}>
+                    {a.handle}
+                  </Link>
+                </td>
                 <td>{a.display_name}</td>
                 <td>{a.default_role}</td>
                 <td>{a.enabled ? "yes" : "no"}</td>

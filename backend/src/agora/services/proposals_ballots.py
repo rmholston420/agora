@@ -131,7 +131,11 @@ _PROPOSAL_CONTENT_FIELDS: tuple[str, ...] = (
 
 @dataclass(frozen=True)
 class BallotTallyView:
-    """Read-side tally of a ballot (SOC 10.2 public votes)."""
+    """Read-side tally of a ballot (SOC 10.2 public votes).
+
+    `votes` carries the ACTIVE per-voter rows (agent_id / choice / revision)
+    so an operator surface can withdraw a specific vote with its CAS revision
+    (SOC-10 follow-through: the GUI needs the revision the tally implies)."""
 
     ballot_id: str
     proposal_id: str
@@ -142,6 +146,7 @@ class BallotTallyView:
     reject: int
     abstain: int
     electorate_size: int
+    votes: tuple[dict[str, Any], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -1330,6 +1335,9 @@ class ProposalBallotService:
                 reject=sum(1 for v in votes if v.choice == BallotChoice.REJECT.value),
                 abstain=sum(1 for v in votes if v.choice == BallotChoice.ABSTAIN.value),
                 electorate_size=int(electorate),
+                votes=tuple(
+                    {"agent_id": v.agent_id, "choice": v.choice, "revision": v.revision} for v in votes
+                ),
             )
 
     async def get_proposal(self, *, proposal_id: str) -> dict[str, Any] | DomainError:

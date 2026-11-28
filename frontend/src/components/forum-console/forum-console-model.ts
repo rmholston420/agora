@@ -17,6 +17,8 @@ export const socialLaunchesKey = (roomId: string) => ["social", roomId, "launche
 export const socialPublicationsKey = (roomId: string, launchId: string) =>
   ["social", roomId, "publications", launchId] as const;
 export const socialScopeReportKey = (roomId: string) => ["social", roomId, "scope-report"] as const;
+export const socialAuthorizationKey = (roomId: string, authorizationId: string) =>
+  ["social", roomId, "authorization", authorizationId] as const;
 
 /** Social event types that invalidate the console's REST projections (§17.3). */
 export const SOCIAL_INVALIDATING_EVENTS: ReadonlySet<string> = new Set([

@@ -1,0 +1,178 @@
+/**
+ * Agent detail (§17.1 `/agents/:id`): read one agent (getAgent) and edit it
+ * (patchAgent — §16.2: an instruction change creates a NEW immutable
+ * version; the CAS `expected_version` guards concurrent edits).
+ */
+import { useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "../api/client";
+import type { components } from "../api/generated/openapi";
+
+type AgentOut = components["schemas"]["AgentOut"];
+
+export function AgentDetail() {
+  const { agentId = "" } = useParams();
+  const qc = useQueryClient();
+  const agent = useQuery({ queryKey: ["agent", agentId], queryFn: ({ signal }) => api.getAgent(agentId, signal) });
+  const profiles = useQuery({ queryKey: ["model-profiles"], queryFn: ({ signal }) => api.listProfiles(signal) });
+
+  const [displayName, setDisplayName] = useState<string | null>(null);
+  const [instructions, setInstructions] = useState<string | null>(null);
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [profileVersionId, setProfileVersionId] = useState<string | null>(null);
+
+  const patchMut = useMutation({
+    mutationFn: () =>
+      api.patchAgent(agentId, {
+        display_name: displayName ?? undefined,
+        instructions: instructions ?? undefined,
+        enabled: enabled ?? undefined,
+        profile_version_id: profileVersionId ?? undefined,
+        // CAS only guards instruction edits (§16.2: the backend compares the
+        // CURRENT INSTRUCTION VERSION NUMBER). Left null for other fields — a
+        // non-null value there would spuriously conflict.
+        expected_version: instructions !== null ? (agent.data?.current_instruction_version ?? null) : null,
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["agent", agentId] });
+      void qc.invalidateQueries({ queryKey: ["agents"] });
+      setDisplayName(null);
+      setInstructions(null);
+      setEnabled(null);
+      setProfileVersionId(null);
+    },
+  });
+
+  if (agent.isError) {
+    return (
+      <main className="card">
+        <h1>Agent</h1>
+        <p role="alert" data-testid="agent-detail-error">Agent not found.</p>
+        <Link to="/agents" data-testid="back-to-agents">← agents</Link>
+      </main>
+    );
+  }
+
+  const a = agent.data as AgentOut | undefined;
+  const dirty = displayName !== null || instructions !== null || enabled !== null || profileVersionId !== null;
+
+  return (
+    <main className="card" data-testid="agent-detail">
+      <h1>
+        {a?.handle ?? "…"} <span className="muted">· {a?.display_name}</span>
+      </h1>
+      {a && (
+        <dl className="agent-facts" data-testid="agent-facts">
+          <div>
+            <dt>id</dt>
+            <dd>
+              <code>{a.id}</code>
+            </dd>
+          </div>
+          <div>
+            <dt>default role</dt>
+            <dd>{a.default_role}</dd>
+          </div>
+          <div>
+            <dt>enabled</dt>
+            <dd data-testid="agent-enabled">{a.enabled ? "yes" : "no"}</dd>
+          </div>
+          <div>
+            <dt>instruction version</dt>
+            <dd>
+              <code>{a.current_instruction_version ?? "none"}</code>
+              {a.instruction_sha256 ? <span className="muted"> · sha {a.instruction_sha256.slice(0, 12)}</span> : null}
+            </dd>
+          </div>
+          <div>
+            <dt>profile version</dt>
+            <dd>
+              <code>{a.profile_version_id ?? "none"}</code>
+            </dd>
+          </div>
+          <div>
+            <dt>tool permissions</dt>
+            <dd>
+              <pre data-testid="agent-permissions" style={{ whiteSpace: "pre-wrap" }}>
+                {JSON.stringify(a.tool_permissions, null, 2)}
+              </pre>
+            </dd>
+          </div>
+        </dl>
+      )}
+
+      <section aria-label="edit-agent">
+        <h2>Edit</h2>
+        <p className="muted">
+          An instruction change creates a new immutable version (§16.2); a CAS conflict surfaces a version error
+          rather than overwriting.
+        </p>
+        <label>
+          Display name
+          <input
+            data-testid="agent-display-name"
+            value={displayName ?? a?.display_name ?? ""}
+            onChange={(e) => setDisplayName(e.target.value.trim() || null)}
+          />
+        </label>
+        <label>
+          Instructions
+          <textarea
+            data-testid="agent-instructions"
+            rows={4}
+            value={instructions ?? ""}
+            placeholder="(current instructions not editable inline — type new text to replace)"
+            onChange={(e) => setInstructions(e.target.value)}
+          />
+        </label>
+        <label>
+          Enabled
+          <select
+            data-testid="agent-enabled-select"
+            value={enabled === null ? (a?.enabled ? "yes" : "no") : enabled ? "yes" : "no"}
+            onChange={(e) => setEnabled(e.target.value === "yes")}
+          >
+            <option value="yes">yes</option>
+            <option value="no">no</option>
+          </select>
+        </label>
+        <label>
+          Profile version
+          <select
+            data-testid="agent-profile-select"
+            value={profileVersionId ?? a?.profile_version_id ?? ""}
+            onChange={(e) => setProfileVersionId(e.target.value || null)}
+          >
+            <option value="">(unchanged)</option>
+            {(profiles.data ?? []).flatMap((p) =>
+              [p.current_version_id ?? null, p.id].map((id, i) =>
+                id ? <option key={`${p.id}-${i}`} value={id}>{`profile ${p.name} (${i === 0 ? "current" : p.id.slice(0, 8)})`}</option> : null,
+              ),
+            )}
+          </select>
+        </label>
+        <button
+          type="button"
+          data-testid="agent-save"
+          disabled={!dirty || patchMut.isPending}
+          onClick={() => patchMut.mutate()}
+        >
+          {patchMut.isPending ? "saving…" : "Save"}
+        </button>
+        {patchMut.isError && (
+          <p role="alert" data-testid="agent-patch-error">
+            {(patchMut.error as Error).message}
+          </p>
+        )}
+        {patchMut.isSuccess && <p className="muted" data-testid="agent-patch-ok">Saved.</p>}
+      </section>
+
+      <p>
+        <Link to="/agents" data-testid="back-to-agents">
+          ← agents
+        </Link>
+      </p>
+    </main>
+  );
+}

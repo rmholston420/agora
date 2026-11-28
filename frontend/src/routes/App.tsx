@@ -10,6 +10,7 @@
  */
 import { useEffect, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { GlobalControls } from "../components/GlobalControls";
 import { GpuStrip } from "../components/GpuStrip";
@@ -25,6 +26,12 @@ export function AppLayout() {
     };
   }, []);
 
+  const version = useQuery({
+    queryKey: ["app-version"],
+    queryFn: ({ signal }) => api.version(signal),
+    staleTime: Infinity, // the server build is fixed for the process lifetime
+  });
+
   return (
     <div>
       <nav className="nav" aria-label="main">
@@ -38,6 +45,14 @@ export function AppLayout() {
         <NavLink to="/models" data-testid="nav-models">
           Models
         </NavLink>
+        <NavLink to="/settings/system" data-testid="nav-settings">
+          Settings
+        </NavLink>
+        {version.data && (
+          <span className="muted nav-version" data-testid="app-version" title="server build">
+            {version.data.name} {version.data.version}
+          </span>
+        )}
         {authed && <GpuStrip />}
         {authed && <GlobalControls />}
       </nav>

@@ -200,6 +200,58 @@ function ProfileRow({ profile }: { profile: ProfileOut }) {
   );
 }
 
+/** §21.5 by-id report fetch: an operator can inspect ANY capability report
+ *  (not just a profile's latest) by its id. */
+function ReportById({ reportId }: { reportId: string }) {
+  const { data, isError } = useQuery({
+    queryKey: ["capability-report", reportId],
+    queryFn: ({ signal }) => api.getCapabilityReport(reportId, signal),
+    staleTime: 60_000,
+  });
+  if (isError) return <p role="alert" data-testid="report-by-id-error">Failed to load report {reportId}.</p>;
+  if (!data) return <p className="muted" data-testid="report-by-id-loading">Loading report…</p>;
+  return (
+    <div data-testid="report-by-id">
+      <p className="muted">
+        report <code>{data.id}</code> · profile version <code>{data.profile_version_id}</code> · tested {fmtWhen(data.tested_at)}
+      </p>
+      <ReportView report={data} />
+    </div>
+  );
+}
+
+/** §21.5 by-id lookup form: fetch any report by its id. */
+function ReportLookup() {
+  const [id, setId] = useState("");
+  const [viewing, setViewing] = useState<string | null>(null);
+  return (
+    <div className="cap-lookup" data-testid="report-lookup">
+      <h3>Inspect a capability report by id</h3>
+      <p className="muted">
+        Fetch any fingerprinted capability report (not just a profile's latest) — the id appears on
+        each report below.
+      </p>
+      <div className="cap-lookup-row">
+        <input
+          data-testid="report-lookup-id"
+          placeholder="capability report id"
+          value={id}
+          onChange={(e) => setId(e.target.value)}
+        />
+        <button
+          type="button"
+          data-testid="report-lookup-go"
+          disabled={id.trim().length === 0}
+          onClick={() => setViewing(id.trim())}
+        >
+          view report
+        </button>
+      </div>
+      {viewing !== null && <ReportById reportId={viewing} />}
+    </div>
+  );
+}
+
 export function Models() {
   const profiles = useQuery({
     queryKey: ["model-profiles"],
@@ -220,6 +272,7 @@ export function Models() {
       ) : (
         (profiles.data ?? []).map((p) => <ProfileRow key={p.id} profile={p} />)
       )}
+      <ReportLookup />
     </main>
   );
 }

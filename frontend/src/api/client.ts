@@ -84,6 +84,37 @@ async function delJson<TRes>(path: string, opts: { signal?: AbortSignal; idempot
   return (await r.json()) as TRes;
 }
 
+async function patchJson<TReq, TRes>(
+  path: string,
+  body: TReq | null,
+  opts: { signal?: AbortSignal; idempotencyKey?: string } = {},
+): Promise<TRes> {
+  const headers: Record<string, string> = {
+    accept: "application/json",
+  };
+  if (body !== null) headers["content-type"] = "application/json";
+  if (opts.idempotencyKey) headers["Idempotency-Key"] = opts.idempotencyKey;
+  const r = await fetch(path, {
+    method: "PATCH",
+    signal: opts.signal,
+    headers,
+    body: body === null ? undefined : JSON.stringify(body),
+  });
+  if (!r.ok) {
+    let code: string | null = null;
+    let detail: string | null = null;
+    try {
+      const body = (await r.json()) as { code?: string; detail?: unknown };
+      code = body.code ?? null;
+      detail = body.detail != null ? JSON.stringify(body.detail) : null;
+    } catch {
+      detail = null;
+    }
+    throw new ApiError(r.status, code, `PATCH ${path} -> ${r.status}${detail ? ` (${detail})` : ""}`);
+  }
+  return (await r.json()) as TRes;
+}
+
 function query(path: string, params: Record<string, string | number | undefined>): string {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
@@ -528,6 +559,8 @@ export interface BallotTally {
   reject: number;
   abstain: number;
   electorate_size: number;
+  /** Active per-voter rows (agent/choice/revision) — the CAS source for withdraw. */
+  votes: { agent_id: string; choice: string; revision: number }[];
 }
 
 // 10c/10d: research lifecycle
@@ -731,6 +764,13 @@ export const api = {
   listAgents: (signal?: AbortSignal) => getJson<Schemas["AgentOut"][]>("/api/agents", signal),
   createAgent: (body: Schemas["AgentCreate"], signal?: AbortSignal) =>
     postJson<Schemas["AgentCreate"], Schemas["AgentOut"]>("/api/agents", body, {
+      signal,
+      idempotencyKey: newIdempotencyKey(),
+    }),
+  getAgent: (agentId: string, signal?: AbortSignal) =>
+    getJson<Schemas["AgentOut"]>(`/api/agents/${encodeURIComponent(agentId)}`, signal),
+  patchAgent: (agentId: string, body: Schemas["AgentPatch"], signal?: AbortSignal) =>
+    patchJson<Schemas["AgentPatch"], Schemas["AgentOut"]>(`/api/agents/${encodeURIComponent(agentId)}`, body, {
       signal,
       idempotencyKey: newIdempotencyKey(),
     }),
