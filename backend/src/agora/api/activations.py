@@ -19,7 +19,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Request
-from sqlalchemy import String, func, or_, select
+from sqlalchemy import String, and_, func, or_, select
 
 from agora.api import common
 from agora.db.models import (
@@ -68,10 +68,16 @@ async def list_activations(
     room_id: str | None = None,
     agent_id: str | None = None,
     state: str | None = None,
+    cursor: str | None = None,
     limit: int = 50,
 ) -> Any:
     """Activation list (§16.2): ``?room_id=&agent_id=&state=`` filters,
-    newest first. Pagination defaults to 50, maximum 500 (§16.2)."""
+    newest first. Pagination defaults to 50, maximum 500 (§16.2).
+
+    Cursor (``?cursor=<activation id>``) is a keyset on the row ``id`` —
+    the same house pattern as ``list_claims``: pass the ``next_cursor`` of a
+    prior page to fetch the next. Without it ``has_more`` is advertised but
+    page 2+ is unreachable (audit G3)."""
     if limit < 1:
         raise common.validation_http("limit must be >= 1")
     limit = min(limit, 500)
@@ -91,6 +97,26 @@ async def list_activations(
             q = q.where(Activation.agent_id == agent_id)
         if state is not None:
             q = q.where(func.lower(Activation.state.cast(String)) == state.lower())
+        if cursor is not None:
+            # Keyset on (created_at DESC, id DESC): only rows strictly AFTER the
+            # anchor in newest-first order. The row-value is compared ascending
+            # (row values are always in column order), so "<" selects the older
+            # half of the tie-broken ordering. A cursor naming a row that has
+            # since been filtered out (or vanished) simply matches nothing.
+            anchor = (
+                (await session.execute(select(Activation).where(Activation.id == cursor))).scalars().first()
+            )
+            if anchor is not None:
+                # Strictly older than the anchor in newest-first order:
+                # (created_at, id) DESC — either an earlier created_at, or the
+                # same created_at with an earlier id. A cursor naming a row that
+                # has since been filtered out (or vanished) simply matches nothing.
+                q = q.where(
+                    or_(
+                        Activation.created_at < anchor.created_at,
+                        and_(Activation.created_at == anchor.created_at, Activation.id < anchor.id),
+                    )
+                )
         rows = (await session.execute(q.limit(limit + 1))).scalars().all()
         has_more = len(rows) > limit
         rows = rows[:limit]
@@ -137,6 +163,7 @@ async def list_activations(
             for a in rows
         ],
         "limit": limit,
+        "next_cursor": rows[-1].id if rows else None,
         "has_more": has_more,
     }
 

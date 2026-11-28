@@ -383,6 +383,7 @@ export interface ActivationOut {
 export interface ActivationsPage {
   activations: ActivationOut[];
   limit: number;
+  next_cursor: string | null;
   has_more: boolean;
 }
 
@@ -1021,13 +1022,21 @@ export const api = {
 
   // --- activations / activity (T4.4, §16.2 / §17.2) ---
   listActivations: (
-    opts: { roomId?: string; agentId?: string; state?: string; limit?: number; signal?: AbortSignal },
+    opts: {
+      roomId?: string;
+      agentId?: string;
+      state?: string;
+      cursor?: string;
+      limit?: number;
+      signal?: AbortSignal;
+    },
   ) =>
     getJson<ActivationsPage>(
       query("/api/activations", {
         room_id: opts.roomId,
         agent_id: opts.agentId,
         state: opts.state,
+        cursor: opts.cursor,
         limit: opts.limit,
       }),
       opts.signal,

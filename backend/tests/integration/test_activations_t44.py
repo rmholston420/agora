@@ -21,7 +21,7 @@ import uuid
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from agora.core.ids import new_id
 from agora.db.models import Activation, ActivationState, Agent, ContextBundle, Event, ModelCall, Room
@@ -203,6 +203,82 @@ async def test_list_filters_and_pagination(client: TestClient, session_factory) 
     assert len(page["activations"]) == 1
     assert page["has_more"] is True
     assert page["limit"] == 1
+
+
+async def test_list_cursor_pagination(client: TestClient, session_factory) -> None:
+    """G3: the endpoint advertised ``has_more`` but had no cursor param, so
+    page 2+ was unreachable. Now ``next_cursor`` (a keyset on the row id)
+    pages the newest-first list. Seed one room with 3 activations at DISTINCT
+    created_at so the (created_at DESC, id DESC) order is deterministic.
+    """
+    suffix = uuid.uuid4().hex[:10]
+    room_id, agent_id = new_id(), new_id()
+    a1, a2, a3 = new_id(), new_id(), new_id()
+    async with session_factory() as session:
+        session.add(Room(id=room_id, title=f"t44-cursor-{suffix}", mode="research"))
+        session.add(
+            Agent(
+                id=agent_id,
+                handle=f"t44-cursor-{suffix}",
+                display_name="T44 Cursor",
+                default_role="investigator",
+            )
+        )
+        await session.commit()
+    async with session_factory() as session:
+        for aid in (a1, a2, a3):
+            session.add(
+                Activation(
+                    id=aid,
+                    room_id=room_id,
+                    agent_id=agent_id,
+                    epoch=1,
+                    phase_generation=1,
+                    state=ActivationState.completed,
+                    decision_counter=1,
+                )
+            )
+        await session.commit()
+        # Force a deterministic newest-first order independent of insert timing.
+        await session.execute(
+            text("UPDATE activations SET created_at = now() - interval '10 seconds' WHERE id = :i"), {"i": a1}
+        )
+        await session.execute(
+            text("UPDATE activations SET created_at = now() - interval '20 seconds' WHERE id = :i"), {"i": a2}
+        )
+        await session.execute(
+            text("UPDATE activations SET created_at = now() - interval '30 seconds' WHERE id = :i"), {"i": a3}
+        )
+        await session.commit()
+
+    # Page 1 (limit=2): the two NEWEST (a1, a2), has_more, next_cursor = a2.
+    r = client.get("/api/activations", params={"room_id": room_id, "limit": 2})
+    assert r.status_code == 200, r.text
+    p1 = r.json()
+    assert [a["id"] for a in p1["activations"]] == [a1, a2]
+    assert p1["has_more"] is True
+    assert p1["next_cursor"] == a2
+
+    # Page 2 (cursor = a2): strictly older -> only a3, exhausted.
+    r = client.get("/api/activations", params={"room_id": room_id, "limit": 2, "cursor": p1["next_cursor"]})
+    assert r.status_code == 200, r.text
+    p2 = r.json()
+    assert [a["id"] for a in p2["activations"]] == [a3]
+    assert p2["has_more"] is False
+    assert p2["next_cursor"] == a3
+
+    # No overlap across the two pages; together they are the whole room set.
+    ids_p1 = {a["id"] for a in p1["activations"]}
+    ids_p2 = {a["id"] for a in p2["activations"]}
+    assert ids_p1.isdisjoint(ids_p2)
+    assert ids_p1 | ids_p2 == {a1, a2, a3}
+
+    # A cursor that resolves to no row is treated as "no cursor" (the house
+    # pattern, claims.py) -> the unfiltered first page, identical to omitting it.
+    r_known = client.get("/api/activations", params={"room_id": room_id, "limit": 2, "cursor": new_id()})
+    r_none = client.get("/api/activations", params={"room_id": room_id, "limit": 2})
+    assert r_known.status_code == 200
+    assert r_known.json()["activations"] == r_none.json()["activations"]
 
 
 async def test_not_found_machine_errors(client: TestClient) -> None:
