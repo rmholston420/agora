@@ -67,6 +67,7 @@ from agora.runtime.reconcile_detached import (
     make_orphan_status_reader,
     reconcile_detached_states,
 )
+from agora.runtime.reconcile_missing_closures import reconcile_missing_closures
 from agora.runtime.scheduler import Scheduler
 from agora.runtime.tools import tool_gate_for
 from agora.runtime.workflow import WORKFLOW_VERSION, run_activation
@@ -1000,6 +1001,26 @@ async def _worker_main() -> None:
                 )
         except Exception:  # noqa: BLE001 - degrade to a skipped pass, never kill the loop
             log.exception("reconcile-budget pass failed; skipping this tick")
+        # §9.5 step 2d / §15.4: reconcile MISSING run closures. A graceful
+        # operator stop marks the run completed (stop_reason="operator_stop")
+        # but the phase-exit driver (which writes the closure) only scans
+        # `active` runs — so a stopped run's closure is never written and
+        # GET /api/runs/{id}/synthesis 503s forever (no deterministic partial
+        # output). Persist a closure for every operator_stop completed run
+        # that has none (idempotent: unique run_id + effect_key). A separate
+        # pass, not inline in apply_stop: persist_closure takes FOR UPDATE on
+        # the room, and apply_stop already holds that lock. Contained so a
+        # transient error skips the pass, never the loop.
+        try:
+            closure_rep = await reconcile_missing_closures(session_factory, settings=settings)
+            if closure_rep.persisted:
+                log.info(
+                    "reconcile-closure: operator_stop_seen=%d closure_persisted=%d",
+                    closure_rep.considered,
+                    closure_rep.persisted,
+                )
+        except Exception:  # noqa: BLE001 - degrade to a skipped pass, never kill the loop
+            log.exception("reconcile-closure pass failed; skipping this tick")
         if sched.scheduled or dispatch.enqueued:
             log.info(
                 "pass: scheduler scheduled=%d dispatch enqueued=%d acked=%d",
