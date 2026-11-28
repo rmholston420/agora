@@ -61,6 +61,7 @@ from agora.runtime.consequential_dispatcher import (
 from agora.runtime.dispatcher import ActivationDispatcher, DispatchReport
 from agora.runtime.gate import InferenceGate
 from agora.runtime.phase_exit import PhaseExitDriver
+from agora.runtime.reconcile_dangling_budgets import reconcile_dangling_budgets
 from agora.runtime.reconcile_dead import make_live_status_reader, reconcile_dead_activations
 from agora.runtime.reconcile_detached import (
     make_orphan_status_reader,
@@ -981,6 +982,24 @@ async def _worker_main() -> None:
                 )
         except Exception:  # noqa: BLE001 - degrade to a skipped pass, never kill the loop
             log.exception("reconcile-detached pass failed; skipping this tick")
+        # §9.5 step 2c: reconcile DANGLING budget reservations. A model step
+        # reserves budget before inference and settles only on its normal
+        # return path — when the step raises (invalid_output exhaustion) or its
+        # process dies, the `reserved` row can never settle and no release
+        # path exists. Settle rows whose run is terminal + past grace, through
+        # the ledger that reserved them (idempotent, reuses recompute+events).
+        # Conservative: never touches an active/awaiting_operator run. Wrapped
+        # in containment so a transient DB error skips the pass, never the loop.
+        try:
+            budget_rep = await reconcile_dangling_budgets(session_factory, settings=settings)
+            if budget_rep.settled:
+                log.info(
+                    "reconcile-budget: reserved_seen=%d settled_dangling=%d",
+                    budget_rep.considered,
+                    budget_rep.settled,
+                )
+        except Exception:  # noqa: BLE001 - degrade to a skipped pass, never kill the loop
+            log.exception("reconcile-budget pass failed; skipping this tick")
         if sched.scheduled or dispatch.enqueued:
             log.info(
                 "pass: scheduler scheduled=%d dispatch enqueued=%d acked=%d",
