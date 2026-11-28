@@ -586,15 +586,19 @@ function BallotTallyPanel({
   const [agentId, setAgentId] = useState(members[0]?.agent_id ?? "");
   const [choice, setChoice] = useState<"approve" | "reject" | "abstain">("approve");
   const [rationale, setRationale] = useState("");
-  const [revision, setRevision] = useState(0);
   const [cancelRationale, setCancelRationale] = useState("");
   const [withdrawRationale, setWithdrawRationale] = useState("");
+
+  // §7.3 CAS is PER-VOTER: expected_vote_revision is the agent's own current
+  // vote revision (0 = no vote yet). Derive it from the authoritative voter
+  // list — a shared counter breaks the second distinct voter (their expected
+  // revision is 0, not the previous voter's).
+  const revisionFor = (agent: string) => ballot?.votes.find((v) => v.agent_id === agent)?.revision ?? 0;
 
   const run = (fn: () => Promise<unknown>) => async () => {
     try {
       setError(null);
       await fn();
-      setRevision((r) => r + 1);
       onVoted();
     } catch (e) {
       setError(errMsg(e));
@@ -636,7 +640,7 @@ function BallotTallyPanel({
             type="button"
             data-testid="action-cast-vote"
             disabled={rationale.trim().length < 10}
-            onClick={run(() => api.castBallot(roomId, ballotId, { agent_id: agentId, choice, rationale: rationale.trim(), expected_vote_revision: revision }))}
+            onClick={run(() => api.castBallot(roomId, ballotId, { agent_id: agentId, choice, rationale: rationale.trim(), expected_vote_revision: revisionFor(agentId) }))}
           >
             cast vote
           </button>

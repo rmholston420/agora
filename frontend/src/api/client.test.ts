@@ -81,17 +81,36 @@ describe("ApiError transport", () => {
     expect(headers["Idempotency-Key"]).toBeDefined();
   });
 
-  it("POST surfaces detail in the error message", async () => {
+  it("POST surfaces the server's message + details in the error message", async () => {
     mockFetch(() =>
       new Response(
-        JSON.stringify({ code: "composition_invalid", detail: { issues: ["needs auditor"] } }),
+        JSON.stringify({
+          code: "composition_invalid",
+          message: "membership is invalid",
+          details: { issues: ["needs auditor"] },
+        }),
         { status: 422 },
       ),
     );
     const err = (await api.addMember("r1", { agent_id: "a", role: "chair" }).catch((e) => e)) as ApiError;
     expect(err.status).toBe(422);
     expect(err.code).toBe("composition_invalid");
+    // The machine `message` and the `details` payload both reach the UI.
+    expect(err.message).toContain("membership is invalid");
     expect(err.message).toContain("issues");
+  });
+
+  it("POST surfaces a bare denial message with no details", async () => {
+    mockFetch(() =>
+      new Response(
+        JSON.stringify({ code: "validation_error", message: "early closure is denied: cancel the ballot instead" }),
+        { status: 422 },
+      ),
+    );
+    const err = (await api.closeBallot("r1", "b1").catch((e) => e)) as ApiError;
+    expect(err.status).toBe(422);
+    expect(err.code).toBe("validation_error");
+    expect(err.message).toContain("early closure is denied");
   });
 
   it("DELETE sends the right method and key", async () => {

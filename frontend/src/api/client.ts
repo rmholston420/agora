@@ -21,18 +21,29 @@ export class ApiError extends Error {
   }
 }
 
+// --- stable error body: {code, message, details?} (wire contract) -------------
+// The server's machine `message` (e.g. "early closure is denied: …") is the
+// human-meaningful reason; surface it instead of a bare status string.
+async function _errorFromResponse(r: Response, method: string, path: string): Promise<ApiError> {
+  let code: string | null = null;
+  let message: string | null = null;
+  let detail: string | null = null;
+  try {
+    const body = (await r.json()) as { code?: string; message?: string; details?: unknown };
+    code = body.code ?? null;
+    message = body.message ?? null;
+    detail = body.details != null ? JSON.stringify(body.details) : null;
+  } catch {
+    code = null;
+  }
+  const serverMsg = message ? `: ${message}` : "";
+  const detailSuffix = detail ? ` (${detail})` : "";
+  return new ApiError(r.status, code, `${method} ${path} -> ${r.status}${serverMsg}${detailSuffix}`);
+}
+
 async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   const r = await fetch(path, { signal, headers: { accept: "application/json" } });
-  if (!r.ok) {
-    let code: string | null = null;
-    try {
-      const body = (await r.json()) as { code?: string };
-      code = body.code ?? null;
-    } catch {
-      code = null;
-    }
-    throw new ApiError(r.status, code, `GET ${path} -> ${r.status}`);
-  }
+  if (!r.ok) throw await _errorFromResponse(r, "GET", path);
   return (await r.json()) as T;
 }
 
@@ -52,18 +63,7 @@ async function postJson<TReq, TRes>(
     headers,
     body: body === null ? undefined : JSON.stringify(body),
   });
-  if (!r.ok) {
-    let code: string | null = null;
-    let detail: string | null = null;
-    try {
-      const body = (await r.json()) as { code?: string; detail?: unknown };
-      code = body.code ?? null;
-      detail = body.detail != null ? JSON.stringify(body.detail) : null;
-    } catch {
-      detail = null;
-    }
-    throw new ApiError(r.status, code, `POST ${path} -> ${r.status}${detail ? ` (${detail})` : ""}`);
-  }
+  if (!r.ok) throw await _errorFromResponse(r, "POST", path);
   return (await r.json()) as TRes;
 }
 
@@ -71,16 +71,7 @@ async function delJson<TRes>(path: string, opts: { signal?: AbortSignal; idempot
   const headers: Record<string, string> = { accept: "application/json" };
   if (opts.idempotencyKey) headers["Idempotency-Key"] = opts.idempotencyKey;
   const r = await fetch(path, { method: "DELETE", signal: opts.signal, headers });
-  if (!r.ok) {
-    let code: string | null = null;
-    try {
-      const body = (await r.json()) as { code?: string };
-      code = body.code ?? null;
-    } catch {
-      code = null;
-    }
-    throw new ApiError(r.status, code, `DELETE ${path} -> ${r.status}`);
-  }
+  if (!r.ok) throw await _errorFromResponse(r, "DELETE", path);
   return (await r.json()) as TRes;
 }
 
@@ -100,18 +91,7 @@ async function patchJson<TReq, TRes>(
     headers,
     body: body === null ? undefined : JSON.stringify(body),
   });
-  if (!r.ok) {
-    let code: string | null = null;
-    let detail: string | null = null;
-    try {
-      const body = (await r.json()) as { code?: string; detail?: unknown };
-      code = body.code ?? null;
-      detail = body.detail != null ? JSON.stringify(body.detail) : null;
-    } catch {
-      detail = null;
-    }
-    throw new ApiError(r.status, code, `PATCH ${path} -> ${r.status}${detail ? ` (${detail})` : ""}`);
-  }
+  if (!r.ok) throw await _errorFromResponse(r, "PATCH", path);
   return (await r.json()) as TRes;
 }
 
