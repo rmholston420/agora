@@ -1,0 +1,16 @@
+import { chromium } from "@playwright/test";
+const BASE = process.env.BASE ?? "http://127.0.0.1:8401";
+const OUT = "/tmp/gui-polish";
+import { mkdirSync } from "node:fs"; mkdirSync(OUT, { recursive: true });
+const b = await chromium.launch();
+const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
+await p.goto(BASE + "/agents", { waitUntil: "networkidle" });
+await p.getByTestId("agents-list").waitFor({ timeout: 20000 }).catch(()=>{});
+await p.waitForTimeout(600);
+await p.screenshot({ path: `${OUT}/agents.png`, fullPage: false });
+await p.goto(BASE + "/models", { waitUntil: "networkidle" });
+await p.getByTestId("models-page").waitFor({ timeout: 20000 }).catch(()=>{});
+await p.waitForTimeout(600);
+await p.screenshot({ path: `${OUT}/models.png`, fullPage: false });
+await b.close();
+console.log("shots done");
