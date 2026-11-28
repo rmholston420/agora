@@ -130,6 +130,26 @@ def main() -> int:
     assert r.status_code in (200, 201), r.text
     room = r.json()
     print(f"room:    {room['id']} ({'created' if r.status_code == 201 else 'replayed'})")
+
+    # Second seeded room: the open-forum surface, so the GUI's forum console
+    # is explorable on a fresh DB (charter/policy snapshot is derived at
+    # session start from default_policy — no pre-creation needed).
+    forum_body = {
+        "title": "Open forum",
+        "topic": (
+            "General-purpose discussion forum. Raise research questions, "
+            "propose and debate directions, and watch the agents collaborate. "
+            "Start a forum session from the room's Forum console."
+        ),
+        "mode": "open_forum",
+        "members": [
+            {"agent_id": a["id"], "role": list(handles)[i]} for i, a in enumerate(agents)
+        ],
+    }
+    r = client.post("/api/rooms", headers={"Idempotency-Key": "seed:room:open-forum"}, json=forum_body)
+    assert r.status_code in (200, 201), r.text
+    room = r.json()
+    print(f"room:    {room['id']} ({'created' if r.status_code == 201 else 'replayed'})")
     print("seed: complete (idempotent — re-running is a no-op replay)")
     return 0
 

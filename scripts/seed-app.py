@@ -147,6 +147,23 @@ def main() -> int:
     status, room = call("POST", "/api/rooms", room_body, "seed:room:dev-research-room")
     assert status in (200, 201), f"rooms: {status} {room}"
     print(f"room:    {room['id']} ({'created' if status == 201 else 'replayed'})")
+
+    # Second seeded room: the open-forum surface, so the GUI's forum console
+    # is explorable on a fresh DB (charter/policy snapshot is derived at
+    # session start from default_policy — no pre-creation needed).
+    forum_body = {
+        "title": "Open forum",
+        "topic": (
+            "General-purpose discussion forum. Raise research questions, "
+            "propose and debate directions, and watch the agents collaborate. "
+            "Start a forum session from the room's Forum console."
+        ),
+        "mode": "open_forum",
+        "members": [{"agent_id": a["id"], "role": list(handles)[i]} for i, a in enumerate(agents)],
+    }
+    status, room = call("POST", "/api/rooms", forum_body, "seed:room:open-forum")
+    assert status in (200, 201), f"rooms: {status} {room}"
+    print(f"room:    {room['id']} ({'created' if status == 201 else 'replayed'})")
     print("seed: complete (idempotent — re-running is a no-op replay)")
     return 0
 
