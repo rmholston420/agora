@@ -380,6 +380,32 @@ export interface ActivationOut {
   created_at: string;
 }
 
+/** Room discovery list row (GET /api/rooms) — the list surface carries the
+ * additive discovery fields (created/last-activity/archived) on top of the
+ * base detail fields the row renders. */
+export interface RoomRow {
+  id: string;
+  title: string;
+  topic: string | null;
+  mode: string;
+  status: string;
+  control_epoch: number;
+  last_seq: number;
+  active_run_id: string | null;
+  member_count: number;
+  created_at: string;
+  last_activity_at: string | null;
+  archived: boolean;
+}
+
+/** §16.2 list envelope (ADR-0074): rooms page + opaque keyset cursor. */
+export interface RoomsPage {
+  rooms: RoomRow[];
+  limit: number;
+  next_cursor: string | null;
+  has_more: boolean;
+}
+
 export interface ActivationsPage {
   activations: ActivationOut[];
   limit: number;
@@ -771,12 +797,14 @@ export const api = {
     getJson<CapabilityReport>(`/api/capability-reports/${encodeURIComponent(reportId)}`, signal),
 
   // --- rooms ---
-  listRooms: (q?: string, opts?: { includeArchived?: boolean; signal?: AbortSignal }) => {
+  listRooms: (q?: string, opts?: { includeArchived?: boolean; cursor?: string; limit?: number; signal?: AbortSignal }) => {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
     if (opts?.includeArchived) params.set("include_archived", "true");
+    if (opts?.cursor) params.set("cursor", opts.cursor);
+    if (opts?.limit) params.set("limit", String(opts.limit));
     const qs = params.toString();
-    return getJson<Schemas["RoomDetail"][]>("/api/rooms" + (qs ? `?${qs}` : ""), opts?.signal);
+    return getJson<RoomsPage>("/api/rooms" + (qs ? `?${qs}` : ""), opts?.signal);
   },
   getRoom: (roomId: string, signal?: AbortSignal) =>
     getJson<Schemas["RoomDetail"]>(`/api/rooms/${encodeURIComponent(roomId)}`, signal),

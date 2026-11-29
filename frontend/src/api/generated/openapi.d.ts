@@ -152,6 +152,12 @@ export interface paths {
          *     Live authorization is enforced at execution time (§21.5): a worker that
          *     is not running with AGORA_LIVE=1 + AGORA_LIVE_AUTH terminal-denies the
          *     job with ``live_not_authorized`` — the stable machine error.
+         *
+         *     §21.5 (SOC-11 11d): ``family`` selects the action grammar under test —
+         *     ``research`` (ActionBatch / wire v1, the default, the round of record) or
+         *     ``forum`` (ForumActionBatch / wire v2). The stored report carries the
+         *     family so the dispatch gate (family-aware) never lets a research report
+         *     unblock a forum run, or vice versa.
          */
         post: operations["capability_test_api_model_profiles__profile_id__capability_test_post"];
         delete?: never;
@@ -227,7 +233,24 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List Rooms */
+        /**
+         * List Rooms
+         * @description Room discovery list (§16.2).
+         *
+         *     Each row carries ``created_at``, ``last_activity_at`` (the room's most
+         *     recent event, null when the room has none) and ``archived``. ``q``
+         *     filters case-insensitively against title/topic; archived rooms are
+         *     hidden by default (``include_archived=true`` to include them).
+         *
+         *     Ordering is last-activity desc (rooms with no events fall back to
+         *     created_at) — computed in SQL so the list never materializes the full
+         *     (12k+ row) archive in Python. Pagination follows the §16.2 house
+         *     pattern (ADR-0074): default 50, max 500, opaque ``cursor`` (the
+         *     previous page's ``next_cursor`` / a room id); an unknown cursor
+         *     resolves to the first page, as with the other list endpoints. The
+         *     response is the ``{rooms, limit, next_cursor, has_more}`` envelope
+         *     every other list returns — this was the last bare-array list.
+         */
         get: operations["list_rooms_api_rooms_get"];
         put?: never;
         /** Create Room */
@@ -335,12 +358,12 @@ export interface paths {
          * Run Summary
          * @description §16.2/§19.2 run summary: resources, failures, GPU, outcome.
          *
-         *     404 unknown run; 503 `resource_unavailable` while the run is not
-         *     terminal (no final accounting/outcome yet — the T2.2 pending
-         *     contract); 200 with the aggregation once the run reached a terminal
-         *     state. GPU block (§19.2): peaks, mean power with sampling coverage,
-         *     throttle events, thermal holds, tool calls/failures, invalid outputs,
-         *     and interrupted/uncertain usage — measured from rows, missing
+         *     404 unknown run; 200 for ANY run state — the summary is a live
+         *     monitoring view (`final: false` while the run is non-terminal, numbers
+         *     still accruing; the §17.2 budget bars read spent/reserved/remaining
+         *     straight from it). GPU block (§19.2): peaks, mean power with sampling
+         *     coverage, throttle events, thermal holds, tool calls/failures, invalid
+         *     outputs, and interrupted/uncertain usage — measured from rows, missing
          *     coverage reported as `available: false`, never fabricated.
          */
         get: operations["run_summary_api_runs__run_id__summary_get"];
@@ -569,6 +592,11 @@ export interface paths {
          * List Activations
          * @description Activation list (§16.2): ``?room_id=&agent_id=&state=`` filters,
          *     newest first. Pagination defaults to 50, maximum 500 (§16.2).
+         *
+         *     Cursor (``?cursor=<activation id>``) is a keyset on the row ``id`` —
+         *     the same house pattern as ``list_claims``: pass the ``next_cursor`` of a
+         *     prior page to fetch the next. Without it ``has_more`` is advertised but
+         *     page 2+ is unreachable (audit G3).
          */
         get: operations["list_activations_api_activations_get"];
         put?: never;
@@ -1315,6 +1343,8 @@ export interface components {
             } | null;
             /** Enabled */
             enabled?: boolean | null;
+            /** Require Permission Approval */
+            require_permission_approval?: boolean | null;
         };
         /**
          * BallotCancelIn
@@ -2171,7 +2201,9 @@ export interface operations {
     };
     capability_test_api_model_profiles__profile_id__capability_test_post: {
         parameters: {
-            query?: never;
+            query?: {
+                family?: string;
+            };
             header?: never;
             path: {
                 profile_id: string;
@@ -2352,7 +2384,12 @@ export interface operations {
     };
     list_rooms_api_rooms_get: {
         parameters: {
-            query?: never;
+            query?: {
+                q?: string | null;
+                cursor?: string | null;
+                limit?: number;
+                include_archived?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2367,7 +2404,16 @@ export interface operations {
                 content: {
                     "application/json": {
                         [key: string]: unknown;
-                    }[];
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2932,6 +2978,7 @@ export interface operations {
                 room_id?: string | null;
                 agent_id?: string | null;
                 state?: string | null;
+                cursor?: string | null;
                 limit?: number;
             };
             header?: never;

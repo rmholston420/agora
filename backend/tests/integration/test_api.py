@@ -362,7 +362,7 @@ def test_invalid_composition_missing_auditor_rejected(client: TestClient) -> Non
     assert body["code"] == "validation_error"
     assert any("auditor" in i for i in body["details"]["issues"])
     # Room must NOT have been created.
-    listing = client.get("/api/rooms").json()
+    listing = client.get("/api/rooms").json()["rooms"]
     assert not any(x["title"] == (body.get("details") or {}).get("title") for x in listing)
 
 
@@ -451,7 +451,7 @@ def test_duplicate_room_create_returns_original(client: TestClient) -> None:
     assert r2.status_code == 201, r2.text
     assert r2.json() == r1.json()  # original response replayed
     # Exactly ONE room created.
-    listing = [x for x in client.get("/api/rooms").json() if x["title"] == body["title"]]
+    listing = [x for x in client.get("/api/rooms").json()["rooms"] if x["title"] == body["title"]]
     assert len(listing) == 1
 
 
@@ -908,9 +908,7 @@ def test_room_detail_reads_under_repeatable_read(client: TestClient) -> None:
         constraint forbids the same auditor membership twice."""
         c = await asyncpg.connect(dsn=dsn)
         try:
-            await c.execute(
-                "DELETE FROM agora.room_members WHERE room_id = $1", uuid.UUID(rid)
-            )
+            await c.execute("DELETE FROM agora.room_members WHERE room_id = $1", uuid.UUID(rid))
             await c.execute(
                 "INSERT INTO agora.room_members "
                 "(id, room_id, agent_id, protocol_role) "
@@ -955,3 +953,100 @@ def test_room_detail_reads_under_repeatable_read(client: TestClient) -> None:
     r = client.get(f"/api/rooms/{room['id']}")
     assert r.status_code == 200, r.text
     assert r.json()["snapshot_seq"] == r.json()["last_seq"]
+
+
+# --- G4 / ADR-0074: rooms list pagination (spec 16.2) -----------------------------
+
+
+def test_rooms_list_pagination_envelope_and_cursor(client: TestClient) -> None:
+    """§16.2 room discovery list (ADR-0074, G4).
+
+    ``GET /api/rooms`` used to return a bare array (limit 200 / max 1000,
+    Python-side sort, no cursor) — the one list endpoint off the house
+    pagination contract. It now returns the ``{rooms, limit,
+    next_cursor, has_more}`` envelope, sorts last-activity desc in SQL,
+    defaults to 50 / max 500, and pages via an opaque room-id keyset
+    cursor (unknown cursor resolves to page 1, like the other lists).
+    """
+    import asyncio
+
+    import asyncpg
+
+    from agora.db.session import asyncpg_dsn
+
+    dsn = asyncpg_dsn(AgoraSettings())
+    prefix = "g4list-"
+
+    def uid() -> str:
+        return f"71000000-0000-4000-8000-{uuid.uuid4().hex[:12]}"
+
+    ids = [uid() for _ in range(5)]
+
+    async def _seed() -> None:
+        c = await asyncpg.connect(dsn=dsn)
+        try:
+            for i, rid in enumerate(ids):
+                await c.execute(
+                    "INSERT INTO agora.rooms "
+                    "(id, title, mode, status, control_epoch, last_seq, created_at) "
+                    "VALUES ($1, $2, 'research', 'idle', 0, 0, now() + make_interval(secs => $3))",
+                    uuid.UUID(rid),
+                    f"{prefix}{i}",
+                    i,
+                )
+        finally:
+            await c.close()
+
+    async def _cleanup() -> None:
+        c = await asyncpg.connect(dsn=dsn)
+        try:
+            await c.execute("DELETE FROM agora.rooms WHERE title LIKE $1", f"{prefix}%")
+        finally:
+            await c.close()
+
+    asyncio.run(_seed())
+    try:
+        # Page 1: 2 rooms (most recent first), has_more, cursor = last id.
+        p1 = client.get("/api/rooms", params={"q": "g4list", "limit": 2}).json()
+        assert set(p1.keys()) == {"rooms", "limit", "next_cursor", "has_more"}
+        assert p1["limit"] == 2
+        assert len(p1["rooms"]) == 2
+        assert p1["has_more"] is True
+        got1 = [r["id"] for r in p1["rooms"]]
+        assert got1 == [ids[4], ids[3]]  # most recent (largest created_at) first
+        assert p1["next_cursor"] == ids[3]
+
+        # Page 2 via the opaque cursor: the next 2, no overlap.
+        p2 = client.get("/api/rooms", params={"q": "g4list", "limit": 2, "cursor": p1["next_cursor"]}).json()
+        got2 = [r["id"] for r in p2["rooms"]]
+        assert got2 == [ids[2], ids[1]]
+        assert not (set(got1) & set(got2))
+        assert p2["has_more"] is True
+
+        # Final page: the last room, has_more False, cursor null.
+        p3 = client.get("/api/rooms", params={"q": "g4list", "limit": 2, "cursor": p2["next_cursor"]}).json()
+        got3 = [r["id"] for r in p3["rooms"]]
+        assert got3 == [ids[0]]
+        assert p3["has_more"] is False
+        # next_cursor is the last returned id even on the final page (house
+        # convention; it is None only for an empty page) — has_more is the
+        # authoritative stop signal.
+        assert p3["next_cursor"] == ids[0]
+        # Every seeded room returned exactly once across the three pages.
+        assert sorted(got1 + got2 + got3) == sorted(ids)
+
+        # Rows keep the additive discovery fields (created_at present;
+        # last_activity_at null for rooms with no events).
+        assert p1["rooms"][0]["created_at"]
+        assert p1["rooms"][0]["last_activity_at"] is None
+        assert p1["rooms"][0]["archived"] is False
+
+        # Opaque-cursor validation: non-uuid cursor is a stable 422.
+        assert client.get("/api/rooms", params={"cursor": "not-a-uuid"}).status_code == 422
+        # Unknown-but-valid cursor resolves to page 1 (house pattern).
+        unknown = client.get("/api/rooms", params={"q": "g4list", "limit": 2, "cursor": uid()}).json()
+        assert [r["id"] for r in unknown["rooms"]] == got1
+        # limit bounds: <1 is a stable 422.
+        assert client.get("/api/rooms", params={"limit": 0}).status_code == 422
+    finally:
+        asyncio.run(_cleanup())

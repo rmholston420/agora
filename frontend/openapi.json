@@ -285,7 +285,7 @@
           "model-profiles"
         ],
         "summary": "Capability Test",
-        "description": "\u00a716.2: authorized asynchronous capability run.\n\nCreates a durable ``capability_test_jobs`` row in the SAME transaction\nas the command receipt (202 + job reference); the worker leases the\njob and runs the fingerprinted \u00a721.5 suite against the profile's live\nendpoint. The operator's HTTP response never waits on ~70 model calls.\nLive authorization is enforced at execution time (\u00a721.5): a worker that\nis not running with AGORA_LIVE=1 + AGORA_LIVE_AUTH terminal-denies the\njob with ``live_not_authorized`` \u2014 the stable machine error.",
+        "description": "\u00a716.2: authorized asynchronous capability run.\n\nCreates a durable ``capability_test_jobs`` row in the SAME transaction\nas the command receipt (202 + job reference); the worker leases the\njob and runs the fingerprinted \u00a721.5 suite against the profile's live\nendpoint. The operator's HTTP response never waits on ~70 model calls.\nLive authorization is enforced at execution time (\u00a721.5): a worker that\nis not running with AGORA_LIVE=1 + AGORA_LIVE_AUTH terminal-denies the\njob with ``live_not_authorized`` \u2014 the stable machine error.\n\n\u00a721.5 (SOC-11 11d): ``family`` selects the action grammar under test \u2014\n``research`` (ActionBatch / wire v1, the default, the round of record) or\n``forum`` (ForumActionBatch / wire v2). The stored report carries the\nfamily so the dispatch gate (family-aware) never lets a research report\nunblock a forum run, or vice versa.",
         "operationId": "capability_test_api_model_profiles__profile_id__capability_test_post",
         "parameters": [
           {
@@ -295,6 +295,16 @@
             "schema": {
               "type": "string",
               "title": "Profile Id"
+            }
+          },
+          {
+            "name": "family",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "research",
+              "title": "Family"
             }
           }
         ],
@@ -527,19 +537,81 @@
           "rooms"
         ],
         "summary": "List Rooms",
+        "description": "Room discovery list (\u00a716.2).\n\nEach row carries ``created_at``, ``last_activity_at`` (the room's most\nrecent event, null when the room has none) and ``archived``. ``q``\nfilters case-insensitively against title/topic; archived rooms are\nhidden by default (``include_archived=true`` to include them).\n\nOrdering is last-activity desc (rooms with no events fall back to\ncreated_at) \u2014 computed in SQL so the list never materializes the full\n(12k+ row) archive in Python. Pagination follows the \u00a716.2 house\npattern (ADR-0074): default 50, max 500, opaque ``cursor`` (the\nprevious page's ``next_cursor`` / a room id); an unknown cursor\nresolves to the first page, as with the other list endpoints. The\nresponse is the ``{rooms, limit, next_cursor, has_more}`` envelope\nevery other list returns \u2014 this was the last bare-array list.",
         "operationId": "list_rooms_api_rooms_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "include_archived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include Archived"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "additionalProperties": true,
-                    "type": "object"
-                  },
-                  "type": "array",
+                  "type": "object",
+                  "additionalProperties": true,
                   "title": "Response List Rooms Api Rooms Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -553,14 +625,14 @@
         "summary": "Create Room",
         "operationId": "create_room_api_rooms_post",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/RoomCreate"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
@@ -568,8 +640,8 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": true,
                   "type": "object",
+                  "additionalProperties": true,
                   "title": "Response Create Room Api Rooms Post"
                 }
               }
@@ -881,7 +953,7 @@
           "rooms"
         ],
         "summary": "Run Summary",
-        "description": "\u00a716.2/\u00a719.2 run summary: resources, failures, GPU, outcome.\n\n404 unknown run; 503 `resource_unavailable` while the run is not\nterminal (no final accounting/outcome yet \u2014 the T2.2 pending\ncontract); 200 with the aggregation once the run reached a terminal\nstate. GPU block (\u00a719.2): peaks, mean power with sampling coverage,\nthrottle events, thermal holds, tool calls/failures, invalid outputs,\nand interrupted/uncertain usage \u2014 measured from rows, missing\ncoverage reported as `available: false`, never fabricated.",
+        "description": "\u00a716.2/\u00a719.2 run summary: resources, failures, GPU, outcome.\n\n404 unknown run; 200 for ANY run state \u2014 the summary is a live\nmonitoring view (`final: false` while the run is non-terminal, numbers\nstill accruing; the \u00a717.2 budget bars read spent/reserved/remaining\nstraight from it). GPU block (\u00a719.2): peaks, mean power with sampling\ncoverage, throttle events, thermal holds, tool calls/failures, invalid\noutputs, and interrupted/uncertain usage \u2014 measured from rows, missing\ncoverage reported as `available: false`, never fabricated.",
         "operationId": "run_summary_api_runs__run_id__summary_get",
         "parameters": [
           {
@@ -1341,7 +1413,7 @@
           "activations"
         ],
         "summary": "List Activations",
-        "description": "Activation list (\u00a716.2): ``?room_id=&agent_id=&state=`` filters,\nnewest first. Pagination defaults to 50, maximum 500 (\u00a716.2).",
+        "description": "Activation list (\u00a716.2): ``?room_id=&agent_id=&state=`` filters,\nnewest first. Pagination defaults to 50, maximum 500 (\u00a716.2).\n\nCursor (``?cursor=<activation id>``) is a keyset on the row ``id`` \u2014\nthe same house pattern as ``list_claims``: pass the ``next_cursor`` of a\nprior page to fetch the next. Without it ``has_more`` is advertised but\npage 2+ is unreachable (audit G3).",
         "operationId": "list_activations_api_activations_get",
         "parameters": [
           {
@@ -1390,6 +1462,22 @@
                 }
               ],
               "title": "State"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
             }
           },
           {
@@ -3421,6 +3509,17 @@
               }
             ],
             "title": "Enabled"
+          },
+          "require_permission_approval": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Require Permission Approval"
           }
         },
         "additionalProperties": false,

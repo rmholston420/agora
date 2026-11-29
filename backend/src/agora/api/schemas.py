@@ -111,8 +111,10 @@ class AgentPatch(BaseModel):
     #: §15.6: required (and audited) when the `tool_permissions` change
     #: WEAKENS the agent — a tool newly granted, re-enabled, or a numeric
     #: cap raised. Without it the patch is rejected (403 permission_denied)
-    #: with the exact `weakened_tools` in the error details.
-    require_permission_approval: bool = False
+    #: with the exact `weakened_tools` in the error details. Optional +
+    #: nullable like the sibling fields so a plain config edit need not
+    #: mention it; absent/None and False are equivalent (no approval).
+    require_permission_approval: bool | None = None
 
 
 class AgentOut(BaseModel):

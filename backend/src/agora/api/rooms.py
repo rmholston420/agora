@@ -25,13 +25,14 @@ from __future__ import annotations
 
 import asyncio
 import json
+import uuid
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from typing import Any, cast
 
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, desc, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agora.api import common
@@ -93,79 +94,122 @@ def _mutation_service(request: Request) -> MutationService:
 # --- rooms -------------------------------------------------------------------------
 
 
-@router.get("/api/rooms", response_model=list[dict[str, Any]])
+@router.get("/api/rooms", response_model=dict[str, Any])
 async def list_rooms(
-    request: Request, q: str | None = None, limit: int = 200, include_archived: bool = False
+    request: Request,
+    q: str | None = None,
+    cursor: str | None = None,
+    limit: int = 50,
+    include_archived: bool = False,
 ) -> Any:
-    """Room discovery list.
+    """Room discovery list (§16.2).
 
-    Additive (T4.2 follow-up): each row now carries ``created_at``,
-    ``last_activity_at`` (the room's most recent event, null when the room
-    has none) and ``archived`` so the GUI can answer "when did this run?".
-    ``q`` filters case-insensitively against title/topic. Archived rooms
-    (the §3.3 ``archived_at`` state — used to fence off the dev DB's
-    ~12k test-residue rooms) are hidden by default and re-appear with
-    ``include_archived=true``. Ordering is last-activity desc (rooms with no
-    events fall back to created_at) so recently used rooms surface first —
-    the old id-sorted dump buried them. Capped at ``limit`` (default 200,
-    max 1000).
+    Each row carries ``created_at``, ``last_activity_at`` (the room's most
+    recent event, null when the room has none) and ``archived``. ``q``
+    filters case-insensitively against title/topic; archived rooms are
+    hidden by default (``include_archived=true`` to include them).
+
+    Ordering is last-activity desc (rooms with no events fall back to
+    created_at) — computed in SQL so the list never materializes the full
+    (12k+ row) archive in Python. Pagination follows the §16.2 house
+    pattern (ADR-0074): default 50, max 500, opaque ``cursor`` (the
+    previous page's ``next_cursor`` / a room id); an unknown cursor
+    resolves to the first page, as with the other list endpoints. The
+    response is the ``{rooms, limit, next_cursor, has_more}`` envelope
+    every other list returns — this was the last bare-array list.
     """
-    limit = max(1, min(int(limit), 1000))
+    if limit < 1:
+        raise common.validation_http("limit must be >= 1")
+    limit = min(limit, 500)
+    if cursor and not _is_uuid(cursor):
+        raise common.validation_http("cursor must be a room id")
 
-    def _iso(v: Any) -> str | None:
-        """Normalize a timestamptz (the Room model maps created_at as str,
-        the event aggregate comes back as datetime) to a sortable ISO str."""
-        if v is None:
-            return None
-        return v.isoformat() if hasattr(v, "isoformat") else str(v)
+    activity_sq = (
+        select(Event.room_id.label("rid"), func.max(Event.created_at).label("max_at"))
+        .group_by(Event.room_id)
+        .subquery()
+    )
+    sortkey = func.coalesce(activity_sq.c.max_at, Room.created_at)
+    base = select(Room, activity_sq.c.max_at.label("activity_at"), sortkey.label("sortkey")).outerjoin(
+        activity_sq, activity_sq.c.rid == Room.id
+    )
 
     async with session_scope(request.app.state.session_factory) as session:
-        stmt = select(Room)
+        stmt = base
         if not include_archived:
             stmt = stmt.where(Room.archived_at.is_(None))
         if q and q.strip():
             like = f"%{q.strip()}%"
             stmt = stmt.where(or_(Room.title.ilike(like), Room.topic.ilike(like)))
-        rows = (await session.execute(stmt)).scalars().all()
-        if not rows:
-            return []
-        ids = [r.id for r in rows]
-        members = (
-            (await session.execute(select(RoomMember.room_id).where(RoomMember.room_id.in_(ids))))
-            .scalars()
-            .all()
+        if cursor:
+            anchor = (await session.execute(base.where(Room.id == cursor))).first()
+            if anchor is not None:
+                # Same (sortkey, id) keyset ordering the sort uses: resume
+                # strictly AFTER the anchor row.
+                stmt = stmt.where(
+                    or_(
+                        sortkey < anchor[2],
+                        and_(sortkey == anchor[2], Room.id > anchor[0].id),
+                    )
+                )
+        stmt = stmt.order_by(desc(sortkey), desc(Room.id)).limit(limit + 1)
+        fetched = (await session.execute(stmt)).all()
+        has_more = len(fetched) > limit
+        rows = fetched[:limit]
+        ids = [r.id for r, _, _ in rows]
+        member_rows = (
+            (
+                await session.execute(
+                    select(RoomMember.room_id, func.count(RoomMember.id))
+                    .where(RoomMember.room_id.in_(ids))
+                    .group_by(RoomMember.room_id)
+                )
+            ).all()
+            if ids
+            else []
         )
-        member_count = {mid: 0 for mid in ids}
-        for mid in members:
-            member_count[mid] += 1
-        activity = (
-            await session.execute(
-                select(Event.room_id, func.max(Event.created_at))
-                .where(Event.room_id.in_(ids))
-                .group_by(Event.room_id)
-            )
-        ).all()
-        last_activity = {rid: _iso(ts) for rid, ts in activity}
-        out = []
-        for r in rows:
-            out.append(
-                {
-                    "id": r.id,
-                    "title": r.title,
-                    "topic": r.topic,
-                    "mode": r.mode.value,
-                    "status": r.status.value,
-                    "control_epoch": r.control_epoch,
-                    "last_seq": r.last_seq,
-                    "active_run_id": r.active_run_id,
-                    "member_count": member_count[r.id],
-                    "created_at": _iso(r.created_at),
-                    "last_activity_at": last_activity.get(r.id),
-                    "archived": r.archived_at is not None,
-                }
-            )
-        out.sort(key=lambda x: x["last_activity_at"] or x["created_at"] or "", reverse=True)
-        return out[:limit]
+        member_count = {mid: n for mid, n in member_rows}
+        out = [
+            {
+                "id": r.id,
+                "title": r.title,
+                "topic": r.topic,
+                "mode": r.mode.value,
+                "status": r.status.value,
+                "control_epoch": r.control_epoch,
+                "last_seq": r.last_seq,
+                "active_run_id": r.active_run_id,
+                "member_count": member_count.get(r.id, 0),
+                "created_at": _room_ts(r.created_at),
+                # last_activity_at stays null when the room has no events
+                # (the sort key falls back to created_at for ordering only).
+                "last_activity_at": _room_ts(activity_value),
+                "archived": r.archived_at is not None,
+            }
+            for r, activity_value, _ in rows
+        ]
+    return {
+        "rooms": out,
+        "limit": limit,
+        "next_cursor": out[-1]["id"] if out else None,
+        "has_more": has_more,
+    }
+
+
+def _is_uuid(value: str) -> bool:
+    try:
+        uuid.UUID(value)
+        return True
+    except (ValueError, AttributeError, TypeError):
+        return False
+
+
+def _room_ts(v: Any) -> str | None:
+    """Normalize a timestamptz (SQL returns datetime; the Room model maps
+    created_at as str) to an ISO string for the wire."""
+    if v is None:
+        return None
+    return v.isoformat() if hasattr(v, "isoformat") else str(v)
 
 
 async def _load_members(session: AsyncSession, room_id: str) -> list[RoomMember]:

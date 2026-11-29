@@ -59,9 +59,16 @@ function wrap() {
   return { qc, ...render(el) };
 }
 
+const page = (rows: never[]) => ({
+  rooms: rows,
+  limit: 50,
+  next_cursor: null,
+  has_more: false,
+});
+
 describe("Rooms", () => {
   it("renders one row per room with title, mode, status and seq", async () => {
-    vi.spyOn(api, "listRooms").mockResolvedValue(rooms);
+    vi.spyOn(api, "listRooms").mockResolvedValue(page(rooms));
     wrap();
     const first = await screen.findByTestId("room-room-1");
     expect(first).toHaveTextContent("Typed decision protocols");
@@ -74,7 +81,7 @@ describe("Rooms", () => {
   });
 
   it("shows the empty state when there are no rooms", async () => {
-    vi.spyOn(api, "listRooms").mockResolvedValue([]);
+    vi.spyOn(api, "listRooms").mockResolvedValue(page([]));
     wrap();
     expect(await screen.findByText("No rooms yet.")).toBeTruthy();
     expect(screen.queryByTestId("rooms-list")).toBeNull();
@@ -87,7 +94,7 @@ describe("Rooms", () => {
   });
 
   it("exposes the New room entry point", async () => {
-    vi.spyOn(api, "listRooms").mockResolvedValue(rooms);
+    vi.spyOn(api, "listRooms").mockResolvedValue(page(rooms));
     wrap();
     const link = await screen.findByTestId("new-room");
     expect(link.getAttribute("href")).toBe("/rooms/new");

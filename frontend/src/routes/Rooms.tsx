@@ -10,10 +10,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "../api/client";
-import type { components } from "../api/generated/openapi";
-
-type RoomDetail = components["schemas"]["RoomDetail"];
+import { api, type RoomRow } from "../api/client";
 
 function fmtDate(iso: string | null | undefined): string {
   if (!iso) return "—";
@@ -32,6 +29,7 @@ export function Rooms() {
         signal,
       }),
   });
+  const roomRows = rooms.data?.rooms ?? [];
 
   return (
     <main className="card">
@@ -64,7 +62,7 @@ export function Rooms() {
         </p>
       ) : !rooms.data ? (
         <p className="muted">loading…</p>
-      ) : rooms.data.length === 0 ? (
+      ) : roomRows.length === 0 ? (
         <p className="muted" data-testid="rooms-empty">
           {q ? `No rooms match “${q}”.` : "No rooms yet."}
         </p>
@@ -81,10 +79,10 @@ export function Rooms() {
             </tr>
           </thead>
           <tbody>
-            {rooms.data.map((r: RoomDetail) => {
-              const created = (r as RoomDetail & { created_at?: string }).created_at;
-              const lastActivity = (r as RoomDetail & { last_activity_at?: string | null }).last_activity_at;
-              const archived = (r as RoomDetail & { archived?: boolean }).archived === true;
+            {roomRows.map((r: RoomRow) => {
+              const created = r.created_at;
+              const lastActivity = r.last_activity_at;
+              const archived = r.archived;
               return (
                 <tr key={r.id}>
                   <td>
