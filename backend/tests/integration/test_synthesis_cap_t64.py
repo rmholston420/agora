@@ -55,7 +55,22 @@ async def _cleanup_my_rooms(session_factory):
     """Remove any rooms this module created (cascade: activations/wakes/runs)."""
     yield
     async with session_factory() as session:
-        await session.execute(text("DELETE FROM rooms WHERE title LIKE 't64-syn-cap-%'"))
+        # effect_receipts / action_outcomes / wake_items point at this room's
+        # events via plain (NO ACTION) FKs — delete them first, then the room
+        # (its events/activations/wakes cascade from there).
+        for stmt in (
+            "DELETE FROM effect_receipts WHERE primary_event_id IN "
+            "(SELECT e.id FROM events e JOIN rooms r ON r.id = e.room_id "
+            "WHERE r.title LIKE 't64-syn-cap-%')",
+            "DELETE FROM action_outcomes WHERE primary_event_id IN "
+            "(SELECT e.id FROM events e JOIN rooms r ON r.id = e.room_id "
+            "WHERE r.title LIKE 't64-syn-cap-%')",
+            "DELETE FROM wake_items WHERE ref_event_id IN "
+            "(SELECT e.id FROM events e JOIN rooms r ON r.id = e.room_id "
+            "WHERE r.title LIKE 't64-syn-cap-%')",
+            "DELETE FROM rooms WHERE title LIKE 't64-syn-cap-%'",
+        ):
+            await session.execute(text(stmt))
         await session.commit()
 
 

@@ -63,6 +63,60 @@ def _cleanup_url() -> str | None:
     return os.environ.get("AGORA_DATABASE_URL")
 
 
+def _drain_url() -> str | None:
+    url = os.environ.get("AGORA_DATABASE_URL")
+    return url
+
+
+async def _drain_in_flight() -> tuple[int, int, int, bool]:
+    """Drain prior-run in-flight residue (queued/running activations, claimed
+    wakes, DBOS rows) so the §19.5 backup tests see a quiesced DB.
+
+    The canonical run stops the dev worker, so ANY non-terminal in-flight
+    state at session start is residue from an earlier run — not a live
+    operator run. Cancelling/claiming residue here reproduces the standard
+    manual drain recipe as durable test hygiene; the production backup
+    fail-closed behavior (agora.ops.backup) is untouched. DBOS truncate is
+    best-effort (skipped when the system DB URL is unset)."""
+    from sqlalchemy import text
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    dbos_ok = False
+    url = _drain_url()
+    if not url:
+        return 0, 0, 0, False
+    engine = create_async_engine(url)
+    try:
+        async with engine.connect() as conn:
+            acts = await conn.execute(
+                text("UPDATE agora.activations SET state='cancelled' WHERE state IN ('queued','running')")
+            )
+            wakes = await conn.execute(
+                text("UPDATE agora.wake_items SET state='pending' WHERE state='claimed'")
+            )
+            await conn.commit()
+        # The DBOS system DB is separate; truncate its workflow tables (the
+        # standard dev-test-state recipe — the app DB is untouched).
+        dbos_url = os.environ.get("DBOS_SYSTEM_DATABASE_URL")
+        if dbos_url:
+            import asyncpg
+
+            plain = dbos_url.replace("postgresql+asyncpg://", "postgresql://")
+            dconn = await asyncpg.connect(plain, timeout=10)
+            try:
+                await dconn.execute(
+                    "TRUNCATE dbos.workflow_status, dbos.workflow_input, "
+                    "dbos.workflow_output, dbos.operation_outputs, "
+                    "dbos.workflow_events, dbos.workflow_events_history CASCADE"
+                )
+                dbos_ok = True
+            finally:
+                await dconn.close()
+        return acts.rowcount, wakes.rowcount, 0, dbos_ok
+    finally:
+        await engine.dispose()
+
+
 def pytest_sessionstart(session: pytest.Session) -> None:
     global _pre_run_room_ids
     url = _cleanup_url()
@@ -87,6 +141,11 @@ def pytest_sessionstart(session: pytest.Session) -> None:
         ids = asyncio.run(_snapshot())
         _pre_run_room_ids = ids
         print(f"\n[test cleanup] pre-run visible rooms snapshotted: {len(ids)}")
+        acts, wakes, _zero, dbos_ok = asyncio.run(_drain_in_flight())
+        print(
+            f"[test cleanup] in-flight drained: activations_cancelled={acts} "
+            f"wakes_reclaimed={wakes} dbos_truncated={dbos_ok}"
+        )
     except Exception as exc:  # pragma: no cover - best-effort hook
         _pre_run_room_ids = None
         print(f"\n[test cleanup] snapshot failed (cleanup disabled): {exc}")
