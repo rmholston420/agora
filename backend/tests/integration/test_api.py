@@ -611,7 +611,7 @@ def test_second_run_blocked_while_active(client: TestClient) -> None:
     assert r2.json()["code"] == "room_not_in_state"
 
 
-def test_run_summary_and_synthesis_pending_503(client: TestClient) -> None:
+def test_run_summary_and_synthesis_pending(client: TestClient) -> None:
     agents = research_agents(client)
     room = _create_room(client, "research", research_members(agents)).json()
     r = client.post(
@@ -621,8 +621,13 @@ def test_run_summary_and_synthesis_pending_503(client: TestClient) -> None:
     )
     assert r.status_code == 202, r.text
     run_id = r.json()["run_id"]
+    # G6: the summary is a LIVE monitoring view — 200 with final:false while
+    # the run is non-terminal (no more terminal-only 503).
     s = client.get(f"/api/runs/{run_id}/summary")
-    assert s.status_code == 503 and s.json()["code"] == "resource_unavailable"
+    assert s.status_code == 200, s.text
+    assert s.json()["final"] is False
+    assert s.json()["state"] == "active"
+    # The closure does not exist yet — synthesis stays 503 until terminal.
     y = client.get(f"/api/runs/{run_id}/synthesis")
     assert y.status_code == 503 and y.json()["code"] == "resource_unavailable"
 

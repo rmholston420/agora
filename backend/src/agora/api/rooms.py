@@ -965,12 +965,12 @@ async def get_run(run_id: str, request: Request) -> Any:
 async def run_summary(run_id: str, request: Request) -> Any:
     """§16.2/§19.2 run summary: resources, failures, GPU, outcome.
 
-    404 unknown run; 503 `resource_unavailable` while the run is not
-    terminal (no final accounting/outcome yet — the T2.2 pending
-    contract); 200 with the aggregation once the run reached a terminal
-    state. GPU block (§19.2): peaks, mean power with sampling coverage,
-    throttle events, thermal holds, tool calls/failures, invalid outputs,
-    and interrupted/uncertain usage — measured from rows, missing
+    404 unknown run; 200 for ANY run state — the summary is a live
+    monitoring view (`final: false` while the run is non-terminal, numbers
+    still accruing; the §17.2 budget bars read spent/reserved/remaining
+    straight from it). GPU block (§19.2): peaks, mean power with sampling
+    coverage, throttle events, thermal holds, tool calls/failures, invalid
+    outputs, and interrupted/uncertain usage — measured from rows, missing
     coverage reported as `available: false`, never fabricated.
     """
     from agora.db.models import ActionOutcome, Activation, GlobalAuditEvent, GpuSample, ModelCall
@@ -981,8 +981,13 @@ async def run_summary(run_id: str, request: Request) -> Any:
         run = (await session.execute(select(Run).where(Run.id == run_id))).scalar_one_or_none()
         if run is None:
             raise _not_found("run")
-        if run.state not in (RunState.completed, RunState.failed):
-            raise common.unavailable_http("run summary (run has not reached a terminal state)")
+        # §16.2 purpose "Resources, failures, GPU, outcome": the aggregation
+        # reads from current rows and works for ANY state, so the summary is
+        # a LIVE monitoring view — no terminal-only 503. `final` marks
+        # whether the run reached a terminal state (true) or the numbers are
+        # still accruing (false); the GPU window already runs
+        # started_at -> now().
+        final = run.state in (RunState.completed, RunState.failed)
         activation_ids = (
             (await session.execute(select(Activation.id).where(Activation.run_id == run.id))).scalars().all()
         )
@@ -1062,6 +1067,7 @@ async def run_summary(run_id: str, request: Request) -> Any:
     return {
         "run_id": run.id,
         "room_id": run.room_id,
+        "final": final,
         "state": run.state.value if hasattr(run.state, "value") else str(run.state),
         "phase": run.phase,
         "stop_reason": run.stop_reason,

@@ -6,9 +6,9 @@ Live (TestClient + compose Postgres on 127.0.0.1:5435, integration marker):
     coverage, never fabricated); invalid ``since`` → stable validation
     error; window beyond 24h → validation error.
   - Seeded ``gpu_samples`` rows round-trip through the API (values intact).
-  - GET ``/api/runs/{id}/summary``: 404 unknown run; 503 ``resource_unavaila
-    ble`` while the run is non-terminal; 200 with the §19.2 GPU block
-    (peaks, mean power, coverage, thermal holds) for a terminal run.
+  - GET ``/api/runs/{id}/summary``: 404 unknown run; 200 live view for any
+    state (``final`` distinguishes terminal vs. still-accruing), with the
+    §19.2 GPU block (peaks, mean power, coverage, thermal holds).
   - The production persist (``persist_sample``) writes the sample row, the
     audit edge, AND ``system_state.thermal_hold`` in one transaction
     (§19.3 "Persist and audit hold/resume").
@@ -327,12 +327,13 @@ def test_run_summary_404_unknown_run(client: TestClient) -> None:
 
 
 @pytest.mark.asyncio
-async def test_run_summary_503_while_non_terminal(client: TestClient, session_factory) -> None:
+async def test_run_summary_live_while_non_terminal(client: TestClient, session_factory) -> None:
     await _seed_system_state(session_factory)
     rid = await _seed_terminal_run(session_factory, terminal=False, temp=None)
     r = client.get(f"/api/runs/{rid}/summary")
-    assert r.status_code == 503, r.text
-    assert "resource_unavailable" in r.text
+    # G6: live monitoring view — 200 with final:false, not a terminal-only 503.
+    assert r.status_code == 200, r.text
+    assert r.json()["final"] is False
 
 
 @pytest.mark.asyncio
@@ -343,6 +344,7 @@ async def test_run_summary_terminal_gpu_block(client: TestClient, session_factor
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["run_id"] == rid
+    assert body["final"] is True
     assert body["state"] == "completed"
     assert body["stop_reason"] == "synthesis"
     gpu = body["gpu"]
