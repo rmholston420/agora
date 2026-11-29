@@ -19,7 +19,17 @@ afterEach(() => {
 
 const gs = { scheduling_hold: false, kill_generation: 0, thermal_hold: false } as const;
 
-function wrap(state: { scheduling_hold: boolean; kill_generation: number } = gs) {
+type GlobalState = {
+  scheduling_hold: boolean;
+  kill_generation: number;
+  thermal_hold: boolean;
+  cancellation_progress?: {
+    mode: string;
+    per_room: Record<string, { in_flight: number; queued: number }>;
+  };
+};
+
+function wrap(state: Partial<GlobalState> = gs) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   vi.spyOn(api, "getGlobalState").mockResolvedValue({ ...gs, ...state });
   return render(
@@ -92,5 +102,32 @@ describe("GlobalControls", () => {
     expect(await screen.findByTestId("global-controls-error")).toHaveTextContent("503: worker unavailable");
     // Busy cleared: the button is usable again.
     await waitFor(() => expect(btn).toBeEnabled());
+  });
+
+  it("shows DRAINING with the in-flight total while cancellation_progress is draining", async () => {
+    wrap({
+      scheduling_hold: false,
+      kill_generation: 0,
+      cancellation_progress: {
+        mode: "draining",
+        per_room: {
+          "room-a": { in_flight: 2, queued: 1 },
+          "room-b": { in_flight: 0, queued: 3 },
+        },
+      },
+    });
+    const drain = await screen.findByTestId("global-cancel-progress");
+    // 2 + 1 + 0 + 3 = 6 in flight across rooms.
+    expect(drain).toHaveTextContent("DRAINING · 6 in flight");
+  });
+
+  it("hides the draining indicator when mode is idle (empty per_room)", async () => {
+    wrap({
+      scheduling_hold: false,
+      kill_generation: 0,
+      cancellation_progress: { mode: "idle", per_room: {} },
+    });
+    await screen.findByTestId("global-kill");
+    expect(screen.queryByTestId("global-cancel-progress")).toBeNull();
   });
 });

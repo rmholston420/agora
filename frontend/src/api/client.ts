@@ -406,6 +406,33 @@ export interface RoomsPage {
   has_more: boolean;
 }
 
+/** G6 live run-summary (§16.2 / §19.2): resources, failures, GPU, outcome.
+ * `final` is false while the run is non-terminal (numbers still accruing). */
+export interface RunSummary {
+  run_id: string;
+  room_id: string;
+  final: boolean;
+  state: string;
+  phase: string;
+  stop_reason: string | null;
+  started_at: string | null;
+  ended_at: string | null;
+  budget: Record<string, number>;
+  spent: Record<string, number>;
+  reserved: Record<string, number>;
+  attempts: { total: number; outcomes: Record<string, number> };
+  tools: { accepted: number; rejected: number };
+  gpu: {
+    available: boolean;
+    sample_count: number;
+    peak_temp_c: number | null;
+    thermal_holds: unknown[];
+    [k: string]: unknown;
+  };
+  thermal_hold_active: boolean;
+  interrupted_usage: Record<string, unknown>;
+}
+
 export interface ActivationsPage {
   activations: ActivationOut[];
   limit: number;
@@ -1076,16 +1103,26 @@ export const api = {
   getRun: (runId: string, signal?: AbortSignal) =>
     getJson<Schemas["RunOut"]>(`/api/runs/${encodeURIComponent(runId)}`, signal),
 
+  /** G6: live run-summary (§18.1) — acknowledged ledger state for a run,
+   * whether it is still active (`final: false`) or closed (`final: true`). */
+  getRunSummary: (runId: string, signal?: AbortSignal) =>
+    getJson<RunSummary>(`/api/runs/${encodeURIComponent(runId)}/summary`, signal),
   // --- run synthesis / closure (T4.6, §18.1) ---
   getRunSynthesis: (runId: string, signal?: AbortSignal) =>
     getJson<RunSynthesis>(`/api/runs/${encodeURIComponent(runId)}/synthesis`, signal),
 
   // --- global kill / hold (T4.5, §15.5 / SEC-9) ---
   getGlobalState: (signal?: AbortSignal) =>
-    getJson<{ scheduling_hold: boolean; kill_generation: number; thermal_hold: boolean }>(
-      "/api/global/state",
-      signal,
-    ),
+    getJson<{
+      scheduling_hold: boolean;
+      kill_generation: number;
+      thermal_hold: boolean;
+      /** §16.2 / ADR-0075: live in-flight cancellation view (map room_id → counts). */
+      cancellation_progress?: {
+        mode: string;
+        per_room: Record<string, { in_flight: number; queued: number }>;
+      };
+    }>("/api/global/state", signal),
   globalKill: (signal?: AbortSignal) =>
     postJson<null, { kill_generation: number; hold: boolean }>("/api/global/kill", null, {
       signal,

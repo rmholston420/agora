@@ -36,6 +36,7 @@ export function RoomDetail() {
   const onLifecycle = useCallback(() => {
     void qc.invalidateQueries({ queryKey: ["room", roomId] });
     void qc.invalidateQueries({ queryKey: ["run"] });
+    void qc.invalidateQueries({ queryKey: ["run-summary"] });
   }, [qc, roomId]);
   // Claim ledger: claim/objection events are the live invalidation signal
   // (same pattern as the forum — event triggers, REST stays authoritative).
@@ -94,6 +95,15 @@ export function RoomDetail() {
     enabled: runId !== null,
     refetchInterval: 3000,
   });
+  // G6: live run-summary (§16.2/§19.2) — acknowledged resources/failures/GPU
+  // for the active run, or the most recent closed one (the room NULLS
+  // active_run_id at a terminal phase, but the summary stays addressable).
+  const summary = useQuery({
+    queryKey: ["run-summary", notebookRunId],
+    queryFn: ({ signal }) => api.getRunSummary(notebookRunId as string, signal),
+    enabled: notebookRunId !== null,
+    refetchInterval: 5000,
+  });
   const gs = useQuery({
     queryKey: ["global-state"],
     queryFn: ({ signal }) => api.getGlobalState(signal),
@@ -136,6 +146,12 @@ export function RoomDetail() {
         </Link>
       </header>
       {run.data && <BudgetBars run={run.data} />}
+      {summary.data && <RunSummaryCard summary={summary.data} />}
+      {summary.isError && (
+        <p role="alert" data-testid="run-summary-error">
+          Failed to load run summary.
+        </p>
+      )}
       {room.data?.topic && <p className="muted">{room.data.topic}</p>}
 
       <section aria-label="members" className="row">
@@ -197,6 +213,38 @@ export function RoomDetail() {
         </Link>
       </p>
     </main>
+  );
+}
+
+/** G6 (§16.2/§19.2): the live run-summary card — acknowledged resources,
+ * failures and GPU coverage for the current/most-recent run. `final: false`
+ * means the run is still accruing numbers. */
+function RunSummaryCard({ summary }: { summary: import("../api/client").RunSummary }) {
+  const outcomes = summary.attempts.outcomes;
+  return (
+    <section aria-label="run-summary" className="row" data-testid="run-summary">
+      <h2>
+        Run summary <span className="muted">· {summary.final ? "final" : "live"}</span>
+      </h2>
+      <ul className="muted" data-testid="run-summary-facts">
+        <li>
+          state <strong data-testid="run-summary-state">{summary.state}</strong> · phase{" "}
+          {summary.phase}
+          {summary.stop_reason ? ` · ${summary.stop_reason}` : ""}
+        </li>
+        <li>
+          model calls {summary.attempts.total}
+          {outcomes.invalid_output ? ` · ${outcomes.invalid_output} invalid` : ""}
+        </li>
+        <li>
+          tools {summary.tools.accepted} accepted · {summary.tools.rejected} rejected
+        </li>
+        <li>
+          GPU {summary.gpu.available ? `peak ${summary.gpu.peak_temp_c}°C` : "not sampled"}
+          {summary.thermal_hold_active ? " · thermal hold" : ""}
+        </li>
+      </ul>
+    </section>
   );
 }
 

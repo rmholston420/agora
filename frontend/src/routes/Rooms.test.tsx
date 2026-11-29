@@ -99,4 +99,47 @@ describe("Rooms", () => {
     const link = await screen.findByTestId("new-room");
     expect(link.getAttribute("href")).toBe("/rooms/new");
   });
+
+  it("offers Load more when has_more and appends the next page", async () => {
+    const page2 = [
+      {
+        id: "room-3",
+        title: "Page two room",
+        topic: null,
+        mode: "research",
+        status: "idle",
+        control_epoch: 0,
+        last_seq: 1,
+        snapshot_seq: 1,
+        active_run_id: null,
+      },
+    ] as never[];
+    let call = 0;
+    vi.spyOn(api, "listRooms").mockImplementation(async (_q, opts) => {
+      call += 1;
+      if (!opts?.cursor) {
+        // first page: has_more true, cursor for page two
+        return { rooms, limit: 50, next_cursor: "cur-2", has_more: true };
+      }
+      return { rooms: page2, limit: 50, next_cursor: null, has_more: false };
+    });
+    wrap();
+    await screen.findByTestId("room-room-1");
+    const btn = screen.getByTestId("rooms-load-more");
+    expect(btn).toHaveTextContent("Load more");
+    await btn.click();
+    // page two appended
+    expect(await screen.findByTestId("room-room-3")).toHaveTextContent("Page two room");
+    expect(screen.getByTestId("room-room-1")).toBeTruthy();
+    // has_more now false -> the control disappears
+    await vi.waitFor(() => expect(screen.queryByTestId("rooms-load-more")).toBeNull());
+    expect(call).toBe(2);
+  });
+
+  it("hides Load more when has_more is false", async () => {
+    vi.spyOn(api, "listRooms").mockResolvedValue(page(rooms));
+    wrap();
+    await screen.findByTestId("room-room-1");
+    expect(screen.queryByTestId("rooms-load-more")).toBeNull();
+  });
 });

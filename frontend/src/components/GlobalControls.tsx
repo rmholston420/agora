@@ -25,6 +25,18 @@ export function GlobalControls() {
   const held = gs?.scheduling_hold ?? false;
   const gen = gs?.kill_generation ?? 0;
 
+  // §16.2 / ADR-0075: live in-flight cancellation view. "draining" = a pause
+  // or kill is converging and model calls are running to their next step
+  // boundary; "idle" = nothing in flight. Shown only while draining.
+  const progress = gs?.cancellation_progress;
+  const draining = progress?.mode === "draining";
+  const inFlight = draining
+    ? Object.values(progress.per_room ?? {}).reduce(
+        (sum, c) => sum + (c.in_flight ?? 0) + (c.queued ?? 0),
+        0,
+      )
+    : 0;
+
   const act = async (kind: "kill" | "clear") => {
     setBusy(kind);
     setError(null);
@@ -44,6 +56,16 @@ export function GlobalControls() {
       {held && (
         <span role="status" data-testid="global-hold" className="nav-status hold">
           HOLD · gen {gen}
+        </span>
+      )}
+      {draining && (
+        <span
+          role="status"
+          data-testid="global-cancel-progress"
+          className="nav-status hold"
+          title="pause/kill in flight: activations running to their next step boundary"
+        >
+          DRAINING · {inFlight} in flight
         </span>
       )}
       <button

@@ -59,6 +59,25 @@ const run = {
   reserved: { max_activations: 2 },
 } as never;
 
+const runSummary = {
+  run_id: "run-1",
+  room_id: "room-1",
+  final: false,
+  state: "active",
+  phase: "CROSS_EXAM",
+  stop_reason: null,
+  started_at: "2026-11-23T10:00:00Z",
+  ended_at: null,
+  budget: { max_activations: 10 },
+  spent: { max_activations: 3 },
+  reserved: { max_activations: 2 },
+  attempts: { total: 7, outcomes: { ok: 6, invalid_output: 1 } },
+  tools: { accepted: 4, rejected: 1 },
+  gpu: { available: false, sample_count: 0, peak_temp_c: null, thermal_holds: [] },
+  thermal_hold_active: false,
+  interrupted_usage: { ok: 6, invalid_output: 1 },
+} as never;
+
 function mockPage(over: { room?: object; runError?: boolean } = {}) {
   vi.spyOn(api, "getRoom").mockResolvedValue((over.room ?? room) as never);
   if (over.runError) vi.spyOn(api, "getRun").mockRejectedValue(new Error("404"));
@@ -67,6 +86,7 @@ function mockPage(over: { room?: object; runError?: boolean } = {}) {
   vi.spyOn(api, "listThreads").mockResolvedValue({ room_id: "room-1", threads: [] });
   vi.spyOn(api, "listClaims").mockResolvedValue({ room_id: "room-1", items: [], next_cursor: null, has_more: false });
   vi.spyOn(api, "listAgents").mockResolvedValue([]);
+  vi.spyOn(api, "getRunSummary").mockResolvedValue(runSummary);
 }
 
 function wrap() {
@@ -118,6 +138,22 @@ describe("RoomDetail", () => {
     expect(screen.getByText(/waiting for events/)).toBeTruthy();
     // The stream status is surfaced.
     expect(screen.getByTestId("stream-status")).toBeTruthy();
+  });
+
+  it("renders the G6 run-summary card (live state, model-call/tool counts)", async () => {
+    mockPage();
+    wrap();
+    const card = await screen.findByTestId("run-summary");
+    expect(card).toHaveTextContent("Run summary");
+    // Live (non-terminal) marker + acknowledged state.
+    expect(card).toHaveTextContent("live");
+    expect(screen.getByTestId("run-summary-state")).toHaveTextContent("active");
+    // Model-call + tool counts from the ledger.
+    expect(screen.getByTestId("run-summary-facts")).toHaveTextContent("model calls 7");
+    expect(screen.getByTestId("run-summary-facts")).toHaveTextContent("1 invalid");
+    expect(screen.getByTestId("run-summary-facts")).toHaveTextContent("4 accepted · 1 rejected");
+    // GPU not sampled (no rows) — honest "not sampled", never fabricated.
+    expect(screen.getByTestId("run-summary-facts")).toHaveTextContent("not sampled");
   });
 
   it("sends a message via the operator composer (roomCommand 'message')", async () => {
