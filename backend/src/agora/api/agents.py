@@ -23,8 +23,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from agora.api import common
 from agora.api.schemas import AgentCreate, AgentOut, AgentPatch
-from agora.core.errors import DomainError, version_conflict
-from agora.db.models import Agent, AgentInstructionVersion, ModelProfileVersion
+from agora.core.errors import DomainError, ErrorCode, version_conflict
+from agora.db.models import Agent, AgentInstructionVersion, GlobalAuditEvent, ModelProfileVersion
 from agora.db.session import session_scope
 from agora.services.mutations import MutationRequest, MutationService
 
@@ -37,6 +37,32 @@ def _mutation_service(request: Request) -> MutationService:
 
 def _instruction_sha(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _weakened_tools(old: dict[str, Any], new: dict[str, Any]) -> list[str]:
+    """§15.6: tool names whose grant changed in a WEAKENING direction.
+
+    The grant map is ``{tool: bool | int}`` (booleans grant a tool; a numeric
+    value is a cap, e.g. max results). A change weakens when a tool is newly
+    granted, re-enabled, or its cap is raised. Removals / cap reductions are
+    tightening and never require approval.
+    """
+    weakened: list[str] = []
+    for tool in sorted(set(old) | set(new)):
+        o = old.get(tool)
+        n = new.get(tool)
+        if o == n:
+            continue
+        if isinstance(o, bool) or isinstance(n, bool):
+            if bool(n) and not bool(o):
+                weakened.append(tool)
+        else:
+            # Numeric caps: raising (or enabling from absent/zero) weakens.
+            o_num = int(o) if isinstance(o, (int, float)) and not isinstance(o, bool) else 0
+            n_num = int(n) if isinstance(n, (int, float)) and not isinstance(n, bool) else 0
+            if n_num > o_num:
+                weakened.append(tool)
+    return weakened
 
 
 def _agent_out(a: Agent, *, iv: AgentInstructionVersion | None) -> dict[str, Any]:
@@ -199,7 +225,41 @@ async def patch_agent(agent_id: str, body: AgentPatch, request: Request) -> Any:
         if body.enabled is not None:
             a.enabled = body.enabled
         if body.tool_permissions is not None:
-            a.tool_permissions = body.tool_permissions
+            old_perms = a.tool_permissions or {}
+            new_perms = body.tool_permissions
+            weakened = _weakened_tools(old_perms, new_perms)
+            if weakened and not body.require_permission_approval:
+                # §15.6: changes WEAKENING permissions require operator
+                # approval. Reject (403) with the exact tools named, so the
+                # operator can re-issue with require_permission_approval=true
+                # (which is then durably audited).
+                raise common.http_error(
+                    ErrorCode.permission_denied,
+                    "tool_permissions change weakens permissions and requires operator approval",
+                    details={
+                        "reason": "permission_weakening_requires_approval",
+                        "weakened_tools": weakened,
+                        "hint": "re-issue with require_permission_approval=true",
+                    },
+                )
+            a.tool_permissions = new_perms
+            if weakened:
+                # The §15.6 audited approval (the config-surface audit row —
+                # agent config is config_scope, so there is no room event).
+                session.add(
+                    GlobalAuditEvent(
+                        actor_type="operator",
+                        actor_id="operator",
+                        event_type="config.agent_permission_weakening_approved",
+                        payload={
+                            "agent_id": a.id,
+                            "weakened_tools": weakened,
+                            "old": old_perms,
+                            "new": new_perms,
+                            "idempotency_key": key,
+                        },
+                    )
+                )
         if body.profile_version_id is not None:
             await _ensure_profile_version(session, body.profile_version_id)
             a.current_profile_version = body.profile_version_id

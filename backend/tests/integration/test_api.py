@@ -232,6 +232,74 @@ def test_agent_patch_version_drift_is_409(client: TestClient) -> None:
     assert r.json()["code"] == "version_conflict"
 
 
+def test_agent_permission_weakening_requires_approval(client: TestClient) -> None:
+    """§15.6 / G5: granting a NEW tool without approval -> 403 + tool named."""
+    a = mk_agent(client, f"perm-{runid()}", "investigator")  # seeded: search+read
+    r = client.patch(
+        f"/api/agents/{a['id']}",
+        headers={"Idempotency-Key": f"t22-{runid()}"},
+        json={"tool_permissions": {"search": True, "read": True, "fetch_url": True}},
+    )
+    assert r.status_code == 403, r.text
+    body = r.json()
+    assert body["code"] == "permission_denied"
+    assert body["details"]["weakened_tools"] == ["fetch_url"]
+    # Nothing applied.
+    got = client.get(f"/api/agents/{a['id']}").json()
+    assert got["tool_permissions"] == {"search": True, "read": True}
+
+
+def test_agent_permission_weakening_with_approval_is_audited(client: TestClient) -> None:
+    """§15.6 / G5: same change WITH require_permission_approval -> applied + audit row."""
+    a = mk_agent(client, f"perm-{runid()}", "investigator")
+    r = client.patch(
+        f"/api/agents/{a['id']}",
+        headers={"Idempotency-Key": f"t22-{runid()}"},
+        json={
+            "tool_permissions": {"search": True, "read": True, "fetch_url": True},
+            "require_permission_approval": True,
+        },
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["tool_permissions"] == {"search": True, "read": True, "fetch_url": True}
+
+    import asyncio
+
+    from sqlalchemy import select
+
+    from agora.db.models import GlobalAuditEvent
+
+    async def _audit() -> int:
+        async with client.app.state.session_factory() as s:
+            rows = (
+                (
+                    await s.execute(
+                        select(GlobalAuditEvent).where(
+                            GlobalAuditEvent.event_type == "config.agent_permission_weakening_approved",
+                            GlobalAuditEvent.payload["agent_id"].astext == a["id"],
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            return len(rows)
+
+    assert asyncio.run(_audit()) == 1
+
+
+def test_agent_permission_tightening_needs_no_approval(client: TestClient) -> None:
+    """§15.6 / G5: REMOVING a tool is tightening -> applied without the flag."""
+    a = mk_agent(client, f"perm-{runid()}", "investigator")  # search+read
+    r = client.patch(
+        f"/api/agents/{a['id']}",
+        headers={"Idempotency-Key": f"t22-{runid()}"},
+        json={"tool_permissions": {"search": True}},  # drops read
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["tool_permissions"] == {"search": True}
+
+
 def test_agent_duplicate_handle_is_422(client: TestClient) -> None:
     handle = f"dup-{runid()}"
     mk_agent(client, handle, "investigator")

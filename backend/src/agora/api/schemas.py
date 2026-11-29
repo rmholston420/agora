@@ -108,6 +108,11 @@ class AgentPatch(BaseModel):
     profile_version_id: str | None = None
     tool_permissions: dict[str, Any] | None = None
     enabled: bool | None = None
+    #: §15.6: required (and audited) when the `tool_permissions` change
+    #: WEAKENS the agent — a tool newly granted, re-enabled, or a numeric
+    #: cap raised. Without it the patch is rejected (403 permission_denied)
+    #: with the exact `weakened_tools` in the error details.
+    require_permission_approval: bool = False
 
 
 class AgentOut(BaseModel):
