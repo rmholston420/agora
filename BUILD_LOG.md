@@ -24,3 +24,14 @@ One entry per task, newest last. Format: date — task — what — gate/test ev
 
 Follow-up (not SDX): add budget-scope drain to `backend/tests/conftest.py` session-start
 drain (activation/wake drain exists; scope rows now shown to accumulate across runs).
+
+## 2026-11-29 — SDX S1 (Phase S1, gate G1) — `1e15707`
+
+- **T1.1** `sdx_0001`: 5 tables (lineage, role definitions/instructions/assignments/rotation policies) + `AGORA_FEATURE_SOCIAL_DYNAMICS` flag (default false). Round-trip verified on dev DB.
+- **T1.2** Lineage fingerprint core (`social/lineage.py`): operator-declared family + weights/quant/runtime/prompt-hash/sampling → SHA-256; family/weights clusters; `n_effective` (λ=0.25, spec 3+2→2.75 fixture pinned). Profile create/patch + `PUT /api/model-profiles/{id}/lineage` operator correction.
+- **T1.3** Role service + API (roster/assign/end; mutation-service mutations; flag-off writes → 422 `mode_not_enabled`, reads OK). Catalog seeded at boot.
+- **T1.4** Session snapshot freezes roles (v1 duty body + hash) + member lineage fingerprints at the boundary; SDX-off reads nothing.
+- **T1.5** Duty instructions rendered as trusted `run_frame["role_duties"]` from the FROZEN snapshot only (ADR-0066 D3 pattern).
+- **T1.6** Deterministic `pick_dissenter`/`pick_steward` + rotation-policy approve/list API (versioned, append-only).
+- **Fix:** ADR-0043 replay shape in `create_session` (run id from saved receipt result, not closure-local placeholder).
+- Tests: 24 unit + 11 integration (T-SDX-01/02/04/05/07/08 + API surface) + 28 forum/profile regression + OpenAPI contract (7 new §13 routes). ruff/format/mypy clean.
