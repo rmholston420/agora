@@ -157,7 +157,20 @@ async def room_command(room_id: str, command: str, request: Request, response: R
         # §15.1: invalidate any unused step permit.
         room.step_permit = None
         room.step_activation = None
-        outcome.update({"room_id": room.id, "status": "paused", "control_epoch": room.control_epoch})
+        # ADR-0075 (G1) / §15.1: the cancellation_progress snapshot is computed
+        # INSIDE this transaction (deterministic in-flight counts at fence time)
+        # and stored in the receipt, so an idempotent replay returns the exact
+        # original bytes. The DBOS cancel itself is the post-commit side effect.
+        outcome.update(
+            {
+                "room_id": room.id,
+                "status": "paused",
+                "control_epoch": room.control_epoch,
+                "cancellation_progress": await request.app.state.cancellation.room_snapshot(
+                    session, room_id, command=command
+                ),
+            }
+        )
         await common.store_command_receipt(
             session,
             effect_key=effect_key,
@@ -369,7 +382,18 @@ async def room_command(room_id: str, command: str, request: Request, response: R
                 run.state = RunState.completed
                 run.stop_reason = "operator_stop"
                 room.active_run_id = None
-        outcome.update({"room_id": room.id, "status": "completed", "control_epoch": room.control_epoch})
+        outcome.update(
+            {
+                "room_id": room.id,
+                "status": "completed",
+                "control_epoch": room.control_epoch,
+                # ADR-0075 (G1): in-transaction cancellation_progress snapshot,
+                # stored in the receipt for byte-identical idempotent replay.
+                "cancellation_progress": await request.app.state.cancellation.room_snapshot(
+                    session, room_id, command=command
+                ),
+            }
+        )
         await common.store_command_receipt(
             session,
             effect_key=effect_key,
@@ -814,6 +838,17 @@ async def room_command(room_id: str, command: str, request: Request, response: R
     # receipt-guard replays the original response and the effect is NOT
     # re-applied. No-op unless this point is armed (scoped to this room).
     await arm_if_armed("control", room_id=room_id)
+    # ADR-0075 (G1) / §15.1 "After commit, request workflow and HTTP
+    # cancellation": pause and stop commit a durable FENCE (epoch bump, permit
+    # invalidation) but nothing otherwise stops the in-flight work — a paused
+    # room keeps spending model inference until in-flight decisions drain. The
+    # cancellation_progress snapshot is ALREADY in the receipt/outcome (computed
+    # in-transaction); here, post-commit, we REQUEST the actual DBOS workflow
+    # cancellation cross-process + converge app state (best-effort; the durable
+    # fence + reconcile_dead are the guarantee). We never claim all generation
+    # is already stopped.
+    if command in ("pause", "stop"):
+        await request.app.state.cancellation.run_room_side_effect(room_id)
     # §16.2: inject-evidence is async bounded work — 202 Accepted with a durable
     # job reference (the fetch itself wires in T5.6). All other commands are
     # synchronous effects -> 200.
@@ -840,7 +875,15 @@ async def global_kill(request: Request) -> Any:
     if replay is not None:
         return replay
     svc = _svc(request)
-    gen = await svc.apply_global_kill(idempotency_key=key, request_hash=req_hash)
+    # ADR-0075 (G1) / §15.5 "record per-room results": the cancellation_progress
+    # snapshot is computed IN-TRANSACTION (via progress_fn) and stored in the
+    # durable receipt, so the fresh response below and an idempotent replay are
+    # byte-identical.
+    gen, cancel = await svc.apply_global_kill(
+        idempotency_key=key,
+        request_hash=req_hash,
+        progress_fn=request.app.state.cancellation.global_snapshot,
+    )
     # T-KILL-1 (SOC-11 11f): crash AFTER the global kill's durable effect
     # (hold + kill generation + every running/stepping room paused with its
     # epoch bump + the receipt, all one transaction) has committed, BEFORE the
@@ -848,7 +891,16 @@ async def global_kill(request: Request) -> Any:
     # re-sends the SAME idempotency key and the receipt-guard replays the
     # original response without re-bumping the generation. No-op unless armed.
     await arm_if_armed("global_kill")
-    return {"kill_generation": gen, "hold": True}
+    # ADR-0075 (G1) / §15.5 "request cancellation": the durable hold is
+    # committed; NOW (post-commit) request the DBOS workflow cancellation
+    # cross-process + converge app state. Best-effort; the durable hold +
+    # reconcile_dead are the guarantee, so a failure never fails this command.
+    await request.app.state.cancellation.run_global_side_effect()
+    return {
+        "kill_generation": gen,
+        "hold": True,
+        "cancellation_progress": cancel,
+    }
 
 
 @router.post("/api/global/clear-hold", status_code=200)
@@ -879,6 +931,10 @@ async def global_state(request: Request) -> Any:
         "scheduling_hold": system.scheduling_hold,
         "kill_generation": system.kill_generation,
         "thermal_hold": system.thermal_hold,
+        # §16.2 (ADR-0075): live cancellation progress — the in-flight
+        # activations per room still draining to their step boundary (empty map
+        # + mode "idle" means cancellation is complete).
+        "cancellation_progress": await request.app.state.cancellation.live_progress(),
     }
 
 

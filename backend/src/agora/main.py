@@ -145,6 +145,32 @@ def create_app(settings: AgoraSettings | None = None) -> FastAPI:
     broadcaster = RoomBroadcaster(session_factory, settings)
     app.state.broadcaster = broadcaster
 
+    # ADR-0075 (G1): cross-process DBOS client for post-commit workflow
+    # cancellation. The API process owns no live DBOS context (only the worker
+    # launches one), so cancellation is issued through DBOSClient, which "talks
+    # only to the system database … without registering or running any workflow
+    # code itself". lazy=True: no connection at startup; an unreachable system
+    # DB degrades the pass to app-state finalization only (the durable fence +
+    # reconcile_dead are the guarantee — cancel is a best-effort speed-up).
+    from agora.runtime.control_cancellation import CancellationService
+
+    dbos_client = None
+    try:
+        from dbos import DBOSClient
+
+        dbos_client = DBOSClient(
+            system_database_url=settings.DBOS_SYSTEM_DATABASE_URL,
+            application_name="agora",
+            lazy=True,
+        )
+    except Exception:  # noqa: BLE001 — cancel degrades to app-state-only
+        dbos_client = None
+    app.state.dbos_client = dbos_client
+    app.state.cancellation = CancellationService(
+        session_factory=session_factory,
+        dbos_client=dbos_client,
+    )
+
     # Domain errors -> stable machine error bodies (§8.4, §16.2).
     from agora.api import common as _api_common
     from agora.core.errors import DomainError

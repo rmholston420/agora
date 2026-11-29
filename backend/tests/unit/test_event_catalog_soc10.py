@@ -53,6 +53,9 @@ NON_ROOM_EVENT_ALLOWLIST: frozenset[str] = frozenset(
         "config.model_profile_created",
         "config.model_profile_updated",
         "config.capability_test_accepted",
+        # Config-plane approval audit (ADR-0071 G5: a §15.6 audited permission
+        # weakening — a GlobalAuditEvent, not a room event).
+        "config.agent_permission_weakening_approved",
         # Internal run-protocol markers (state transitions; not room-stream events).
         "phase.seeded",
         "phase.transitioned",

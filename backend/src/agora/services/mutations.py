@@ -977,13 +977,21 @@ class MutationService:
                 await session.rollback()
                 raise
 
-    async def apply_global_kill(self, *, idempotency_key: str, request_hash: str) -> int:
+    async def apply_global_kill(
+        self,
+        *,
+        idempotency_key: str,
+        request_hash: str,
+        progress_fn: Callable[[AsyncSession], Awaitable[dict[str, Any]]] | None = None,
+    ) -> tuple[int, dict[str, Any] | None]:
         """15.5: persist a global scheduling hold + kill generation FIRST, then
         pause every active/stepping room (incrementing its control epoch so
         old-epoch research effects cannot commit) with a room-local event. A
         crash midway leaves the hold set (new runs rejected). Returns the new
-        kill generation. Runtime cancellation is T3.6 -- this is the durable
-        fencing half only (T2.4 scope)."""
+        kill generation + the ADR-0075 cancellation_progress snapshot (computed
+        in-transaction via ``progress_fn`` and stored in the receipt, so an
+        idempotent replay is byte-identical). Runtime cancellation is the
+        post-commit side effect (T3.6) — this is the durable fencing half."""
         async with self._session_factory() as session:
             try:
                 await self._lock_row(session, "system_state", SYSTEM_STATE_ID)
@@ -993,6 +1001,11 @@ class MutationService:
                 system.scheduling_hold = True
                 system.kill_generation += 1
                 gen = system.kill_generation
+                # ADR-0075 (G1) / §15.5 "record per-room results": the
+                # cancellation_progress snapshot is computed IN-TRANSACTION, before
+                # the room pause loop mutates anything, and stored in the receipt
+                # so an idempotent replay is byte-identical to the wire response.
+                cancel_progress = await progress_fn(session) if progress_fn is not None else None
                 session.add(
                     GlobalAuditEvent(
                         actor_type="operator",
@@ -1044,14 +1057,22 @@ class MutationService:
                         command_kind="global.kill",
                         state=CommandState.completed,
                         # Byte-identical to the wire response (T2.2 receipt rule).
+                        # ADR-0075: the cancellation_progress snapshot is part of
+                        # the durable receipt so an idempotent replay returns the
+                        # EXACT original response (the DBOS cancel is the
+                        # post-commit side effect, never re-run on replay).
                         original_response={
                             "status_code": 200,
-                            "body": {"kill_generation": gen, "hold": True},
+                            "body": {
+                                "kill_generation": gen,
+                                "hold": True,
+                                "cancellation_progress": cancel_progress,
+                            },
                         },
                     )
                 )
                 await session.commit()
-                return gen
+                return gen, cancel_progress
             except BaseException:
                 await session.rollback()
                 raise
