@@ -786,3 +786,172 @@ def test_run_start_frame_accepted_fault_while_framing_is_422(
     )
     assert r.status_code == 422, r.text
     assert r.json()["code"] == "validation_error"
+
+
+# --- G7 / ADR-0073: room-detail read under one consistent snapshot ---------------
+
+
+def test_room_detail_reads_under_repeatable_read(client: TestClient) -> None:
+    """§16.3 "Consistent detail with snapshot_seq" (ADR-0073, G7).
+
+    ``get_room`` assembles the detail from several statements (room row,
+    members, frame, consequential). Under the default READ COMMITTED
+    isolation each statement sees a different committed snapshot, so
+    ``snapshot_seq`` (= last_seq) can lag the member data read after it.
+    Pinning the read to REPEATABLE READ (via ``session_scope(isolation=…)``)
+    gives every statement one snapshot, so the lag cannot occur.
+
+    This test drives the real race at the ``session_scope`` level (the
+    exact path ``get_room`` now uses): open a scope, take statement 1
+    (member count), let a concurrent session commit a member add + a
+    last_seq bump, then take statement 2 in the same scope.
+
+      - READ COMMITTED (the pre-fix default) -> statement 2 sees the
+        commit: (1, 2) — the lag the ADR fixes is real.
+      - REPEATABLE READ (the fix) -> one snapshot for the whole read:
+        (1, 1) — no lag, proving the isolation knob is load-bearing.
+
+    A plain ``GET /api/rooms/{id}`` also still succeeds under the new
+    isolation (no serializable-transaction surprise on the read path).
+    The scoped room is seeded directly and deleted afterwards.
+    """
+    import asyncio
+
+    import asyncpg
+    from sqlalchemy import text
+
+    from agora.db.session import asyncpg_dsn, session_scope
+
+    # Distinct 8-hex prefixes keep the seeded rows identifiable and unique
+    # (uuid4 fills the last 12 hex chars; version/variant bits are set).
+    rid = f"70000000-0000-4000-8000-{uuid.uuid4().hex[:12]}"
+    aid = f"90000000-0000-4000-8000-{uuid.uuid4().hex[:12]}"
+    bid = f"91000000-0000-4000-8000-{uuid.uuid4().hex[:12]}"
+    mid1 = f"92000000-0000-4000-8000-{uuid.uuid4().hex[:12]}"
+    dsn = asyncpg_dsn(AgoraSettings())
+
+    async def _seed() -> None:
+        c = await asyncpg.connect(dsn=dsn)
+        try:
+            await c.execute(
+                "INSERT INTO agora.agents "
+                "(id, handle, display_name, default_role, tool_permissions, enabled) "
+                "VALUES ($1, 'g7-a', 'g7-a', 'investigator', '{}', true), "
+                "       ($2, 'g7-b', 'g7-b', 'auditor', '{}', true)",
+                uuid.UUID(aid),
+                uuid.UUID(bid),
+            )
+            await c.execute(
+                "INSERT INTO agora.rooms "
+                "(id, title, mode, status, control_epoch, last_seq) "
+                "VALUES ($1, 'g7-snapshot', 'research', 'idle', 0, 1)",
+                uuid.UUID(rid),
+            )
+            await c.execute(
+                "INSERT INTO agora.room_members "
+                "(id, room_id, agent_id, protocol_role) "
+                "VALUES ($1, $2, $3, 'investigator')",
+                uuid.UUID(mid1),
+                uuid.UUID(rid),
+                uuid.UUID(aid),
+            )
+        finally:
+            await c.close()
+
+    async def _concurrent_commit(mid2: str) -> None:
+        """The concurrent operator write: bump last_seq + add a member,
+        committed as one explicit transaction (visible atomically to the
+        competing read)."""
+        c = await asyncpg.connect(dsn=dsn)
+        try:
+            async with c.transaction():
+                await c.execute(
+                    "UPDATE agora.rooms SET last_seq = last_seq + 1 WHERE id = $1",
+                    uuid.UUID(rid),
+                )
+                await c.execute(
+                    "INSERT INTO agora.room_members "
+                    "(id, room_id, agent_id, protocol_role) "
+                    "VALUES ($1, $2, $3, 'auditor')",
+                    uuid.UUID(mid2),
+                    uuid.UUID(rid),
+                    uuid.UUID(bid),
+                )
+        finally:
+            await c.close()
+
+    async def _race(iso: str | None) -> tuple[int, int]:
+        """Statement 1, concurrent commit, statement 2 — same scope.
+
+        Returns (count1, count2). READ COMMITTED -> (1, 2); REPEATABLE
+        READ -> (1, 1).
+        """
+        async with session_scope(client.app.state.session_factory, isolation=iso) as s:
+            c1 = (
+                await s.execute(
+                    text("SELECT count(*) FROM agora.room_members WHERE room_id = :rid"),
+                    {"rid": rid},
+                )
+            ).scalar_one()
+            await _concurrent_commit(f"93000000-0000-4000-8000-{uuid.uuid4().hex[:12]}")
+            c2 = (
+                await s.execute(
+                    text("SELECT count(*) FROM agora.room_members WHERE room_id = :rid"),
+                    {"rid": rid},
+                )
+            ).scalar_one()
+            return (c1, c2)
+
+    async def _reset_members() -> None:
+        """Restore the baseline (one investigator) so each race starts
+        from the same state — the composite (room_id, agent_id) unique
+        constraint forbids the same auditor membership twice."""
+        c = await asyncpg.connect(dsn=dsn)
+        try:
+            await c.execute(
+                "DELETE FROM agora.room_members WHERE room_id = $1", uuid.UUID(rid)
+            )
+            await c.execute(
+                "INSERT INTO agora.room_members "
+                "(id, room_id, agent_id, protocol_role) "
+                "VALUES ($1, $2, $3, 'investigator')",
+                uuid.UUID(mid1),
+                uuid.UUID(rid),
+                uuid.UUID(aid),
+            )
+        finally:
+            await c.close()
+
+    async def _run() -> tuple[tuple[int, int], tuple[int, int]]:
+        await _seed()
+        try:
+            rc = await _race(None)
+            await _reset_members()
+            rr = await _race("REPEATABLE READ")
+            return rc, rr
+        finally:
+            conn = await asyncpg.connect(dsn=dsn)
+            try:
+                # Deleting the room cascades its members (FK ON DELETE
+                # CASCADE); drop the two seeded agents too.
+                await conn.execute("DELETE FROM agora.rooms WHERE id = $1", uuid.UUID(rid))
+                await conn.execute(
+                    "DELETE FROM agora.agents WHERE id IN ($1, $2)",
+                    uuid.UUID(aid),
+                    uuid.UUID(bid),
+                )
+            finally:
+                await conn.close()
+
+    rc, rr = asyncio.run(_run())
+    # READ COMMITTED: statement 2 sees the concurrent commit (the lag).
+    assert rc == (1, 2), f"expected READ COMMITTED to observe the commit, got {rc}"
+    # REPEATABLE READ: one snapshot for the whole detail read — no lag.
+    assert rr == (1, 1), f"expected REPEATABLE READ snapshot to hold, got {rr}"
+
+    # Endpoint still works under the new isolation (the get_room path).
+    agents = research_agents(client)
+    room = _create_room(client, "research", research_members(agents)).json()
+    r = client.get(f"/api/rooms/{room['id']}")
+    assert r.status_code == 200, r.text
+    assert r.json()["snapshot_seq"] == r.json()["last_seq"]

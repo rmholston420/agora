@@ -318,7 +318,12 @@ async def create_room(body: RoomCreate, request: Request) -> Any:
 
 @router.get("/api/rooms/{room_id}", response_model=RoomDetail)
 async def get_room(room_id: str, request: Request) -> Any:
-    async with session_scope(request.app.state.session_factory) as session:
+    # §16.3 "Consistent detail with snapshot_seq": the detail is assembled
+    # from several statements (room row, members, frame, consequential).
+    # Pin the read transaction to REPEATABLE READ so every statement sees
+    # one committed snapshot and `snapshot_seq` (last_seq) can't lag the
+    # member/permit data it is paired with (ADR-0073).
+    async with session_scope(request.app.state.session_factory, isolation="REPEATABLE READ") as session:
         r = (await session.execute(select(Room).where(Room.id == room_id))).scalar_one_or_none()
         if r is None:
             raise not_found("room")

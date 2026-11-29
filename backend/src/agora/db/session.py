@@ -10,6 +10,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from urllib.parse import urlparse
 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -71,10 +72,20 @@ def make_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession
 
 
 @asynccontextmanager
-async def session_scope(factory: async_sessionmaker[AsyncSession]) -> AsyncIterator[AsyncSession]:
-    """Context manager: commit on success, rollback on error."""
+async def session_scope(
+    factory: async_sessionmaker[AsyncSession], *, isolation: str | None = None
+) -> AsyncIterator[AsyncSession]:
+    """Context manager: commit on success, rollback on error.
+
+    ``isolation`` pins the transaction to a specific isolation level from
+    the first statement onward (e.g. ``"REPEATABLE READ"`` so a multi-
+    statement read sees one consistent snapshot — spec §16.3). Default
+    leaves the engine default (READ COMMITTED).
+    """
     async with factory() as session:
         try:
+            if isolation is not None:
+                await session.execute(text(f"SET TRANSACTION ISOLATION LEVEL {isolation}"))
             yield session
             await session.commit()
         except BaseException:
