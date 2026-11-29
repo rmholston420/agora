@@ -99,6 +99,7 @@ from agora.services.forum_controller import ForumActionController
 from agora.services.mutations import MutationService
 from agora.services.proposals_ballots import ProposalBallotService
 from agora.services.research_publication import ResearchPublicationService
+from agora.services.stances import StanceService
 from agora.settings import AgoraSettings, endpoint_in_trust_domain
 from agora.telemetry import otel
 
@@ -171,14 +172,17 @@ def _batch_validator(batch_json: str) -> bool:
     return batch is not None
 
 
-def _forum_batch_validator(batch_json: str) -> bool:
-    """ADR-0066 D3: the FORUM twin of :func:`_batch_validator` — a valid
-    model output is a structurally valid ``ForumActionBatch`` (wire v2)."""
+def _forum_batch_validator(batch_json: str, *, sdx: bool = False) -> bool:
+    """ADR-SDX-005: the FORUM twin of :func:`_batch_validator` — a valid
+    model output is a structurally valid ``ForumActionBatch`` (wire v2) — or,
+    when the SDX flag is on, the v3 batch that adds the stance family (spec
+    §10.3 lockstep: the validator parses the SAME grammar the model was
+    taught)."""
     try:
         raw = json.loads(batch_json)
     except (TypeError, ValueError):
         return False
-    batch, _err = parse_forum_batch(raw)
+    batch, _err = parse_forum_batch(raw, sdx=sdx)
     return batch is not None
 
 
@@ -306,7 +310,7 @@ async def build_context_step(activation_id: str, decision_number: int, repair_nu
     repair); the lifecycle event is idempotent via its effect key."""
     session_factory = _require("session_factory")
     svc: MutationService = _require("mutation_service")
-    _require("settings")
+    settings: AgoraSettings = _require("settings")
     d_attrs = otel.id_attrs(decision_number=decision_number, repair_number=repair_number)
 
     async with session_factory() as session:
@@ -326,7 +330,9 @@ async def build_context_step(activation_id: str, decision_number: int, repair_nu
         # ContextInputs (permitted actions from stored flags, forum role line,
         # forum structure in the run frame) WITHOUT calling Phase(run.phase).
         action_schema = (
-            forum_action_schema_text() if _run.kind == RunKind.FORUM_SESSION.value else action_schema_text()
+            forum_action_schema_text(sdx=bool(settings.AGORA_FEATURE_SOCIAL_DYNAMICS))
+            if _run.kind == RunKind.FORUM_SESSION.value
+            else action_schema_text()
         )
         with otel.span("agora.context.build", {**_root_span_attrs(activation), **d_attrs}):
             inputs, profile = await load_context_inputs(
@@ -700,7 +706,13 @@ async def run_model_step(
     # would reject every valid forum batch. Research stays byte-identical
     # (family="research" → the original validators).
     is_forum = family == "forum"
-    validator = _forum_batch_validator if is_forum else _batch_validator
+    # SDX §10.3 lockstep: the validator parses the SAME wire the model was
+    # taught — v3 (stance family) only when the flag is on.
+    validator = (
+        (lambda b: _forum_batch_validator(b, sdx=bool(settings.AGORA_FEATURE_SOCIAL_DYNAMICS)))
+        if is_forum
+        else _batch_validator
+    )
     repair_feedback = (lambda b: format_batch_error(b, forum=True)) if is_forum else format_batch_error
     runner = AttemptRunner(
         gateway,
@@ -846,6 +858,14 @@ async def commit_batch_step(
                         )
                     ).scalar_one()
                     forum_role, permissions = participation_identity(member.forum_participation)
+                    # SDX §10.2 / ADR-SDX-001: the FROZEN session snapshot is
+                    # the role source (never live rows) — an assignment that
+                    # lands mid-session applies at the next boundary. The
+                    # stance service is the class-b durable delegate (the same
+                    # one the operator REST surface uses).
+                    _sdx_snap = (run.forum_policy_snapshot or {}).get("sdx") or {}
+                    sdx_roles = _sdx_snap.get("roles") or {}
+                    sdx_enabled = bool(settings.AGORA_FEATURE_SOCIAL_DYNAMICS)
                     controller: ActionController = ForumActionController(
                         room_id=activation.room_id,
                         run_id=activation.run_id,  # type: ignore[arg-type]
@@ -861,6 +881,9 @@ async def commit_batch_step(
                         permissions=permissions,
                         proposal_ballot_service=ProposalBallotService(session_factory, settings),
                         research_publication_service=ResearchPublicationService(session_factory, settings),
+                        sdx_enabled=sdx_enabled,
+                        sdx_roles=sdx_roles,
+                        stance_service=StanceService(session_factory=session_factory, settings=settings),
                     )
                 else:
                     controller = ActionController(

@@ -43,6 +43,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from agora.core import ballots as bals
 from agora.core import social as soc
+from agora.core import stances as core_stances
 from agora.core.errors import DomainError, ErrorCode, not_found
 from agora.core.social import BallotChoice, PermissionFlag, ProposalState, RunKind
 from agora.db.models import (
@@ -59,10 +60,12 @@ from agora.db.models import (
     RoomMember,
     Run,
     RunMember,
+    SdxStance,
     Thread,
 )
 from agora.runtime.social_scheduler import emit_attention_intent
 from agora.services.mutations import MutationRequest, MutationResult, MutationService
+from agora.services.stances import StanceService, distinct_families_voting
 from agora.settings import AgoraSettings
 
 #: §10.2: rationale bounds for ballot votes (SOC 6.1: 10-2000 chars).
@@ -730,6 +733,11 @@ class ProposalBallotService:
             "proposal_version": proposal.current_version,
             "closes_at": "",
         }
+        # SDX §6.3: filled by the apply closure when a sealed phase opens.
+        # A MUTABLE list (G1 pattern): ``MutationRequest`` is built before
+        # ``apply`` runs, so the secondary_events reference must be a live
+        # list the closure appends to, not a value captured at construction.
+        sealed_secondary: list[dict[str, Any]] = []
 
         async def apply(session: AsyncSession) -> None:
             room = (
@@ -797,6 +805,33 @@ class ProposalBallotService:
             )
             session.add(ballot)
             await session.flush()
+            # SDX §6.3 / ADR-SDX-006: optional commit–reveal sealed first-
+            # stance phase. Created inside the SAME mutation transaction when
+            # the frozen policy enables it (flag-gated: spec §10.3). The
+            # ``ballot.sealed_phase_opened`` event is a secondary durable fact
+            # of this effect — appended to the MUTABLE list (G1 pattern):
+            # ``MutationRequest`` is built before ``apply`` runs, so a
+            # conditional expression would evaluate while the holder is still
+            # empty and drop the event.
+            sdx_policy = (snapshot.get("policy") or {})
+            if (
+                self._settings.AGORA_FEATURE_SOCIAL_DYNAMICS
+                and bool(sdx_policy.get("sealed_first_stance", False))
+            ):
+                phase = await StanceService.open_sealed_phase(
+                    session=session, room_id=room.id, ballot_id=ballot.id, policy=sdx_policy
+                )
+                sealed_secondary.append(
+                    {
+                        "event_type": "ballot.sealed_phase_opened",
+                        "payload": {
+                            "ballot_id": ballot.id,
+                            "proposal_id": p.id,
+                            "sealed_opens_at": _iso(phase.sealed_opens_at),
+                            "sealed_closes_at": _iso(phase.sealed_closes_at),
+                        },
+                    }
+                )
             for agent_id in eligible_ids:
                 agent = agents[agent_id]
                 session.add(
@@ -842,6 +877,9 @@ class ProposalBallotService:
                 run_id=run_id,
                 event_type="ballot.opened",
                 payload=payload_holder,
+                # Live mutable list (G1 pattern): the apply closure appends the
+                # sealed-phase event; empty list = no secondary events.
+                secondary_events=sealed_secondary,
                 apply=apply,
             )
         )
@@ -888,6 +926,24 @@ class ProposalBallotService:
             ballot = await self._load_ballot(session, ballot_id, lock=True)
             if ballot.state != "open":
                 raise _denied(soc.DenialCode.BALLOT_NOT_OPEN)
+            # SDX §6.3 / ADR-SDX-006: OPEN_VOTING starts when the sealed
+            # commit phase is revealed. While the window is still sealed,
+            # votes are DENIED (commit–reveal: no public position before the
+            # reveal). No sealed phase -> SRC-1.0 unchanged.
+            if self._settings.AGORA_FEATURE_SOCIAL_DYNAMICS:
+                sealed = await StanceService.sealed_phase_for(session, ballot_id)
+                if sealed is not None:
+                    now_ep = _epoch(_dt((await session.execute(select(func.now()))).scalar_one()))
+                    state = core_stances.sealed_phase_state(
+                        sealed_opens_at=_epoch(_dt(sealed.sealed_opens_at)),
+                        sealed_closes_at=_epoch(_dt(sealed.sealed_closes_at)),
+                        revealed_at=_epoch(_dt(sealed.revealed_at))
+                        if sealed.revealed_at
+                        else None,
+                        now=now_ep,
+                    )
+                    if state == core_stances.SealedPhaseState.SEALED:
+                        raise _denied(soc.DenialCode.SDX_SEALED_VOTING_BLOCKED)
             decision_time = (await session.execute(select(func.now()))).scalar_one()
             if not bals.window_accepts(
                 _epoch(_dt(decision_time)), _epoch(_dt(ballot.opens_at)), _epoch(_dt(ballot.closes_at))
@@ -1183,6 +1239,11 @@ class ProposalBallotService:
             "decisive": 0,
             "electorate": 0,
         }
+        # SDX T2.2: filled by the apply closure when the auto-reveal fires.
+        # A MUTABLE list (G1 pattern): ``MutationRequest`` is built before
+        # ``apply`` runs, so the secondary_events reference must be a live
+        # list the closure appends to, not a value captured at construction.
+        reveal_secondary: list[dict[str, Any]] = []
 
         async def apply(session: AsyncSession) -> None:
             room = (
@@ -1220,9 +1281,79 @@ class ProposalBallotService:
                 approve=approve, reject=reject, abstain=abstain, electorate_size=electorate
             )
             result = bals.evaluate_closure(tally, self._ballot_policy(ballot.policy_snapshot))
+            # SDX T2.3 / ADR-SDX-003: lineage quorum guard. When the frozen
+            # policy sets ``min_distinct_families`` and the NON-ABSTAINING
+            # electorate has fewer distinct model families, the outcome is
+            # NO_DECISION_LINEAGE (a floor on diversity, not a veto). Off by
+            # default (None) -> SRC-1.0 arithmetic unchanged (T-SDX-10).
+            if self._settings.AGORA_FEATURE_SOCIAL_DYNAMICS:
+                min_fams = (ballot.policy_snapshot.get("policy") or {}).get(
+                    "min_distinct_families"
+                )
+                if min_fams is not None:
+                    decisive_agents = [
+                        v.agent_id for v in votes if v.choice != BallotChoice.ABSTAIN.value
+                    ]
+                    distinct = await distinct_families_voting(
+                        session, ballot_id=ballot.id, vote_agent_ids=decisive_agents
+                    )
+                    guarded = core_stances.lineage_guard_outcome(
+                        distinct_families=distinct,
+                        min_distinct_families=int(min_fams),
+                        base_outcome=result.outcome.value,
+                    )
+                    if guarded != result.outcome.value:
+                        result = bals.ClosureResult(
+                            outcome=soc.BallotOutcome.NO_DECISION_LINEAGE,
+                            participation=result.participation,
+                            decisive=result.decisive,
+                            electorate_size=result.electorate_size,
+                            min_participation=result.min_participation,
+                            approval_fraction=result.approval_fraction,
+                        )
             ballot.state = bals.closure_state().value
             ballot.outcome = result.outcome.value
             ballot.version += 1
+            # SDX T2.2 / ADR-SDX-006: auto-reveal at close. The close is
+            # AT/AFTER the ballot deadline, which is after the sealed window
+            # (default max(1 session, 12h) << the ballot duration), so the
+            # reveal is due. Flipped idempotently INSIDE the close mutation
+            # (a guarded single mutation — T-SDX-14); if the standalone
+            # reveal effect already ran, revealed_at is set and this is a
+            # no-op. ``ballot.stances_revealed`` is a secondary fact of the
+            # SAME effect (exactly one per ballot, keyed by the close effect).
+            sp = await StanceService.sealed_phase_for(session, ballot.id)
+            if sp is not None and sp.revealed_at is None:
+                now_rev = _dt((await session.execute(select(func.now()))).scalar_one())
+                if _epoch(now_rev) >= _epoch(_dt(sp.sealed_closes_at)):
+                    stances = list(
+                        (
+                            await session.execute(
+                                select(SdxStance).where(
+                                    SdxStance.ballot_id == ballot.id,
+                                    SdxStance.visibility
+                                    == core_stances.STANCE_VISIBILITY_SEALED,
+                                )
+                            )
+                        )
+                        .scalars()
+                        .all()
+                    )
+                    revealed_ids = [str(s.id) for s in stances]
+                    for s in stances:
+                        s.visibility = core_stances.STANCE_VISIBILITY_VISIBLE
+                    sp.revealed_at = now_rev
+                    reveal_secondary.append(
+                        {
+                            "event_type": "ballot.stances_revealed",
+                            "payload": {
+                                "ballot_id": ballot.id,
+                                "revealed_at": _iso(now_rev),
+                                "revealed_count": len(revealed_ids),
+                                "stance_ids": revealed_ids,
+                            },
+                        }
+                    )
             ballot.closure_counts = {
                 "approve": approve,
                 "reject": reject,
@@ -1241,6 +1372,10 @@ class ProposalBallotService:
                 soc.BallotOutcome.RECOMMENDED: ProposalState.RECOMMENDED,
                 soc.BallotOutcome.REJECTED: ProposalState.REJECTED,
                 soc.BallotOutcome.EXPIRED: ProposalState.EXPIRED,
+                # SDX ADR-SDX-003: the lineage guard is a NON-DECISION — the
+                # proposal stays open for deliberation, never a terminal
+                # recommendation (T-SDX-09/10).
+                soc.BallotOutcome.NO_DECISION_LINEAGE: ProposalState.NO_DECISION_LINEAGE,
             }[result.outcome]
             proposal.lifecycle_state = outcome_state.value
             proposal.last_completed_ballot_id = ballot.id
@@ -1270,6 +1405,9 @@ class ProposalBallotService:
                 event_type="ballot.closed",
                 payload=payload_holder,
                 target_locks=(("ballots", ballot_id),),
+                # Live mutable list (G1 pattern): the apply closure appends the
+                # reveal event; empty list = no secondary events.
+                secondary_events=reveal_secondary,
                 apply=apply,
             )
         )

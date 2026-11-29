@@ -124,6 +124,9 @@ SPEC_TABLE: set[tuple[str, str]] = {
     ("POST", "/api/rooms/{id}/roles/{id}/end"),  # SDX §13
     ("GET", "/api/rooms/{id}/role-rotation-policies"),  # SDX §13
     ("POST", "/api/rooms/{id}/role-rotation-policies"),  # SDX §13
+    # SDX S2 (ADR-SDX-005/006): stances + sealed ballots (§13).
+    ("GET", "/api/targets/{id}/{id}/stances"),  # SDX §13
+    ("GET", "/api/rooms/{id}/ballots/{id}/seal-status"),  # SDX §13
 }
 
 # P2 scope: what T2.2 implements today.
@@ -204,6 +207,9 @@ P2_SCOPE: set[tuple[str, str]] = {
     ("POST", "/api/rooms/{id}/roles/{id}/end"),
     ("GET", "/api/rooms/{id}/role-rotation-policies"),
     ("POST", "/api/rooms/{id}/role-rotation-policies"),
+    # SDX S2 (implemented): stances + sealed ballots (§13).
+    ("GET", "/api/targets/{id}/{id}/stances"),
+    ("GET", "/api/rooms/{id}/ballots/{id}/seal-status"),
 }
 
 # Unauthenticated ops endpoints that are not in the §16.2 table but are

@@ -26,6 +26,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     Integer,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -627,6 +628,10 @@ class Post(Base):
     intent: Mapped[str | None] = mapped_column(String(32), nullable=True)
     tags: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
     moderation_state: Mapped[str] = mapped_column(String(16), nullable=False, default="visible")
+    # SDX §10.2: duty-post role context (organic | dissent). Dissent written
+    # in the dissenter role is tagged and excluded from organic-dissent
+    # metrics (ADR-SDX-001; T-SDX-06).
+    role_context: Mapped[str] = mapped_column(String(16), nullable=False, default="organic")
     causal_root_id: Mapped[str | None] = mapped_column(ForeignKey("posts.id"), nullable=True)
     causal_depth: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     origin_session_run_id: Mapped[str | None] = mapped_column(
@@ -2152,6 +2157,101 @@ class SdxRoleRotationPolicy(Base):
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     rule: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
     approved_by_operator_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+# ---------------------------------------------------------------------------
+# SDX (AGORA-EXT-SDX-1.0) — Phase S2: stances + sealed ballots
+# ---------------------------------------------------------------------------
+
+
+class SdxStance(Base):
+    """SDX §6.1: CURRENT stance projection — one row per
+    ``(room, agent, target_kind, target_id, role_context)``. The full
+    history is the immutable :class:`SdxStanceRevision` ledger.
+    ``visibility='sealed'`` rows are excluded from every agent-visible
+    query (T-SDX-13)."""
+
+    __tablename__ = "sdx_stances"
+    __table_args__ = (
+        UniqueConstraint(
+            "room_id", "agent_id", "target_kind", "target_id", "role_context",
+            name="uq_sdx_stance_one",
+        ),
+        Index("ix_sdx_stances_target", "target_kind", "target_id"),
+        Index("ix_sdx_stances_agent", "agent_id"),
+    )
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id"), nullable=False)
+    target_kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    target_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    role_context: Mapped[str] = mapped_column(String(16), nullable=False, default="organic")
+    position: Mapped[str] = mapped_column(String(32), nullable=False)
+    confidence: Mapped[float] = mapped_column(Numeric(4, 2), nullable=False)
+    rationale: Mapped[str] = mapped_column(Text, nullable=False)
+    evidence_refs: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    visibility: Mapped[str] = mapped_column(String(16), nullable=False, default="visible")
+    current_revision_id: Mapped[str | None] = mapped_column(
+        UUID(as_uuid=False), nullable=True
+    )
+    #: ADR-SDX-006: the ballot a SEALED stance was committed to (null for
+    #: non-sealed stances). The reveal mutation flips every row of the ballot
+    #: to visible in ONE transaction (T-SDX-14).
+    ballot_id: Mapped[str | None] = mapped_column(
+        ForeignKey("ballots.id", ondelete="CASCADE"), nullable=True
+    )
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SdxStanceRevision(Base):
+    """SDX §6.2: immutable ledger of every declaration/revision. A revision
+    that fails its deterministic justification check is STILL recorded —
+    with ``unjustified_shift=True`` (ADR-SDX-005: flagged, never blocked)."""
+
+    __tablename__ = "sdx_stance_revisions"
+    __table_args__ = (
+        UniqueConstraint("stance_id", "effect_key", name="uq_sdx_stance_revision_effect"),
+        Index("ix_sdx_stance_revisions_chain", "stance_id", "created_at"),
+    )
+    id: Mapped[str] = _uuid()
+    stance_id: Mapped[str] = mapped_column(ForeignKey("sdx_stances.id", ondelete="CASCADE"), nullable=False)
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id"), nullable=False)
+    prior_revision_id: Mapped[str | None] = mapped_column(UUID(as_uuid=False), nullable=True)
+    position: Mapped[str] = mapped_column(String(32), nullable=False)
+    confidence: Mapped[float] = mapped_column(Numeric(4, 2), nullable=False)
+    rationale: Mapped[str] = mapped_column(Text, nullable=False)
+    change_basis: Mapped[str] = mapped_column(String(32), nullable=False)
+    refs: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    justification_check: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    unjustified_shift: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    activation_id: Mapped[str | None] = mapped_column(
+        ForeignKey("activations.id", ondelete="SET NULL"), nullable=True
+    )
+    effect_key: Mapped[str] = mapped_column(String(256), nullable=False)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SdxBallotSealedPhase(Base):
+    """SDX §6.3 / ADR-SDX-006: the optional commit–reveal phase on a ballot.
+    Reveal is a SINGLE idempotent mutation setting ``revealed_at`` and
+    emitting exactly one ``ballot.stances_revealed`` (T-SDX-14)."""
+
+    __tablename__ = "sdx_ballot_sealed_phases"
+    ballot_id: Mapped[str] = mapped_column(
+        ForeignKey("ballots.id", ondelete="CASCADE"), primary_key=True
+    )
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    sealed_opens_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    sealed_closes_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    revealed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

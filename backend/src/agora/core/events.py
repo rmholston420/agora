@@ -298,6 +298,103 @@ class BallotClosedPayload(_Payload):
     outcome: str = Field(min_length=1, max_length=16)
 
 
+# --- SDX Phase S2 (AGORA-EXT-SDX-1.0 §11.3, ADR-SDX-005/006) ---------------------
+
+
+class SdxRoleAssignedPayload(_Payload):
+    """SDX §11.3: the operator (or an approved rotation policy) assigned a
+    participation role. The effect applies at the NEXT forum-session
+    boundary (ADR-SDX-001) — the event records the assignment, not its
+    activation."""
+
+    room_id: Uuid7
+    agent_id: Uuid7
+    role_key: str = Field(min_length=1, max_length=32)
+    assignment_id: Uuid7
+    starts_at: str = Field(min_length=1, max_length=64)
+    purpose: str = Field(min_length=1, max_length=200)
+    accepted: bool = True
+
+
+class SdxRoleEndedPayload(_Payload):
+    """SDX §11.3: a role assignment was ended (append + end, never delete)."""
+
+    room_id: Uuid7
+    agent_id: Uuid7
+    role_key: str = Field(min_length=1, max_length=32)
+    assignment_id: Uuid7
+    ends_at: str = Field(min_length=1, max_length=64)
+    ended_reason: str = Field(min_length=1, max_length=200)
+    accepted: bool = True
+
+
+class SdxPolicyApprovedPayload(_Payload):
+    """SDX §11.3: the operator approved a new version of an SDX policy
+    document (rotation policy in S2; norms / intervention policies later)."""
+
+    room_id: Uuid7
+    role_key: str = Field(min_length=1, max_length=32)
+    version: int = Field(ge=1)
+    accepted: bool = True
+
+
+class SdxStanceDeclaredPayload(_Payload):
+    """SDX §11.3: an agent declared a stance on a target.
+
+    During a ballot's SEALED phase the same event type carries the REDACTED
+    payload (spec §11.3): ``sealed=True`` with NO position, confidence or
+    rationale — the agent-visible consumer never learns the content (T-SDX-13).
+    The full payload reaches the operator console stream only."""
+
+    stance_id: Uuid7
+    agent_id: Uuid7
+    target_kind: str = Field(min_length=1, max_length=32)
+    target_id: str = Field(min_length=1, max_length=64)
+    role_context: str = Field(pattern="^(organic|dissent)$")
+    sealed: bool = False
+    ballot_id: Uuid7 | None = None
+    position: str | None = Field(default=None, min_length=1, max_length=32)
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+
+
+class SdxStanceRevisedPayload(_Payload):
+    """SDX §11.3: the owner revised a stance. The deterministic
+    justification-check outcome is recorded (ADR-SDX-005: an unjustified
+    shift is FLAGGED, never blocked)."""
+
+    stance_id: Uuid7
+    agent_id: Uuid7
+    target_kind: str = Field(min_length=1, max_length=32)
+    target_id: str = Field(min_length=1, max_length=64)
+    position: str = Field(min_length=1, max_length=32)
+    confidence: float = Field(ge=0.0, le=1.0)
+    change_basis: str = Field(pattern="^(new_evidence|new_argument|error_correction|reconsidered)$")
+    justified: bool
+    unjustified_shift: bool
+    justification_reason: str = Field(min_length=1, max_length=64)
+    spot_check: bool = False
+
+
+class SdxBallotSealedOpenedPayload(_Payload):
+    """SDX §11.3: a ballot opened with a sealed first-stance phase
+    (ADR-SDX-006). The window is absolute calendar time."""
+
+    ballot_id: Uuid7
+    proposal_id: Uuid7
+    sealed_opens_at: str = Field(min_length=1, max_length=64)
+    sealed_closes_at: str = Field(min_length=1, max_length=64)
+
+
+class SdxBallotStancesRevealedPayload(_Payload):
+    """SDX §11.3: the SINGLE idempotent reveal (T-SDX-14) — every sealed
+    stance of the ballot became visible in one mutation."""
+
+    ballot_id: Uuid7
+    revealed_at: str = Field(min_length=1, max_length=64)
+    revealed_count: int = Field(ge=0)
+    stance_ids: list[Uuid7] = Field(default_factory=list)
+
+
 class ResearchAuthorizationCreatedPayload(_Payload):
     """SOC 13.2: an EXACT operator authorization for a research launch was
     created (pending). The full launch payload + its immutable SHA-256 live
@@ -842,6 +939,14 @@ EVENT_PAYLOAD_MODELS: dict[str, type[_Payload]] = {
     "proposal.withdrawn": ProposalWithdrawnPayload,
     "ballot.opened": BallotOpenedPayload,
     "ballot.vote_recorded": BallotVoteRecordedPayload,
+    # SDX Phase S2 (AGORA-EXT-SDX-1.0 §11.3): stances + sealed ballot phase.
+    "sdx.role.assigned": SdxRoleAssignedPayload,
+    "sdx.role.ended": SdxRoleEndedPayload,
+    "sdx.policy.approved": SdxPolicyApprovedPayload,
+    "sdx.stance.declared": SdxStanceDeclaredPayload,
+    "sdx.stance.revised": SdxStanceRevisedPayload,
+    "ballot.sealed_phase_opened": SdxBallotSealedOpenedPayload,
+    "ballot.stances_revealed": SdxBallotStancesRevealedPayload,
     "ballot.vote_withdrawn": BallotVoteWithdrawnPayload,
     "ballot.cancelled": BallotCancelledPayload,
     "ballot.closed": BallotClosedPayload,

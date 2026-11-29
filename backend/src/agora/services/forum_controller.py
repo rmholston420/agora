@@ -40,14 +40,16 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from agora.core.errors import DomainError, not_found
+from agora.core.errors import DomainError, ErrorCode, not_found
 from agora.core.forum_actions import (
     CastBallot,
     CreateProposal,
+    DeclareStance,
     ForumPublishPost,
     ForumReadAction,
     ForumWriteNote,
     ReviseProposal,
+    ReviseStance,
     SetReaction,
     SetSubscription,
     SubmitProposal,
@@ -135,6 +137,7 @@ def _forum_decision(
     phase: str,
     role: ForumRole,
     permissions: dict[str, bool] | None,
+    sdx_enabled: bool = False,
 ) -> ForumDecision:
     """Pure eligibility for one forum action (SOC 6.1 + 4.2).
 
@@ -154,6 +157,7 @@ def _forum_decision(
         phase=phase,
         role=role,
         permissions=permissions,
+        sdx_enabled=sdx_enabled,
     )
     if allowed:
         return ForumDecision(allowed=True)
@@ -182,6 +186,9 @@ class ForumActionController(ActionController):
         permissions: dict[str, bool] | None,
         proposal_ballot_service: Any,
         research_publication_service: Any,
+        sdx_enabled: bool = False,
+        sdx_roles: dict[str, Any] | None = None,
+        stance_service: Any = None,
     ) -> None:
         super().__init__(
             room_id=room_id,
@@ -199,6 +206,15 @@ class ForumActionController(ActionController):
         self._permissions = permissions
         self._proposal_svc = proposal_ballot_service
         self._pub_svc = research_publication_service
+        # SDX §11.1 (ADR-SDX-005): flag + the agent's FROZEN participation
+        # roles (from the session snapshot — never live rows, ADR-SDX-001).
+        self._sdx_enabled = sdx_enabled
+        self._sdx_roles = sdx_roles or {}
+        # SDX §11.1 (ADR-SDX-005): the stance service (class-b delegate —
+        # the SAME durable path the operator REST surface uses). None when
+        # the flag is off; the stance appliers are unreachable then (parse +
+        # policy gate both reject the family, spec §10.3).
+        self._stance_svc = stance_service
 
     # --- entry point (forum parse + policy) -----------------------------------
 
@@ -207,7 +223,7 @@ class ForumActionController(ActionController):
         (forum wire v2) → policy-decide (pure forum policy) → commit accepted
         actions sequentially, with the SAME fault-point + outcome-row +
         rejection-recording mechanics and the SAME ``BatchExecution`` shape."""
-        batch, _err = parse_forum_batch(raw)
+        batch, _err = parse_forum_batch(raw, sdx=self._sdx_enabled)
         if batch is None:
             # T-ACT-1: structurally invalid -> NO per-action decisions, no effects.
             verdict = BatchVerdict(structural=False, decisions=(), reason="structural_rejection")
@@ -221,6 +237,7 @@ class ForumActionController(ActionController):
                     phase=self.phase,
                     role=self._forum_role,
                     permissions=self._permissions,
+                    sdx_enabled=self._sdx_enabled,
                 )
                 for a in batch.actions
             ),
@@ -402,6 +419,11 @@ _FORUM_EVENT_MAP: dict[str, tuple[str, Callable[..., dict[str, Any]]]] = {
     "forum_read": ("action.accepted", lambda **_: {}),
     "yield": ("action.accepted", lambda **_: {}),
     "tool_request": ("action.accepted", lambda **_: {}),
+    # SDX §11.1 (ADR-SDX-005): class-b stance actions emit their OWN domain
+    # event inside StanceService (the applier delegates) — these are the
+    # authoritative catalog entries for the audit gate.
+    "declare_stance": ("sdx.stance.declared", lambda **_: {}),
+    "revise_stance": ("sdx.stance.revised", lambda **_: {}),
 }
 
 
@@ -934,6 +956,48 @@ async def _forum_apply_withdraw_ballot(
     payload.update(result)
 
 
+async def _forum_apply_declare_stance(
+    c: ForumActionController, a: Any, key: str, payload: dict[str, Any], et: str
+) -> None:
+    assert isinstance(a, DeclareStance)
+    # SDX §3.3 (ADR-SDX-001): ``role_context=dissent`` is the DISSENTER role's
+    # action — checked from the FROZEN session snapshot (never live rows,
+    # never model output). organic needs no role (any member).
+    if a.role_context == "dissent":
+        roles = c._sdx_roles.get(c.agent_id) or []
+        if not any(r.get("role_key") == "dissenter" for r in roles):
+            raise DomainError(
+                ErrorCode.permission_denied,
+                deny(DenialCode.SDX_DISSENTER_ROLE_REQUIRED),
+            )
+    result = await c._stance_svc.declare_stance(
+        room_id=c.room_id,
+        agent_id=c.agent_id,
+        activation_id=c.activation_id,
+        key=key,
+        action=a,
+    )
+    if isinstance(result, DomainError):
+        raise result
+    payload.update(result)
+
+
+async def _forum_apply_revise_stance(
+    c: ForumActionController, a: Any, key: str, payload: dict[str, Any], et: str
+) -> None:
+    assert isinstance(a, ReviseStance)
+    result = await c._stance_svc.revise_stance(
+        room_id=c.room_id,
+        agent_id=c.agent_id,
+        activation_id=c.activation_id,
+        key=key,
+        action=a,
+    )
+    if isinstance(result, DomainError):
+        raise result
+    payload.update(result)
+
+
 _FORUM_APPLIERS: dict[str, Any] = {
     "publish_post": _forum_apply_post,
     "write_note": _forum_apply_note,
@@ -948,4 +1012,7 @@ _FORUM_APPLIERS: dict[str, Any] = {
     "forum_read": _forum_apply_forum_read,
     "yield": _forum_apply_yield,
     "tool_request": _forum_apply_tool_request,
+    # SDX §11.1 (ADR-SDX-005): stances (flag-gated at parse + policy).
+    "declare_stance": _forum_apply_declare_stance,
+    "revise_stance": _forum_apply_revise_stance,
 }

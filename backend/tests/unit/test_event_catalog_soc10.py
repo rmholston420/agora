@@ -53,6 +53,10 @@ NON_ROOM_EVENT_ALLOWLIST: frozenset[str] = frozenset(
         "config.model_profile_created",
         "config.model_profile_updated",
         "config.capability_test_accepted",
+        # SDX S1 (AGORA-EXT-SDX-1.0 §4.1): operator-declared lineage
+        # fingerprint for a model profile version — config-plane (room_id=""
+        # + config_scope), not a room-stream event.
+        "config.model_profile_lineage_set",
         # Config-plane approval audit (ADR-0071 G5: a §15.6 audited permission
         # weakening — a GlobalAuditEvent, not a room event).
         "config.agent_permission_weakening_approved",

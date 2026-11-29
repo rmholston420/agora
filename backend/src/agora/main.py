@@ -55,6 +55,7 @@ from agora.services.research_authorizations import ResearchAuthorizationService
 from agora.services.research_launch import ResearchLaunchService
 from agora.services.research_publication import ResearchPublicationService
 from agora.services.roles import RoleService
+from agora.services.stances import StanceService
 from agora.services.streaming import RoomBroadcaster
 from agora.settings import AgoraSettings, HealthStatus, UnsafeSettingsError, load_settings
 
@@ -141,6 +142,7 @@ def create_app(settings: AgoraSettings | None = None) -> FastAPI:
     app.state.forum_sessions = ForumSessionService(session_factory, settings)
     app.state.proposals_ballots = ProposalBallotService(session_factory, settings)
     app.state.roles = RoleService(mutation_service=app.state.mutation_service, settings=settings)
+    app.state.stances = StanceService(session_factory=session_factory, settings=settings)
     app.state.research_authorizations = ResearchAuthorizationService(session_factory, settings)
     app.state.research_launch = ResearchLaunchService(session_factory, settings)
     app.state.research_publication = ResearchPublicationService(session_factory, settings)

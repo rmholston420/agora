@@ -69,6 +69,7 @@ from agora.services.research_authorizations import ResearchAuthorizationService
 from agora.services.research_launch import ResearchLaunchService
 from agora.services.research_publication import ResearchPublicationService
 from agora.services.roles import RoleService
+from agora.services.stances import StanceService
 
 router = APIRouter(tags=["social"])
 
@@ -1092,3 +1093,44 @@ async def approve_rotation_policy(room_id: str, body: SdxRoleRotationPolicyIn, r
         status_code=201,
     )
     return replay if replay is not None else result
+
+
+# --- SDX S2 (ADR-SDX-005/006): stances + sealed ballots (spec §13, §6.3) -------
+#
+# The declare/revise MUTATION surface is the agent action path (forum
+# controller appliers, wired in workflow.py) — this module exposes the
+# operator-facing READ surface. Visibility is the T-SDX-13 line: the operator
+# console (requester_agent_id=None) sees every row including the full sealed
+# payload; an agent id would hide every OTHER agent's sealed row, so the
+# agent-facing read is the context builder, not this route.
+
+
+def _stance_svc(request: Request) -> StanceService:
+    return cast(StanceService, request.app.state.stances)
+
+
+@router.get("/api/targets/{kind}/{id}/stances", response_model=dict[str, Any])
+async def list_stances(
+    kind: str,
+    id: str,
+    request: Request,
+    room_id: str | None = Query(default=None),
+) -> Any:
+    """Spec §13 ``GET /targets/{kind}/{id}/stances``: a target's current
+    stances + full revision history. Operator console sees everything
+    (including revealed sealed payload); ``room_id`` narrows the scope."""
+    return await _stance_svc(request).list_stances(
+        request, target_kind=kind, target_id=id, room_id=room_id, requester_agent_id=None
+    )
+
+
+@router.get(
+    "/api/rooms/{room_id}/ballots/{ballot_id}/seal-status", response_model=dict[str, Any]
+)
+async def ballot_seal_status(room_id: str, ballot_id: str, request: Request) -> Any:
+    """Spec §6.3/§13 (operator console): the ballot's sealed-phase window,
+    reveal state and sealed-stance count (ADR-SDX-006)."""
+    result = await _stance_svc(request).seal_status(request, ballot_id=ballot_id)
+    if isinstance(result, DomainError):
+        raise result
+    return result

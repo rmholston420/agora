@@ -256,6 +256,46 @@ class WithdrawBallot(_FAction):
     rationale: str = Field(min_length=soc.VOTE_RATIONALE_MIN, max_length=soc.VOTE_RATIONALE_MAX)
 
 
+# --- SDX §11.1: stances (ADR-SDX-005; flag-gated per spec §10.3) --------------
+#
+# Taught ONLY when AGORA_FEATURE_SOCIAL_DYNAMICS is on (the SDX batch model
+# below); the controller double-checks membership from the session snapshot
+# — a flag-off dispatch never parses nor permits these types (T-SDX-01).
+
+
+class DeclareStance(_FAction):
+    """SDX §6.1 ``declare_stance``: a structured position on a target.
+    One current stance per (agent, target, role_context) — controller
+    check. ``role_context=dissent`` is available to the dissenter role only
+    (controller check from the frozen snapshot; T-SDX-06)."""
+
+    type: Literal["declare_stance"] = "declare_stance"
+    target_kind: Literal["proposal_version", "thread", "hypothesis_post"]
+    target_id: VersionRef
+    position: Literal["support", "oppose", "uncertain", "needs_more_evidence"]
+    confidence: float = Field(ge=0.0, le=1.0)
+    rationale: str = Field(min_length=1, max_length=600)
+    evidence_refs: list[VersionRef] = Field(default_factory=list, max_length=12)
+    role_context: Literal["organic", "dissent"] = "organic"
+
+
+class ReviseStance(_FAction):
+    """SDX §6.2 ``revise_stance``: the owner's change of position.
+    ``change_basis`` is mandatory — the deterministic justification check
+    runs at commit (ADR-SDX-005: a failed check is FLAGGED, never blocked)."""
+
+    type: Literal["revise_stance"] = "revise_stance"
+    target_kind: Literal["proposal_version", "thread", "hypothesis_post"]
+    target_id: VersionRef
+    position: Literal["support", "oppose", "uncertain", "needs_more_evidence"]
+    confidence: float = Field(ge=0.0, le=1.0)
+    rationale: str = Field(min_length=1, max_length=600)
+    change_basis: Literal["new_evidence", "new_argument", "error_correction", "reconsidered"]
+    evidence_refs: list[VersionRef] = Field(default_factory=list, max_length=12)
+    argument_refs: list[UUID_ID] = Field(default_factory=list, max_length=12)
+    correction_note: str | None = Field(default=None, max_length=400)
+
+
 # --- forum_read (SOC 6.2 typed internal reads) ---------------------------------
 #
 # Each read name maps to exactly ONE args shape (spec §6.2), so the read is a
@@ -340,6 +380,46 @@ ForumAction = Annotated[ForumActionUnion, Discriminator("type")]
 #: The 13 forum action discriminator values, in union order (spec §6.1).
 FORUM_ACTION_TYPES = tuple(model_cls.model_fields["type"].default for model_cls in ForumActionUnion.__args__)
 
+# --- SDX (AGORA-EXT-SDX-1.0 §11.1): flag-gated stance actions ------------------
+# Spec §10.3: the feature flag OFF means NO SDX actions in the action schema.
+# The base models above are frozen for SRC-1.0 (T-SDX-01); the SDX union adds
+# declare_stance / revise_stance under wire schema v3, taught and parsed ONLY
+# when AGORA_FEATURE_SOCIAL_DYNAMICS is on (explicit ``sdx=True`` at the
+# seams — §21.5 lockstep: the capability probe carries the same flag).
+SDX_FORUM_ACTION_TYPES = ("declare_stance", "revise_stance")
+SDX_FORUM_SCHEMA_VERSION = 3
+
+
+class SdxForumActionBatch(BaseModel):
+    """SDX §11.1 forum batch (wire v3) = the 13 SRC-1.0 families + stances."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    schema_version: int = Field(default=SDX_FORUM_SCHEMA_VERSION, ge=2)
+    summary: str = Field(default="", max_length=soc.BATCH_SUMMARY_MAX)
+    actions: list[ForumAction | DeclareStance | ReviseStance] = Field(
+        min_length=soc.BATCH_ACTIONS_MIN, max_length=soc.BATCH_ACTIONS_MAX
+    )
+
+    @model_validator(mode="after")
+    def _batch_constraints(self) -> SdxForumActionBatch:
+        # Identical batch rules to ForumActionBatch (tool last, reads last,
+        # yield/tool exclusivity) — the stance families add no new rules.
+        tool_idxs = [i for i, a in enumerate(self.actions) if a.type == "tool_request"]
+        yield_idxs = [i for i, a in enumerate(self.actions) if a.type == "yield"]
+        read_idxs = [i for i, a in enumerate(self.actions) if a.type == "forum_read"]
+        if len(tool_idxs) > 1:
+            raise ValueError("at most one tool_request per batch")
+        if tool_idxs and tool_idxs[0] != len(self.actions) - 1:
+            raise ValueError("tool_request must be last")
+        if read_idxs and read_idxs[0] != len(self.actions) - len(read_idxs):
+            raise ValueError("forum_read actions must be last (after the actions they observe)")
+        if yield_idxs and len(yield_idxs) > 1:
+            raise ValueError("at most one yield per batch")
+        if tool_idxs and yield_idxs:
+            raise ValueError("yield and tool_request cannot coexist")
+        return self
+
 
 class ForumActionBatch(BaseModel):
     """SOC 6.1: the forum action batch (wire schema v2). Reuses the base
@@ -375,7 +455,15 @@ class ForumActionBatch(BaseModel):
         return self
 
 
-def parse_forum_batch(raw: object) -> tuple[ForumActionBatch | None, str | None]:
+def _forum_batch_model(sdx: bool = False) -> type[ForumActionBatch | SdxForumActionBatch]:
+    """The wire model for a forum batch under the feature flag (spec §10.3):
+    SDX on → v3 (stances included); off → the frozen 13-family v2 (T-SDX-01)."""
+    return SdxForumActionBatch if sdx else ForumActionBatch
+
+
+def parse_forum_batch(
+    raw: object, *, sdx: bool = False
+) -> tuple[ForumActionBatch | SdxForumActionBatch | None, str | None]:
     """SOC 6.1 structural parse for the forum batch — the forum twin of
     :func:`agora.core.policy.parse_batch` (research). The ENTIRE batch must
     parse before any action executes. A string input is JSON-decoded; on
@@ -383,41 +471,60 @@ def parse_forum_batch(raw: object) -> tuple[ForumActionBatch | None, str | None]
     :func:`agora.core.actions.salvage_batch` engine with the FORUM model as
     arbiter) is attempted once — a salvaged batch is accepted only if it is
     fully schema-valid (the Pydantic model is the final arbiter; the repair
-    never fabricates content). A dict input validates directly."""
+    never fabricates content). A dict input validates directly.
+
+    ``sdx`` selects the SDX union (spec §10.3: flag off = NO SDX actions in
+    the schema — a stance batch parsed as flag-off is a structural
+    rejection)."""
     import json
 
     from pydantic import ValidationError
 
+    model = _forum_batch_model(sdx)
     if isinstance(raw, str):
         try:
             raw = json.loads(raw)
         except (TypeError, ValueError):
-            salvaged = salvage_batch(raw, ForumActionBatch)
-            if isinstance(salvaged, ForumActionBatch):
+            salvaged = salvage_batch(raw, model)
+            if isinstance(salvaged, model):
                 return salvaged, None
             return None, "structural_rejection"
     try:
-        return ForumActionBatch.model_validate(raw), None
+        return model.model_validate(raw), None
     except (ValidationError, TypeError):
         return None, "structural_rejection"
 
 
 #: The full forum action-batch JSON schema as text — computed once at import.
 _FORUM_BATCH_JSON_SCHEMA = json.dumps(ForumActionBatch.model_json_schema())
+_SDX_FORUM_BATCH_JSON_SCHEMA = json.dumps(SdxForumActionBatch.model_json_schema())
 
 
-def forum_action_schema_text() -> str:
+def forum_action_schema_text(sdx: bool = False) -> str:
     """The forum action-batch grammar (SOC 6.1/6.2) — the SINGLE source the
     forum dispatch (and the SOC-T41 forum capability suite) teaches the
     model. Same §21.5 lockstep rule as the research grammar: the probe and
     production must carry identical text, or the probe measures a request
-    the model is never actually served."""
-    types = ", ".join(FORUM_ACTION_TYPES)
+    the model is never actually served. ``sdx`` selects the SDX v3 grammar
+    (spec §10.3: flag off = NO SDX actions in the schema)."""
+    types = ", ".join(FORUM_ACTION_TYPES + SDX_FORUM_ACTION_TYPES if sdx else FORUM_ACTION_TYPES)
+    schema_json = _SDX_FORUM_BATCH_JSON_SCHEMA if sdx else _FORUM_BATCH_JSON_SCHEMA
     reads = "list_topics | read_thread | search_forum | read_proposal | read_ballot | read_publication"
+    stance_rules = (
+        " 'declare_stance' target_kind is proposal_version | thread | hypothesis_post; "
+        "'position' is support | oppose | uncertain | needs_more_evidence; 'confidence' "
+        "is a number 0.0-1.0; rationale <=600 chars; 'role_context' is organic (default) "
+        "or dissent (dissenter role only). One stance per target: to CHANGE it use "
+        "'revise_stance', which requires 'change_basis' = new_evidence | new_argument | "
+        "error_correction | reconsidered (new_evidence needs evidence_refs; new_argument "
+        "needs argument_refs; error_correction needs correction_note). "
+        if sdx
+        else ""
+    )
     return (
         "Emit exactly ONE JSON object per turn: a forum action batch matching "
         "this JSON schema, and nothing else (no prose, no markdown fences).\n"
-        f"SCHEMA: {_FORUM_BATCH_JSON_SCHEMA}\n"
+        f"SCHEMA: {schema_json}\n"
         f"Rules: 1 to 4 actions; each action's 'type' MUST be exactly one of: {types}; "
         "keep 'summary' under 600 chars. "
         "Tools (web_search, fetch_url, ...) are NOT action types: invoke one with a single "
@@ -436,7 +543,8 @@ def forum_action_schema_text() -> str:
         "replacement proposal payload. 'cast_ballot' choice is approve | reject | "
         "abstain; rationale 10-2000 chars; expected_vote_revision is 0 if you have not "
         "voted on this ballot before. 'write_note' content <=4000 with scope room | "
-        "thread (thread scope requires thread_id). 'yield' ends your turn; it may not "
+        f"thread (thread scope requires thread_id). {stance_rules}"
+        "'yield' ends your turn; it may not "
         "coexist with tool_request. "
         "The response MUST be a single valid JSON object: escape every double quote "
         'inside string values (use \\") and never emit raw control characters.'

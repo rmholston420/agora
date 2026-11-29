@@ -82,6 +82,10 @@ class ProposalState(enum.StrEnum):
     REJECTED = "rejected"
     EXPIRED = "expired"
     WITHDRAWN = "withdrawn"
+    #: SDX ADR-SDX-003: a lineage-guard closure is a CLOSURE, not a deferral —
+    #: the proposal leaves BALLOT_OPEN carrying "no recommendation" (the same
+    #: treatment as EXPIRED; INV-4: the operator authorizes).
+    NO_DECISION_LINEAGE = "no_decision_lineage"
 
 
 #: SOC 10.1: rejected/expired/recommended proposals WITHOUT pending/consumed
@@ -124,6 +128,10 @@ class BallotOutcome(enum.StrEnum):
     RECOMMENDED = "recommended"
     REJECTED = "rejected"
     EXPIRED = "expired"
+    #: SDX §4.3 / ADR-SDX-003: optional lineage quorum guard — the electorate
+    #: had fewer distinct families than ``min_distinct_families`` (off by
+    #: default; T-SDX-09).
+    NO_DECISION_LINEAGE = "no_decision_lineage"
 
 
 # ---------------------------------------------------------------------------
@@ -292,6 +300,14 @@ class ForumPolicyDefaults:
     ballot_min_participation: int = 3
     ballot_approval_fraction: tuple[int, int] = (2, 3)
     proposal_vote_rationale_chars: tuple[int, int] = (10, 2000)
+    # --- SDX (AGORA-EXT-SDX-1.0 §6.3 / §4.3, ADR-SDX-003/006) ----------------
+    # Optional commit–reveal: OFF by default; when on, the ballot carries a
+    # sealed first-stance window (max(1 forum session, 12h) per §6.3) before
+    # OPEN_VOTING. ``min_distinct_families`` is the lineage quorum guard —
+    # None = guard disabled (SRC-1.0 outcome arithmetic unchanged, T-SDX-10).
+    sealed_first_stance: bool = False
+    sealed_window_seconds: int = 43_200
+    min_distinct_families: int | None = None
 
 
 def default_policy() -> dict[str, object]:
@@ -333,6 +349,10 @@ SHARED_WITH_RESEARCH = frozenset({"publish_post", "write_note", "tool_request", 
 
 #: Forum-only families (not in the research union).
 FORUM_ONLY_ACTIONS = FORUM_ACTIONS - SHARED_WITH_RESEARCH
+
+#: SDX §11.1 (ADR-SDX-005): stance families — forum-only, taught and
+#: permitted ONLY when AGORA_FEATURE_SOCIAL_DYNAMICS is on (spec §10.3).
+SDX_STANCE_ACTIONS = frozenset({"declare_stance", "revise_stance"})
 
 #: Shared ActionBatch limits (SOC 6.1 reuses the base batch contract).
 BATCH_SUMMARY_MAX = 600
@@ -405,6 +425,13 @@ class DenialCode(enum.StrEnum):
     LAUNCH_MEMBER_MISSING = "launch_member_missing"
     LAUNCH_CHALLENGE_PENDING = "launch_challenge_pending"
     AUTHORIZATION_TERMINAL = "authorization_terminal"
+    # SDX (AGORA-EXT-SDX-1.0 §11.1, ADR-SDX-005): stance family.
+    SDX_STANCE_NOT_ENABLED = "sdx_stance_not_enabled"
+    SDX_DISSENTER_ROLE_REQUIRED = "sdx_dissenter_role_required"
+    SDX_STANCE_NOT_OWNER = "sdx_stance_not_owner"
+    # SDX §6.3 / ADR-SDX-006: a ballot is in its SEALED commit phase — votes
+    # are blocked until the sealed window closes and the reveal runs.
+    SDX_SEALED_VOTING_BLOCKED = "sdx_sealed_voting_blocked"
 
 
 def deny(code: DenialCode) -> str:
@@ -431,13 +458,19 @@ def forum_action_allowed(
     phase: str,
     role: ForumRole,
     permissions: dict[str, bool] | None,
+    sdx_enabled: bool = False,
 ) -> tuple[bool, DenialCode | None]:
     """Pure eligibility decision for one forum action (SOC 6.1 + 4.2).
 
     Returns ``(allowed, denial_code)``. The controller supplies the frozen
     run kind/phase and the role's stored permission flags; state-dependent
     checks (expected revisions, reference visibility, quotas) stay in the
-    SOC-2+ services."""
+    SOC-2+ services. ``sdx_enabled`` mirrors AGORA_FEATURE_SOCIAL_DYNAMICS:
+    SDX stance actions are permitted only when on (spec §10.3) and require
+    the post permission (a stance is a speech act; observers may not
+    declare them). The dissenter-role gate for ``role_context=dissent`` is
+    state-dependent (frozen session snapshot) and lives in the controller
+    applier, not this pure gate."""
     if kind is not RunKind.FORUM_SESSION:
         if action in FORUM_ONLY_ACTIONS:
             return False, DenialCode.NOT_A_FORUM_SESSION
@@ -450,6 +483,12 @@ def forum_action_allowed(
         # FORUM_CLOSING is system-only (no dispatch); DONE is terminal.
         return False, DenialCode.PHASE_NOT_AGENT_DISPATCHABLE
     if action not in FORUM_ACTIONS:
+        if action in SDX_STANCE_ACTIONS:
+            if not sdx_enabled:
+                return False, DenialCode.SDX_STANCE_NOT_ENABLED
+            if not role_allows(role, permissions, PermissionFlag.POST):
+                return False, DenialCode.MISSING_PERMISSION
+            return True, None
         return False, DenialCode.UNKNOWN_FORUM_ACTION
     # Per-family permission flag (families without a flag need only
     # participation: browse covers forum_read/write_note; the shared
