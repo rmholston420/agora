@@ -47,6 +47,29 @@ class ModelProfileCreate(BaseModel):
     input_limit: int = Field(gt=0, le=2_000_000)
     output_limit: int = Field(gt=0, le=200_000)
     output_mode: OutputMode = OutputMode.chat
+    # --- SDX §4.1 (ADR-SDX-002): operator-declared lineage components. All
+    # optional; when ``family`` is present the lineage row is computed.
+    family: str | None = Field(default=None, min_length=1, max_length=64)
+    weights_id: str | None = Field(default=None, min_length=1, max_length=256)
+    quant: str | None = Field(default=None, max_length=32)
+    runtime: str | None = Field(default=None, max_length=32)
+    system_prompt_hash: str | None = Field(default=None, min_length=1, max_length=128)
+
+
+class SdxLineageUpdate(BaseModel):
+    """SDX §4.1: set/correct the operator-declared lineage for a profile.
+
+    A correction creates a NEW lineage row under a new profile version
+    (the row is immutable per version). Idempotent per (version, hash).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    family: str = Field(min_length=1, max_length=64)
+    weights_id: str | None = Field(default=None, min_length=1, max_length=256)
+    quant: str | None = Field(default=None, max_length=32)
+    runtime: str | None = Field(default=None, max_length=32)
+    system_prompt_hash: str | None = Field(default=None, min_length=1, max_length=128)
 
 
 class ModelProfilePatch(BaseModel):
@@ -415,6 +438,36 @@ class BallotCancelIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     rationale: str = Field(min_length=1, max_length=1000)
+
+
+# --- SDX (ADR-SDX-001): participation roles ----------------------------------
+
+
+class SdxRoleAssignIn(BaseModel):
+    """Spec §11.2: operator role assignment. Takes effect at the next
+    forum-session boundary (never mid-session)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    agent_id: str = Field(min_length=1, max_length=64)
+    role_key: str = Field(min_length=1, max_length=32)
+
+
+class SdxRoleEndIn(BaseModel):
+    """End an active role assignment (assignment_id comes from the URL path)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reason: str = Field(min_length=1, max_length=64)
+
+
+class SdxRoleRotationPolicyIn(BaseModel):
+    """Spec §11.2/§13: approve a NEW version of a role's rotation policy."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    role_key: str = Field(min_length=1, max_length=32)
+    rule: dict[str, Any] = Field(default_factory=dict)
 
 
 # --- SOC-10 (10c): research authorization + launch -------------------------------

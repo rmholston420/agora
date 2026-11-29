@@ -41,6 +41,9 @@ from agora.api.schemas import (
     ProposalSubmitIn,
     ProposalWithdrawIn,
     PublicationApproveIn,
+    SdxRoleAssignIn,
+    SdxRoleEndIn,
+    SdxRoleRotationPolicyIn,
 )
 from agora.core.budget_scopes import (
     SCOPE_AGENT_SOCIAL,
@@ -65,6 +68,7 @@ from agora.services.proposals_ballots import ProposalBallotService
 from agora.services.research_authorizations import ResearchAuthorizationService
 from agora.services.research_launch import ResearchLaunchService
 from agora.services.research_publication import ResearchPublicationService
+from agora.services.roles import RoleService
 
 router = APIRouter(tags=["social"])
 
@@ -975,3 +979,116 @@ async def get_research_publication(room_id: str, publication_id: str, request: R
     if result is None:
         raise common.not_found_http("research_publication")
     return result
+
+
+# --- SDX S1 (ADR-SDX-001): participation roles (spec §11.2, §14.5) --------------
+
+
+def _role_svc(request: Request) -> RoleService:
+    return cast(RoleService, request.app.state.roles)
+
+
+@router.get("/api/rooms/{room_id}/roles", response_model=dict[str, Any])
+async def role_roster(room_id: str, request: Request) -> Any:
+    """Spec §13: room role roster (active + pending assignments)."""
+    return await _role_svc(request).roster(request, room_id)
+
+
+@router.post("/api/rooms/{room_id}/roles", status_code=201, response_model=dict[str, Any])
+async def assign_role(room_id: str, body: SdxRoleAssignIn, request: Request) -> Any:
+    """Spec §11.2: operator role assignment. Takes effect at the next
+    forum-session boundary (T-SDX-02)."""
+    replay, key, req_hash = await _idempotency_preamble(
+        request,
+        command_kind="sdx.role.assign",
+        room_id=room_id,
+        input_dict={"assign": body.model_dump(mode="json")},
+    )
+    if replay is not None:
+        return replay
+    result = await _role_svc(request).assign(
+        room_id=room_id,
+        agent_id=body.agent_id,
+        role_key=body.role_key,
+        key=key,
+        req_hash=req_hash,
+    )
+    if isinstance(result, DomainError):
+        raise result
+    replay = await _store_receipt(
+        request,
+        command_kind="sdx.role.assign",
+        key=key,
+        req_hash=req_hash,
+        body=result,
+        status_code=201,
+    )
+    return replay if replay is not None else result
+
+
+@router.post("/api/rooms/{room_id}/roles/{assignment_id}/end", response_model=dict[str, Any])
+async def end_role(room_id: str, assignment_id: str, body: SdxRoleEndIn, request: Request) -> Any:
+    """Spec §11.2: end an active role assignment (append + end, never delete)."""
+    replay, key, req_hash = await _idempotency_preamble(
+        request,
+        command_kind="sdx.role.end",
+        room_id=room_id,
+        input_dict={"end": body.model_dump(mode="json"), "assignment_id": assignment_id},
+    )
+    if replay is not None:
+        return replay
+    result = await _role_svc(request).end(
+        room_id=room_id,
+        assignment_id=assignment_id,
+        reason=body.reason,
+        key=key,
+        req_hash=req_hash,
+    )
+    if isinstance(result, DomainError):
+        raise result
+    replay = await _store_receipt(
+        request,
+        command_kind="sdx.role.end",
+        key=key,
+        req_hash=req_hash,
+        body=result,
+    )
+    return replay if replay is not None else result
+
+
+# --- SDX S1 (ADR-SDX-001): role rotation policies (spec §11.2, §13, T1.6) -----
+
+
+@router.get("/api/rooms/{room_id}/role-rotation-policies")
+async def list_rotation_policies(room_id: str, request: Request) -> Any:
+    """Approved rotation-policy versions for the room (newest per role first)."""
+    return await _role_svc(request).list_rotation_policies(request, room_id)
+
+
+@router.post("/api/rooms/{room_id}/role-rotation-policies", status_code=201)
+async def approve_rotation_policy(room_id: str, body: SdxRoleRotationPolicyIn, request: Request) -> Any:
+    """§11.2: approve a NEW version of a role's rotation policy (operator).
+    Takes effect at the next session boundary; the selector itself is the
+    deterministic core (least-represented family first, seeded tiebreak)."""
+    replay, key, req_hash = await _idempotency_preamble(
+        request,
+        command_kind="sdx.role.policy",
+        room_id=room_id,
+        input_dict={"approve_policy": body.model_dump(mode="json")},
+    )
+    if replay is not None:
+        return replay
+    result = await _role_svc(request).approve_rotation_policy(
+        room_id=room_id, role_key=body.role_key, rule=body.rule, key=key, req_hash=req_hash
+    )
+    if isinstance(result, DomainError):
+        raise result
+    replay = await _store_receipt(
+        request,
+        command_kind="sdx.role.policy",
+        key=key,
+        req_hash=req_hash,
+        body=result,
+        status_code=201,
+    )
+    return replay if replay is not None else result

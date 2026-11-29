@@ -116,6 +116,14 @@ SPEC_TABLE: set[tuple[str, str]] = {
     ("POST", "/api/rooms/{id}/research/launches/{id}/publications/approve"),  # SOC-10 10d
     ("POST", "/api/rooms/{id}/research/publications/{id}/publish"),  # SOC-10 10d
     ("GET", "/api/rooms/{id}/research/publications/{id}"),  # SOC-10 10d
+    # --- SDX (AGORA-EXT-SDX-1.0 §13): S1 lineage + roles (ADR-SDX-001/002) ---
+    ("GET", "/api/model-lineages"),  # SDX §13
+    ("PUT", "/api/model-profiles/{id}/lineage"),  # SDX §13 (operator correction)
+    ("GET", "/api/rooms/{id}/roles"),  # SDX §13
+    ("POST", "/api/rooms/{id}/roles"),  # SDX §13
+    ("POST", "/api/rooms/{id}/roles/{id}/end"),  # SDX §13
+    ("GET", "/api/rooms/{id}/role-rotation-policies"),  # SDX §13
+    ("POST", "/api/rooms/{id}/role-rotation-policies"),  # SDX §13
 }
 
 # P2 scope: what T2.2 implements today.
@@ -188,6 +196,14 @@ P2_SCOPE: set[tuple[str, str]] = {
     ("POST", "/api/rooms/{id}/research/launches/{id}/publications/approve"),  # SOC-10 10d
     ("POST", "/api/rooms/{id}/research/publications/{id}/publish"),  # SOC-10 10d
     ("GET", "/api/rooms/{id}/research/publications/{id}"),  # SOC-10 10d
+    # SDX S1 (implemented): lineage + roles (§13).
+    ("GET", "/api/model-lineages"),
+    ("PUT", "/api/model-profiles/{id}/lineage"),
+    ("GET", "/api/rooms/{id}/roles"),
+    ("POST", "/api/rooms/{id}/roles"),
+    ("POST", "/api/rooms/{id}/roles/{id}/end"),
+    ("GET", "/api/rooms/{id}/role-rotation-policies"),
+    ("POST", "/api/rooms/{id}/role-rotation-policies"),
 }
 
 # Unauthenticated ops endpoints that are not in the §16.2 table but are

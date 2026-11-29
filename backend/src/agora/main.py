@@ -29,7 +29,7 @@ from agora.api.activations import router as activations_router
 from agora.api.agents import router as agents_router
 from agora.api.claims import router as claims_router
 from agora.api.commands import router as commands_router
-from agora.api.model_profiles import capability_reports_router
+from agora.api.model_profiles import capability_reports_router, model_lineages_router
 from agora.api.model_profiles import router as model_profiles_router
 from agora.api.rooms import router as rooms_router
 from agora.api.social import router as social_router
@@ -54,6 +54,7 @@ from agora.services.proposals_ballots import ProposalBallotService
 from agora.services.research_authorizations import ResearchAuthorizationService
 from agora.services.research_launch import ResearchLaunchService
 from agora.services.research_publication import ResearchPublicationService
+from agora.services.roles import RoleService
 from agora.services.streaming import RoomBroadcaster
 from agora.settings import AgoraSettings, HealthStatus, UnsafeSettingsError, load_settings
 
@@ -139,6 +140,7 @@ def create_app(settings: AgoraSettings | None = None) -> FastAPI:
     # controls use its static close path via forum_controls.
     app.state.forum_sessions = ForumSessionService(session_factory, settings)
     app.state.proposals_ballots = ProposalBallotService(session_factory, settings)
+    app.state.roles = RoleService(mutation_service=app.state.mutation_service, settings=settings)
     app.state.research_authorizations = ResearchAuthorizationService(session_factory, settings)
     app.state.research_launch = ResearchLaunchService(session_factory, settings)
     app.state.research_publication = ResearchPublicationService(session_factory, settings)
@@ -186,6 +188,17 @@ def create_app(settings: AgoraSettings | None = None) -> FastAPI:
     async def _lifespan(_app: FastAPI) -> Any:
         _app_lifecycle["started"] = time.time()
         await broadcaster.start()
+        # SDX S1 (T1.3): idempotently seed the v1 role catalog + duty
+        # instruction versions so operator role endpoints never 404 on an
+        # empty catalog. Runs regardless of the feature flag (tables may
+        # exist unused, spec §10.3); a failure here is non-fatal (the
+        # catalog is re-seeded lazily on first operator use).
+        try:
+            async with session_factory() as session:
+                await _app.state.roles.ensure_catalog(session)
+                await session.commit()
+        except Exception:  # noqa: BLE001 — non-fatal boot seed
+            pass
         try:
             yield
         finally:
@@ -269,6 +282,7 @@ def create_app(settings: AgoraSettings | None = None) -> FastAPI:
     # T2.2 routers (config/rooms/runs; all under the auth+CSRF middleware).
     app.include_router(model_profiles_router)
     app.include_router(capability_reports_router)
+    app.include_router(model_lineages_router)
     app.include_router(agents_router)
     app.include_router(rooms_router)
     app.include_router(commands_router)

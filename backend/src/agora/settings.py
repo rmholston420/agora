@@ -207,6 +207,16 @@ class AgoraSettings(BaseSettings):
     #: launch bridge is live.
     AGORA_SOC_HYBRID_ENABLED: bool = Field(default=True)
 
+    # --- SDX (AGORA-EXT-SDX-1.0, ADR-SDX-001…009) ---
+    #: SDX §10.3: feature flag OFF means no SDX actions in the action schema,
+    #: no SDX scheduler workflows, no SDX context sections. Tables may exist
+    #: unused. Default false (G0 accepted → S1 builds; enabling a room's SDX
+    #: surface happens per G1, not by this global flag alone).
+    AGORA_FEATURE_SOCIAL_DYNAMICS: bool = Field(default=False)
+    #: SDX §7.4: capped standing ranking in dashboard construction. Off for
+    #: the first release; enabled only after the G5 evaluation (ADR-SDX-007).
+    AGORA_SDX_STANDING_RANKING: bool = Field(default=False)
+
     # --- OTel (Phoenix, loopback) ---
     AGORA_OTLP_ENDPOINT: str = "http://127.0.0.1:4317"
     AGORA_OTEL_ENABLED: bool = True

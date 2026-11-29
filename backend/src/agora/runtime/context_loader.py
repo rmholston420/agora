@@ -374,6 +374,15 @@ async def load_context_inputs(
         # model knows which threads/proposals/ballots exist without a new
         # ContextInputs section. Server structure, not untrusted content.
         run_frame["forum"] = await _forum_structure(session, room_id=run.room_id)
+        # SDX S1 (T1.5, ADR-SDX-001): the agent's FROZEN participation-role
+        # duties (spec §3.4), rendered as a trusted instruction section from
+        # the session snapshot — membership + bodies never come from live
+        # rows or peer content. Absent when the agent holds no duty role.
+        sdx_snap = (run.forum_policy_snapshot or {}).get("sdx") or {}
+        duties = sdx_snap.get("roles", {}).get(agent_id) or []
+        duty_lines = [f"[{r['role_key']} role] {r['instruction']}" for r in duties if r.get("instruction")]
+        if duty_lines:
+            run_frame["role_duties"] = duty_lines
     else:
         permitted = sorted(authorized_tools(role, Phase(run.phase)))
         role_instructions = role.value

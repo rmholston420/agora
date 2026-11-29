@@ -2039,3 +2039,119 @@ class LaunchBudgetEnvelope(Base):
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+# ---------------------------------------------------------------------------
+# SDX (AGORA-EXT-SDX-1.0) — Phase S1: lineage + roles (ADR-SDX-001/002)
+# ---------------------------------------------------------------------------
+
+
+class SdxModelLineage(Base):
+    """SDX §4.1: immutable lineage fingerprint per model profile version.
+
+    ``family`` is operator-declared (file hashes cannot detect fine-tunes);
+    the console shows it as declared, not verified (ADR-SDX-002).
+    Immutable: one row per ``profile_version_id``; corrections are new rows
+    under a new profile version.
+    """
+
+    __tablename__ = "sdx_model_lineages"
+    id: Mapped[str] = _uuid()
+    profile_version_id: Mapped[str] = mapped_column(
+        ForeignKey("model_profile_versions.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    family: Mapped[str] = mapped_column(String(64), nullable=False)
+    weights_id: Mapped[str] = mapped_column(String(256), nullable=False)
+    quant: Mapped[str] = mapped_column(String(32), nullable=False, default="")
+    runtime: Mapped[str] = mapped_column(String(32), nullable=False, default="")
+    system_prompt_hash: Mapped[str] = mapped_column(String(128), nullable=False, default="")
+    sampling_class: Mapped[str] = mapped_column(String(32), nullable=False, default="medium")
+    fingerprint: Mapped[str] = mapped_column(String(128), nullable=False)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SdxRoleInstructionVersion(Base):
+    """SDX §3.3/3.4: immutable, versioned role duty instruction text."""
+
+    __tablename__ = "sdx_role_instruction_versions"
+    id: Mapped[str] = _uuid()
+    role_key: Mapped[str] = mapped_column(String(32), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SdxRoleDefinition(Base):
+    """SDX §3.1: immutable, versioned role catalog entry.
+
+    ``extra_actions`` lists the narrow actions a role adds (never
+    permissions, ADR-SDX-001). ``max_holders`` per room (1 for the named
+    roles, -1 = unlimited).
+    """
+
+    __tablename__ = "sdx_role_definitions"
+    __table_args__ = (UniqueConstraint("role_key", "version", name="uq_sdx_role_definition"),)
+    id: Mapped[str] = _uuid()
+    role_key: Mapped[str] = mapped_column(String(32), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    extra_actions: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    max_holders: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    instruction_version_id: Mapped[str | None] = mapped_column(
+        ForeignKey("sdx_role_instruction_versions.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SdxRoleAssignment(Base):
+    """SDX §3.2: time-bounded role assignment per (room, agent).
+
+    Append + end: an assignment is closed by writing ``ends_at`` /
+    ``ended_reason``, never deleted (audit trail). Changes take effect at
+    the next forum-session boundary, never mid-session (ADR-SDX-001).
+    """
+
+    __tablename__ = "sdx_role_assignments"
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False)
+    role_key: Mapped[str] = mapped_column(String(32), nullable=False)
+    role_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ends_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    assigned_by_kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    assigned_by_ref: Mapped[str] = mapped_column(String(128), nullable=False, default="")
+    ended_reason: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    __table_args__ = (
+        CheckConstraint("assigned_by_kind in ('operator', 'policy')", name="ck_sdx_role_assignment_kind"),
+        Index(
+            "ix_sdx_role_assignment_active",
+            "room_id",
+            "agent_id",
+            unique=False,
+        ),
+    )
+
+
+class SdxRoleRotationPolicy(Base):
+    """SDX §3.2: operator-approved rotation policy version per (room, role)."""
+
+    __tablename__ = "sdx_role_rotation_policies"
+    __table_args__ = (UniqueConstraint("room_id", "role_key", "version", name="uq_sdx_role_rotation_policy"),)
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    role_key: Mapped[str] = mapped_column(String(32), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    rule: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    approved_by_operator_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

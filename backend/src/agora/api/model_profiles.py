@@ -26,7 +26,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agora.api import common
-from agora.api.schemas import ModelProfileCreate, ModelProfileOut, ModelProfilePatch
+from agora.api.schemas import (
+    ModelProfileCreate,
+    ModelProfileOut,
+    ModelProfilePatch,
+    SdxLineageUpdate,
+)
 from agora.core.errors import DomainError, version_conflict
 from agora.db.models import (
     CapabilityReport,
@@ -35,15 +40,20 @@ from agora.db.models import (
     CommandState,
     ModelProfile,
     ModelProfileVersion,
+    SdxModelLineage,
 )
 from agora.db.session import session_scope
 from agora.llm import capability_tests as ct
 from agora.services.mutations import MutationRequest, MutationService
 from agora.settings import AgoraSettings, endpoint_in_trust_domain
+from agora.social.lineage import compute_fingerprint, sampling_class_for
 
 router = APIRouter(prefix="/api/model-profiles", tags=["model-profiles"])
 
 capability_reports_router = APIRouter(prefix="/api/capability-reports", tags=["model-profiles"])
+
+# SDX §13 (T1.2/T1.3): lineage surface.
+model_lineages_router = APIRouter(prefix="/api/model-lineages", tags=["model-lineages"])
 
 _PROFILE_FIELDS = (
     "endpoint",
@@ -77,6 +87,41 @@ def _version_config(v: ModelProfileVersion) -> dict[str, Any]:
 def _fingerprint(fields: dict[str, Any]) -> str:
     raw = ":".join(f"{k}={fields[k]}" for k in sorted(fields))
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
+
+
+def _lineage_row(
+    version: ModelProfileVersion,
+    *,
+    family: str,
+    weights_id: str,
+    quant: str,
+    runtime: str,
+    system_prompt_hash: str,
+) -> SdxModelLineage:
+    """SDX §4.1 (T1.2): build the immutable lineage row for a profile version.
+
+    ``family`` is operator-declared; ``weights_id`` is the declared weights
+    identity (file SHA-256 or repo+revision). ``system_prompt_hash`` is
+    operator-supplied (the trusted instruction bundle hash); absent → empty
+    (the fingerprint still distinguishes weights/runtime/sampling).
+    """
+    return SdxModelLineage(
+        profile_version_id=version.id,
+        family=family,
+        weights_id=weights_id,
+        quant=quant,
+        runtime=runtime,
+        system_prompt_hash=system_prompt_hash,
+        sampling_class=sampling_class_for(version.temperature or 0.0, version.top_p or 1.0),
+        fingerprint=compute_fingerprint(
+            family=family,
+            weights_id=weights_id,
+            quant=quant,
+            runtime=runtime,
+            system_prompt_hash=system_prompt_hash,
+            sampling_class=sampling_class_for(version.temperature or 0.0, version.top_p or 1.0),
+        ),
+    )
 
 
 def _is_uuid(value: str) -> bool:
@@ -269,6 +314,22 @@ async def create_profile(body: ModelProfileCreate, request: Request) -> Any:
         )
         session.add(version)
         await session.flush()
+        # SDX §4.1 (T1.2): operator-declared lineage → immutable fingerprint
+        # row for this profile version. No family declared → no row (the
+        # feature can be layered onto pre-existing profiles via the
+        # lineage endpoint below / backfill).
+        if body.family is not None:
+            session.add(
+                _lineage_row(
+                    version,
+                    family=body.family,
+                    weights_id=body.weights_id or "",
+                    quant=body.quant or "",
+                    runtime=body.runtime or "",
+                    system_prompt_hash=body.system_prompt_hash or "",
+                )
+            )
+            await session.flush()
         profile.current_version = version.id
         await session.flush()
         # Receipt body = the full wire shape (identical to the first response),
@@ -301,6 +362,142 @@ async def create_profile(body: ModelProfileCreate, request: Request) -> Any:
         raise result
     async with session_scope(request.app.state.session_factory) as session:
         return await _profile_out(session, outcome["id"])
+
+
+# --- SDX §13/§4.1 (T1.2/T1.3): lineage surface ----------------------------------
+
+
+@model_lineages_router.get("")
+async def list_lineages(request: Request) -> Any:
+    """SDX §13: all lineage fingerprints, with family + cluster composition.
+
+    Read-only; no operator auth required for the LIST (the data is declared
+    config, not secret). The console MUST show family as DECLARED, not
+    verified (ADR-SDX-002).
+    """
+    async with session_scope(request.app.state.session_factory) as session:
+        rows = (
+            await session.execute(
+                select(SdxModelLineage, ModelProfileVersion, ModelProfile)
+                .join(
+                    ModelProfileVersion,
+                    SdxModelLineage.profile_version_id == ModelProfileVersion.id,
+                )
+                .join(ModelProfile, ModelProfileVersion.profile_id == ModelProfile.id)
+                .order_by(SdxModelLineage.created_at)
+            )
+        ).all()
+        items = [
+            {
+                "profile_id": prof.id,
+                "profile_name": prof.name,
+                "profile_version_id": ver.id,
+                "profile_version": ver.version,
+                "family": lg.family,
+                "weights_id": lg.weights_id,
+                "quant": lg.quant,
+                "runtime": lg.runtime,
+                "system_prompt_hash": lg.system_prompt_hash,
+                "sampling_class": lg.sampling_class,
+                "fingerprint": lg.fingerprint,
+                "declared": True,
+            }
+            for lg, ver, prof in rows
+        ]
+        return {"items": items, "count": len(items)}
+
+
+@router.put("/{profile_id}/lineage", status_code=201)
+async def set_lineage(profile_id: str, body: SdxLineageUpdate, request: Request) -> Any:
+    """SDX §4.1 (T1.2 backfill/correction): record the operator-declared
+    lineage for the profile's CURRENT version.
+
+    Immutable per version: if the current version already has a lineage row
+    the endpoint rejects with ``lineage_already_set`` — a correction is a
+    PATCH (new version) followed by this call. Idempotent on replay.
+    """
+    key = common.require_idempotency_key(request)
+    req_hash = common.canonical_json_hash(body.model_dump(mode="json"))
+    existing = await common.guard_idempotent(
+        request.app.state.session_factory,
+        command_kind="model_profile.lineage",
+        idempotency_key=key,
+        request_hash=req_hash,
+    )
+    replay = common.resolve_idempotency(existing, req_hash)
+    if replay is not None:
+        return replay
+
+    outcome: dict[str, Any] = {}
+
+    async def apply(session: AsyncSession) -> None:
+        p = (
+            await session.execute(select(ModelProfile).where(ModelProfile.id == profile_id).with_for_update())
+        ).scalar_one_or_none()
+        if p is None:
+            raise common.validation_http(f"model profile not found: {profile_id}")
+        ver = (
+            await session.execute(
+                select(ModelProfileVersion).where(ModelProfileVersion.id == p.current_version)
+            )
+        ).scalar_one_or_none()
+        if ver is None:
+            raise common.validation_http("profile has no current version")
+        prior = (
+            await session.execute(select(SdxModelLineage).where(SdxModelLineage.profile_version_id == ver.id))
+        ).scalar_one_or_none()
+        if prior is not None:
+            raise common.validation_http(
+                "lineage_already_set: correction requires a new profile version (PATCH)"
+            )
+        row = _lineage_row(
+            ver,
+            family=body.family,
+            weights_id=body.weights_id or "",
+            quant=body.quant or "",
+            runtime=body.runtime or "",
+            system_prompt_hash=body.system_prompt_hash or "",
+        )
+        session.add(row)
+        await session.flush()
+        outcome.update(
+            {
+                "profile_id": p.id,
+                "profile_version_id": ver.id,
+                "family": row.family,
+                "weights_id": row.weights_id,
+                "quant": row.quant,
+                "runtime": row.runtime,
+                "system_prompt_hash": row.system_prompt_hash,
+                "sampling_class": row.sampling_class,
+                "fingerprint": row.fingerprint,
+            }
+        )
+        await common.store_command_receipt(
+            session,
+            effect_key=common.command_effect_key("model_profile.lineage", key),
+            idempotency_key=key,
+            request_hash=req_hash,
+            command_kind="model_profile.lineage",
+            original_response={"status_code": 201, "body": outcome},
+        )
+
+    result = await _mutation_service(request).execute(
+        MutationRequest(
+            room_id="",  # config-scoped: no room involved
+            effect_key=common.command_effect_key("model_profile.lineage", key),
+            input={"model_profile.lineage": {"profile_id": profile_id, **body.model_dump(mode="json")}},
+            actor_type="operator",
+            actor_id="operator",
+            event_type="config.model_profile_lineage_set",
+            payload=outcome or {"profile_id": profile_id},
+            apply=apply,
+            config_scope=True,
+        )
+    )
+    if isinstance(result, DomainError):
+        raise result
+    return outcome
 
 
 @router.get("/{profile_id}", response_model=ModelProfileOut)

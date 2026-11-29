@@ -51,6 +51,8 @@ from agora.db.models import (
     Run,
     RunMember,
     RunState,
+    SdxModelLineage,
+    SdxRoleAssignment,
     Thread,
     WakeItem,
     WakeState,
@@ -58,6 +60,7 @@ from agora.db.models import (
 from agora.services.budgets import active_wall, sync_pause_state
 from agora.services.mutations import MutationRequest, MutationResult, MutationService
 from agora.settings import AgoraSettings
+from agora.social.roles import DUTY_INSTRUCTIONS_V1, instruction_hash
 
 #: SOC 3.1: forum phases (strings mirror ``soc.ForumPhase``).
 FORUM_PHASE = soc.ForumPhase.FORUM.value
@@ -137,6 +140,77 @@ class ForumSessionService:
             "max_tokens": int(policy.get("session_max_tokens", 50000)),
             "max_activations": int(policy.get("session_max_activations", 12)),
         }
+
+    @staticmethod
+    async def _sdx_snapshot(
+        session: AsyncSession, *, room_id: str, member_agent_ids: list[str], enabled: bool
+    ) -> dict[str, Any]:
+        """SDX §10.2 / ADR-SDX-001: freeze roles + lineage fingerprints into the
+        session snapshot. The controller checks role membership from THIS frozen
+        set (never from live rows), so an assignment that lands mid-session
+        applies at the next boundary — the snapshot is the boundary.
+
+        ``enabled=False`` returns an empty marker and reads nothing (the
+        SDX-off path stays byte-identical to SRC-1.0)."""
+        if not enabled:
+            return {"enabled": False, "roles": {}, "lineages": {}}
+        assignments = (
+            (
+                await session.execute(
+                    select(SdxRoleAssignment).where(
+                        SdxRoleAssignment.room_id == room_id,
+                        SdxRoleAssignment.starts_at.is_not(None),
+                        (SdxRoleAssignment.ends_at.is_(None))
+                        | (SdxRoleAssignment.ends_at > datetime.now(UTC)),
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        roles: dict[str, list[dict[str, Any]]] = {}
+        for a in assignments:
+            body = DUTY_INSTRUCTIONS_V1.get(a.role_key)
+            roles.setdefault(a.agent_id, []).append(
+                {
+                    "role_key": a.role_key,
+                    "role_version": a.role_version,
+                    "assignment_id": str(a.id),
+                    "assigned_by": f"{a.assigned_by_kind}:{a.assigned_by_ref or ''}",
+                    # Freeze the v1 duty-instruction body + hash so the context
+                    # builder renders the FROZEN trusted section (ADR-0066 D3:
+                    # membership + instructions come from the snapshot, never
+                    # from live rows). member/newcomer carry no duty body.
+                    "instruction": body,
+                    "instruction_hash": instruction_hash(body) if body else None,
+                }
+            )
+        lineages: dict[str, str] = {}
+        if member_agent_ids:
+            agent_rows = (
+                (await session.execute(select(Agent).where(Agent.id.in_(member_agent_ids)))).scalars().all()
+            )
+            profile_version_ids = [a.current_profile_version for a in agent_rows]
+            profile_version_ids = [v for v in profile_version_ids if v is not None]
+            if profile_version_ids:
+                lin_rows = (
+                    (
+                        await session.execute(
+                            select(SdxModelLineage).where(
+                                SdxModelLineage.profile_version_id.in_(profile_version_ids)
+                            )
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+                version_by_agent = {str(a.id): a.current_profile_version for a in agent_rows}
+                lineage_by_version = {str(ln.profile_version_id): ln for ln in lin_rows}
+                for agent_id, pvid in version_by_agent.items():
+                    lin = lineage_by_version.get(str(pvid))
+                    if lin is not None:
+                        lineages[agent_id] = lin.fingerprint
+        return {"enabled": True, "roles": roles, "lineages": lineages}
 
     @staticmethod
     async def _counts(session: AsyncSession, run_id: str) -> dict[str, int]:
@@ -265,6 +339,14 @@ class ForumSessionService:
             if len(agents) != len(members):
                 raise _validation("one or more forum members do not reference a known agent")
             snapshot = self._policy_snapshot(room)
+            # SDX S1 (T1.4): freeze roles + lineage fingerprints at the
+            # session boundary (ADR-SDX-001). SDX-off: empty marker, no reads.
+            snapshot["sdx"] = await self._sdx_snapshot(
+                session,
+                room_id=room_id,
+                member_agent_ids=[m.agent_id for m in members],
+                enabled=self._settings.AGORA_FEATURE_SOCIAL_DYNAMICS,
+            )
             policy = snapshot["policy"]
             budget = self._session_budget(policy)
             run = Run(
@@ -345,9 +427,12 @@ class ForumSessionService:
         if isinstance(result, DomainError):
             return result
         return {
-            "run_id": payload["run_id"],
+            # ADR-0043 shape: on an idempotent REPLAY ``apply`` did not run, so
+            # ``payload`` (the closure-local) may hold the pre-apply placeholder
+            # — the authoritative run id is the SAVED receipt result.
+            "run_id": (result.result or payload)["run_id"],
             "phase": FORUM_PHASE,
-            "member_count": payload["member_count"],
+            "member_count": (result.result or payload)["member_count"],
             "accepted": True,
         }
 
