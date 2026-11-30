@@ -18,7 +18,12 @@ scripted :class:`FakeGateway` and asserts the REAL rows land:
       Post row (the pure policy guard, not just schema parsing);
   (d) the per-activation forum_read cap (SOC 5: 3) — reads 1-3 succeed, the
       4th is a durable denied ``ToolCall`` row (``read_cap_exceeded``) with
-      no crash.
+      no crash;
+  (e) ADR-SDX-014 (T-SDX-50 soak defect): a ``publish_post`` batch whose
+      ``citations`` mix a REAL passage with a MODEL-INVENTED passage id
+      completes — the post stays visible, the real citation is verified and
+      stored, the fabricated one is SKIPPED (no PostCitation row) instead of
+      ``NoResultFound`` killing the durable activation as ``workflow dead``.
 
 Seeding mirrors test_worker.py (fake model + seeded room/run/member) with the
 forum deltas: ``Room(mode=open_forum)``, ``Run(kind=forum_session,
@@ -54,13 +59,17 @@ from agora.db.models import (
     BallotVote,
     ModelProfile,
     ModelProfileVersion,
+    Passage,
     Post,
+    PostCitation,
     Proposal,
     ProposalVersion,
     Room,
     RoomMember,
     Run,
     RunMember,
+    Source,
+    SourceVersion,
     Thread,
     ToolCall,
     ToolOutcome,
@@ -735,5 +744,136 @@ async def test_forum_read_cap_denies_fourth(session_factory, settings) -> None:
             assert denied[0].decision_number == 4
             # The 3 successful reads carry a real result payload.
             assert all(r.result for r in ok)
+    finally:
+        await worker.stop()
+
+
+# --- (e) ADR-SDX-014: a model-invented citation must not kill the activation --------
+
+
+async def _seed_passage(session_factory, body: str) -> str:
+    """A real source + version + passage (the minimum the citation FK needs)."""
+    h = uuid.uuid4().hex
+    sv_id, pid = uid(), uid()
+    async with session_factory() as session:
+        src = Source(id=uid(), canonical_url=f"https://cite.example/{h}", domain="cite.example")
+        session.add(src)
+        await session.flush()
+        session.add(
+            SourceVersion(
+                id=sv_id,
+                source_id=src.id,
+                fetch_status="ok",
+                fetch_type="http",
+                normalized_hash=h,
+                normalization_version=1,
+                extracted_text=body,
+                original_length=len(body),
+                normalized_length=len(body),
+                raw_body_hash=h,
+            )
+        )
+        await session.flush()
+        session.add(
+            Passage(
+                id=pid,
+                source_version_id=sv_id,
+                ordinal=0,
+                char_start=0,
+                char_end=len(body),
+                text=body,
+                tsv=body,
+            )
+        )
+        await session.commit()
+    return pid
+
+
+def _post_batch_cited(thread_id: str, body: str, citations: list[dict[str, str]]) -> str:
+    return json.dumps(
+        {
+            "schema_version": FORUM_V2,
+            "summary": "cite",
+            "actions": [
+                {
+                    "type": "publish_post",
+                    "thread_id": thread_id,
+                    "kind": "comment",
+                    "body": body,
+                    "citations": citations,
+                }
+            ],
+        },
+        sort_keys=True,
+    )
+
+
+async def test_forum_publish_post_fabricated_citation_does_not_kill_activation(
+    session_factory, settings
+) -> None:
+    """ADR-SDX-014 (T-SDX-50): a model that cites a passage id it was never
+    given must degrade the citation — NOT crash the durable step.
+
+    The live soak hit this exactly twice (``NoResultFound`` out of
+    ``commit_batch_step`` → ``workflow dead``). Here the batch cites BOTH a
+    real passage and a fabricated one in the same post: the post must land
+    visible, the real citation must be stored verified, the fabricated one
+    must leave NO PostCitation row, and the activation must complete.
+    """
+    room_id, agent_ids, run_id = await _seed_forum_room(
+        session_factory, await _seed_profile(session_factory), participants=1
+    )
+    agent_id = agent_ids[0]
+    thread_id = await _seed_thread(session_factory, room_id)
+    activation_id = await _seed_activation(session_factory, room_id, agent_id, run_id)
+
+    body = "Amber routes via the northern passes; the toll records confirm it."
+    real_pid = await _seed_passage(session_factory, body)
+    fabricated_pid = str(uuid.uuid4())
+    citations = [
+        {"passage_id": real_pid, "quote": "the toll records confirm it"},
+        {"passage_id": fabricated_pid, "quote": "a line that does not exist anywhere"},
+    ]
+    gw = FakeGateway(
+        script={
+            f"act:{activation_id}:d1": [{"content": _post_batch_cited(thread_id, "Cited claim.", citations)}],
+            f"act:{activation_id}:d2": [{"content": _yield_batch()}],
+        }
+    )
+    worker = _run_worker(session_factory, settings, gw, activation_id)
+    try:
+        await worker.start()
+        await worker.enqueue_activation(activation_id)
+        await _wait_state(session_factory, activation_id, ActivationState.completed)
+
+        async with session_factory() as session:
+            # The post landed, visible, by the agent — the step did NOT die.
+            post = (
+                (
+                    await session.execute(
+                        select(Post).where(Post.thread_id == thread_id, Post.room_id == room_id)
+                    )
+                )
+                .scalars()
+                .first()
+            )
+            assert post is not None, "the cited post must still be committed"
+            assert post.moderation_state == "visible"
+            assert post.author == agent_id
+
+            # Exactly ONE PostCitation: the real passage, verified. The
+            # fabricated id was skipped — no FK row, no crash.
+            cits = (
+                (await session.execute(select(PostCitation).where(PostCitation.post_id == post.id)))
+                .scalars()
+                .all()
+            )
+            assert len(cits) == 1, f"expected exactly the real citation, got {[c.passage_id for c in cits]}"
+            assert cits[0].passage_id == real_pid
+            assert cits[0].verification_mode in ("exact_match", "normalized_match")
+
+            a = (await session.execute(select(Activation).where(Activation.id == activation_id))).scalar_one()
+            assert a.state is ActivationState.completed
+            assert a.decision_counter == 2
     finally:
         await worker.stop()

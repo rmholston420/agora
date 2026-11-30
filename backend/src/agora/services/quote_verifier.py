@@ -181,6 +181,24 @@ def verify_quote(
     )
 
 
+async def passage_exists(session: AsyncSession, passage_id: str) -> bool:
+    """Whether a passage row exists for ``passage_id`` (T-SDX-50 / ADR-SDX-014).
+
+    A model can cite a passage id it was never given (hallucination). The
+    applier guards with this before :func:`verify_quote_for_passage` so a
+    missing passage DEGRADES the citation (the post stays visible and the
+    link contributes no support — §13.1) instead of raising
+    ``NoResultFound`` out of the durable DBOS step and killing the
+    activation.
+    """
+    row = (
+        (await session.execute(select(Passage.id).where(Passage.id == str(passage_id))))
+        .scalars()
+        .first()
+    )
+    return row is not None
+
+
 async def verify_quote_for_passage(
     session: AsyncSession, passage_id: str, quote: str | None
 ) -> QuoteVerification:
@@ -189,7 +207,10 @@ async def verify_quote_for_passage(
     The passage text is the normalized corpus row. A missing passage is an
     integrity failure (a citation must reference an existing passage) —
     raise so the caller's transaction fails loud rather than silently
-    recording an unverifiable citation.
+    recording an unverifiable citation. Callers that may receive a
+    model-fabricated id (agent action paths) MUST guard with
+    :func:`passage_exists` first (T-SDX-50 / ADR-SDX-014) and degrade to
+    a visible, support-less post instead of letting the step die.
     """
     passage = (await session.execute(select(Passage).where(Passage.id == passage_id))).scalar_one()
     return verify_quote(quote, passage.text)

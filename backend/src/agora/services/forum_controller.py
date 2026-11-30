@@ -536,12 +536,20 @@ async def _forum_apply_post(
         # time (mirror of the research applier; the forum schema reuses the
         # base passage_id/quote citation shape).
         for cit in a.citations:
-            from agora.services.quote_verifier import verify_quote_for_passage
+            from agora.services.quote_verifier import (
+                passage_exists,
+                verify_quote_for_passage,
+            )
 
             # The forum schema stores citations as raw dicts (object values);
-            # the verifier wants str. The controller's reference check already
-            # validated the passage exists — cast the typed fields here.
+            # the verifier wants str. A model may cite a passage id it was
+            # never given (T-SDX-50 / ADR-SDX-014): guard with passage_exists
+            # and SKIP the citation — the post stays visible and the link
+            # contributes no support (§13.1) — instead of letting
+            # NoResultFound escape the durable step and kill the activation.
             passage_id = str(cit["passage_id"])
+            if not await passage_exists(session, passage_id):
+                continue
             quote = str(cit.get("quote") or "")
             ver = await verify_quote_for_passage(session, passage_id, quote)
             session.add(

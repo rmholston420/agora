@@ -115,7 +115,7 @@ from agora.services.mutations import (
     activation_action_key,
     stable_input_hash,
 )
-from agora.services.quote_verifier import verify_quote_for_passage
+from agora.services.quote_verifier import passage_exists, verify_quote_for_passage
 from agora.services.visibility import Principal, compute_claim_status
 
 RoleForDB: dict[Role, str] = {
@@ -925,8 +925,13 @@ async def _apply_post(c: ActionController, a: Action, key: str, payload: dict[st
         ids["post_id"] = post.id
         # §13.1: citations are verified against the full stored passage at
         # attachment time. Nonmatching links remain visible (the row is
-        # written with mode not_found) but contribute no support.
+        # written with mode not_found) but contribute no support. A passage
+        # id the model invented is SKIPPED (ADR-SDX-014) — the post stays
+        # visible and the link contributes no support instead of the durable
+        # step dying on NoResultFound.
         for cit in a.citations:
+            if not await passage_exists(session, cit.passage_id):
+                continue
             ver = await verify_quote_for_passage(session, cit.passage_id, cit.quote)
             session.add(
                 PostCitation(
@@ -989,6 +994,11 @@ async def _apply_propose_claim(
         )
         session.add(version)
         for ref in a.evidence:
+            # ADR-SDX-014: a model-invented passage id is SKIPPED (the link
+            # contributes no support) instead of the durable step dying on
+            # NoResultFound.
+            if not await passage_exists(session, ref.passage_id):
+                continue
             ver = await verify_quote_for_passage(session, ref.passage_id, ref.quote)
             link = EvidenceLink(
                 claim_id=claim.id,
@@ -1123,6 +1133,11 @@ async def _apply_revise_claim(
         )
         session.add(version)
         for ref in a.evidence:
+            # ADR-SDX-014: a model-invented passage id is SKIPPED (the link
+            # contributes no support) instead of the durable step dying on
+            # NoResultFound.
+            if not await passage_exists(session, ref.passage_id):
+                continue
             ver = await verify_quote_for_passage(session, ref.passage_id, ref.quote)
             link = EvidenceLink(
                 claim_id=claim.id,
