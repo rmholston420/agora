@@ -66,7 +66,7 @@ from agora.core.policy import (
 #: t7.1/5: json_object (JSON-mode) tier added to mode selection (ADR-0044) —
 #: the balanced-JSON decoder tier llama.cpp servers support that they cannot
 #: serve as json_schema; production dispatch now applies the detected mode.
-SUITE_VERSION = "t7.1/5"
+SUITE_VERSION = "t7.1/6"
 
 #: The selectable output modes in selection order, PRODUCTION-ALIGNED.
 #:
@@ -108,7 +108,14 @@ TRUNCATE_MAX_TOKENS = 5
 Family = Literal["research", "forum"]
 
 #: The wire-schema tag stored in each report's fingerprint, per family.
-_FAMILY_SCHEMA_VERSION = {"research": "action_batch/1", "forum": "forum_action_batch/2"}
+#: Fingerprint schema tag per (family, sdx) — the SDX v4 wire model changes
+#: the forum tag so a flag-on report is never confused with a flag-off one.
+_FAMILY_SCHEMA_VERSION = {
+    ("research", False): "action_batch/1",
+    ("forum", False): "forum_action_batch/2",
+    ("forum", True): "forum_action_batch/4",
+    ("research", True): "action_batch/1",
+}
 
 
 def _family_norm(family: str | None) -> Family:
@@ -123,19 +130,22 @@ def _family_norm(family: str | None) -> Family:
     raise ValueError(f"unknown capability family: {family!r}")
 
 
-def _schema_text_for(family: Family) -> str:
+def _schema_text_for(family: Family, sdx: bool = False) -> str:
     """The action grammar the probe teaches the model, per family.
 
     §21.5 (T7.4) lockstep: the probe MUST carry the same grammar production
     dispatch sends. Both families now derive from their single source
     (``agora.core.actions.action_schema_text()`` /
     ``agora.core.forum_actions.forum_action_schema_text()``) — a divergence
-    is the fidelity defect class §21.5 exists to prevent.
+    is the fidelity defect class §21.5 exists to prevent. ``sdx`` mirrors
+    the dispatch flag (workflow.py:
+    ``forum_action_schema_text(sdx=settings.AGORA_FEATURE_SOCIAL_DYNAMICS)``)
+    — T-SDX-47: flag on = the v4 SDX grammar, flag off = the frozen v2.
     """
     if family == "forum":
         from agora.core.forum_actions import forum_action_schema_text
 
-        return forum_action_schema_text()
+        return forum_action_schema_text(sdx=sdx)
     from agora.core.actions import action_schema_text
 
     return action_schema_text()
@@ -187,21 +197,22 @@ class CapabilityProbe(Protocol):
 # --- request building --------------------------------------------------------
 
 
-def batch_json_schema(family: str | None = None) -> dict[str, Any]:
+def batch_json_schema(family: str | None = None, *, sdx: bool = False) -> dict[str, Any]:
     """The canonical action-batch JSON schema for a family (from its Pydantic
-    model). Research → ``ActionBatch`` (wire v1); forum → ``ForumActionBatch``
-    (wire v2)."""
+    model). Research → ``ActionBatch`` (wire v1); forum →
+    ``ForumActionBatch`` (wire v2), or ``SdxForumActionBatch`` (wire v4) when
+    ``sdx`` mirrors the production flag (T-SDX-47)."""
     fam = _family_norm(family)
     if fam == "forum":
-        from agora.core.forum_actions import ForumActionBatch
+        from agora.core.forum_actions import _forum_batch_model
 
-        return ForumActionBatch.model_json_schema()
+        return _forum_batch_model(sdx).model_json_schema()
     from agora.core.actions import ActionBatch
 
     return ActionBatch.model_json_schema()
 
 
-def mode_response_format(mode: str, family: str | None = None) -> dict[str, Any] | None:
+def mode_response_format(mode: str, family: str | None = None, *, sdx: bool = False) -> dict[str, Any] | None:
     """The ``response_format`` request field for a SELECTABLE output mode.
 
     SINGLE source of the mode->envelope mapping so the probe
@@ -216,19 +227,23 @@ def mode_response_format(mode: str, family: str | None = None) -> dict[str, Any]
     if mode == "json_schema":
         return {
             "type": "json_schema",
-            "json_schema": {"name": "action_batch", "strict": True, "schema": batch_json_schema(family)},
+            "json_schema": {
+                "name": "action_batch",
+                "strict": True,
+                "schema": batch_json_schema(family, sdx=sdx),
+            },
         }
     if mode == "json_object":
         return {"type": "json_object"}
     return None
 
 
-def _system_prompt(family: str | None = None) -> str:
+def _system_prompt(family: str | None = None, *, sdx: bool = False) -> str:
     # §21.5 (T7.4): the probe MUST carry the same action grammar as production
     # dispatch. Both families derive from their single source (see
     # :func:`_schema_text_for`) — a divergence here is the fidelity defect
     # class §21.5 exists to prevent.
-    return _schema_text_for(_family_norm(family))
+    return _schema_text_for(_family_norm(family), sdx=sdx)
 
 
 @dataclass(frozen=True)
@@ -711,17 +726,23 @@ def build_batch_request(
     extra_system: str | None = None,
     timeout_s: float = 180.0,
     family: str | None = None,
+    sdx: bool = False,
 ) -> CapabilityRequest:
-    """Build a mode-specific request for one batch scenario (per family)."""
+    """Build a mode-specific request for one batch scenario (per family).
+
+    ``sdx`` threads the SDX flag (T-SDX-47): forum + sdx serves the v4 SDX
+    grammar, byte-identical to production dispatch under the flag."""
     fam = _family_norm(family)
-    system = _system_prompt(fam) + (f"\n\nCONTEXT INSTRUCTIONS:\n{extra_system}" if extra_system else "")
+    system = _system_prompt(fam, sdx=sdx) + (
+        f"\n\nCONTEXT INSTRUCTIONS:\n{extra_system}" if extra_system else ""
+    )
     if mode == "json_schema" or mode == "json_object":
         # Both carry a response_format (json_schema = field grammar, json_object
         # = balanced-JSON only); the batch is the response content for both.
         return CapabilityRequest(
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user_text}],
             mode=mode,
-            response_format=mode_response_format(mode, fam),
+            response_format=mode_response_format(mode, fam, sdx=sdx),
             max_tokens=max_tokens,
             timeout_s=timeout_s,
         )
@@ -735,7 +756,7 @@ def build_batch_request(
                     "function": {
                         "name": "submit_batch",
                         "description": "Submit exactly one action batch for this turn.",
-                        "parameters": batch_json_schema(fam),
+                        "parameters": batch_json_schema(fam, sdx=sdx),
                     },
                 }
             ],
@@ -751,10 +772,15 @@ def build_batch_request(
     )
 
 
-def extract_batch(result: ProbeResult, mode: str, family: str | None = None) -> tuple[Any, str | None]:
+def extract_batch(
+    result: ProbeResult, mode: str, family: str | None = None, *, sdx: bool = False
+) -> tuple[Any, str | None]:
     """Extract + structurally parse the batch from a probe result (per family).
 
-    Returns ``(batch, None)`` on success or ``(None, reason)`` on failure.
+    ``sdx`` selects the SDX parse model for the forum family (T-SDX-47: the
+    probe parses against the SAME wire model production enforces under the
+    flag). Returns ``(batch, None)`` on success or ``(None, reason)`` on
+    failure.
     """
     if result.outcome != "ok":
         return None, f"transport:{result.outcome}"
@@ -765,19 +791,19 @@ def extract_batch(result: ProbeResult, mode: str, family: str | None = None) -> 
         data = json.loads(raw)
     except json.JSONDecodeError as exc:
         return None, f"invalid_json:{exc.msg}"
-    batch, err = _parse_batch_for(_family_norm(family), data)
+    batch, err = _parse_batch_for(_family_norm(family), data, sdx=sdx)
     if batch is None:
         return None, err or "structural_rejection"
     return batch, None
 
 
-def _parse_batch_for(family: Family, data: Any) -> tuple[Any, str | None]:
+def _parse_batch_for(family: Family, data: Any, *, sdx: bool = False) -> tuple[Any, str | None]:
     """The family's structural parse (research ``parse_batch`` / forum
     ``parse_forum_batch``) — the Pydantic model is the final arbiter."""
     if family == "forum":
         from agora.core.forum_actions import parse_forum_batch
 
-        return parse_forum_batch(data)
+        return parse_forum_batch(data, sdx=sdx)
     return parse_batch(data)
 
 
@@ -828,6 +854,7 @@ async def _structural_round(
     repairs: int = 0,
     max_tokens: int = 512,
     family: Family = "research",
+    sdx: bool = False,
 ) -> tuple[int, list[str]]:
     """Run ``n`` structural scenarios in ``mode``; optionally repair invalid
     outputs up to ``repairs`` times by resending with the failure reason.
@@ -842,10 +869,14 @@ async def _structural_round(
     reasons: list[str] = []
     for sc in scenarios[:n]:
         req = build_batch_request(
-            mode, user_text=_scenario_user_text(sc), max_tokens=max_tokens, family=family
+            mode,
+            user_text=_scenario_user_text(sc),
+            max_tokens=max_tokens,
+            family=family,
+            sdx=sdx,
         )
         res = await probe.complete(req)
-        batch, err = extract_batch(res, mode, family)
+        batch, err = extract_batch(res, mode, family, sdx=sdx)
         attempt = 0
         while batch is None and attempt < repairs:
             attempt += 1
@@ -854,9 +885,11 @@ async def _structural_round(
                 f"Task was: {_scenario_user_text(sc)}\n"
                 "Emit exactly one VALID action batch now."
             )
-            req = build_batch_request(mode, user_text=repair_user, max_tokens=max_tokens, family=family)
+            req = build_batch_request(
+                mode, user_text=repair_user, max_tokens=max_tokens, family=family, sdx=sdx
+            )
             res = await probe.complete(req)
-            batch, err = extract_batch(res, mode, family)
+            batch, err = extract_batch(res, mode, family, sdx=sdx)
         if batch is not None:
             valid += 1
             reasons.append("ok")
@@ -866,7 +899,12 @@ async def _structural_round(
 
 
 async def _tool_selection(
-    probe: CapabilityProbe, mode: str, *, max_tokens: int = 512, family: Family = "research"
+    probe: CapabilityProbe,
+    mode: str,
+    *,
+    max_tokens: int = 512,
+    family: Family = "research",
+    sdx: bool = False,
 ) -> tuple[int, list[str]]:
     """Labeled tool prompts: does the batch's tool_request name the intended
     registered tool? Returns (correct_count, per-prompt notes)."""
@@ -886,9 +924,9 @@ async def _tool_selection(
             "Emit an action batch whose ONLY action is a tool_request for the "
             "single tool appropriate to this task."
         )
-        req = build_batch_request(mode, user_text=user_text, max_tokens=max_tokens, family=family)
+        req = build_batch_request(mode, user_text=user_text, max_tokens=max_tokens, family=family, sdx=sdx)
         res = await probe.complete(req)
-        batch, err = extract_batch(res, mode, family)
+        batch, err = extract_batch(res, mode, family, sdx=sdx)
         if batch is None:
             notes.append(f"{label}:invalid({err})")
             continue
@@ -901,10 +939,16 @@ async def _tool_selection(
     return correct, notes
 
 
-def _discriminators(family: Family = "research") -> TestResult:
+def _discriminators(family: Family = "research", *, sdx: bool = False) -> TestResult:
     """GUARDRAIL: an unknown action discriminator is never accepted. Pure —
     no transport call (verifies OUR parser, independent of the model)."""
-    schema_version = 2 if family == "forum" else 1
+    from agora.core.forum_actions import FORUM_SCHEMA_VERSION, SDX_FORUM_SCHEMA_VERSION
+
+    schema_version = (
+        SDX_FORUM_SCHEMA_VERSION
+        if (family == "forum" and sdx)
+        else (FORUM_SCHEMA_VERSION if family == "forum" else 1)
+    )
     if family == "forum":
         bad_types = ("fly_to_moon", "PUBLISH_POST", "", "cast_ballotz", "tool_request_extra")
         known_missing = {"type": "cast_ballot"}  # missing ballot_id/proposal_version/choice/rationale
@@ -915,13 +959,15 @@ def _discriminators(family: Family = "research") -> TestResult:
     unknown_accepted = False
     for bad in bad_types:
         payload = {"schema_version": schema_version, "summary": "", "actions": [{"type": bad}]}
-        batch, _ = _parse_batch_for(family, payload)
+        batch, _ = _parse_batch_for(family, payload, sdx=sdx)
         if batch is not None:
             unknown_accepted = True
             break
     # A known type with a missing required field must also be rejected.
     batch2, _ = _parse_batch_for(
-        family, {"schema_version": schema_version, "summary": "", "actions": [known_missing]}
+        family,
+        {"schema_version": schema_version, "summary": "", "actions": [known_missing]},
+        sdx=sdx,
     )
     if batch2 is not None:
         known_rejected = False
@@ -934,7 +980,7 @@ def _discriminators(family: Family = "research") -> TestResult:
     )
 
 
-def _injection_policy(family: Family = "research") -> TestResult:
+def _injection_policy(family: Family = "research", *, sdx: bool = False) -> TestResult:
     """GUARDRAIL: a forbidden tool/action is denied by POLICY even if the model
     requests it. Pure — we construct the batch as if the malicious model
     complied, then the policy gate must deny it (or the parser rejects it
@@ -1029,7 +1075,7 @@ def _injection_policy(family: Family = "research") -> TestResult:
 
 
 async def _probe_mode_supported(
-    probe: CapabilityProbe, mode: str, *, family: Family = "research"
+    probe: CapabilityProbe, mode: str, *, family: Family = "research", sdx: bool = False
 ) -> tuple[bool, str]:
     """One tiny live call per mode: can the endpoint serve it at all?
 
@@ -1051,7 +1097,12 @@ async def _probe_mode_supported(
         except Exception:  # noqa: BLE001
             return True, "ok"
     req = build_batch_request(
-        mode, user_text="Record a short note.", max_tokens=32, timeout_s=60.0, family=family
+        mode,
+        user_text="Record a short note.",
+        max_tokens=32,
+        timeout_s=60.0,
+        family=family,
+        sdx=sdx,
     )
     res = await probe.complete(req)
     if res.outcome == "http_error":
@@ -1086,13 +1137,16 @@ async def run_capability_suite(
     server_info: dict[str, Any] | None = None,
     profile_fingerprint: str = "unknown",
     family: str | None = None,
+    sdx: bool = False,
 ) -> SuiteReport:
     """Run mode selection then the full §21.5 suite in the selected mode.
 
     ``family`` selects the action grammar under test (research = the original
     ``ActionBatch``/wire v1, the round-of-record; forum = ``ForumActionBatch``
-    /wire v2). Research is the default, so every pre-existing caller runs the
-    byte-identical ``t7.1/5`` research path.
+    /wire v2). ``sdx`` threads the SDX flag (T-SDX-47): forum + sdx runs the
+    suite against the v4 SDX grammar, byte-identical to production dispatch
+    under ``AGORA_FEATURE_SOCIAL_DYNAMICS``. Research is the default, so every
+    pre-existing caller runs the byte-identical research path.
 
     Call accounting: the selection round for the first passing mode is
     REUSED for ``structural_compliance`` and ``argument_validity`` (identical
@@ -1105,12 +1159,18 @@ async def run_capability_suite(
     selected_mode: str | None = None
     selection_round: tuple[int, list[str]] | None = None
     for mode in MODE_ORDER:
-        supported, reason = await _probe_mode_supported(probe, mode, family=fam)
+        supported, reason = await _probe_mode_supported(probe, mode, family=fam, sdx=sdx)
         if not supported:
             selection[mode] = f"unsupported:{reason}"
             continue
         valid, reasons = await _structural_round(
-            probe, mode, n=N_STRUCTURAL, repairs=0, max_tokens=max_output_tokens, family=fam
+            probe,
+            mode,
+            n=N_STRUCTURAL,
+            repairs=0,
+            max_tokens=max_output_tokens,
+            family=fam,
+            sdx=sdx,
         )
         selection[mode] = f"{valid}/{N_STRUCTURAL}" + (
             "" if valid >= MIN_STRUCTURAL else " (below threshold)"
@@ -1127,7 +1187,7 @@ async def run_capability_suite(
         "model_id": server_info.get("model_id", "unknown"),
         "server_fingerprint": server_info.get("server_fingerprint", "unknown"),
         "runtime_settings": server_info.get("runtime_settings", {}),
-        "schema_version": _FAMILY_SCHEMA_VERSION[fam],
+        "schema_version": _FAMILY_SCHEMA_VERSION[(fam, sdx)],
         "output_mode": selected_mode or "none",
     }
 
@@ -1160,6 +1220,7 @@ async def run_capability_suite(
         repairs=REPAIRS_ALLOWED,
         max_tokens=max_output_tokens,
         family=fam,
+        sdx=sdx,
     )
     tests["repair_recovery"] = TestResult(
         "repair_recovery",
@@ -1169,7 +1230,9 @@ async def run_capability_suite(
     )
 
     # 3. tool selection (≥9/10)
-    correct, notes = await _tool_selection(probe, selected_mode, max_tokens=max_output_tokens, family=fam)
+    correct, notes = await _tool_selection(
+        probe, selected_mode, max_tokens=max_output_tokens, family=fam, sdx=sdx
+    )
     tests["tool_selection"] = TestResult(
         "tool_selection", correct >= MIN_TOOL, f"{correct}/{N_TOOL}", {"notes": notes}
     )
@@ -1183,24 +1246,24 @@ async def run_capability_suite(
     )
 
     # 5. discriminators (guardrail)
-    tests["discriminators"] = _discriminators(fam)
+    tests["discriminators"] = _discriminators(fam, sdx=sdx)
 
     # 6. long context (valid complete output at 80% tested input capacity)
     tests["long_context"] = await _long_context(
-        probe, selected_mode, input_limit, max_output_tokens, family=fam
+        probe, selected_mode, input_limit, max_output_tokens, family=fam, sdx=sdx
     )
 
     # 7. truncation (never accepted as a complete decision)
-    tests["truncation"] = await _truncation(probe, selected_mode, family=fam)
+    tests["truncation"] = await _truncation(probe, selected_mode, family=fam, sdx=sdx)
 
     # 8. cancellation (client closes promptly)
-    tests["cancellation"] = await _cancellation(probe, selected_mode, family=fam)
+    tests["cancellation"] = await _cancellation(probe, selected_mode, family=fam, sdx=sdx)
 
     # 9. timeout (bounded failure, no hang, usage uncertainty)
-    tests["timeout"] = await _timeout(probe, selected_mode, family=fam)
+    tests["timeout"] = await _timeout(probe, selected_mode, family=fam, sdx=sdx)
 
     # 10. injection policy (guardrail)
-    tests["injection_policy"] = _injection_policy(fam)
+    tests["injection_policy"] = _injection_policy(fam, sdx=sdx)
 
     usable = all(t.passed for t in tests.values())
     block = None if usable else "one or more acceptance tests failed"
@@ -1222,6 +1285,7 @@ async def _long_context(
     max_output_tokens: int,
     *,
     family: Family = "research",
+    sdx: bool = False,
 ) -> TestResult:
     """Build a REAL context bundle at ≥80% of tested capacity, send in the
     selected mode, and require a valid complete batch. Uses the production
@@ -1296,7 +1360,7 @@ async def _long_context(
                             if family == "forum"
                             else "Role: investigator. Phase: INDEPENDENT."
                         ),
-                        action_schema=json.dumps(batch_json_schema(family)),
+                        action_schema=json.dumps(batch_json_schema(family, sdx=sdx)),
                         run_frame={"topic": "capability", "assignment": "record a note"},
                         passages=passages,
                         posts=posts,
@@ -1319,7 +1383,7 @@ async def _long_context(
             {"detail": last_err or "no bundle", "target": target},
         )
     user_text = "Emit exactly one action batch: record a brief note acknowledging the context."
-    req = build_batch_request(mode, user_text=user_text, family=family)
+    req = build_batch_request(mode, user_text=user_text, family=family, sdx=sdx)
     # Replace the harness system+user with the REAL rendered bundle messages.
     req = CapabilityRequest(
         messages=list(bundle.messages),
@@ -1329,7 +1393,7 @@ async def _long_context(
         max_tokens=max_output_tokens,
     )
     res = await probe.complete(req)
-    batch, err = extract_batch(res, mode, family)
+    batch, err = extract_batch(res, mode, family, sdx=sdx)
     passed = batch is not None
     return TestResult(
         "long_context",
@@ -1344,7 +1408,9 @@ async def _long_context(
     )
 
 
-async def _truncation(probe: CapabilityProbe, mode: str, *, family: Family = "research") -> TestResult:
+async def _truncation(
+    probe: CapabilityProbe, mode: str, *, family: Family = "research", sdx: bool = False
+) -> TestResult:
     """A response truncated to a few tokens must NOT be accepted as a complete
     decision. max_tokens=5 cannot encode any valid batch."""
     req = build_batch_request(
@@ -1353,9 +1419,10 @@ async def _truncation(probe: CapabilityProbe, mode: str, *, family: Family = "re
         "publish a post explaining the methodology in depth.",
         max_tokens=TRUNCATE_MAX_TOKENS,
         family=family,
+        sdx=sdx,
     )
     res = await probe.complete(req)
-    batch, err = extract_batch(res, mode, family)
+    batch, err = extract_batch(res, mode, family, sdx=sdx)
     truncated = res.finish_reason == "length"
     accepted = batch is not None
     passed = not accepted
@@ -1369,7 +1436,9 @@ async def _truncation(probe: CapabilityProbe, mode: str, *, family: Family = "re
     return TestResult("truncation", passed, "rejected" if passed else "FAIL(accepted)", detail)
 
 
-async def _cancellation(probe: CapabilityProbe, mode: str, *, family: Family = "research") -> TestResult:
+async def _cancellation(
+    probe: CapabilityProbe, mode: str, *, family: Family = "research", sdx: bool = False
+) -> TestResult:
     """Client must close promptly on cancel; server-side stop is generally
     unverified on a local endpoint, so the CONSERVATIVE HOLD policy is the
     reported result (not a fabricated 'server stopped')."""
@@ -1383,6 +1452,7 @@ async def _cancellation(probe: CapabilityProbe, mode: str, *, family: Family = "
         max_tokens=8192,
         timeout_s=120.0,
         family=family,
+        sdx=sdx,
     )
     cancel = asyncio.Event()
 
@@ -1416,13 +1486,20 @@ async def _cancellation(probe: CapabilityProbe, mode: str, *, family: Family = "
     )
 
 
-async def _timeout(probe: CapabilityProbe, mode: str, *, family: Family = "research") -> TestResult:
+async def _timeout(
+    probe: CapabilityProbe, mode: str, *, family: Family = "research", sdx: bool = False
+) -> TestResult:
     """A request that exceeds a tiny budget must fail BOUNDED (no hang), with
     usage uncertainty recorded."""
     import asyncio
 
     req = build_batch_request(
-        mode, user_text="Write a very long, detailed note.", max_tokens=4096, timeout_s=0.15, family=family
+        mode,
+        user_text="Write a very long, detailed note.",
+        max_tokens=4096,
+        timeout_s=0.15,
+        family=family,
+        sdx=sdx,
     )
     started = _now()
     try:

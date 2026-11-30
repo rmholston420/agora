@@ -215,7 +215,28 @@ class AgoraSettings(BaseSettings):
     AGORA_FEATURE_SOCIAL_DYNAMICS: bool = Field(default=False)
     #: SDX §7.4: capped standing ranking in dashboard construction. Off for
     #: the first release; enabled only after the G5 evaluation (ADR-SDX-007).
+    AGORA_SDX_PREFER_UNEXPOSED: bool = Field(default=True)
     AGORA_SDX_STANDING_RANKING: bool = Field(default=False)
+    #: SDX §5.5 (T5.3): an agent's OWN standing axes (counts + plain
+    #: descriptions, never peer standing) in its dashboard context. Off for
+    #: the first release; enabling shows the agent its own record only.
+    AGORA_SDX_OWN_STANDING: bool = Field(default=False)
+
+    # --- SDX §5/§15 standing knobs (small-community starting values) ---
+    #: §5.4: standing has no EFFECT when its sample is below this (default 5
+    #: substantive posts). The snapshot still records observed counts.
+    AGORA_SDX_MIN_SAMPLES: int = Field(default=5, ge=1)
+    #: §5.2: the standing sliding window (days).
+    AGORA_SDX_STANDING_WINDOW_DAYS: int = Field(default=30, ge=1)
+    #: §5.4: same-family reaction credit λ_react (default 0.25).
+    AGORA_SDX_LAMBDA_REACT: float = Field(default=0.25, ge=0.0, le=1.0)
+    #: §5.4: reciprocal-pair discount threshold (reactions per direction).
+    AGORA_SDX_RECIPROCITY_THRESHOLD: int = Field(default=3, ge=1)
+    #: §7.4: rank weight of the standing tiebreaker (applied to critique +
+    #: question yield; a SMALL weight by design).
+    AGORA_SDX_STANDING_RANK_WEIGHT: float = Field(default=0.1, ge=0.0, le=1.0)
+    #: §7.4: maximum POSITION shift (rows) the tiebreaker may move an agent.
+    AGORA_SDX_MAX_STANDING_SHIFT: int = Field(default=2, ge=0)
 
     # --- OTel (Phoenix, loopback) ---
     AGORA_OTLP_ENDPOINT: str = "http://127.0.0.1:4317"

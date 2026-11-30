@@ -50,9 +50,11 @@ from agora.db.models import (
     Agent,
     ModelProfileVersion,
     Proposal,
+    ProposalVersion,
     ResearchAuthorization,
     ResearchChallenge,
     Room,
+    SdxStance,
 )
 from agora.services.mutations import MutationRequest, MutationResult, MutationService
 from agora.settings import AgoraSettings
@@ -179,6 +181,42 @@ class ResearchAuthorizationService:
             resolved_members.append(
                 {"agent_id": agent.id, "role": role, "profile_version_id": pv.id, "handle": handle}
             )
+
+        # SDX §11.2 / T-SDX-25: agents with a forum stance on the originating
+        # proposal are "exposed" — the investigator selector prefers unexposed
+        # agents (spec line 679; stable within each tier, flag-gated +
+        # AGORA_SDX_PREFER_UNEXPOSED, default true).
+        if self._settings.AGORA_FEATURE_SOCIAL_DYNAMICS:
+            current_pv = (
+                (
+                    await session.execute(
+                        select(ProposalVersion).where(
+                            ProposalVersion.proposal_id == proposal.id,
+                            ProposalVersion.version == proposal.current_version,
+                        )
+                    )
+                )
+                .scalars()
+                .first()
+            )
+            if current_pv is not None:
+                stance_rows = (
+                    (
+                        await session.execute(
+                            select(SdxStance.agent_id).where(
+                                SdxStance.target_kind == "proposal_version",
+                                SdxStance.target_id == str(current_pv.id),
+                            )
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+                exposed = {str(a) for a in stance_rows}
+                if self._settings.AGORA_SDX_PREFER_UNEXPOSED and exposed:
+                    resolved_members = soc.prefer_unexposed_investigators(
+                        resolved_members, exposed_agent_ids=exposed
+                    )
 
         ttl = spec.get("ttl_hours")
         ttl_hours = float(ttl) if isinstance(ttl, (int, float)) and 1 <= float(ttl) <= 72 else 24.0

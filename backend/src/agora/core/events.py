@@ -408,6 +408,20 @@ class SdxMetricsSnapshotPayload(_Payload):
     inputs_digest: str = Field(min_length=64, max_length=64)
 
 
+class SdxStandingSnapshotPayload(_Payload):
+    """SDX §11.3 (S5): ``standing_recompute`` wrote standing snapshots for
+    one room. One event per recompute pass (NOT per snapshot row):
+    ``snapshots_written`` is the count of new rows (duplicates suppressed by
+    the ``(room, agent, formula_version, inputs_digest)`` unique constraint,
+    spec §18), ``formula_version`` the code-defined version, and
+    ``inputs_digest`` the room-level digest so the snapshot is reproducible."""
+
+    room_id: Uuid7
+    snapshots_written: int = Field(ge=0)
+    formula_version: str = Field(min_length=1, max_length=24)
+    inputs_digest: str = Field(min_length=64, max_length=64)
+
+
 class DynamicsAlertOpenedPayload(_Payload):
     """SDX §11.3: a dynamics alert opened for a scope. Operator-facing only
     (spec §4.4: agents never see these unless the operator publishes one)."""
@@ -1089,6 +1103,8 @@ EVENT_PAYLOAD_MODELS: dict[str, type[_Payload]] = {
     "ballot.stances_revealed": SdxBallotStancesRevealedPayload,
     # SDX Phase S3 (ADR-SDX-007): dynamics metrics, alerts, interventions.
     "sdx.metrics.snapshot": SdxMetricsSnapshotPayload,
+    # SDX Phase S5 (ADR-SDX-011): standing (contribution record) snapshots.
+    "sdx.standing.snapshot": SdxStandingSnapshotPayload,
     "dynamics.alert_opened": DynamicsAlertOpenedPayload,
     "dynamics.alert_closed": DynamicsAlertClosedPayload,
     "dynamics.intervention_applied": DynamicsInterventionAppliedPayload,

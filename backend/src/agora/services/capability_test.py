@@ -222,12 +222,18 @@ class CapabilityTestProcessor:
                 top_p=profile.top_p,
                 authorize=lambda: require_live("model"),
             )
+            # T-SDX-47: the probe must measure the SAME grammar production
+            # dispatch serves — workflow.py dispatches the forum family with
+            # ``forum_action_schema_text(sdx=settings.AGORA_FEATURE_SOCIAL_
+            # DYNAMICS)``; thread the flag so the forum suite validates the v4
+            # SDX wire model when the flag is on (flag off = frozen v2).
             report = await ct.run_capability_suite(
                 probe,
                 input_limit=int(profile.input_limit),
                 max_output_tokens=int(profile.output_limit),
                 profile_fingerprint=profile.fingerprint,
                 family=job.family,
+                sdx=bool(self._settings.AGORA_FEATURE_SOCIAL_DYNAMICS) and job.family == "forum",
             )
             report_row = await self._store_report(job, report)
             await self._finish(

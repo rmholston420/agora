@@ -558,6 +558,38 @@ export interface SdxCasesPage {
   count: number;
 }
 
+/** SDX S5 (T5.1): one agent's latest standing snapshot (spec §14.5).
+ * Axes are counts + bounded rates + sample sizes — NO composite score, no
+ * composite sort (the server orders rows by agent id). */
+export interface SdxStandingAxisCell {
+  count: number;
+  total: number;
+  rate: number | null;
+  value: number | null;
+}
+
+export interface SdxStandingAgent {
+  agent_id: string;
+  agent_name: string;
+  formula_version: string;
+  window_start: string;
+  window_end: string;
+  axes: Record<string, SdxStandingAxisCell | null>;
+  sample_sizes: Record<string, number>;
+}
+
+export interface SdxStandingPage {
+  room_id: string;
+  count: number;
+  agents: SdxStandingAgent[];
+}
+
+/** SDX S5 (T5.4): the §9.3 intervention A/B evaluation report (Markdown). */
+export interface SdxEvalReport {
+  room_id: string;
+  markdown: string;
+}
+
 export interface ActivationsPage {
   activations: ActivationOut[];
   limit: number;
@@ -1277,6 +1309,31 @@ export const api = {
       body,
       { idempotencyKey: newIdempotencyKey() },
     ),
+
+  // --- SDX S5 (T5.1/T5.4): standing + operator ratings + A/B report ---
+  getSdxStanding: (roomId: string, signal?: AbortSignal) =>
+    getJson<SdxStandingPage>(`/api/rooms/${encodeURIComponent(roomId)}/standing`, signal),
+  getSdxEvalReport: (
+    roomId: string,
+    from: string | undefined,
+    to: string | undefined,
+    signal?: AbortSignal,
+  ) =>
+    getJson<SdxEvalReport>(
+      `/api/rooms/${encodeURIComponent(roomId)}/dynamics/eval-report?from=${encodeURIComponent(
+        from ?? "",
+      )}&to=${encodeURIComponent(to ?? "")}`,
+      signal,
+    ),
+  rateSdxContent: (body: {
+    room_id: string;
+    target_kind: "post" | "thread_digest";
+    target_id: string;
+    rating: "not_useful" | "somewhat" | "useful";
+  }) =>
+    postJson<typeof body, Record<string, unknown>>("/api/ratings", body, {
+      idempotencyKey: newIdempotencyKey(),
+    }),
 
   // --- run synthesis / closure (T4.6, §18.1) ---
   getRunSynthesis: (runId: string, signal?: AbortSignal) =>

@@ -620,3 +620,101 @@ def test_forum_probe_prompt_is_production_grammar():
     for t in FORUM_ACTION_TYPES:
         assert f'"{t}"' in grammar
     assert "tool_request" in grammar
+
+
+# --- T-SDX-47: the SDX flag must reach the probe (lockstep with dispatch) ----
+
+
+def test_sdx47_probe_carrysdx_flag_grammar():
+    """T-SDX-47 / §21.5: production dispatch serves the forum family with
+    ``forum_action_schema_text(sdx=settings.AGORA_FEATURE_SOCIAL_DYNAMICS)``
+    (workflow.py). The probe must measure the SAME grammar under the SAME
+    flag — flag on = the v4 SDX grammar (stances + moderation discriminators),
+    flag off = the frozen v2. A probe that always measures v2 while dispatch
+    serves v4 is the fidelity defect class §21.5 exists to prevent."""
+    from agora.core.forum_actions import forum_action_schema_text
+
+    off = ct._schema_text_for("forum", sdx=False)
+    on = ct._schema_text_for("forum", sdx=True)
+    assert off == forum_action_schema_text(sdx=False)
+    assert on == forum_action_schema_text(sdx=True)
+    assert off != on
+    # The v4 grammar names the SDX discriminators the v2 grammar must NOT
+    # contain (spec §10.3: flag off = NO SDX actions anywhere in the schema).
+    for t in ("declare_stance", "flag_content", "steward_collapse", "submit_moderation_finding"):
+        assert f'"{t}"' in on
+        assert f'"{t}"' not in off
+
+
+def test_sdx47_fingerprint_tags_differ_by_flag():
+    """A flag-on forum report must be fingerprint-distinct from a flag-off
+    one (v4 vs v2 wire model) — the family-scoped gate can never cross-
+    authorize a report measured against the wrong grammar."""
+    assert ct._FAMILY_SCHEMA_VERSION[("forum", True)] == "forum_action_batch/4"
+    assert ct._FAMILY_SCHEMA_VERSION[("forum", False)] == "forum_action_batch/2"
+    assert ct._FAMILY_SCHEMA_VERSION[("research", False)] == "action_batch/1"
+
+
+@pytest.mark.asyncio
+async def test_sdx47_suite_runs_v4_grammar():
+    """The full forum suite under sdx=True passes against the v4 grammar
+    (compliant probe) and carries the v4 fingerprint tag — i.e. the suite
+    MEASURES the SDX wire model end-to-end, not just the prompt."""
+    probe = ForumFakeCapabilityProbe(mode_supported={"json_schema": False, "tool_call": False})
+    report = await ct.run_capability_suite(
+        probe, input_limit=32000, max_output_tokens=2048, family="forum", sdx=True
+    )
+    assert report.usable is True
+    assert report.fingerprint["schema_version"] == "forum_action_batch/4"
+    for name, t in report.tests.items():
+        assert t.passed is True, f"{name}: {t.detail}"
+    assert report.tests["discriminators"].passed is True
+
+
+def test_sdx47_discriminators_under_v4():
+    """Guardrail under the v4 model: unknown discriminators are rejected and
+    the schema_version used is 4 (not 2)."""
+    t = ct._discriminators("forum", sdx=True)
+    assert t.passed is True
+    assert t.detail["unknown_accepted"] is False
+    assert t.detail["missing_field_rejected"] is True
+
+
+def test_sdx47_extract_batch_uses_v4_model():
+    """A v4 batch with an SDX discriminator parses under sdx=True and is a
+    structural rejection under sdx=False (the frozen v2 model does not know
+    the SDX types — spec §10.3)."""
+    import json
+
+    stance = {
+        "type": "declare_stance",
+        "target_kind": "proposal_version",
+        "target_id": "44444444-5555-6666-7777-888888888888",
+        "position": "support",
+        "confidence": 0.7,
+        "rationale": "evidence supports it",
+    }
+    res = ct.ProbeResult(
+        outcome="ok",
+        content=json.dumps({"schema_version": 4, "summary": "ok", "actions": [stance]}),
+    )
+    batch, err = ct.extract_batch(res, "prompted", "forum", sdx=True)
+    assert batch is not None and err is None
+    assert batch.actions[0].type == "declare_stance"
+    batch_off, err_off = ct.extract_batch(res, "prompted", "forum", sdx=False)
+    assert batch_off is None and err_off is not None
+
+
+def test_sdx47_service_call_site_threads_flag():
+    """T8.6-class regression pin: the capability JOB service must pass the
+    flag to the suite at the CALL SITE (defining the plumbing in
+    capability_tests.py without calling it is the 'helper never called'
+    defect). Read the source of the dispatch seam and assert the argument is
+    present and derived from the operator flag AND the forum family."""
+    from pathlib import Path
+
+    src = (Path(ct.__file__).resolve().parent.parent / "services" / "capability_test.py").read_text()
+    call_site = src[src.index("run_capability_suite(") :]
+    assert "sdx=" in call_site
+    assert "AGORA_FEATURE_SOCIAL_DYNAMICS" in call_site
+    assert 'job.family == "forum"' in call_site

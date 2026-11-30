@@ -345,6 +345,13 @@ async def build_context_step(activation_id: str, decision_number: int, repair_nu
                 role=role,
                 platform_instructions=PLATFORM_INSTRUCTIONS,
                 action_schema=action_schema,
+                # SDX S5 (T5.3): own-standing summary gate (counts only) —
+                # the separate AGORA_SDX_OWN_STANDING operator flag.
+                own_standing_enabled=bool(settings.AGORA_SDX_OWN_STANDING),
+                # SDX S5 (T5.6): capped standing tiebreak on the dashboard
+                # ranking — AGORA_SDX_STANDING_RANKING (off by default; G5
+                # decides from the eval report).
+                standing_ranking_enabled=bool(settings.AGORA_SDX_STANDING_RANKING),
             )
 
     bundle = build_context_bundle(

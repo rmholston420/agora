@@ -54,6 +54,7 @@ from agora.core.social import (
     forum_action_allowed,
     participation_identity,
 )
+from agora.core.standing import AXIS_KEYS
 from agora.core.synthesis import synthesis_repair_text
 from agora.db.models import (
     ActionOutcome,
@@ -80,6 +81,7 @@ from agora.db.models import (
     SdxRoomNorms,
     SdxStance,
     SdxStanceRevision,
+    SdxStandingSnapshot,
     SourceAccessGrant,
     Thread,
     ToolCall,
@@ -299,6 +301,86 @@ async def _sdx_priors_text(session: AsyncSession, *, room_id: str, agent_id: str
     return show_priors_section(own_metrics, room_aggregates)
 
 
+async def _sdx_own_standing(session: AsyncSession, *, room_id: str, agent_id: str) -> list[str] | None:
+    """SDX S5 (T5.3 / spec §12.2): the agent's OWN standing summary — the
+    latest ``sdx_standing_snapshots`` row for (room, agent) rendered as plain
+    count lines (counts and bounded rates only; no composite, no sorting, no
+    peer values). The query is structurally scoped to ``agent_id``, so other
+    agents' standing can never enter (spec line 249: agents MUST NOT see
+    other agents' standing). Returns None when no snapshot exists yet."""
+    row = (
+        (
+            await session.execute(
+                select(SdxStandingSnapshot)
+                .where(
+                    SdxStandingSnapshot.room_id == room_id,
+                    SdxStandingSnapshot.agent_id == agent_id,
+                )
+                .order_by(SdxStandingSnapshot.id.desc())
+                .limit(1)
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if row is None:
+        return None
+    lines: list[str] = []
+    for key in AXIS_KEYS:
+        ax = (row.axes or {}).get(key)
+        if not isinstance(ax, dict):
+            continue
+        count = ax.get("count")
+        total = ax.get("total")
+        rate = ax.get("rate")
+        if rate is None:
+            continue
+        lines.append(f"{key}: {count} of {total} ({rate:.2f})")
+    return lines or None
+
+
+async def _sdx_standing_tiebreak(
+    session: AsyncSession, *, room_id: str
+) -> dict[str, tuple[float | None, float | None, int]]:
+    """SDX T5.6 / spec §7.4: the per-author tiebreak input for the dashboard
+    ranking — the LATEST standing snapshot per (room, agent) reduced to
+    ``(critique_yield rate, question_yield rate, min-samples-effective axis
+    count)``. This is the ONLY standing data that reaches the ranking; it is
+    the post AUTHOR's own record (never the viewer's, never a composite)."""
+    rows = (
+        (
+            await session.execute(
+                select(SdxStandingSnapshot)
+                .where(SdxStandingSnapshot.room_id == room_id)
+                .order_by(SdxStandingSnapshot.agent_id, SdxStandingSnapshot.id.desc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    latest: dict[str, SdxStandingSnapshot] = {}
+    for r in rows:
+        latest.setdefault(str(r.agent_id), r)
+    out: dict[str, tuple[float | None, float | None, int]] = {}
+    for aid, r in latest.items():
+        axes = r.axes or {}
+        eff = 0
+        for key in AXIS_KEYS:
+            ax = axes.get(key)
+            if isinstance(ax, dict) and ax.get("rate") is not None:
+                eff += 1
+        crit = axes.get("critique_yield")
+        ques = axes.get("question_yield")
+        crit_rate = crit.get("rate") if isinstance(crit, dict) else None
+        ques_rate = ques.get("rate") if isinstance(ques, dict) else None
+        out[aid] = (
+            float(crit_rate) if crit_rate is not None else None,
+            float(ques_rate) if ques_rate is not None else None,
+            eff,
+        )
+    return out
+
+
 def _sdx_frame_posts(items: list[PostItem], raw: dict[str, Post]) -> list[PostItem]:
     """T-SDX-20 / spec §6.6: render operator posts (``author`` is the literal
     ``operator`` principal) with the non-directive trusted framing. The
@@ -343,6 +425,7 @@ async def _sdx_dashboard(
     agent_id: str,
     posts: list[PostItem],
     raw: dict[str, Post],
+    standing_ranking_enabled: bool = False,
 ) -> tuple[list[PostItem], list[dict[str, Any]], str]:
     """SDX T3.3/T3.4 / spec §7.3 + §12.2: build this agent's attention
     dashboard from the visible room posts under the room's CURRENT active
@@ -387,6 +470,9 @@ async def _sdx_dashboard(
     bridge_of = int(bridge.get("of", 5))
 
     items = _sdx_attention_items(posts, raw, useful)
+    standing_tiebreak = (
+        await _sdx_standing_tiebreak(session, room_id=room_id) if standing_ranking_enabled else None
+    )
     report = build_attention_dashboard(
         items,
         agent_id=agent_id,
@@ -396,6 +482,7 @@ async def _sdx_dashboard(
         hub_cap=hub_cap,
         bridge_quota=bridge_quota,
         bridge_of=bridge_of,
+        standing_tiebreak=standing_tiebreak,
     )
     by_id = {p.id: p for p in posts}
     ordered = [by_id[d.item.id] for d in report.items if d.item.id in by_id]
@@ -809,6 +896,8 @@ async def load_context_inputs(
     role: Role,
     platform_instructions: str,
     action_schema: str,
+    own_standing_enabled: bool = False,
+    standing_ranking_enabled: bool = False,
 ) -> tuple[ContextInputs, ModelProfileVersion]:
     """Build visibility-filtered :class:`ContextInputs` for one decision.
 
@@ -939,9 +1028,18 @@ async def load_context_inputs(
                 agent_id=agent_id,
                 posts=posts,
                 raw=raw_posts,
+                standing_ranking_enabled=standing_ranking_enabled,
             )
             if sdx_priors:
                 run_frame["sdx_priors"] = sdx_priors
+            # SDX S5 (T5.3 / spec §12.2): the agent's OWN standing summary
+            # (counts only, bounded rates; no composite, no peer standing),
+            # gated by the separate AGORA_SDX_OWN_STANDING operator flag (off
+            # by default — G5 decides from the eval report).
+            if own_standing_enabled:
+                own_lines = await _sdx_own_standing(session, room_id=room_id, agent_id=agent_id)
+                if own_lines:
+                    run_frame["sdx_own_standing"] = own_lines
             # SDX §11.1: the moderation family is permitted (pure gate) for
             # POST-capable members when the flag is on — the schema teaches
             # them and the controller's policy gate enforces them (state

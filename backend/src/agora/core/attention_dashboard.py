@@ -33,6 +33,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from agora.core.standing import StandingParams, ranking_shift
+
 # --- selection_reason vocabulary (spec §7.3 / line 584) ---------------------
 # Each attention item records the REASON it is present. The base reasons are
 # the SRC-1.0 attention reasons; the SDX reasons mark where an intervention
@@ -121,6 +123,8 @@ def build_attention_dashboard(
     bridge_quota: int | None = None,
     bridge_of: int = 5,
     dashboard_size: int = 20,
+    standing_tiebreak: dict[str, tuple[float | None, float | None, int]] | None = None,
+    standing_params: StandingParams | None = None,
 ) -> DashboardReport:
     """Pure dashboard builder (spec §7.3).
 
@@ -169,6 +173,30 @@ def build_attention_dashboard(
     # dashboard order (an agent's own thread is the most relevant).
     ordered = sorted(items, key=_recency_key, reverse=True)
     ordered = sorted(ordered, key=lambda it: 0 if _is_direct_participant(it, agent_id, agent_threads) else 1)
+
+    # Step 1b (SDX §7.4 / T5.6, gated): standing as a SMALL tiebreaker —
+    # rank_weight applied to the author's critique + question yield, capped
+    # at max_standing_shift positions (ranking_shift is a pure, capped
+    # function). Ties on the adjusted rank keep the base order (stable).
+    if standing_tiebreak:
+        params = standing_params or StandingParams()
+
+        def _tie_key(pair: tuple[int, AttentionItem]) -> tuple[int, int]:
+            idx, it = pair
+            info = standing_tiebreak.get(it.author_agent_id)
+            if info is None:
+                return (idx + 1, idx)
+            crit, ques, eff = info
+            adj = ranking_shift(
+                base_rank=idx + 1,
+                critique_yield_rate=crit,
+                question_yield_rate=ques,
+                effective_axes=eff,
+                params=params,
+            )
+            return (adj, idx)
+
+        ordered = [it for _rank, it in sorted(enumerate(ordered), key=_tie_key)]
 
     kept: list[DashboardItem] = []
     dropped: list[tuple[AttentionItem, str]] = []

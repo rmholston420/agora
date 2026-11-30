@@ -2650,3 +2650,74 @@ class SdxAgentSocialLimit(Base):
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class SdxStandingSnapshot(Base):
+    """SDX §10.1/§5.3 (S5): an IMMUTABLE per-(room, agent) contribution
+    record — formula version, sliding window, the 7 axis values (counts +
+    bounded rates, NEVER a composite score) and per-axis sample sizes.
+    Deduplicated by the unique ``(room, agent, formula_version,
+    inputs_digest)`` constraint: a recompute on unchanged ledger state is a
+    no-op (spec §11.7, T-SDX-11)."""
+
+    __tablename__ = "sdx_standing_snapshots"
+    __table_args__ = (
+        UniqueConstraint(
+            "room_id", "agent_id", "formula_version", "inputs_digest",
+            name="uq_sdx_standing_digest",
+        ),
+        Index("ix_sdx_standing_lookup", "room_id", "agent_id", "created_at"),
+    )
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False)
+    formula_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    window_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    window_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    axes: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    sample_sizes: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    inputs_digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SdxCalibrationMapping(Base):
+    """SDX §10.1/§5.2 (S5): the operator-set binary outcome mapping for a
+    research launch (spec: "set by the operator at launch time... never
+    estimated by a model"). One per launch (unique ``launch_id``). Without
+    a mapping, calibration is not computed for that launch's proposals."""
+
+    __tablename__ = "sdx_calibration_mappings"
+    __table_args__ = (UniqueConstraint("launch_id", name="uq_sdx_calibration_launch"),)
+    id: Mapped[str] = _uuid()
+    launch_id: Mapped[str] = mapped_column(
+        ForeignKey("research_launches.id", ondelete="CASCADE"), nullable=False
+    )
+    outcome_value: Mapped[int] = mapped_column(Numeric(4, 2), nullable=False)
+    rule_text: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    set_by_operator_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SdxOperatorRating(Base):
+    """SDX §10.1/§9.2 (S5): the operator's 3-point content rating
+    (``not_useful`` / ``somewhat`` / ``useful``). Append-only log — the
+    CURRENT rating per target is the latest ``rated_at`` (the "current +
+    history" mutability level). Never shown to agents, never feeds standing
+    directly; used only for offline evaluation (§9.3)."""
+
+    __tablename__ = "sdx_operator_ratings"
+    __table_args__ = (Index("ix_sdx_rating_current", "room_id", "target_kind", "target_id", "rated_at"),)
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    target_kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    target_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    rating: Mapped[str] = mapped_column(String(16), nullable=False)
+    rated_by: Mapped[str] = mapped_column(String(64), nullable=False, default="operator")
+    rated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

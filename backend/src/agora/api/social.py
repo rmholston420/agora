@@ -46,6 +46,7 @@ from agora.api.schemas import (
     SdxCaseActionIn,
     SdxInterventionPolicyIn,
     SdxNormsApproveIn,
+    SdxRatingIn,
     SdxRoleAssignIn,
     SdxRoleEndIn,
     SdxRoleRotationPolicyIn,
@@ -77,6 +78,7 @@ from agora.services.research_launch import ResearchLaunchService
 from agora.services.research_publication import ResearchPublicationService
 from agora.services.roles import RoleService
 from agora.services.stances import StanceService
+from agora.services.standing import StandingService
 
 router = APIRouter(tags=["social"])
 
@@ -1419,3 +1421,79 @@ async def moderation_appeal_decide(appeal_id: str, body: SdxAppealDecideIn, requ
         body=result,
     )
     return replay if replay is not None else result
+
+
+# --- SDX S5 (ADR-SDX-011): standing + operator ratings (spec §9.2 / §13 / §14.5) --
+#
+# Operator console surface for standing: the LATEST deterministic standing
+# snapshot per agent (axes as counts + bounded rates + sample sizes; no
+# composite score, no composite sort), the operator's 3-point content ratings
+# (never shown to agents, never feed standing), and the §9.3 intervention
+# A/B evaluation report (Markdown). All reads are flag-gated in the service
+# (``validation_error`` when the single SDX switch is off — spec §10.3); the
+# rating mutation rides the Idempotency-Key machinery like the S4 routes.
+
+
+def _standing_svc(request: Request) -> StandingService:
+    return cast(StandingService, request.app.state.standing)
+
+
+@router.get("/api/rooms/{room_id}/standing", response_model=dict[str, Any])
+async def list_standing(room_id: str, request: Request) -> Any:
+    """Spec §13 ``GET /rooms/{id}/standing`` (T5.1): the room's LATEST standing
+    snapshot per agent — axes as counts and bounded rates with sample sizes.
+    No combined score and no sorting by a composite (spec §14.5). Flag-gated."""
+    result = await _standing_svc(request).standing(room_id=room_id)
+    if isinstance(result, DomainError):
+        raise result
+    return result
+
+
+@router.post("/api/ratings", status_code=201, response_model=dict[str, Any])
+async def create_rating(body: SdxRatingIn, request: Request) -> Any:
+    """Spec §13 ``POST /ratings`` (T5.4): record one operator 3-point content
+    rating for a post or thread digest. Append-only (the current rating is the
+    latest by ``rated_at``); never shown to agents and never feeds standing
+    (offline evaluation only — spec §9.2). Flag-gated."""
+    replay, key, req_hash = await _idempotency_preamble(
+        request,
+        command_kind="sdx.ratings.record",
+        room_id=body.room_id,
+        input_dict={"record_rating": body.model_dump(mode="json")},
+    )
+    if replay is not None:
+        return replay
+    result = await _standing_svc(request).rate(
+        room_id=body.room_id,
+        target_kind=body.target_kind,
+        target_id=body.target_id,
+        rating=body.rating,
+    )
+    if isinstance(result, DomainError):
+        raise result
+    replay = await _store_receipt(
+        request,
+        command_kind="sdx.ratings.record",
+        key=key,
+        req_hash=req_hash,
+        body=result,
+        status_code=201,
+    )
+    return replay if replay is not None else result
+
+
+@router.get("/api/rooms/{room_id}/dynamics/eval-report", response_model=dict[str, Any])
+async def eval_report(
+    room_id: str,
+    request: Request,
+    from_ts: str | None = Query(default=None, alias="from", max_length=40),
+    to_ts: str | None = Query(default=None, alias="to", max_length=40),
+) -> Any:
+    """Spec §13 ``GET /rooms/{id}/dynamics/eval-report?from=&to=`` (T5.4 /
+    T-SDX-48): the §9.3 intervention A/B report (Markdown) comparing on vs off
+    forum sessions. States sample sizes; never claims significance when
+    sessions per arm < ``min_sessions_per_arm``. Flag-gated."""
+    result = await _standing_svc(request).eval_report(room_id, from_ts=from_ts, to_ts=to_ts)
+    if isinstance(result, DomainError):
+        raise result
+    return result

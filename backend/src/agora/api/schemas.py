@@ -538,6 +538,23 @@ class SdxAppealDecideIn(BaseModel):
     outcome: Literal["upheld", "reversed"]
 
 
+# --- SDX S5 (ADR-SDX-011): standing + operator ratings (spec §9.2 / §13) ---------
+
+
+class SdxRatingIn(BaseModel):
+    """Spec §13 ``POST /ratings``: one operator 3-point content rating
+    (§9.2: never shown to agents, never feeds standing directly). The target
+    is a post or a thread digest in the given room; the current rating is the
+    latest by ``rated_at`` (append-only history)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    room_id: str = Field(min_length=1, max_length=64)
+    target_kind: Literal["post", "thread_digest"]
+    target_id: str = Field(min_length=1, max_length=64)
+    rating: Literal["not_useful", "somewhat", "useful"]
+
+
 # --- SOC-10 (10c): research authorization + launch -------------------------------
 
 

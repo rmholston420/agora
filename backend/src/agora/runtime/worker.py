@@ -767,6 +767,16 @@ async def _worker_main() -> None:
     from agora.services.dynamics_recompute import DynamicsRecompute
 
     dynamics = DynamicsRecompute(settings, session_factory)
+    # SDX S5 / ADR-SDX-011 (§5.3): the deterministic standing (contribution
+    # record) pass — per-agent axis snapshots (7 axes, counts + bounded
+    # rates, never a composite) + one snapshot event per changed room.
+    # No model calls. Flag-gated (AGORA_FEATURE_SOCIAL_DYNAMICS, default
+    # off) so the pass is a no-op until the operator opens SDX; the
+    # (room, agent, formula_version, inputs_digest) unique constraint makes
+    # a no-change tick a no-op (spec: after each session closure + nightly).
+    from agora.services.standing_recompute import StandingRecompute
+
+    standing = StandingRecompute(settings, session_factory)
     # SDX S3 T3.3–T3.5 / ADR-SDX-007: the deterministic alert + intervention
     # convergence pass. Runs AFTER the recompute pass each tick (it reads the
     # recompute's CURRENT metric snapshots); no model calls; flag-gated.
@@ -951,6 +961,18 @@ async def _worker_main() -> None:
                 dart.alerts_resolved,
                 dart.interventions_logged,
                 dart.interventions_applied,
+            )
+        # SDX S5: deterministic standing pass (no model calls). No-op when
+        # the flag is closed or nothing changed (inputs_digest dedup); a
+        # changed room emits exactly one sdx.standing.snapshot event.
+        stnd = await standing.run_pass()
+        if not stnd.disabled and (stnd.rooms or stnd.snapshots_written):
+            log.info(
+                "standing: rooms=%d snapshots=%d events=%d held=%s",
+                stnd.rooms,
+                stnd.snapshots_written,
+                stnd.snapshot_events,
+                stnd.held,
             )
         # SDX S4: deterministic moderation screen (no model calls). No-op
         # when the flag is closed or nothing changed (the signal unique key

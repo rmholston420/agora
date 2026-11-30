@@ -760,6 +760,47 @@ def validate_launch_payload(payload: Any) -> DenialCode | None:
     return None
 
 
+#: SDX §11.2 (spec line 679): the child-run protocol role whose selection is
+#: exposure-ordered — the investigator.
+INVESTIGATOR_ROLE_KEY = "investigator"
+
+
+def prefer_unexposed_investigators(
+    members: list[dict[str, Any]],
+    *,
+    exposed_agent_ids: set[str],
+    prefer_unexposed: bool = True,
+) -> list[dict[str, Any]]:
+    """SDX §11.2 / T-SDX-25: order child-run INVESTIGATOR selection by prior
+    exposure.
+
+    Members are the resolved launch members (``agent_id`` + ``role`` dicts).
+    ``exposed_agent_ids`` is the set of agents with a recorded forum stance on
+    the originating proposal (their stance is recorded as prior exposure in
+    the launch record). With ``prefer_unexposed=True`` (default, spec §15) the
+    unexposed investigators come FIRST; order is stable within each tier (the
+    operator's original member order is the tie-break), so the ordering is
+    deterministic given the member list + exposure set. Non-investigator
+    members keep their exact positions; the two tiers are re-merged back into
+    the investigator slots in preference order. With ``prefer_unexposed=False``
+    the input order is returned unchanged (operator's exact composition wins).
+    """
+    if not prefer_unexposed or not exposed_agent_ids:
+        return list(members)
+    exposed = set(exposed_agent_ids)
+    inv_slots = [i for i, m in enumerate(members) if m.get("role") == INVESTIGATOR_ROLE_KEY]
+    if len(inv_slots) < 2:
+        return list(members)
+    invs = [members[i] for i in inv_slots]
+    unexposed = [m for m in invs if str(m.get("agent_id")) not in exposed]
+    with_stance = [m for m in invs if str(m.get("agent_id")) in exposed]
+    ordered = unexposed + with_stance
+    out = list(members)
+    for slot, member in zip(inv_slots, ordered, strict=True):
+        out[slot] = member
+    return out
+
+
 def launch_payload_drift(draft_payload: dict[str, Any], re_resolved: dict[str, Any]) -> bool:
     """§11.1: True when the re-resolved launch payload's SUBSTANTIVE fields
     differ from the stored draft's. The comparison covers the launch content

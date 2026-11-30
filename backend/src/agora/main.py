@@ -58,6 +58,7 @@ from agora.services.research_launch import ResearchLaunchService
 from agora.services.research_publication import ResearchPublicationService
 from agora.services.roles import RoleService
 from agora.services.stances import StanceService
+from agora.services.standing import StandingService
 from agora.services.streaming import RoomBroadcaster
 from agora.settings import AgoraSettings, HealthStatus, UnsafeSettingsError, load_settings
 
@@ -147,6 +148,9 @@ def create_app(settings: AgoraSettings | None = None) -> FastAPI:
     app.state.stances = StanceService(session_factory=session_factory, settings=settings)
     app.state.dynamics_policy = DynamicsPolicyService(session_factory, settings)
     app.state.moderation = ModerationService(session_factory=session_factory, settings=settings)
+    # SDX S5 (ADR-SDX-011): operator standing reads + ratings + the
+    # intervention A/B eval report (spec §9.2/§9.3/§13).
+    app.state.standing = StandingService(session_factory=session_factory, settings=settings)
     app.state.research_authorizations = ResearchAuthorizationService(session_factory, settings)
     app.state.research_launch = ResearchLaunchService(session_factory, settings)
     app.state.research_publication = ResearchPublicationService(session_factory, settings)
