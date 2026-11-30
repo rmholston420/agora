@@ -31,6 +31,7 @@ from agora.core.social import (
     FORUM_AGENT_PHASES,
     FORUM_PHASE_VALUES,
     FORUM_READS_PER_ACTIVATION,
+    SDX_MODERATION_ACTIONS,
     SDX_STANCE_ACTIONS,
     DenialCode,
     ForumRole,
@@ -236,13 +237,14 @@ def test_unknown_forum_action_denied() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_applier_and_event_maps_carry_all_thirteen() -> None:
-    # SOC 6.1 base 13 + SDX §11.1 stance families (ADR-SDX-005): the maps
-    # carry EVERY permitted forum action family.
-    expected = FORUM_ACTIONS | SDX_STANCE_ACTIONS
+def test_applier_and_event_maps_carry_all_permitted_families() -> None:
+    # SOC 6.1 base 13 + SDX §11.1 stance families (ADR-SDX-005) + the S4
+    # moderation family (ADR-SDX-008): the maps carry EVERY permitted forum
+    # action family.
+    expected = FORUM_ACTIONS | SDX_STANCE_ACTIONS | SDX_MODERATION_ACTIONS
     assert set(_FORUM_APPLIERS) == expected
     assert set(_FORUM_EVENT_MAP) == expected
-    assert len(_FORUM_APPLIERS) == len(expected) == 15
+    assert len(_FORUM_APPLIERS) == len(expected) == 22
     assert all(callable(v) for v in _FORUM_APPLIERS.values())
 
 

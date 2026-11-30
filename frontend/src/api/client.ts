@@ -462,6 +462,102 @@ export interface DynamicsGraph {
   communities: string[][];
 }
 
+// --- SDX S4 (T4.1/T4.7): moderation norms + queue (spec §8/§13/§14.4) -----------
+
+/** SDX S4 — an operator-approved immutable room norms version (T4.1). */
+export interface SdxNorms {
+  norm_id: string;
+  version: number;
+  body_md: string;
+  norm_keys: string[];
+  approved_by_operator_at: string | null;
+}
+
+/** SDX S4 — the room's norms (spec §13 GET /rooms/{id}/norms): the latest
+ * immutable operator-approved version, or `null` when none is approved yet. */
+export interface SdxNormsPage {
+  room_id: string;
+  norms: SdxNorms | null;
+}
+
+/** SDX S4 — the result of approving a new norms version (spec §13 POST). */
+export interface SdxNormsApproved {
+  accepted: boolean;
+  norm_id: string;
+  version: number;
+  norm_keys: string[];
+}
+
+/** SDX S4 — a moderation signal (similarity evidence / flag / observation). */
+export interface SdxSignal {
+  signal_id: string;
+  target: { kind: string; id: string };
+  source_kind: string;
+  source_ref: string;
+  norm_key: string;
+  severity: string;
+  details: Record<string, unknown>;
+  created_at: string;
+}
+
+/** SDX S4 — an applied-action log entry for a case. */
+export interface SdxCaseAction {
+  action_id: string;
+  action: string;
+  actor_kind: string;
+  actor_ref: string;
+  params: Record<string, unknown>;
+  created_at: string;
+}
+
+/** SDX S4 — the content-state projection for a case's target. */
+export interface SdxContentState {
+  labels: Record<string, unknown>[];
+  collapsed: boolean;
+  quarantined: boolean;
+  tombstoned_for_agents: boolean;
+}
+
+/** SDX S4 — a moderation case (spec §14.4: the full queue row — case table +
+ * case detail in one payload; the target preview carries the FULL content
+ * even when tombstoned). */
+export interface SdxModerationCase {
+  case_id: string;
+  room_id: string;
+  target: { kind: string; id: string };
+  status: string;
+  opened_by_rule: string;
+  norm_key: string | null;
+  reviewer_agent_id: string | null;
+  same_family_review: boolean;
+  finding: Record<string, unknown> | null;
+  sanction_level: string | null;
+  appeal_id: string | null;
+  target_preview: { kind: string; id: string; author: string | null; body: string | null };
+  signals: SdxSignal[];
+  flagger_families: string[];
+  content_state: SdxContentState | null;
+  norms_version: number | null;
+  norm_keys: string[];
+  actions: SdxCaseAction[];
+  appeal: {
+    appeal_id: string;
+    agent_id: string;
+    rationale: string;
+    status: string;
+    decided_by: string | null;
+    decided_at: string | null;
+  } | null;
+  created_at: string;
+}
+
+/** SDX S4 — the room's moderation queue (spec §13 GET .../moderation/cases). */
+export interface SdxCasesPage {
+  room_id: string;
+  cases: SdxModerationCase[];
+  count: number;
+}
+
 export interface ActivationsPage {
   activations: ActivationOut[];
   limit: number;
@@ -1144,6 +1240,44 @@ export const api = {
     getJson<DynamicsGraph>(`/api/rooms/${encodeURIComponent(roomId)}/dynamics/graph`, signal),
   getDynamicsSummary: (roomId: string, signal?: AbortSignal) =>
     getJson<Record<string, unknown>>(`/api/rooms/${encodeURIComponent(roomId)}/dynamics/summary`, signal),
+
+  // --- SDX S4 (T4.1/T4.7): moderation norms + queue (spec §13/§14.4) -----------
+  // Flag-gated on the server (`mode_not_enabled` → 422 when SDX is off): the
+  // components render a muted note on that error, like the S3 graph.
+  getSdxNorms: (roomId: string, signal?: AbortSignal) =>
+    getJson<SdxNormsPage>(`/api/rooms/${encodeURIComponent(roomId)}/norms`, signal),
+  approveSdxNorms: (roomId: string, body: { body_md: string; norm_keys?: string[] }) =>
+    postJson<{ body_md: string; norm_keys?: string[] }, SdxNormsApproved>(
+      `/api/rooms/${encodeURIComponent(roomId)}/norms`,
+      body,
+      { idempotencyKey: newIdempotencyKey() },
+    ),
+  getSdxCases: (
+    roomId: string,
+    status: string | undefined,
+    signal?: AbortSignal,
+  ) =>
+    getJson<SdxCasesPage>(
+      `/api/rooms/${encodeURIComponent(roomId)}/moderation/cases` +
+        (status ? `?status=${encodeURIComponent(status)}` : ""),
+      signal,
+    ),
+  applySdxCaseAction: (
+    caseId: string,
+    body: { sanction: string; reason: string; label_text?: string | null; norm_key?: string | null },
+  ) =>
+    postJson<typeof body, Record<string, unknown>>(
+      `/api/moderation/cases/${encodeURIComponent(caseId)}/actions`,
+      body,
+      { idempotencyKey: newIdempotencyKey() },
+    ),
+  decideSdxAppeal: (appealId: string, body: { outcome: "upheld" | "reversed" }) =>
+    postJson<{ outcome: "upheld" | "reversed" }, Record<string, unknown>>(
+      `/api/moderation/appeals/${encodeURIComponent(appealId)}:decide`,
+      body,
+      { idempotencyKey: newIdempotencyKey() },
+    ),
+
   // --- run synthesis / closure (T4.6, §18.1) ---
   getRunSynthesis: (runId: string, signal?: AbortSignal) =>
     getJson<RunSynthesis>(`/api/runs/${encodeURIComponent(runId)}/synthesis`, signal),

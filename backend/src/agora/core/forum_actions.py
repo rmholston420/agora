@@ -39,12 +39,29 @@ change the state they observe).
 from __future__ import annotations
 
 import json
+import re as _re
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Discriminator, Field, model_validator
 
 from agora.core import social as soc
 from agora.core.actions import Handle, ToolRequest, Yield, salvage_batch
+from agora.core.moderation import NORM_CATALOG
+
+#: T-SDX-35: a moderation norm key is a CATALOG key — closed set derived
+#: from ``NORM_CATALOG`` (single source), so an out-of-catalog key (e.g.
+#: ``"false"``) is REJECTED BY SCHEMA, never coerced into a verdict
+#: (ADR-SDX-008: moderation never judges truth). ``Annotated`` + ``pattern``
+#: (not a PEP 646 star-Literal — mypy rejects that form as a type alias).
+NormKey = Annotated[
+    str,
+    Field(
+        min_length=1,
+        max_length=64,
+        pattern="^(" + "|".join(_re.escape(k) for k in NORM_CATALOG) + ")$",
+        description="a catalog norm key (norm_key outside the catalog is rejected)",
+    ),
+]
 
 #: SOC 6.1: the forum wire schema version (research stays v1 until drained).
 FORUM_SCHEMA_VERSION = 2
@@ -296,6 +313,103 @@ class ReviseStance(_FAction):
     correction_note: str | None = Field(default=None, max_length=400)
 
 
+# --- SDX §11.1 (ADR-SDX-008): moderation actions (flag-gated) -------------------
+# Spec §10.3: taught and parsed ONLY when AGORA_FEATURE_SOCIAL_DYNAMICS is on.
+# All seven are class-b delegates to ModerationService (which emits its own
+# domain events through the canonical mutation path — the applier does NOT
+# emit a second event, same pattern as the S2 stance actions). Field shapes
+# follow spec §8.6/§8.7/§11.1: no actor identity, target is a post (or case
+# for appeals), norm key is a CATALOG key (T-SDX-35: a key outside the
+# catalog is rejected by schema, never a "truth" verdict).
+
+
+class FlagContent(_FAction):
+    """SDX §8.6 ``flag_content``: an agent flag (a SIGNAL — the case-opener
+    rule, not the flag itself, decides whether a case opens; same-family
+    flags alone never do, T-SDX-28). Limits enforced at commit: per-session
+    cap, no self-flag, no re-flag, bad-flag cooldown (T-SDX-37)."""
+
+    type: Literal["flag_content"] = "flag_content"
+    target_id: VersionRef
+    norm_key: NormKey
+    note: str = Field(default="", max_length=300)
+    related_refs: list[str] = Field(default_factory=list, max_length=8)
+
+
+class OpenModerationCase(_FAction):
+    """SDX §11.1 ``open_moderation_case``: the steward opens a case on a
+    visible post (norm key catalog-valid; a steward cannot open a case on
+    its own post — state check in the service)."""
+
+    type: Literal["open_moderation_case"] = "open_moderation_case"
+    target_id: VersionRef
+    norm_key: NormKey
+    note: str = Field(default="", max_length=300)
+
+
+class StewardLabel(_FAction):
+    """SDX §11.1 / §8.4 L0 ``steward_label``: a visible tag from the norms
+    catalog (e.g. "possible duplicate of …"). State-setting: the label is
+    upserted onto the content-state PROJECTION — never a content edit
+    (ADR-SDX-008: no deletion, no truth)."""
+
+    type: Literal["steward_label"] = "steward_label"
+    target_id: VersionRef
+    norm_key: NormKey
+    label_text: str = Field(default="", max_length=120)
+
+
+class StewardCollapse(_FAction):
+    """SDX §11.1 / §8.4 L1 ``steward_collapse``: folded by default in UI and
+    agent context, full text available on expand. REQUIRES an open case with
+    a ``violated=true`` finding (T-SDX-33: without one the action is
+    rejected — the finding id is what pins the case)."""
+
+    type: Literal["steward_collapse"] = "steward_collapse"
+    target_id: VersionRef
+    case_id: UUID_ID
+    reason: str = Field(default="", max_length=300)
+
+
+class StewardLinkDuplicate(_FAction):
+    """SDX §11.1 ``steward_link_duplicate``: marks ``target_id`` as a
+    duplicate of ``canonical_id`` (both must be visible in the room). The
+    similarity EVIDENCE (pg_trgm score) is attached at commit (spec §11.1
+    key controller checks), so the model supplies the claim, the code
+    supplies the number — the label never asserts a similarity it did not
+    measure."""
+
+    type: Literal["steward_link_duplicate"] = "steward_link_duplicate"
+    target_id: VersionRef
+    canonical_id: VersionRef
+    note: str = Field(default="", max_length=300)
+
+
+class AppealModeration(_FAction):
+    """SDX §8.7 ``appeal_moderation``: the author of a collapsed/labelled
+    post appeals ONCE per case, rationale ≤ 600 (state check in the
+    service; the operator or a different-family reviewer decides)."""
+
+    type: Literal["appeal_moderation"] = "appeal_moderation"
+    case_id: UUID_ID
+    rationale: str = Field(min_length=10, max_length=600)
+
+
+class SubmitModerationFinding(_FAction):
+    """SDX §11.1 / §8.3 ``submit_moderation_finding``: the ASSIGNED
+    reviewer's structured finding, valid during a ``moderation_review``
+    activation ONLY (fenced at commit — T-SDX-40). The finding is a
+    RECOMMENDATION: the sanction follows the §8.4 ladder. ``cited_spans``
+    must resolve verbatim against the target post (checked at commit)."""
+
+    type: Literal["submit_moderation_finding"] = "submit_moderation_finding"
+    norm_key: NormKey
+    violated: bool
+    severity: Literal["low", "medium", "high"]
+    rationale: str = Field(min_length=10, max_length=600)
+    cited_spans: list[str] = Field(default_factory=list, max_length=8)
+
+
 # --- forum_read (SOC 6.2 typed internal reads) ---------------------------------
 #
 # Each read name maps to exactly ONE args shape (spec §6.2), so the read is a
@@ -387,24 +501,48 @@ FORUM_ACTION_TYPES = tuple(model_cls.model_fields["type"].default for model_cls 
 # when AGORA_FEATURE_SOCIAL_DYNAMICS is on (explicit ``sdx=True`` at the
 # seams — §21.5 lockstep: the capability probe carries the same flag).
 SDX_FORUM_ACTION_TYPES = ("declare_stance", "revise_stance")
-SDX_FORUM_SCHEMA_VERSION = 3
+SDX_FORUM_SCHEMA_VERSION = 4
+
+#: SDX §11.1 (ADR-SDX-008): the moderation family discriminator values —
+#: taught and parsed ONLY when AGORA_FEATURE_SOCIAL_DYNAMICS is on (spec
+#: §10.3: flag off = NO SDX actions in the action schema, T-SDX-01 shape).
+SDX_MODERATION_FORUM_ACTION_TYPES = (
+    "flag_content",
+    "open_moderation_case",
+    "steward_label",
+    "steward_collapse",
+    "steward_link_duplicate",
+    "appeal_moderation",
+    "submit_moderation_finding",
+)
 
 
 class SdxForumActionBatch(BaseModel):
-    """SDX §11.1 forum batch (wire v3) = the 13 SRC-1.0 families + stances."""
+    """SDX §11.1 forum batch (wire v4) = the 13 SRC-1.0 families + stances
+    + the 7 moderation actions (ADR-SDX-008)."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     schema_version: int = Field(default=SDX_FORUM_SCHEMA_VERSION, ge=2)
     summary: str = Field(default="", max_length=soc.BATCH_SUMMARY_MAX)
-    actions: list[ForumAction | DeclareStance | ReviseStance] = Field(
-        min_length=soc.BATCH_ACTIONS_MIN, max_length=soc.BATCH_ACTIONS_MAX
-    )
+    actions: list[
+        ForumAction
+        | DeclareStance
+        | ReviseStance
+        | FlagContent
+        | OpenModerationCase
+        | StewardLabel
+        | StewardCollapse
+        | StewardLinkDuplicate
+        | AppealModeration
+        | SubmitModerationFinding
+    ] = Field(min_length=soc.BATCH_ACTIONS_MIN, max_length=soc.BATCH_ACTIONS_MAX)
 
     @model_validator(mode="after")
     def _batch_constraints(self) -> SdxForumActionBatch:
         # Identical batch rules to ForumActionBatch (tool last, reads last,
-        # yield/tool exclusivity) — the stance families add no new rules.
+        # yield/tool exclusivity) — the stance + moderation families add no
+        # new rules (moderation actions are ordinary actions in the batch).
         tool_idxs = [i for i, a in enumerate(self.actions) if a.type == "tool_request"]
         yield_idxs = [i for i, a in enumerate(self.actions) if a.type == "yield"]
         read_idxs = [i for i, a in enumerate(self.actions) if a.type == "forum_read"]
@@ -505,9 +643,13 @@ def forum_action_schema_text(sdx: bool = False) -> str:
     forum dispatch (and the SOC-T41 forum capability suite) teaches the
     model. Same §21.5 lockstep rule as the research grammar: the probe and
     production must carry identical text, or the probe measures a request
-    the model is never actually served. ``sdx`` selects the SDX v3 grammar
+    the model is never actually served. ``sdx`` selects the SDX v4 grammar
     (spec §10.3: flag off = NO SDX actions in the schema)."""
-    types = ", ".join(FORUM_ACTION_TYPES + SDX_FORUM_ACTION_TYPES if sdx else FORUM_ACTION_TYPES)
+    types = ", ".join(
+        FORUM_ACTION_TYPES + SDX_FORUM_ACTION_TYPES + SDX_MODERATION_FORUM_ACTION_TYPES
+        if sdx
+        else FORUM_ACTION_TYPES
+    )
     schema_json = _SDX_FORUM_BATCH_JSON_SCHEMA if sdx else _FORUM_BATCH_JSON_SCHEMA
     reads = "list_topics | read_thread | search_forum | read_proposal | read_ballot | read_publication"
     stance_rules = (
@@ -518,6 +660,23 @@ def forum_action_schema_text(sdx: bool = False) -> str:
         "'revise_stance', which requires 'change_basis' = new_evidence | new_argument | "
         "error_correction | reconsidered (new_evidence needs evidence_refs; new_argument "
         "needs argument_refs; error_correction needs correction_note). "
+        if sdx
+        else ""
+    )
+    moderation_rules = (
+        " Moderation actions: 'flag_content' target_id is a visible post + norm_key + "
+        "optional note (a flag is a SIGNAL — several flags may or may not open a case). "
+        "'open_moderation_case' is STWARD-ONLY (target_id = the post, norm_key, note). "
+        "'steward_label' STWARD-ONLY (target_id, norm_key, optional label_text). "
+        "'steward_collapse' STWARD-ONLY and REQUIRES an open case with a violated finding "
+        "(target_id + case_id + optional reason). 'steward_link_duplicate' STWARD-ONLY "
+        "(target_id = the duplicate, canonical_id = the original, both visible). "
+        "'appeal_moderation' is for the AUTHOR of a sanctioned post (case_id + rationale "
+        "10-600 chars, once per case). 'submit_moderation_finding' is for the ASSIGNED "
+        "reviewer during a moderation_review activation (norm_key + violated bool + "
+        "severity low|medium|high + rationale + cited_spans that must appear verbatim in "
+        "the target post). A 'norm_key' MUST be one of the catalog keys shown in the "
+        "schema pattern — anything else (e.g. 'true'/'false') is rejected. "
         if sdx
         else ""
     )
@@ -543,7 +702,7 @@ def forum_action_schema_text(sdx: bool = False) -> str:
         "replacement proposal payload. 'cast_ballot' choice is approve | reject | "
         "abstain; rationale 10-2000 chars; expected_vote_revision is 0 if you have not "
         "voted on this ballot before. 'write_note' content <=4000 with scope room | "
-        f"thread (thread scope requires thread_id). {stance_rules}"
+        f"thread (thread scope requires thread_id). {stance_rules}{moderation_rules}"
         "'yield' ends your turn; it may not "
         "coexist with tool_request. "
         "The response MUST be a single valid JSON object: escape every double quote "

@@ -21,7 +21,6 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
-    Column,
     Computed,
     DateTime,
     Float,
@@ -2180,7 +2179,11 @@ class SdxStance(Base):
     __tablename__ = "sdx_stances"
     __table_args__ = (
         UniqueConstraint(
-            "room_id", "agent_id", "target_kind", "target_id", "role_context",
+            "room_id",
+            "agent_id",
+            "target_kind",
+            "target_id",
+            "role_context",
             name="uq_sdx_stance_one",
         ),
         Index("ix_sdx_stances_target", "target_kind", "target_id"),
@@ -2197,15 +2200,11 @@ class SdxStance(Base):
     rationale: Mapped[str] = mapped_column(Text, nullable=False)
     evidence_refs: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
     visibility: Mapped[str] = mapped_column(String(16), nullable=False, default="visible")
-    current_revision_id: Mapped[str | None] = mapped_column(
-        UUID(as_uuid=False), nullable=True
-    )
+    current_revision_id: Mapped[str | None] = mapped_column(UUID(as_uuid=False), nullable=True)
     #: ADR-SDX-006: the ballot a SEALED stance was committed to (null for
     #: non-sealed stances). The reveal mutation flips every row of the ballot
     #: to visible in ONE transaction (T-SDX-14).
-    ballot_id: Mapped[str | None] = mapped_column(
-        ForeignKey("ballots.id", ondelete="CASCADE"), nullable=True
-    )
+    ballot_id: Mapped[str | None] = mapped_column(ForeignKey("ballots.id", ondelete="CASCADE"), nullable=True)
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -2248,9 +2247,7 @@ class SdxBallotSealedPhase(Base):
     emitting exactly one ``ballot.stances_revealed`` (T-SDX-14)."""
 
     __tablename__ = "sdx_ballot_sealed_phases"
-    ballot_id: Mapped[str] = mapped_column(
-        ForeignKey("ballots.id", ondelete="CASCADE"), primary_key=True
-    )
+    ballot_id: Mapped[str] = mapped_column(ForeignKey("ballots.id", ondelete="CASCADE"), primary_key=True)
     room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
     sealed_opens_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     sealed_closes_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
@@ -2273,7 +2270,11 @@ class SdxDynamicsMetric(Base):
     __tablename__ = "sdx_dynamics_metrics"
     __table_args__ = (
         UniqueConstraint(
-            "room_id", "scope_kind", "scope_id", "metric_key", "inputs_digest",
+            "room_id",
+            "scope_kind",
+            "scope_id",
+            "metric_key",
+            "inputs_digest",
             "formula_version",
             name="uq_sdx_metrics_dedup",
         ),
@@ -2308,7 +2309,10 @@ class SdxDynamicsAlert(Base):
     __tablename__ = "sdx_dynamics_alerts"
     __table_args__ = (
         UniqueConstraint(
-            "room_id", "alert_type", "scope_kind", "scope_id",
+            "room_id",
+            "alert_type",
+            "scope_kind",
+            "scope_id",
             name="uq_sdx_alert_one",
         ),
         Index("ix_sdx_alerts_room_status", "room_id", "status", "opened_at"),
@@ -2323,9 +2327,7 @@ class SdxDynamicsAlert(Base):
     )
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="open")
     recommendation: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    opened_at: Mapped[str] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), nullable=False
-    )
+    opened_at: Mapped[str] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     closed_at: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
@@ -2342,9 +2344,7 @@ class SdxInterventionPolicy(Base):
     threshold changes are a NEW version, never an edit."""
 
     __tablename__ = "sdx_intervention_policies"
-    __table_args__ = (
-        UniqueConstraint("room_id", "version", name="uq_sdx_intervention_version"),
-    )
+    __table_args__ = (UniqueConstraint("room_id", "version", name="uq_sdx_intervention_version"),)
     id: Mapped[str] = _uuid()
     room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
     version: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -2371,15 +2371,9 @@ class SdxInteractionEdge(Base):
         Index("ix_sdx_edges_room", "room_id"),
         Index("ix_sdx_edges_dst", "dst_agent_id"),
     )
-    room_id: Mapped[str] = mapped_column(
-        ForeignKey("rooms.id", ondelete="CASCADE"), primary_key=True
-    )
-    src_agent_id: Mapped[str] = mapped_column(
-        ForeignKey("agents.id", ondelete="CASCADE"), primary_key=True
-    )
-    dst_agent_id: Mapped[str] = mapped_column(
-        ForeignKey("agents.id", ondelete="CASCADE"), primary_key=True
-    )
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), primary_key=True)
+    src_agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), primary_key=True)
+    dst_agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), primary_key=True)
     edge_type: Mapped[str] = mapped_column(String(24), primary_key=True)
     weight: Mapped[float] = mapped_column(Numeric(14, 6), nullable=False, default=0)
     last_event_seq: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
@@ -2402,11 +2396,7 @@ class SdxInterventionApplication(Base):
     a new policy version."""
 
     __tablename__ = "sdx_intervention_applications"
-    __table_args__ = (
-        Index(
-            "ix_sdx_interv_applications_room", "room_id", "created_at"
-        ),
-    )
+    __table_args__ = (Index("ix_sdx_interv_applications_room", "room_id", "created_at"),)
     id: Mapped[str] = _uuid()
     room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
     policy_version: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -2414,9 +2404,7 @@ class SdxInterventionApplication(Base):
     intervention_key: Mapped[str] = mapped_column(String(48), nullable=False)
     applied: Mapped[bool] = mapped_column(Boolean, nullable=False)
     targets: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
-    session_id: Mapped[str | None] = mapped_column(
-        ForeignKey("runs.id", ondelete="SET NULL"), nullable=True
-    )
+    session_id: Mapped[str | None] = mapped_column(ForeignKey("runs.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -2442,14 +2430,13 @@ class SdxDynamicsEffect(Base):
         Index("ix_sdx_effects_kind", "effect_kind", "active"),
         Index("ix_sdx_effects_target", "target_id"),
     )
-    room_id: Mapped[str] = mapped_column(
-        ForeignKey("rooms.id", ondelete="CASCADE"), primary_key=True
-    )
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), primary_key=True)
     effect_kind: Mapped[str] = mapped_column(String(24), primary_key=True)
     target_id: Mapped[str | None] = mapped_column(UUID(as_uuid=False), nullable=True)
     # GENERATED ALWAYS AS (COALESCE(target_id, 0-uuid)) STORED — the PK
-    # null-coalescing key. Computed column: excluded from ORM INSERTs.
-    target_key: Mapped[str] = Column(
+    # null-coalescing key. Computed column: excluded from ORM INSERTs
+    # (string-UUID mapping, matching target_id).
+    target_key: Mapped[str] = mapped_column(
         UUID(as_uuid=False),
         Computed("COALESCE(target_id, '00000000-0000-0000-0000-000000000000'::uuid)"),
         primary_key=True,
@@ -2466,5 +2453,200 @@ class SdxDynamicsEffect(Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     updated_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+# ---------------------------------------------------------------------------
+# SDX Phase S4 — moderation (ADR-SDX-008). See migrations/versions/sdx_0010.
+# ---------------------------------------------------------------------------
+
+
+class SdxRoomNorms(Base):
+    """SDX §8.1: IMMUTABLE operator-approved room norms version (Markdown body
+    + the structured norm-key list). Approval is append-only — a new version,
+    never an edit (T4.1)."""
+
+    __tablename__ = "sdx_room_norms"
+    __table_args__ = (
+        UniqueConstraint("room_id", "version", name="uq_sdx_room_norms_room_ver"),
+        Index("ix_sdx_room_norms_room", "room_id"),
+    )
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    body_md: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    norm_keys: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    approved_by_operator_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SdxModerationSignal(Base):
+    """SDX §8.2: IMMUTABLE signal ledger. Every deterministic hit, agent flag,
+    steward or operator observation on a target. Idempotent by the unique
+    (room, target, source_kind, source_ref, norm_key)."""
+
+    __tablename__ = "sdx_moderation_signals"
+    __table_args__ = (
+        UniqueConstraint(
+            "room_id",
+            "target_kind",
+            "target_id",
+            "source_kind",
+            "source_ref",
+            "norm_key",
+            name="uq_sdx_modsig_dedup",
+        ),
+        Index("ix_sdx_modsig_room_target", "room_id", "target_kind", "target_id"),
+        Index("ix_sdx_modsig_room_norm", "room_id", "norm_key", "severity"),
+    )
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    target_kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    target_id: Mapped[str] = mapped_column(UUID(as_uuid=False), nullable=False)
+    source_kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    source_ref: Mapped[str] = mapped_column(String(256), nullable=False, default="")
+    norm_key: Mapped[str] = mapped_column(String(48), nullable=False)
+    severity: Mapped[str] = mapped_column(String(16), nullable=False, default="low")
+    details: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SdxModerationCase(Base):
+    """SDX §8.2/§8.4: the case state machine. ONE ACTIVE case per target
+    (partial unique index over non-terminal statuses — the idempotent-open
+    guard); ``closed``/``reversed`` cases accumulate as history."""
+
+    __tablename__ = "sdx_moderation_cases"
+    __table_args__ = (
+        # Partial: only non-terminal statuses are unique per target (the
+        # idempotent-open guard; mirrors sdx_0010's uq_sdx_modcase_active).
+        Index(
+            "uq_sdx_modcase_active",
+            "room_id",
+            "target_kind",
+            "target_id",
+            unique=True,
+            postgresql_where=text("status IN ('open', 'under_review', 'sanctioned', 'appealed')"),
+        ),
+        CheckConstraint(
+            "status IN ('open', 'under_review', 'sanctioned', 'appealed', 'closed', 'reversed')",
+            name="ck_sdx_modcase_status",
+        ),
+        CheckConstraint(
+            "opened_by_rule IN ('high_signal', 'flag_quorum', 'steward', 'operator')",
+            name="ck_sdx_modcase_rule",
+        ),
+        CheckConstraint(
+            "sanction_level IS NULL OR sanction_level IN ('L0','L1','L2','L3','L4')",
+            name="ck_sdx_modcase_sanction",
+        ),
+        Index("ix_sdx_modcase_room_status", "room_id", "status"),
+    )
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    target_kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    target_id: Mapped[str] = mapped_column(UUID(as_uuid=False), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="open")
+    opened_by_rule: Mapped[str] = mapped_column(String(32), nullable=False)
+    reviewer_agent_id: Mapped[str | None] = mapped_column(UUID(as_uuid=False), nullable=True)
+    same_family_review: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    finding: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    sanction_level: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    appeal_id: Mapped[str | None] = mapped_column(UUID(as_uuid=False), nullable=True)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SdxModerationAction(Base):
+    """SDX §10.1: IMMUTABLE case-linked action log (the SDX sanction audit —
+    distinct from the SRC-1.0 ``social_moderation_actions`` operator log)."""
+
+    __tablename__ = "sdx_moderation_actions"
+    __table_args__ = (
+        CheckConstraint(
+            "action IN ('label','collapse','cooldown','suspension','retire','tombstone','reverse')",
+            name="ck_sdx_modact_action",
+        ),
+        CheckConstraint(
+            "actor_kind IN ('deterministic','steward','reviewer','operator')",
+            name="ck_sdx_modact_actor",
+        ),
+        Index("ix_sdx_modact_case", "case_id"),
+    )
+    id: Mapped[str] = _uuid()
+    case_id: Mapped[str | None] = mapped_column(UUID(as_uuid=False), nullable=True)
+    action: Mapped[str] = mapped_column(String(16), nullable=False)
+    actor_kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    actor_ref: Mapped[str] = mapped_column(String(256), nullable=False, default="")
+    params: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    effect_key: Mapped[str] = mapped_column(String(256), nullable=False)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SdxAppeal(Base):
+    """SDX §8.7: state — one appeal per case (unique ``case_id``),
+    ``filed → upheld / reversed``. A reversal restores the target's state + a
+    reversal note (T-SDX-36)."""
+
+    __tablename__ = "sdx_appeals"
+    __table_args__ = (
+        UniqueConstraint("case_id", name="uq_sdx_appeals_case"),
+        CheckConstraint("status IN ('filed', 'upheld', 'reversed')", name="ck_sdx_appeals_status"),
+    )
+    id: Mapped[str] = _uuid()
+    case_id: Mapped[str] = mapped_column(UUID(as_uuid=False), nullable=False)
+    agent_id: Mapped[str] = mapped_column(UUID(as_uuid=False), nullable=False)
+    rationale: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="filed")
+    decided_by: Mapped[str | None] = mapped_column(String(256), nullable=True)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SdxContentState(Base):
+    """SDX §8.4/§8.5: the content-state PROJECTION the console UI + context
+    builder render (labels, collapsed, quarantined, tombstoned_for_agents).
+    One row per target (upserted). NO deletion path — a collapsed/tombstoned
+    target keeps its full row (T-SDX-34)."""
+
+    __tablename__ = "sdx_content_states"
+    __table_args__ = (Index("ix_sdx_content_state_kind", "target_kind"),)
+    target_kind: Mapped[str] = mapped_column(String(16), primary_key=True)
+    target_id: Mapped[str] = mapped_column(UUID(as_uuid=False), primary_key=True)
+    labels: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, default=list)
+    collapsed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    quarantined: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    tombstoned_for_agents: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SdxAgentSocialLimit(Base):
+    """SDX §10.1/§8.8: the per-agent social-limit projection — token-bucket
+    refill (capacity / refill_per_min), the L2 cooldown window and the
+    bad-flag ``flag_cooldown_until``. Upserted by the alert engine +
+    moderation services."""
+
+    __tablename__ = "sdx_agent_social_limits"
+    __table_args__ = (Index("ix_sdx_agent_limits_room", "room_id", "agent_id"),)
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), primary_key=True)
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), primary_key=True)
+    bucket_kind: Mapped[str] = mapped_column(String(16), primary_key=True, default="social")
+    capacity: Mapped[float] = mapped_column(Numeric(18, 4), nullable=False, default=0)
+    refill_per_min: Mapped[float] = mapped_column(Numeric(18, 4), nullable=False, default=0)
+    cooldown_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    flag_cooldown_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

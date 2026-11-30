@@ -773,6 +773,16 @@ async def _worker_main() -> None:
     from agora.services.dynamics_alerts import DynamicsAlertEngine
 
     dynamics_alerts = DynamicsAlertEngine(settings, session_factory)
+    # SDX S4 / spec §8 (ADR-SDX-008): the deterministic moderation screen —
+    # duplicate/reference/rate/injection/low-information signals + the §8.5
+    # immediate quarantine for a HIGH injection pre-screen. No model calls;
+    # flag-gated (AGORA_FEATURE_SOCIAL_DYNAMICS, default off) and no-op under
+    # a hold; the per-signal unique key makes re-screening idempotent, so a
+    # per-tick cadence is safe. Review wakes (semantic cases) are claimed by
+    # the T3.6 scheduler under the separate moderation allowance (T-SDX-27).
+    from agora.services.moderation import ModerationService
+
+    moderation = ModerationService(session_factory=session_factory, settings=settings)
     # ADR-0061 (SOC-3, Option A): the ADR-0039 OpenForumScheduler cadence
     # producer is RETIRED — the `scheduled` wake reason stays defined. As of
     # SOC-5 the demand-driven attention pass (above) repurposes the cadence
@@ -941,6 +951,22 @@ async def _worker_main() -> None:
                 dart.alerts_resolved,
                 dart.interventions_logged,
                 dart.interventions_applied,
+            )
+        # SDX S4: deterministic moderation screen (no model calls). No-op
+        # when the flag is closed or nothing changed (the signal unique key
+        # suppresses re-screening); a newly opened case emits exactly one
+        # digest-scoped moderation.case_opened event per case, and a review
+        # wake is created for semantic cases (claimed by the scheduler
+        # below under the separate moderation allowance, T-SDX-27).
+        mod = await moderation.run_pass()
+        if not mod["disabled"] and (mod["posts_screened"] or mod["cases_opened"] or mod["quarantined"]):
+            log.info(
+                "moderation: posts=%d signals=%d cases=%d quarantined=%d held=%s",
+                mod["posts_screened"],
+                mod["signals_recorded"],
+                mod["cases_opened"],
+                mod["quarantined"],
+                mod["held"],
             )
         sched = await scheduler.run_once()
         dispatch = await worker.dispatch_outbox()

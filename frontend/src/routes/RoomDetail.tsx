@@ -18,6 +18,8 @@ import { Forum } from "../components/forum/Forum";
 import { ForumConsole } from "../components/forum-console/ForumConsole";
 import { ControlRail } from "../components/ControlRail";
 import { DynamicsGraph } from "../components/DynamicsGraph";
+import { SdxNorms } from "../components/SdxNorms";
+import { SdxModerationQueue } from "../components/SdxModerationQueue";
 import { BudgetBars } from "../components/BudgetBars";
 import { SynthesisNotebook } from "../components/SynthesisNotebook";
 import { ClaimLedger } from "../components/ClaimLedger";
@@ -192,6 +194,11 @@ export function RoomDetail() {
       )}
 
       {room.data?.mode === "open_forum" && <DynamicsGraph roomId={roomId} />}
+
+      {/* SDX S4 (T4.1/T4.7): norms + moderation queue. Server-side flag-gated
+       * (422 mode_not_enabled → muted note, same pattern as the S3 graph). */}
+      {room.data?.mode === "open_forum" && <SdxNorms roomId={roomId} />}
+      {room.data?.mode === "open_forum" && <SdxModerationQueue roomId={roomId} />}
 
       <OperatorComposer roomId={roomId} hasRun={room.data?.active_run_id !== null && room.data?.active_run_id !== undefined} />
 

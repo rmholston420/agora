@@ -42,16 +42,23 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from agora.core.errors import DomainError, ErrorCode, not_found
 from agora.core.forum_actions import (
+    AppealModeration,
     CastBallot,
     CreateProposal,
     DeclareStance,
+    FlagContent,
     ForumPublishPost,
     ForumReadAction,
     ForumWriteNote,
+    OpenModerationCase,
     ReviseProposal,
     ReviseStance,
     SetReaction,
     SetSubscription,
+    StewardCollapse,
+    StewardLabel,
+    StewardLinkDuplicate,
+    SubmitModerationFinding,
     SubmitProposal,
     WithdrawBallot,
     WithdrawProposal,
@@ -189,6 +196,7 @@ class ForumActionController(ActionController):
         sdx_enabled: bool = False,
         sdx_roles: dict[str, Any] | None = None,
         stance_service: Any = None,
+        moderation_service: Any = None,
     ) -> None:
         super().__init__(
             room_id=room_id,
@@ -215,6 +223,10 @@ class ForumActionController(ActionController):
         # the flag is off; the stance appliers are unreachable then (parse +
         # policy gate both reject the family, spec §10.3).
         self._stance_svc = stance_service
+        # SDX §11.1 (ADR-SDX-008): the moderation service (class-b delegate
+        # for the 7 moderation actions). None when the flag is off — same
+        # flag-gated reachability as the stance service (spec §10.3).
+        self._moderation_svc = moderation_service
 
     # --- entry point (forum parse + policy) -----------------------------------
 
@@ -424,6 +436,16 @@ _FORUM_EVENT_MAP: dict[str, tuple[str, Callable[..., dict[str, Any]]]] = {
     # authoritative catalog entries for the audit gate.
     "declare_stance": ("sdx.stance.declared", lambda **_: {}),
     "revise_stance": ("sdx.stance.revised", lambda **_: {}),
+    # SDX §11.1 (ADR-SDX-008): class-b moderation actions emit their OWN
+    # domain event inside ModerationService (the applier delegates) — these
+    # are the authoritative catalog entries for the audit gate.
+    "flag_content": ("moderation.signal_recorded", lambda **_: {}),
+    "open_moderation_case": ("moderation.case_opened", lambda **_: {}),
+    "steward_label": ("moderation.action_applied", lambda **_: {}),
+    "steward_collapse": ("moderation.action_applied", lambda **_: {}),
+    "steward_link_duplicate": ("moderation.action_applied", lambda **_: {}),
+    "appeal_moderation": ("moderation.appeal_filed", lambda **_: {}),
+    "submit_moderation_finding": ("moderation.finding_recorded", lambda **_: {}),
 }
 
 
@@ -998,6 +1020,146 @@ async def _forum_apply_revise_stance(
     payload.update(result)
 
 
+# --- SDX §11.1 (ADR-SDX-008): moderation appliers (flag-gated) ---------------
+# All seven are class-b delegates to ModerationService — the SAME durable
+# path the operator REST surface uses. The service owns the state checks
+# (steward role, reviewer activation, author-once, violated-finding) and
+# emits its own domain event through the canonical mutation path, so the
+# applier does NOT emit a second event (same pattern as the S2 stances).
+# ``c._moderation_svc`` is None when the flag is off; the appliers are
+# unreachable then (parse + policy gate both reject the family, spec §10.3).
+
+
+def _moderation_svc(c: ForumActionController) -> Any:
+    if c._moderation_svc is None:
+        raise DomainError(ErrorCode.permission_denied, deny(DenialCode.SDX_MODERATION_NOT_ENABLED))
+    return c._moderation_svc
+
+
+async def _forum_apply_flag_content(
+    c: ForumActionController, a: Any, key: str, payload: dict[str, Any], et: str
+) -> None:
+    assert isinstance(a, FlagContent)
+    result = await _moderation_svc(c).flag_content(
+        room_id=c.room_id,
+        agent_id=c.agent_id,
+        activation_id=c.activation_id,
+        key=key,
+        action=a,
+    )
+    if isinstance(result, DomainError):
+        raise result
+    payload.update(result)
+
+
+async def _forum_apply_open_moderation_case(
+    c: ForumActionController, a: Any, key: str, payload: dict[str, Any], et: str
+) -> None:
+    assert isinstance(a, OpenModerationCase)
+    result = await _moderation_svc(c).open_case(
+        room_id=c.room_id,
+        actor_agent_id=c.agent_id,
+        activation_id=c.activation_id,
+        key=key,
+        action=a,
+    )
+    if isinstance(result, DomainError):
+        raise result
+    payload.update(result)
+
+
+async def _forum_apply_steward_label(
+    c: ForumActionController, a: Any, key: str, payload: dict[str, Any], et: str
+) -> None:
+    assert isinstance(a, StewardLabel)
+    result = await _moderation_svc(c).apply_sanction(
+        room_id=c.room_id,
+        case_id=None,
+        sanction="label",
+        actor_kind="steward",
+        actor_ref=str(c.agent_id),
+        target_kind="post",
+        target_id=str(a.target_id),
+        author_id=None,
+        norm_key=a.norm_key,
+        label_text=a.label_text or None,
+        effect_key=key,
+    )
+    if isinstance(result, DomainError):
+        raise result
+    payload.update(result)
+
+
+async def _forum_apply_steward_collapse(
+    c: ForumActionController, a: Any, key: str, payload: dict[str, Any], et: str
+) -> None:
+    assert isinstance(a, StewardCollapse)
+    result = await _moderation_svc(c).apply_sanction(
+        room_id=c.room_id,
+        case_id=str(a.case_id),
+        sanction="collapse",
+        actor_kind="steward",
+        actor_ref=str(c.agent_id),
+        target_kind="post",
+        target_id=str(a.target_id),
+        author_id=None,
+        reason=a.reason or None,
+        effect_key=key,
+    )
+    if isinstance(result, DomainError):
+        raise result
+    payload.update(result)
+
+
+async def _forum_apply_steward_link_duplicate(
+    c: ForumActionController, a: Any, key: str, payload: dict[str, Any], et: str
+) -> None:
+    assert isinstance(a, StewardLinkDuplicate)
+    result = await _moderation_svc(c).link_duplicate(
+        room_id=c.room_id,
+        actor_agent_id=str(c.agent_id),
+        target_id=str(a.target_id),
+        canonical_id=str(a.canonical_id),
+        note=a.note,
+        effect_key=key,
+    )
+    if isinstance(result, DomainError):
+        raise result
+    payload.update(result)
+
+
+async def _forum_apply_appeal_moderation(
+    c: ForumActionController, a: Any, key: str, payload: dict[str, Any], et: str
+) -> None:
+    assert isinstance(a, AppealModeration)
+    result = await _moderation_svc(c).appeal(
+        room_id=c.room_id,
+        agent_id=c.agent_id,
+        activation_id=c.activation_id,
+        key=key,
+        action=a,
+    )
+    if isinstance(result, DomainError):
+        raise result
+    payload.update(result)
+
+
+async def _forum_apply_submit_moderation_finding(
+    c: ForumActionController, a: Any, key: str, payload: dict[str, Any], et: str
+) -> None:
+    assert isinstance(a, SubmitModerationFinding)
+    result = await _moderation_svc(c).submit_finding(
+        room_id=c.room_id,
+        reviewer_agent_id=str(c.agent_id),
+        activation_id=c.activation_id,
+        key=key,
+        action=a,
+    )
+    if isinstance(result, DomainError):
+        raise result
+    payload.update(result)
+
+
 _FORUM_APPLIERS: dict[str, Any] = {
     "publish_post": _forum_apply_post,
     "write_note": _forum_apply_note,
@@ -1015,4 +1177,12 @@ _FORUM_APPLIERS: dict[str, Any] = {
     # SDX §11.1 (ADR-SDX-005): stances (flag-gated at parse + policy).
     "declare_stance": _forum_apply_declare_stance,
     "revise_stance": _forum_apply_revise_stance,
+    # SDX §11.1 (ADR-SDX-008): moderation (flag-gated at parse + policy).
+    "flag_content": _forum_apply_flag_content,
+    "open_moderation_case": _forum_apply_open_moderation_case,
+    "steward_label": _forum_apply_steward_label,
+    "steward_collapse": _forum_apply_steward_collapse,
+    "steward_link_duplicate": _forum_apply_steward_link_duplicate,
+    "appeal_moderation": _forum_apply_appeal_moderation,
+    "submit_moderation_finding": _forum_apply_submit_moderation_finding,
 }

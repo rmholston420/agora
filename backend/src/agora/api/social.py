@@ -42,7 +42,10 @@ from agora.api.schemas import (
     ProposalWithdrawIn,
     PublicationApproveIn,
     SdxAlertAckIn,
+    SdxAppealDecideIn,
+    SdxCaseActionIn,
     SdxInterventionPolicyIn,
+    SdxNormsApproveIn,
     SdxRoleAssignIn,
     SdxRoleEndIn,
     SdxRoleRotationPolicyIn,
@@ -67,6 +70,7 @@ from agora.services.budgets import scope_report
 from agora.services.dynamics_policy import DynamicsPolicyService
 from agora.services.forum_controls import _nonterminal_forum_session, forum_room_summary
 from agora.services.forum_sessions import ForumSessionService
+from agora.services.moderation import ModerationService
 from agora.services.proposals_ballots import ProposalBallotService
 from agora.services.research_authorizations import ResearchAuthorizationService
 from agora.services.research_launch import ResearchLaunchService
@@ -1277,3 +1281,141 @@ async def dynamics_graph(room_id: str, request: Request) -> Any:
     weighted, typed edges, plus the deterministic Louvain community partition.
     Pure read over the worker's projection (no model, no recompute)."""
     return await _dynamics_svc(request).graph(request, room_id)
+
+
+# --- SDX S4 (ADR-SDX-008): moderation norms + queue (spec §11.2 / §13) ----------
+#
+# The operator console surface for moderation (T4.1 norms, T4.7 queue).
+# Reads are flag-gated in the service (``mode_not_enabled`` when the single
+# switch is off — spec §10.3); the three mutations ride the Idempotency-Key
+# machinery and map a ``DomainError`` service return through the global
+# handler, exactly like the S1/S2/S3 routes above. The case/action/appeal
+# routes are case-scoped (no room in the path) — the service resolves the
+# room from the row.
+
+
+def _moderation_svc(request: Request) -> ModerationService:
+    return cast(ModerationService, request.app.state.moderation)
+
+
+@router.get("/api/rooms/{room_id}/norms", response_model=dict[str, Any])
+async def list_norms(room_id: str, request: Request) -> Any:
+    """Spec §13 ``GET /rooms/{id}/norms`` (T4.1): the room's norms versions.
+    The latest immutable version (the operator-approved body + its catalog
+    norm keys) — ``norms: null`` when none is approved yet. Flag-gated."""
+    result = await _moderation_svc(request).get_norms(room_id=room_id)
+    if isinstance(result, DomainError):
+        raise result
+    return {"room_id": room_id, "norms": result}
+
+
+@router.post("/api/rooms/{room_id}/norms", status_code=201, response_model=dict[str, Any])
+async def approve_norms(room_id: str, body: SdxNormsApproveIn, request: Request) -> Any:
+    """Spec §11.2/§13 (T4.1): approve a NEW immutable norms version.
+    Append-only (a wording change is a new version, never an edit); takes
+    effect for the screen + reviewer context from the next tick."""
+    replay, key, req_hash = await _idempotency_preamble(
+        request,
+        command_kind="sdx.norms.approve",
+        room_id=room_id,
+        input_dict={"approve_norms": body.model_dump(mode="json")},
+    )
+    if replay is not None:
+        return replay
+    result = await _moderation_svc(request).approve_norms(
+        room_id=room_id,
+        body_md=body.body_md,
+        norm_keys=body.norm_keys,
+    )
+    if isinstance(result, DomainError):
+        raise result
+    replay = await _store_receipt(
+        request,
+        command_kind="sdx.norms.approve",
+        key=key,
+        req_hash=req_hash,
+        body=result,
+        status_code=201,
+    )
+    return replay if replay is not None else result
+
+
+@router.get("/api/rooms/{room_id}/moderation/cases", response_model=dict[str, Any])
+async def list_moderation_cases(
+    room_id: str,
+    request: Request,
+    status: str | None = Query(default=None, max_length=16),
+) -> Any:
+    """Spec §13 (T4.7): the room's moderation queue (the case table — spec
+    §14.4): target preview with the FULL content (even tombstoned), norm
+    key, signals (similarity evidence), flagger families, reviewer,
+    same-family flag, finding, sanction and appeal state. ``status``
+    filters to one lifecycle state; newest first. Flag-gated."""
+    result = await _moderation_svc(request).list_cases(room_id=room_id, status=status)
+    if isinstance(result, DomainError):
+        raise result
+    return {"room_id": room_id, "cases": result, "count": len(result)}
+
+
+@router.post("/api/moderation/cases/{case_id}/actions", response_model=dict[str, Any])
+async def moderation_case_action(case_id: str, body: SdxCaseActionIn, request: Request) -> Any:
+    """Spec §11.2/§13 (T4.7): the operator applies one ladder sanction (or
+    ``reverse``) to a case's target. The reason is REQUIRED and audited
+    (spec §14.4). The room is resolved from the case row."""
+    replay, key, req_hash = await _idempotency_preamble(
+        request,
+        command_kind="sdx.moderation.case_action",
+        room_id=case_id,
+        input_dict={"case_id": case_id, "action": body.model_dump(mode="json")},
+    )
+    if replay is not None:
+        return replay
+    result = await _moderation_svc(request).operator_action(
+        room_id=None,
+        case_id=case_id,
+        sanction=body.sanction,
+        reason=body.reason,
+        effect_key=key,
+    )
+    if isinstance(result, DomainError):
+        raise result
+    replay = await _store_receipt(
+        request,
+        command_kind="sdx.moderation.case_action",
+        key=key,
+        req_hash=req_hash,
+        body=result,
+    )
+    return replay if replay is not None else result
+
+
+@router.post("/api/moderation/appeals/{appeal_id}:decide", response_model=dict[str, Any])
+async def moderation_appeal_decide(appeal_id: str, body: SdxAppealDecideIn, request: Request) -> Any:
+    """Spec §11.2/§13 (T4.6/T4.7): the operator upholds or reverses a filed
+    appeal (reversal restores the content-state projection + re-evaluates
+    every flagger's bad-flag cooldown). Appeal-scoped — the room is resolved
+    through the appeal's case."""
+    replay, key, req_hash = await _idempotency_preamble(
+        request,
+        command_kind="sdx.moderation.appeal_decide",
+        room_id=appeal_id,
+        input_dict={"appeal_id": appeal_id, "outcome": body.outcome},
+    )
+    if replay is not None:
+        return replay
+    result = await _moderation_svc(request).operator_decide_appeal(
+        room_id=None,
+        appeal_id=appeal_id,
+        outcome=body.outcome,
+        effect_key=key,
+    )
+    if isinstance(result, DomainError):
+        raise result
+    replay = await _store_receipt(
+        request,
+        command_kind="sdx.moderation.appeal_decide",
+        key=key,
+        req_hash=req_hash,
+        body=result,
+    )
+    return replay if replay is not None else result

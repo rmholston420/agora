@@ -498,6 +498,46 @@ class SdxAlertAckIn(BaseModel):
     action: str = Field(min_length=4, max_length=12)
 
 
+# --- SDX S4 (ADR-SDX-008): moderation queue (spec §11.2 / §13 / §14.4) -----------
+
+
+class SdxNormsApproveIn(BaseModel):
+    """Spec §8.1/§13: approve a NEW immutable norms version (T4.1). ``body_md``
+    is the operator's normative text; ``norm_keys`` selects the catalog norms
+    the version covers (default: the whole catalog). Out-of-catalog keys are
+    rejected by the service (T-SDX-35) — never coerced."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    body_md: str = Field(min_length=1, max_length=20000)
+    norm_keys: list[str] = Field(default_factory=list, max_length=32)
+
+
+class SdxCaseActionIn(BaseModel):
+    """Spec §13 ``POST /moderation/cases/{id}/actions`` (T4.7): one operator
+    ladder sanction (or ``reverse``). The reason is REQUIRED — every operator
+    action is audited with it (spec §14.4). ``label`` additionally carries the
+    label text + a catalog norm key."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    sanction: str = Field(min_length=3, max_length=16)
+    reason: str = Field(min_length=1, max_length=512)
+    label_text: str | None = Field(default=None, max_length=200)
+    norm_key: str | None = Field(default=None, max_length=64)
+
+
+class SdxAppealDecideIn(BaseModel):
+    """Spec §13 ``POST /moderation/appeals/{id}:decide``: the operator's
+    appeal decision — ``upheld`` (the sanction stands) or ``reversed``
+    (the content-state projection is restored + every flagger's bad-flag
+    cooldown is re-evaluated)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    outcome: Literal["upheld", "reversed"]
+
+
 # --- SOC-10 (10c): research authorization + launch -------------------------------
 
 

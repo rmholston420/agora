@@ -135,6 +135,12 @@ SPEC_TABLE: set[tuple[str, str]] = {
     ("POST", "/api/rooms/{id}/dynamics/alerts/{id}/ack"),  # SDX §13
     ("GET", "/api/rooms/{id}/intervention-policy"),  # SDX §13
     ("POST", "/api/rooms/{id}/intervention-policy"),  # SDX §13
+    # SDX S4 (ADR-SDX-008): moderation norms + queue (§13).
+    ("GET", "/api/rooms/{id}/norms"),  # SDX §13
+    ("POST", "/api/rooms/{id}/norms"),  # SDX §13
+    ("GET", "/api/rooms/{id}/moderation/cases"),  # SDX §13
+    ("POST", "/api/moderation/cases/{id}/actions"),  # SDX §13
+    ("POST", "/api/moderation/appeals/{id}:decide"),  # SDX §13
 }
 
 # P2 scope: what T2.2 implements today.
@@ -226,6 +232,12 @@ P2_SCOPE: set[tuple[str, str]] = {
     ("POST", "/api/rooms/{id}/dynamics/alerts/{id}/ack"),
     ("GET", "/api/rooms/{id}/intervention-policy"),
     ("POST", "/api/rooms/{id}/intervention-policy"),
+    # SDX S4 (implemented): moderation norms + queue (§13).
+    ("GET", "/api/rooms/{id}/norms"),
+    ("POST", "/api/rooms/{id}/norms"),
+    ("GET", "/api/rooms/{id}/moderation/cases"),
+    ("POST", "/api/moderation/cases/{id}/actions"),
+    ("POST", "/api/moderation/appeals/{id}:decide"),
 }
 
 # Unauthenticated ops endpoints that are not in the §16.2 table but are

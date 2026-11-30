@@ -451,6 +451,90 @@ class DynamicsCooldownAppliedPayload(_Payload):
     burst_score: float = Field(ge=0.0)
 
 
+class SdxNormsApprovedPayload(_Payload):
+    """SDX §11.3 (S4): the operator approved a new version of the room norms
+    (spec §8.1). Immutable append-only — ``version`` is the new immutable
+    row, ``norm_keys`` the structured catalog keys it carries."""
+
+    room_id: Uuid7
+    norm_id: Uuid7
+    version: int = Field(ge=1)
+    accepted: bool = True
+    norm_keys: list[str] = Field(default_factory=list)
+
+
+class ModerationSignalRecordedPayload(_Payload):
+    """SDX §11.3 (S4): a moderation signal was recorded (deterministic screen,
+    agent flag, steward or operator). Immutable ledger — the signal id is the
+    stable reference the case opener + reviewers cite."""
+
+    room_id: Uuid7
+    signal_id: Uuid7
+    target_kind: str = Field(pattern="^(post|note|proposal)$")
+    target_id: Uuid7
+    source_kind: str = Field(pattern="^(deterministic|agent_flag|steward|operator)$")
+    norm_key: str = Field(min_length=1, max_length=48)
+    severity: str = Field(pattern="^(low|medium|high)$")
+
+
+class ModerationCaseOpenedPayload(_Payload):
+    """SDX §11.3 (S4): a moderation case opened. ``opened_by_rule`` is the
+    deterministic rule that fired (high_signal / flag_quorum / steward /
+    operator) — same-family flags alone never open (ADR-SDX-008, T-SDX-28)."""
+
+    room_id: Uuid7
+    case_id: Uuid7
+    target_kind: str = Field(pattern="^(post|note|proposal)$")
+    target_id: Uuid7
+    opened_by_rule: str = Field(pattern="^(high_signal|flag_quorum|steward|operator)$")
+
+
+class ModerationFindingRecordedPayload(_Payload):
+    """SDX §11.3 (S4): a reviewer (steward or moderation_profile) submitted a
+    structured ``moderation_finding``. A recommendation — sanctions follow the
+    ladder (spec §8.4). Bounded: norm key + violated + severity, no rationale
+    prose (that lives on the case row)."""
+
+    room_id: Uuid7
+    case_id: Uuid7
+    norm_key: str = Field(min_length=1, max_length=48)
+    violated: bool
+    severity: str = Field(pattern="^(low|medium|high)$")
+
+
+class ModerationActionAppliedPayload(_Payload):
+    """SDX §11.3 (S4): a sanction-ladder action applied to a case (L0 label →
+    L4 retire, or a reversal). ``actor_kind`` records who applied it — the
+    who-can-apply matrix (spec §8.4) is enforced in the controller/service."""
+
+    room_id: Uuid7
+    case_id: Uuid7
+    action: str = Field(pattern="^(label|collapse|cooldown|suspension|retire|tombstone|reverse)$")
+    actor_kind: str = Field(pattern="^(deterministic|steward|reviewer|operator)$")
+    sanction_level: str = Field(default="", pattern="^($|[Ll][0-4])$")
+
+
+class ModerationAppealFiledPayload(_Payload):
+    """SDX §11.3 (S4): the author of a sanctioned target filed an appeal
+    (once per case, spec §8.7)."""
+
+    room_id: Uuid7
+    case_id: Uuid7
+    appeal_id: Uuid7
+    agent_id: Uuid7
+
+
+class ModerationAppealDecidedPayload(_Payload):
+    """SDX §11.3 (S4): an appeal was decided — ``upheld`` (sanction stands) or
+    ``reversed`` (state restored + reversal note, spec §8.7)."""
+
+    room_id: Uuid7
+    case_id: Uuid7
+    appeal_id: Uuid7
+    status: str = Field(pattern="^(upheld|reversed)$")
+    decided_by: str = Field(min_length=1, max_length=256)
+
+
 class ResearchAuthorizationCreatedPayload(_Payload):
     """SOC 13.2: an EXACT operator authorization for a research launch was
     created (pending). The full launch payload + its immutable SHA-256 live
@@ -1009,6 +1093,14 @@ EVENT_PAYLOAD_MODELS: dict[str, type[_Payload]] = {
     "dynamics.alert_closed": DynamicsAlertClosedPayload,
     "dynamics.intervention_applied": DynamicsInterventionAppliedPayload,
     "dynamics.cooldown_applied": DynamicsCooldownAppliedPayload,
+    # SDX §11.3 (S4): the moderation event family (ADR-SDX-008).
+    "sdx.norms.approved": SdxNormsApprovedPayload,
+    "moderation.signal_recorded": ModerationSignalRecordedPayload,
+    "moderation.case_opened": ModerationCaseOpenedPayload,
+    "moderation.finding_recorded": ModerationFindingRecordedPayload,
+    "moderation.action_applied": ModerationActionAppliedPayload,
+    "moderation.appeal_filed": ModerationAppealFiledPayload,
+    "moderation.appeal_decided": ModerationAppealDecidedPayload,
     "ballot.vote_withdrawn": BallotVoteWithdrawnPayload,
     "ballot.cancelled": BallotCancelledPayload,
     "ballot.closed": BallotClosedPayload,

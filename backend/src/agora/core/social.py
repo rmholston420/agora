@@ -354,6 +354,24 @@ FORUM_ONLY_ACTIONS = FORUM_ACTIONS - SHARED_WITH_RESEARCH
 #: permitted ONLY when AGORA_FEATURE_SOCIAL_DYNAMICS is on (spec §10.3).
 SDX_STANCE_ACTIONS = frozenset({"declare_stance", "revise_stance"})
 
+#: SDX §11.1 (ADR-SDX-008): moderation families — forum-only, flag-gated.
+#: The PURE gate (below) checks flag + POST permission only; the
+#: state-dependent checks (frozen steward role, open case with violated
+#: finding, reviewer activation, author-once-per-case) live in the
+#: appliers / ModerationService (ADR-0066 pattern, mirroring the S2
+#: dissenter-role check in the stance applier).
+SDX_MODERATION_ACTIONS = frozenset(
+    {
+        "flag_content",
+        "open_moderation_case",
+        "steward_label",
+        "steward_collapse",
+        "steward_link_duplicate",
+        "appeal_moderation",
+        "submit_moderation_finding",
+    }
+)
+
 #: Shared ActionBatch limits (SOC 6.1 reuses the base batch contract).
 BATCH_SUMMARY_MAX = 600
 BATCH_ACTIONS_MIN = 1
@@ -429,6 +447,11 @@ class DenialCode(enum.StrEnum):
     SDX_STANCE_NOT_ENABLED = "sdx_stance_not_enabled"
     SDX_DISSENTER_ROLE_REQUIRED = "sdx_dissenter_role_required"
     SDX_STANCE_NOT_OWNER = "sdx_stance_not_owner"
+    # SDX (AGORA-EXT-SDX-1.0 §11.1, ADR-SDX-008): moderation family.
+    SDX_MODERATION_NOT_ENABLED = "sdx_moderation_not_enabled"
+    SDX_STEWARD_ROLE_REQUIRED = "sdx_steward_role_required"
+    SDX_CASE_NO_VIOLATED_FINDING = "sdx_case_no_violated_finding"
+    SDX_REVIEWER_ACTIVATION_REQUIRED = "sdx_reviewer_activation_required"
     # SDX §6.3 / ADR-SDX-006: a ballot is in its SEALED commit phase — votes
     # are blocked until the sealed window closes and the reveal runs.
     SDX_SEALED_VOTING_BLOCKED = "sdx_sealed_voting_blocked"
@@ -486,6 +509,18 @@ def forum_action_allowed(
         if action in SDX_STANCE_ACTIONS:
             if not sdx_enabled:
                 return False, DenialCode.SDX_STANCE_NOT_ENABLED
+            if not role_allows(role, permissions, PermissionFlag.POST):
+                return False, DenialCode.MISSING_PERMISSION
+            return True, None
+        if action in SDX_MODERATION_ACTIONS:
+            # ADR-SDX-008: flag gate + POST permission only (a flag / case /
+            # finding is a speech act; observers may not emit it). The
+            # state-dependent checks — frozen steward role (steward_* /
+            # open_moderation_case), reviewer activation
+            # (submit_moderation_finding), author-once (appeal_moderation) —
+            # are enforced in the applier / ModerationService (ADR-0066).
+            if not sdx_enabled:
+                return False, DenialCode.SDX_MODERATION_NOT_ENABLED
             if not role_allows(role, permissions, PermissionFlag.POST):
                 return False, DenialCode.MISSING_PERMISSION
             return True, None

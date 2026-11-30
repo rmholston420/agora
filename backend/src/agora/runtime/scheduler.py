@@ -59,6 +59,7 @@ from agora.db.models import (
     WakeState,
 )
 from agora.services.budgets import hard_deadline_crossed, research_exhausted
+from agora.services.moderation import MODERATION_WAKE_REASON, review_within_allowance
 from agora.services.mutations import SYSTEM_STATE_ID
 from agora.settings import AgoraSettings
 
@@ -80,6 +81,12 @@ _ELIGIBLE_REASONS = (
     "evidence_added",
     "operator",
     "scheduled",
+    # SDX S4 / spec §12.1: semantic moderation reviews (the moderation
+    # service creates them only when AGORA_FEATURE_SOCIAL_DYNAMICS is on;
+    # with the flag off no such wake can exist, so eligibility is inert).
+    # Claimed under the SEPARATE moderation allowance (T-SDX-27), not the
+    # social bucket.
+    "moderation_review",
 )
 
 #: Outbox intent kind the dispatcher (T3.6 §11.4) turns into a workflow
@@ -221,47 +228,10 @@ class Scheduler:
             ).scalar_one_or_none()
         if run is None or run.state not in (RunState.active, RunState.awaiting_operator):
             return False  # no eligible run: wakes stay pending
-        # §11.6: a hard cap that forbids another request — research budget
-        # exhausted (tokens / active wall / research deadline) or the hard
-        # deadline crossed — schedules NO new activations. The wakes stay
-        # pending; the phase-exit driver owns the transition (research ->
-        # SYNTHESIS on ``research_exhaustion``; the driver's hard-deadline
-        # path completes the chain).
-        if research_exhausted(run) is not None or hard_deadline_crossed(run):
-            return False
-        # Frozen run budget: the runs.budget column is the authoritative
-        # operator-supplied limit (run-start stores it there); config_snapshot
-        # may carry the same under "budget" for older rows — prefer the column.
-        budget = dict(run.budget or {})
-        if not budget:
-            budget = dict(run.config_snapshot.get("budget") or {})
-        max_activations = int(budget.get("max_activations", DEFAULT_MAX_ACTIVATIONS))
-        run_activations = (
-            await session.execute(
-                select(func.count()).select_from(Activation).where(Activation.run_id == run.id)
-            )
-        ).scalar_one()
-        if run_activations >= max_activations:
-            return False  # T-BUD: research allowance exhausted -> stay pending
-        # §18.3 (T6.4): the SYNTHESIS phase gets at most two activations per
-        # run (within the reserved synthesis budget). A count of CREATED
-        # activations (any state): a failed synthesis still consumed its
-        # allowance. Past the cap the synthesis wakes stay pending and the
-        # phase-exit driver closes the run with a partial ledger report.
-        if (
-            run.phase == "SYNTHESIS"
-            and (
-                await session.execute(
-                    select(func.count())
-                    .select_from(Activation)
-                    .where(
-                        Activation.run_id == run.id,
-                        Activation.frozen_config_refs["phase"].astext == "SYNTHESIS",
-                    )
-                )
-            ).scalar_one()
-            >= MAX_SYNTHESIS_ACTIVATIONS
-        ):
+        # §11.6: the operator's hard deadline is an absolute stop — it
+        # blocks ALL wakes, including moderation reviews (T-SDX-27 isolates
+        # the token budget, not the operator stop).
+        if hard_deadline_crossed(run):
             return False
 
         # 4. Eligible pending wakes (FOR UPDATE SKIP LOCKED, §11.2).
@@ -284,10 +254,69 @@ class Scheduler:
         if not wakes:
             return False
 
+        # SDX S4 / spec §12.1 (T-SDX-27): moderation reviews draw from the
+        # SEPARATE ``moderation_daily_tokens`` allowance — research-budget
+        # exhaustion (tokens / active wall / max_activations) blocks only the
+        # non-moderation wakes. A flood must not starve the review meant to
+        # stop it.
+        mod_wakes = [w for w in wakes if w.reason == MODERATION_WAKE_REASON]
+        other_wakes = [w for w in wakes if w.reason != MODERATION_WAKE_REASON]
+        if other_wakes:
+            # Frozen run budget: the runs.budget column is the authoritative
+            # operator-supplied limit (run-start stores it there);
+            # config_snapshot may carry the same under "budget" for older
+            # rows — prefer the column.
+            budget = dict(run.budget or {})
+            if not budget:
+                budget = dict(run.config_snapshot.get("budget") or {})
+            max_activations = int(budget.get("max_activations", DEFAULT_MAX_ACTIVATIONS))
+            run_activations = (
+                await session.execute(
+                    select(func.count()).select_from(Activation).where(Activation.run_id == run.id)
+                )
+            ).scalar_one()
+            # §11.6 / T-BUD: research budget exhausted -> the non-moderation
+            # wakes stay pending; the phase-exit driver owns the transition
+            # (research -> SYNTHESIS on ``research_exhaustion``; the
+            # driver's hard-deadline path completes the chain).
+            # §18.3 (T6.4): the SYNTHESIS phase gets at most two activations
+            # per run (within the reserved synthesis budget). A count of
+            # CREATED activations (any state): a failed synthesis still
+            # consumed its allowance. Past the cap the synthesis wakes stay
+            # pending and the phase-exit driver closes the run with a
+            # partial ledger report.
+            synth_over = (
+                run.phase == "SYNTHESIS"
+                and (
+                    await session.execute(
+                        select(func.count())
+                        .select_from(Activation)
+                        .where(
+                            Activation.run_id == run.id,
+                            Activation.frozen_config_refs["phase"].astext == "SYNTHESIS",
+                        )
+                    )
+                ).scalar_one()
+                >= MAX_SYNTHESIS_ACTIVATIONS
+            )
+            if research_exhausted(run) is not None or run_activations >= max_activations or synth_over:
+                other_wakes = []
+        if not mod_wakes and not other_wakes:
+            return False
+        wakes = mod_wakes + other_wakes
+
         # 5. Coalesce compatible wakes per agent, respecting the per-agent
         #    cooldown and the one-active-per-room-agent invariant.
+        # SDX S4: moderation_review wakes are NEVER merged with other
+        # reasons in one activation — the §8.3 review context (norms, post,
+        # signals, flags) is a distinct decision type, and the §11.1
+        # ``submit_moderation_finding`` action is only valid during a
+        # moderation_review activation. They also claim under the SEPARATE
+        # moderation allowance (T-SDX-27), not the social cooldown.
         per_agent: dict[str, list[WakeItem]] = {}
         for wake in wakes:
+            if wake.reason == MODERATION_WAKE_REASON:
+                continue
             per_agent.setdefault(wake.agent_id, []).append(wake)
 
         stepped = room.status == RoomStatus.stepping
@@ -330,6 +359,29 @@ class Scheduler:
                 room.step_activation = activation_id
             report.scheduled += 1
             report.wake_items_claimed += len(agent_wakes)
+            report.activations.append(activation_id)
+            scheduled += 1
+
+        # SDX S4 / §8.3 + §12.1 (T-SDX-27): the moderation_review wakes get
+        # their OWN activation per reviewer, claimed under the SEPARATE
+        # ``moderation_daily_tokens`` allowance — not the social cooldown,
+        # not the run's token/activation budget. Holds (checked above),
+        # capacity and the one-active-per-room-agent invariant still apply.
+        for wake in mod_wakes:
+            if scheduled >= room_capacity:
+                break
+            if stepped and stepped_room_blocked:
+                continue  # a step in flight owns the room's activation slot
+            agent_id = wake.agent_id
+            if await self._active_for_agent(session, room.id, agent_id):
+                continue  # the reviewer already has a live activation
+            if not await review_within_allowance(session):
+                continue  # allowance exhausted: the wake stays pending
+            activation_id = await self._create_activation(session, room, run, agent_id, [wake], stepped=False)
+            if activation_id is None:
+                continue
+            report.scheduled += 1
+            report.wake_items_claimed += 1
             report.activations.append(activation_id)
             scheduled += 1
         return scheduled > 0

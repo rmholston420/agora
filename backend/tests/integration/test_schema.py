@@ -97,7 +97,10 @@ async def test_all_42_tables_present() -> None:
     # 84 (SDX S3: +6 sdx_ tables, ADR-SDX-007 — dynamics metrics/alerts/
     # policies + interaction edges + intervention applications + effects,
     # migrations sdx_0005..sdx_0008).
-    assert len(expected) == 84
+    # 91 (SDX S4: +7 sdx_ tables, ADR-SDX-008 — moderation norms/signals/
+    # cases/actions/appeals + content states + social limits,
+    # migration sdx_0010).
+    assert len(expected) == 91
 
 
 @pytest.mark.parametrize(
@@ -204,7 +207,7 @@ def test_disposable_downgrade_upgrade() -> None:
             "AND table_name <> 'alembic_version'",
             db=dbname,
         )
-        assert tables == "84", f"disposable db table count {tables}"
+        assert tables == "91", f"disposable db table count {tables}"
         _alembic("downgrade", "base", env=env)
         tables = _psql(
             "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'agora' "
@@ -278,7 +281,7 @@ def test_make_migrate_idempotent() -> None:
     """`make migrate` (alembic upgrade head) succeeds when already at head."""
     _alembic("upgrade", "head")
     cur = _alembic("current")
-    assert "sdx_0009" in cur  # SDX head (S3: created_at invariant; S3: sdx_0008 effects)
+    assert "sdx_0010" in cur  # SDX head (S4: moderation tables + pg_trgm)
     assert "head" in cur
 
 

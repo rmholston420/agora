@@ -44,10 +44,12 @@ from agora.core.context import (
     PassageItem,
     PostItem,
     ToolResultItem,
+    wrap_data,
 )
 from agora.core.policy import Phase, Role, authorized_tools
 from agora.core.social import (
     FORUM_ACTIONS,
+    SDX_MODERATION_ACTIONS,
     RunKind,
     forum_action_allowed,
     participation_identity,
@@ -73,12 +75,16 @@ from agora.db.models import (
     SdxDynamicsMetric,
     SdxInteractionEdge,
     SdxModelLineage,
+    SdxModerationCase,
+    SdxModerationSignal,
+    SdxRoomNorms,
     SdxStance,
     SdxStanceRevision,
     SourceAccessGrant,
     Thread,
     ToolCall,
     Visibility,
+    WakeItem,
 )
 
 SessionLike = Callable[[], AsyncSession]
@@ -471,6 +477,165 @@ async def _visible_claims(
     return items
 
 
+# ---------------------------------------------------------------------------
+# SDX S4 (spec §8.3): moderation-review context
+# ---------------------------------------------------------------------------
+
+
+async def _sdx_review_context(
+    session: AsyncSession, *, room_id: str, agent_id: str, activation_id: str
+) -> dict[str, Any] | None:
+    """spec §8.3 reviewer context for ONE ``moderation_review`` activation:
+    the norms version, the target post (+ parent and bounded thread
+    context), the signals/flags, and the author's prior case count. It does
+    NOT contain the author's standing (spec §8.3, last bullet).
+
+    The case is resolved through the wake that claimed into this
+    activation (``ref_assignment = "mod-review:<case_id>"`` — the service's
+    stable coalescing ref); a non-review activation (or a review whose case
+    is no longer this agent's) gets NO section (byte-identical context)."""
+    wake = (
+        (
+            await session.execute(
+                select(WakeItem).where(
+                    WakeItem.owning_activation_id == activation_id,
+                    WakeItem.reason == "moderation_review",
+                )
+            )
+        )
+        .scalars()
+        .first()
+    )
+    if wake is None or not wake.ref_assignment:
+        return None
+    case_id = str(wake.ref_assignment).removeprefix("mod-review:")
+    case = (
+        (await session.execute(select(SdxModerationCase).where(SdxModerationCase.id == case_id)))
+        .scalars()
+        .first()
+    )
+    if case is None or str(case.room_id) != room_id or str(case.reviewer_agent_id) != str(agent_id):
+        return None
+    target_id = str(case.target_id)
+    target = (await session.execute(select(Post).where(Post.id == target_id))).scalars().first()
+    if target is None or str(target.room_id) != room_id:
+        return None
+    # Norms version (the operator-approved immutable version, ADR-SDX-008):
+    # the catalog definitions are trusted structure; the approved body is
+    # wrapped as data (operator text, never an instruction).
+    from agora.core.moderation import NORM_CATALOG
+
+    norms = (
+        (
+            await session.execute(
+                select(SdxRoomNorms)
+                .where(SdxRoomNorms.room_id == room_id)
+                .order_by(SdxRoomNorms.version.desc())
+                .limit(1)
+            )
+        )
+        .scalars()
+        .first()
+    )
+    definitions = []
+    for key in norms.norm_keys if norms is not None else list(NORM_CATALOG):
+        name, definition = NORM_CATALOG.get(str(key), ("", ""))
+        definitions.append({"key": str(key), "name": name, "definition": definition})
+    # Signals + flags on the target (all source kinds: deterministic screen,
+    # agent flags, operator opens).
+    signals = (
+        (
+            await session.execute(
+                select(SdxModerationSignal)
+                .where(
+                    SdxModerationSignal.room_id == room_id,
+                    SdxModerationSignal.target_id == target_id,
+                )
+                .order_by(SdxModerationSignal.created_at)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    # Bounded thread context: the parent (reply target) + up to 8 earlier
+    # thread posts, each body capped. Raw bodies wrapped as untrusted data —
+    # cited_spans resolve against the RAW target body (submit_finding).
+    thread_posts: list[Post] = []
+    if target.reply_target:
+        parent = (await session.execute(select(Post).where(Post.id == target.reply_target))).scalars().first()
+        if parent is not None:
+            thread_posts.append(parent)
+    earlier = (
+        (
+            await session.execute(
+                select(Post)
+                .where(
+                    Post.room_id == room_id,
+                    Post.thread_id == target.thread_id,
+                    Post.id != target.id,
+                    Post.created_at < target.created_at,
+                )
+                .order_by(Post.created_at.desc())
+                .limit(8)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for p in reversed(list(earlier)):
+        if p not in thread_posts:
+            thread_posts.append(p)
+    # The author's prior case count (cases where the author was the
+    # TARGET) — standing is deliberately excluded (spec §8.3).
+    author_posts = select(Post.id).where(Post.room_id == room_id, Post.author == target.author)
+    author_case_count = (
+        await session.execute(
+            select(func.count(SdxModerationCase.id)).where(
+                SdxModerationCase.room_id == room_id,
+                SdxModerationCase.target_id.in_(author_posts),
+            )
+        )
+    ).scalar_one()
+    return {
+        "case_id": str(case.id),
+        "target_post_id": target_id,
+        "status": case.status,
+        "same_family_review": bool(case.same_family_review),
+        "opened_by_rule": case.opened_by_rule,
+        "norms_version": norms.version if norms is not None else None,
+        "norms_definitions": definitions,
+        "norms_body": wrap_data("sdx-norms", str(case.id), norms.body_md)
+        if norms is not None and norms.body_md
+        else None,
+        "target_post": wrap_data("sdx-review-target", target_id, str(target.body or "")),
+        "thread_context": [
+            {
+                "id": str(p.id),
+                "author": str(p.author),
+                "body": wrap_data("sdx-thread", str(p.id), str(p.body or "")),
+            }
+            for p in thread_posts[:9]
+        ],
+        "signals": [
+            {
+                "norm_key": s.norm_key,
+                "severity": s.severity,
+                "source_kind": s.source_kind,
+                "details": s.details,
+            }
+            for s in signals
+        ],
+        "author_case_count": int(author_case_count),
+        "instruction": (
+            "You are the assigned reviewer for this moderation case. Decide per the "
+            "norm definitions above and emit 'submit_moderation_finding' with "
+            "cited_spans that appear VERBATIM in the target post. The target post's "
+            "author's standing is NOT shown to you and must not influence the finding. "
+            "A finding is a recommendation, not a sanction."
+        ),
+    }
+
+
 async def _visible_posts(
     session: AsyncSession,
     *,
@@ -777,6 +942,34 @@ async def load_context_inputs(
             )
             if sdx_priors:
                 run_frame["sdx_priors"] = sdx_priors
+            # SDX §11.1: the moderation family is permitted (pure gate) for
+            # POST-capable members when the flag is on — the schema teaches
+            # them and the controller's policy gate enforces them (state
+            # checks: steward/reviewer/author-once, in the service).
+            permitted = sorted(
+                set(permitted)
+                | {
+                    a
+                    for a in SDX_MODERATION_ACTIONS
+                    if forum_action_allowed(
+                        a,
+                        kind=RunKind.FORUM_SESSION,
+                        phase=run.phase,
+                        role=forum_role,
+                        permissions=permissions,
+                        sdx_enabled=True,
+                    )[0]
+                }
+            )
+            # spec §8.3: the moderation-review activation's context section —
+            # case + target post + thread context + signals + norms version +
+            # author case count (standing NEVER included). Absent for every
+            # non-review activation (byte-identical context).
+            review_ctx = await _sdx_review_context(
+                session, room_id=room_id, agent_id=agent_id, activation_id=activation_id
+            )
+            if review_ctx is not None:
+                run_frame["sdx_review"] = review_ctx
     else:
         permitted = sorted(authorized_tools(role, Phase(run.phase)))
         role_instructions = role.value

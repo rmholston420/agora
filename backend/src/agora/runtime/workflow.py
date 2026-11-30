@@ -96,6 +96,7 @@ from agora.services.budgets import (
 )
 from agora.services.controller import ActionController
 from agora.services.forum_controller import ForumActionController
+from agora.services.moderation import ModerationService
 from agora.services.mutations import MutationService
 from agora.services.proposals_ballots import ProposalBallotService
 from agora.services.research_publication import ResearchPublicationService
@@ -884,6 +885,11 @@ async def commit_batch_step(
                         sdx_enabled=sdx_enabled,
                         sdx_roles=sdx_roles,
                         stance_service=StanceService(session_factory=session_factory, settings=settings),
+                        # SDX §11.1 (ADR-SDX-008): the moderation service
+                        # (class-b delegate for the 7 moderation actions).
+                        moderation_service=ModerationService(
+                            session_factory=session_factory, settings=settings
+                        ),
                     )
                 else:
                     controller = ActionController(

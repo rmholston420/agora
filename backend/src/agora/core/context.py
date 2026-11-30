@@ -239,6 +239,11 @@ def _fixed_sections(i: ContextInputs) -> tuple[str, list[dict[str, object]]]:
     for key in ("sdx_priors", "sdx_frame"):
         if i.run_frame.get(key):
             frame[key] = i.run_frame[key]
+    # SDX S4 (spec §8.3): the moderation-review case section — trusted server
+    # structure (case/signal metadata + author case count) plus the wrapped
+    # untrusted post bodies. Absent for non-review activations.
+    if i.run_frame.get("sdx_review"):
+        frame["sdx_review"] = i.run_frame["sdx_review"]
     if i.operator_free_text is not None:
         frame["operator_note"] = wrap_data("operator-note", "frame", i.operator_free_text)
     meta: list[dict[str, object]] = [
