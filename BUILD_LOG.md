@@ -236,3 +236,38 @@ drain (activation/wake drain exists; scope rows now shown to accumulate across r
   `AGORA_SDX_OWN_STANDING` and `AGORA_SDX_STANDING_RANKING` remain **OFF** (operator
   evaluation deferred to the first live-session A/B report; spec §21) — see
   `docs/sdx/gates/G5.md`.
+
+## 2026-11-30 — SDX S6 (Phase S6, gate G6) — headed live-stack walkthrough (T-SDX-49)
+
+  T6.1 closed the SDX build's browser-facing acceptance (spec §19: "Browser-facing
+  changes MUST be exercised with headed Playwright against the live local stack at
+  gate G6, and screenshots must be attached"): `e2e/tests/t61-sdx-walkthrough.spec.ts`
+  (3 headed tests, Xvfb `:99` on the display-less host) walks the REAL dev stack
+  (Vite :8401 → FastAPI :8400 with `AGORA_FEATURE_SOCIAL_DYNAMICS=1` +
+  `AGORA_MODEL_FAKE=1` → podman Postgres :5435 @ `sdx_0011`) over a rich seeded
+  open_forum room (`01a22cd3…d21`, run `7f4363c606`): 6 agents / 3 lineage families,
+  11 posts (2 citations), 8 cross-family reactions, **13 stances → 13
+  `sdx.stance.declared` events**, 2 calibration-mapped launches, norms v1, 4 SDX role
+  assignments, 2 moderation cases (flag-quorum case A w/ violated finding +
+  steward-opened case B), in-process dynamics + standing recompute (**16 metrics / 24
+  edges / 6 standing snapshots / 0 alerts / 0 interventions**). Verified live:
+  (1) room detail — dynamics graph (SVG + legend + count), norms approved block,
+  moderation queue (2 cases, case A's finding), standing table (6 × 9, axes as
+  rate + count/total, no-sample `—`, **no composite score**), roles (roster API =
+  the 4 seeded SDX roles + member list + MemberManager); (2) activity page — the
+  `sdx` category filter lists exactly the sdx.* event set (count derived from the
+  API, matched to the rendered `N rows` counter — the list is virtualized);
+  (3) **operator actions round-trip AND persist across reload** — a NEW immutable
+  norms version approved via the operator form (append-only, version = read+1) + the
+  L0 label sanction on case A (DB authority: `sdx_moderation_actions` row +
+  `sdx_content_states` projection `labels=[…]`, `collapsed=false`, `quarantined=false`
+  — ADR-SDX-008 shape, no post edit/hide). **Run: 3/3 passed (4.5s); RE-RUN against
+  the same room 3/3 passed (4.6s)** — the spec is idempotent (every expectation
+  derived from the API at run time, not hardcoded), so it is stable re-grading
+  evidence. `pnpm exec tsc -p tsconfig.json --noEmit` clean (e2e gained
+  `@types/node@22` so the check is real; two latent t47 fixture-narrowing issues
+  surfaced and were fixed). 9 screenshots in `e2e/screenshots/t61/` (attached to
+  the gate report). T-SDX-50 (2 h live-inference soak) is **PREPARED, NOT LAUNCHED**
+  — spec §22 makes its approval the operator's explicit G6 decision (loopback
+  endpoint only, no tunnel). G6 verdict (walkthrough portion): **PASS**; final
+  acceptance awaits the operator's T-SDX-50 approve/defer. `docs/sdx/gates/G6.md`.
