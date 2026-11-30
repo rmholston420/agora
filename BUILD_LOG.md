@@ -144,3 +144,46 @@ drain (activation/wake drain exists; scope rows now shown to accumulate across r
   (was 288). ruff check+format + mypy clean on all changed src files. G3
   verdict: **PASS** (see `docs/sdx/gates/G3.md`). ADR-SDX-010 recorded
   (Proposed): worker-pass dynamics + two-seam consumers + `active`-as-switch.
+
+## 2026-11-30 — SDX S4 (Phase S4, gate G4) — moderation (deterministic-first, no deletion, no truth)
+
+- **T4.1 (norms):** `NORM_CATALOG` (9 keys) in `core/moderation.py`; immutable
+  append-only `sdx_room_norms` (versioned, never edited); `approve_norms`/`get_norms`
+  via the mutation service (`sdx.norms.approved` event — 8th S4 event, added to the
+  events catalog + `SdxNormsApprovedPayload` when the SOC-10 guardrail caught it
+  uncataloged); `SdxNorms.tsx` (flag-gated).
+- **T4.2 (deterministic screen):** worker tick-pass (`run_pass`, advisory `0xA7A7`)
+  — pg_trgm duplicate, injection pre-screen (inline quarantine: collapse +
+  content-state in one transaction, idempotent), low-information, flooding,
+  fabricated-citation, invented-experience, hostility.
+- **T4.3 (flags/cases/allowance):** `flag_content` two-family quorum (same-family
+  never auto-opens), auto-open on high deterministic signal, `moderation_tokens_used`
+  isolated from the social budget, `MODERATION_WAKE_REASON` never coalesced.
+- **T4.4 (reviews):** different-family reviewer else `same_family_review=true`;
+  `submit_moderation_finding` resolves the reviewer's open case; §8.3 reviewer
+  context in `context_loader.py::_sdx_review_context`.
+- **T4.5 (sanctions):** `apply_sanction` ladder label/collapse/tombstone/reverse;
+  tombstone operator-only (`can_apply_sanction` pure gate); `steward_collapse`
+  without a violated finding rejected; no SDX path issues `DELETE` (T-SDX-34).
+- **T4.6 (appeals/cooldown):** file→decide→reverse restores state + note;
+  bad-flag cooldown rejects `flag_content` at threshold (social-limit row, not an
+  event).
+- **T4.7 (queue UI):** `SdxModerationQueue.tsx` (286L) flag-gated in
+  `RoomDetail.tsx`; case-detail is a UI view (§14.4), not an API route.
+- **API (spec §13, exactly 5):** norms GET/POST, cases GET, case-actions POST,
+  appeal-decide POST — all flag-gated, operator-auth on mutations, 5/5 in the
+  OpenAPI contract test (both tables).
+- **Migration:** `sdx_0010` — 7 moderation tables + pg_trgm (no inter-table FKs;
+  immutable ledger). Dev DB head `sdx_0010`, 91 tables.
+- **Real service defects caught by the new tests (all fixed):** asyncpg `::`
+  cast swallowed bindparam (`CAST(:params AS jsonb)`); double-bound `:effect_key`
+  type-deduction conflict in the inline quarantine INSERT (+ `json.dumps` not
+  `str(params)`); `MutationService.execute` RAISES DomainError from `apply()` —
+  `_execute` wrapper added for all 8 agent/operator call-sites.
+- **Stale SOC pins legitimately extended by S4:** `test_forum_execution_soc66`
+  applier/event-map count 15 → 22 (adds `SDX_MODERATION_ACTIONS`, 7 class-b
+  appliers); `test_event_catalog_soc10` is a `>= 90` floor (no change needed).
+- **Gate:** full canonical **2867 passed / 0 failed / 12 deselected** (5m24s).
+  S4 core 51/51, S4 integration 20/20, contract 4/4, schema 91 tables. ruff
+  0.17.6 check+format clean, mypy clean (127 files). Frontend 292/292 + lint +
+  typecheck clean. G4 verdict: **PASS** (see `docs/sdx/gates/G4.md`).
