@@ -88,3 +88,59 @@ drain (activation/wake drain exists; scope rows now shown to accumulate across r
   DBOS tables truncated — worker-race protocol). ruff check+format clean,
   mypy clean (7 changed src files). G2 verdict: **PASS** (see
   `docs/sdx/gates/G2.md`).
+
+## 2026-11-29 — SDX S3 (Phase S3, gate G3) — dynamics, alerts & interventions
+
+- **T3.1/T3.2 (dynamics core + recompute pass):** `core/dynamics.py`
+  (attention HHI, author Gini, Louvain modularity + communities, cross-cluster
+  exposure, lineage homophily, neglected questions, burst score, lineage
+  composition); `services/dynamics_edges.py` (reply/mention/reaction
+  projection, §7.1 weights, INV-5 non-terminal child content excluded) and
+  `services/dynamics_recompute.py` worker pass (advisory key `0xA7A7`,
+  digest-scoped `sdx_dynamics_metrics` via the mutation service,
+  `FORMULA_VERSION=sdx-dyn-v1`). Migrations `sdx_0005`/`sdx_0006`.
+- **T3.3/T3.4 (alerts + interventions + policies):** `core/dynamics_alerts.py`
+  pure core (trigger evaluation, intervention selection, alternating parity);
+  `services/dynamics_alerts.py` `DynamicsAlertEngine` worker pass (metric
+  snapshots, `dynamics.alert_opened/closed`, immutable
+  `sdx_intervention_applications` audit log — every evaluation recorded with
+  its metric snapshot, ADR-SDX-007); `services/dynamics_policy.py`
+  (`off/shadow/alternating` per-room policies, 6 REST endpoints incl.
+  `/dynamics/graph`); migrations `sdx_0007`/`sdx_0008`
+  (`_has_table`-guarded — see note 2).
+- **Consumers (the load-bearing part, all live-tested):**
+  `runtime/context_loader.py` forum branch → `core/attention_dashboard.py`
+  (hub cap, bridge quota, per-item `selection_reason` in the operator-only
+  `excluded` metadata; standing sections show-priors/operator framing via
+  `core/context.py::_fixed_sections` whitelist) and
+  `runtime/social_scheduler.py` (burst cooldown = doubled 300→600s window on
+  the peak agent, `cross_family_pairing` + `fair_share_bonus` on the
+  non-primary recipient tier, coalesced scout wake pass `(C)`).
+- **T3.5 (shadow/alternating):** one `active` boolean per
+  `sdx_dynamics_effects` row IS the applied/off switch — shadow logs
+  `would_apply` with `active=False` (no dashboard/wake change, T-SDX-23);
+  alternating parity follows the pure function.
+- **T3.6 (graph UI):** `GET /api/rooms/{id}/dynamics/graph` (nodes
+  family/role/community, typed weighted edges, deterministic Louvain) +
+  dependency-free deterministic SVG `frontend/src/components/DynamicsGraph.tsx`
+  (family legend, empty/flag-off/error states) mounted for forum rooms in
+  `RoomDetail.tsx` + `/rooms/:id/dynamics` deep link. 4 component tests.
+- **T-SDX-45 (projection rebuild):** `scripts/sdx_rebuild_projections.py`
+  drives the same idempotent `run_pass()` from the event log.
+- **House-invariant fix (caught by the full run, not the slice):** the four
+  S3 tables lacked `created_at`; added in ORM + DDL, plus additive
+  `sdx_0009` for already-migrated DBs. Fresh-chain trap: T1.1's
+  `create_all` pre-materializes ORM tables, so `sdx_0008` needed the
+  `_has_table` guard (fresh `base→sdx_0009` now upgrades clean, 84 tables).
+- Tests: 126 new (92 unit — dynamics 41, alerts 36, dashboard 15; 34
+  integration — dynamics 7 [T-SDX-17/24], alerts 9 [T-SDX-18/21/23/26/38,
+  T-SDX-42, resolution, hold], consumers 3 [cross-family, fair-share, scout],
+  context 7 [T-SDX-19/20/21/22], policy API 8). Stale expectations S3
+  legitimately moved: schema 78→84 tables + head `sdx_0004`→`sdx_0009`
+  (test_schema, forum-metrics repro envelope), §16.2 OpenAPI table
+  (+7 routes).
+- **Gate:** canonical suite **2782 passed / 0 failed / 12 deselected** (dev
+  worker drained, DBOS truncated). Frontend lint + typecheck clean, 292/292
+  (was 288). ruff check+format + mypy clean on all changed src files. G3
+  verdict: **PASS** (see `docs/sdx/gates/G3.md`). ADR-SDX-010 recorded
+  (Proposed): worker-pass dynamics + two-seam consumers + `active`-as-switch.
