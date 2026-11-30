@@ -187,3 +187,52 @@ drain (activation/wake drain exists; scope rows now shown to accumulate across r
   S4 core 51/51, S4 integration 20/20, contract 4/4, schema 91 tables. ruff
   0.17.6 check+format clean, mypy clean (127 files). Frontend 292/292 + lint +
   typecheck clean. G4 verdict: **PASS** (see `docs/sdx/gates/G4.md`).
+
+
+## 2026-11-30 — SDX S5 (Phase S5, gate G5)
+
+- **T5.1** Standing formula v1 (`sdx-stand-v1`, `core/standing.py`): 7 deterministic axes,
+  immutable `sdx_standing_snapshots` (unique on `room_id/agent_id/inputs_digest`; the digest
+  is ledger-inputs only, NO wall-clock), worker tick-pass `services/standing_recompute.py`
+  (advisory `0xA7A8`, `dynamics_recompute` template), `GET /rooms/{id}/standing` (flag-gated
+  422), `SdxStanding.tsx` operator table — axes as rate + count/total + n, `—` for no-sample
+  (spec §5.4), plain-language tooltips, NO composite score.
+- **T5.2** Calibration mappings at launch (`sdx_calibration_mappings`, binary 0/1
+  `ck_sdx_calibration_binary`): `set_calibration_mapping` service method via the
+  stance→ProposalVersion→proposal→ResearchLaunch chain (no API route — spec §9.1).
+- **T5.3** Own-standing context summary behind the SEPARATE `AGORA_SDX_OWN_STANDING` flag
+  (counts only): `_sdx_own_standing_text` in `context_loader.py`, gated at the
+  `build_context_step` seam (`runtime/workflow.py`).
+- **T5.4** Operator ratings (`POST /ratings`, `Idempotency-Key`, 3-point, offline — never
+  feeds standing, never shown to agents) + §9.3 A/B evaluation report
+  (`GET /rooms/{id}/dynamics/eval-report?from&to`, Markdown, honest `No significance claim`
+  under `min_sessions_per_arm`).
+- **T5.5** Scenario harness: T-SDX-39 silent_room, T-SDX-41 global kill, T-SDX-42
+  restart-mid-recompute identical results, T-SDX-43 high-standing author's unsupported claim
+  unchanged (INV-3) — `tests/integration/test_sdx_s5_standing.py` (11 tests).
+- **T5.6** Capped standing ranking behind `AGORA_SDX_STANDING_RANKING` (default off):
+  `ranking_shift` pure core (weight 0.1, cap 2 positions), wired into the attention
+  dashboard + context loader.
+- **T-SDX-25** `prefer_unexposed` pure selector (`AGORA_SDX_PREFER_UNEXPOSED` default true)
+  in `core/social.py` + research-authorizations wiring.
+- **T-SDX-47** §21.5 probe lockstep: `forum_action_schema_text(sdx=...)` threaded through
+  the capability probe (`capability_tests.py`) + service (`capability_test.py`);
+  `_FAMILY_SCHEMA_VERSION` forum → v4 when on (byte-identical v2 path when off); 6 lockstep
+  regression pins in `test_capability_suite.py` (33/33).
+- **Migration:** `sdx_0011` — 3 tables (snapshots, calibration_mappings, operator_ratings);
+  dev DB head `sdx_0011`, 94 tables.
+- **Real service defects caught by the new tests (all fixed):** `func.max(uuid)` unsupported
+  by Postgres (`cast(col, String)`); `ck_sdx_calibration_binary` 0/1 tightened at the service
+  layer; zero-division guard on an all-missing ratings set (honest `—`); `Agent` has no
+  `name` column (display column after model inspection); snapshot unique
+  `(room_id, agent_id, inputs_digest)` — identical inputs = identical snapshot (immutability).
+- **Gate:** full canonical **2899 passed / 3 failed / 12 deselected** (5m40s) — the 3
+  failures are `test_network_policy_t82.py` live-packaged-stack tests (hit the running docker
+  stack at :18400 mid-suite); re-verified **12/12 PASS in isolation (0.14s)** =
+  environmental contention, not an S5 regression. Effective **2902/2902**. S5 16/16 unit +
+  11/11 integration, capability 33/33, S4 20/20, schema 35/35, OpenAPI contract 8 SDX rows.
+  ruff 0.17.6 check+format clean, mypy clean (130 files). Frontend `make check-frontend`
+  299/299 + tsc + vite build clean. G5 verdict: **PASS (mechanism)** —
+  `AGORA_SDX_OWN_STANDING` and `AGORA_SDX_STANDING_RANKING` remain **OFF** (operator
+  evaluation deferred to the first live-session A/B report; spec §21) — see
+  `docs/sdx/gates/G5.md`.
