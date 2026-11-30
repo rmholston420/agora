@@ -125,6 +125,7 @@ async function injectFixture(page: Page, roomId: string): Promise<{ sourceVersio
     )
     .toBeTruthy();
   expect(ev).not.toBeNull();
+  if (ev === null) throw new Error("poll resolved true but ev is null");
   return ev;
 }
 
@@ -183,14 +184,14 @@ test("open a citation → exact stored passage + verification mode", async ({ pa
     // line = `citation-<id>`; open button = `citation-open-<id>`.
     const citId = citationTestId.slice("citation-".length);
     const btn = document.querySelector(`[data-testid="citation-open-${citId}"]`);
-    if (!btn) return { error: "open button missing" };
+    if (!btn) return { error: "open button missing", domText: "" };
     (btn as HTMLButtonElement).click();
     await new Promise((r) => setTimeout(r, 1_500)); // panel fetch + render
     const li = document.querySelector(`[data-testid="${citationTestId}"]`);
     const textEl = li?.querySelector("[data-testid^='passage-text-']") as HTMLElement | null;
-    if (!textEl) return { error: "no passage panel" };
+    if (!textEl) return { error: "no passage panel", domText: "" };
     const passageId = textEl.getAttribute("data-testid")?.replace("passage-text-", "");
-    if (!passageId) return { error: "no passage id" };
+    if (!passageId) return { error: "no passage id", domText: "" };
     const domText = textEl.textContent ?? "";
     const api = await fetch(`/api/passages/${passageId}`);
     if (!api.ok) return { error: `passage api ${api.status}`, passageId, domText };
