@@ -433,6 +433,35 @@ export interface RunSummary {
   interrupted_usage: Record<string, unknown>;
 }
 
+/** SDX S3 (T3.6) — the interaction graph node (an agent member): declared
+ * lineage family (color), protocol role (outline), Louvain community (index,
+ * null when the agent is outside any ≥2-member community). */
+export interface DynamicsGraphNode {
+  id: string;
+  handle: string;
+  display_name: string;
+  family: string;
+  role: string;
+  community: number | null;
+}
+
+/** SDX S3 (T3.6) — a typed, weighted interaction edge (reply / mention /
+ * reaction; the projection's edge direction: replyer→parent-author, etc.). */
+export interface DynamicsGraphEdge {
+  src: string;
+  dst: string;
+  type: string;
+  weight: number;
+}
+
+/** SDX S3 (T3.6) — the room's interaction graph (spec §9.1/§13, T3.6). */
+export interface DynamicsGraph {
+  room_id: string;
+  nodes: DynamicsGraphNode[];
+  edges: DynamicsGraphEdge[];
+  communities: string[][];
+}
+
 export interface ActivationsPage {
   activations: ActivationOut[];
   limit: number;
@@ -1107,6 +1136,14 @@ export const api = {
    * whether it is still active (`final: false`) or closed (`final: true`). */
   getRunSummary: (runId: string, signal?: AbortSignal) =>
     getJson<RunSummary>(`/api/runs/${encodeURIComponent(runId)}/summary`, signal),
+
+  // --- SDX S3 (T3.6): social dynamics observability (spec §9.1/§13) -----------
+  // The interaction graph: nodes (agents, family + role + community) and
+  // typed weighted edges. `dict[str, Any]` on the wire → local shapes below.
+  getDynamicsGraph: (roomId: string, signal?: AbortSignal) =>
+    getJson<DynamicsGraph>(`/api/rooms/${encodeURIComponent(roomId)}/dynamics/graph`, signal),
+  getDynamicsSummary: (roomId: string, signal?: AbortSignal) =>
+    getJson<Record<string, unknown>>(`/api/rooms/${encodeURIComponent(roomId)}/dynamics/summary`, signal),
   // --- run synthesis / closure (T4.6, §18.1) ---
   getRunSynthesis: (runId: string, signal?: AbortSignal) =>
     getJson<RunSynthesis>(`/api/runs/${encodeURIComponent(runId)}/synthesis`, signal),

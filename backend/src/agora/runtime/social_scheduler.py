@@ -42,6 +42,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from agora.core import social as soc
+from agora.core.attention_dashboard import coalesced_wake_ref, cross_family_first, fair_share_bonus
 from agora.db.models import (
     Activation,
     ActivationState,
@@ -55,6 +56,8 @@ from agora.db.models import (
     Run,
     RunMember,
     RunState,
+    SdxDynamicsEffect,
+    SdxRoleAssignment,
     SocialAttention,
     SocialCheckpoint,
     SocialNotification,
@@ -65,6 +68,7 @@ from agora.db.models import (
 )
 from agora.runtime.scheduler import SCHEDULER_ADVISORY_KEY
 from agora.services.budgets import research_exhausted
+from agora.services.dynamics_recompute import _member_lineage_families
 from agora.services.forum_sessions import FORUM_SESSION_KIND, ForumSessionService
 from agora.services.mutations import SYSTEM_STATE_ID
 from agora.settings import AgoraSettings
@@ -134,6 +138,7 @@ class AttentionReport:
     attention_groups: int = 0  # social_attention rows upserted
     notifications: int = 0  # passive social_notifications created
     wakes_created: int = 0  # `scheduled` wake items created
+    scout_wakes_created: int = 0  # SDX T3.4 coalesced scout digest wakes
     deferred: int = 0  # eligible-but-blocked (cooled down / breaker / cap)
     checkpoints_advanced: int = 0  # empty-check next_due advances
 
@@ -197,6 +202,10 @@ class SocialAttentionScheduler:
                     advanced = await self._exploration_ckpt(session, ckpt, now, report)
                     if advanced:
                         report.checkpoints_advanced += 1
+
+                # (C) SDX T3.4: scout wake for rooms under an ACTIVE
+                # neglected-questions effect (spec §7.3).
+                await self._sdx_scout_wake_pass(session, now, report)
 
                 await session.commit()
             except BaseException:
@@ -335,7 +344,14 @@ class SocialAttentionScheduler:
         """§7.1 fan-out order: direct reply/mention recipients first, then
         subscribers/followers, then topical. Dedupe + exclude the author (no
         self-notification). Members only (run members). Deterministic (stable
-        id tie-break)."""
+        id tie-break).
+
+        SDX T3.4 (spec §7.3): when the dynamics engine has an ACTIVE
+        ``cross_family_pairing`` / ``fair_share`` effect, the NON-primary
+        recipients are re-ordered (never the direct reply/mention targets —
+        those are a MUST). Direct-reply-first is preserved; the intervention
+        only reshapes the secondary tier (ADR-SDX-007: wake SELECTION only).
+        """
         member_ids = list(
             (await session.execute(select(RunMember.agent_id).where(RunMember.run_id == run.id))).scalars()
         )
@@ -380,7 +396,194 @@ class SocialAttentionScheduler:
                 continue
             seen.add(a)
             ordered.append(a)
-        return ordered
+        return await self._sdx_reorder_recipients(session, room_id, run, author, ordered, len(primary))
+
+    # --- SDX T3.4: cross-family pairing + fair-share (spec §7.3) --------------
+
+    async def _sdx_active_intervention_effects(
+        self, session: AsyncSession, *, room_id: str, now: datetime
+    ) -> set[str]:
+        """The ACTIVE (applied) wake-selection intervention effects for a
+        room: the ``sdx_dynamics_effects`` current-state surface, kinds
+        ``cross_family_pairing`` / ``fair_share``. Shadow (``active=False``)
+        and expired rows are excluded — T-SDX-23: shadow mode changes NO
+        dashboards or wakes. No-op when the feature flag is off."""
+        if not self._settings.AGORA_FEATURE_SOCIAL_DYNAMICS:
+            return set()
+        rows = (
+            await session.execute(
+                select(SdxDynamicsEffect.effect_kind).where(
+                    SdxDynamicsEffect.room_id == room_id,
+                    SdxDynamicsEffect.effect_kind.in_(["cross_family_pairing", "fair_share"]),
+                    SdxDynamicsEffect.active.is_(True),
+                    (SdxDynamicsEffect.expires_at.is_(None)) | (SdxDynamicsEffect.expires_at > now),
+                )
+            )
+        ).scalars()
+        return set(rows.all())
+
+    async def _sdx_reorder_recipients(
+        self,
+        session: AsyncSession,
+        room_id: str,
+        run: Run,
+        author: str | None,
+        ordered: list[str],
+        primary_count: int,
+    ) -> list[str]:
+        """SDX T3.4 / spec §7.3: apply the ACTIVE cross-family-pairing and
+        fair-share interventions to the NON-primary recipient tier.
+
+        * ``cross_family_pairing`` — prefer an eligible agent from a
+          DIFFERENT family than the author (when one has remaining allowance).
+        * ``fair_share`` — a fairness bonus to agents BELOW the median
+          activation share (extends SRC-1.0 starvation protection).
+
+        The primary tier (direct reply / explicit mentions) is NEVER touched
+        (a MUST per §7.1); only the secondary tier is re-ordered. Both
+        interventions are selection-order changes only — they never add or
+        remove recipients (ADR-SDX-007). Deterministic (stable order, lowest
+        id tie-break). The pure core (``cross_family_first`` /
+        ``fair_share_bonus``) does the math; this method only feeds it live
+        state (families, activation shares)."""
+        if not ordered or primary_count >= len(ordered):
+            return ordered
+        effects = await self._sdx_active_intervention_effects(session, room_id=room_id, now=datetime.now(UTC))
+        if not effects:
+            return ordered
+        primary = ordered[:primary_count]
+        tail = ordered[primary_count:]
+        bonus: dict[str, float] = {}
+        if "fair_share" in effects:
+            shares = await self._sdx_activation_shares(session, room_id, tail)
+            bonus = fair_share_bonus(shares)
+        families: dict[str, str] = {}
+        if "cross_family_pairing" in effects:
+            families = await _member_lineage_families(session, room_id)
+        known = {a: f for a, f in families.items() if f and f != "?"}
+        author_family = known.get(str(author)) if author else None
+        if "cross_family_pairing" in effects:
+            cands = [{"agent_id": a, "family": families.get(a, "?"), "remaining": 1} for a in tail]
+            new_tail = [str(c["agent_id"]) for c in cross_family_first(author_family, cands, active=True)]
+        else:
+            new_tail = list(tail)
+        if bonus:
+            # Stable tier order: below-median (bonused) agents first, median+
+            # after; relative base order preserved within each tier.
+            new_tail = sorted(new_tail, key=lambda a: (0.0 if bonus.get(a, 0.0) > 0 else 1.0, tail.index(a)))
+        return primary + new_tail
+
+    async def _sdx_activation_shares(
+        self, session: AsyncSession, room_id: str, agents: list[str]
+    ) -> dict[str, float]:
+        """Per-agent ACTIVATION SHARE within the room (spec §7.3 fair-share:
+        "agents below the median activation share"). Share = an agent's
+        lifetime activation count in this room / the total across the
+        considered members. Durable (the ``activations`` table), not
+        process-local. Deterministic."""
+        if not agents:
+            return {}
+        rows = (
+            await session.execute(
+                select(Activation.agent_id, func.count(Activation.id))
+                .where(Activation.room_id == room_id, Activation.agent_id.in_(list(agents)))
+                .group_by(Activation.agent_id)
+            )
+        ).all()
+        counts = {str(aid): int(n) for aid, n in rows}
+        total = sum(counts.values())
+        if total <= 0:
+            return {}
+        return {a: counts.get(a, 0) / total for a in agents}
+
+    # --- SDX T3.4: scout wake (spec §7.3) --------------------------------------
+
+    async def _sdx_scout_wake_pass(
+        self, session: AsyncSession, now: datetime, report: AttentionReport
+    ) -> None:
+        """SDX T3.4 / spec §7.3: "The `scout` is woken with the
+        neglected-question digest."
+
+        For every room with an ACTIVE ``scout_wake`` effect, wake the room's
+        current ``scout`` role-holder ONCE (coalesced, like T-SDX-18's
+        assign-dissent): the stable ``ref_assignment`` means a repeat effect
+        on the same room coalesces to the SAME pending wake instead of
+        stacking. The wake is reason ``scheduled`` so the EXISTING T3.6
+        scheduler claims it — budgets, holds, cooldowns and the
+        one-active-per-room-agent invariant are re-checked at claim time.
+        No-op when the feature flag is off, when the room has no active
+        forum session, or when no agent holds the ``scout`` role."""
+        if not self._settings.AGORA_FEATURE_SOCIAL_DYNAMICS:
+            return
+        effects = (
+            await session.execute(
+                select(SdxDynamicsEffect.room_id, SdxDynamicsEffect.value).where(
+                    SdxDynamicsEffect.effect_kind == "scout_wake",
+                    SdxDynamicsEffect.active.is_(True),
+                    (SdxDynamicsEffect.expires_at.is_(None)) | (SdxDynamicsEffect.expires_at > now),
+                )
+            )
+        ).all()
+        if not effects:
+            return
+        for room_id, value in effects:
+            room = (
+                await session.execute(select(Room).where(Room.id == room_id).with_for_update())
+            ).scalar_one_or_none()
+            if room is None or room.active_run_id is None:
+                continue
+            run = (
+                await session.execute(select(Run).where(Run.id == room.active_run_id))
+            ).scalar_one_or_none()
+            if run is None or run.kind != FORUM_SESSION_KIND or run.state is not RunState.active:
+                continue
+            # The current scout: the role assignment not yet ended (lowest
+            # agent id breaks ties — deterministic). No scout -> no wake
+            # (spec: the scout specifically is woken).
+            scout_ids = (
+                await session.execute(
+                    select(SdxRoleAssignment.agent_id)
+                    .where(
+                        SdxRoleAssignment.room_id == room_id,
+                        SdxRoleAssignment.role_key == "scout",
+                        (SdxRoleAssignment.ends_at.is_(None)) | (SdxRoleAssignment.ends_at > now),
+                    )
+                    .order_by(SdxRoleAssignment.agent_id)
+                )
+            ).scalars()
+            scout_id = next(iter(scout_ids), None)
+            if scout_id is None:
+                continue
+            digest_count = int((value or {}).get("digest_count", 0))
+            scope = f"digest:{digest_count}"
+            ref = coalesced_wake_ref("scout", room_id, str(scout_id), scope)
+            existing = (
+                await session.execute(
+                    select(WakeItem.id).where(
+                        WakeItem.room_id == room_id,
+                        WakeItem.run_id == run.id,
+                        WakeItem.agent_id == scout_id,
+                        WakeItem.reason == SCHEDULED_REASON,
+                        WakeItem.ref_assignment == ref,
+                        WakeItem.state.in_([WakeState.pending, WakeState.claimed]),
+                    )
+                )
+            ).first()
+            if existing is not None:
+                continue
+            session.add(
+                WakeItem(
+                    room_id=room_id,
+                    run_id=run.id,
+                    agent_id=str(scout_id),
+                    reason=SCHEDULED_REASON,
+                    ref_assignment=ref,
+                    priority=attention_wake_priority("topical_discovery"),
+                    session_run_id=run.id,
+                )
+            )
+            report.scout_wakes_created += 1
+            report.wakes_created += 1
 
     async def _agent_eligible(
         self,
@@ -404,8 +607,16 @@ class SocialAttentionScheduler:
         if await self._independent_run_excluded(session, agent_id):
             return False, "independent_run_exclusion"
         # Per-agent social cooldown (§4.1 social_agent_cooldown_seconds).
+        # SDX T3.4 / spec §7.3: "the bursting agent's social token bucket
+        # refill is halved for the rest of the session". This codebase's social
+        # rate governor is the inter-wake cooldown window, so a halved refill
+        # rate is implemented by DOUBLING that agent's window while an ACTIVE
+        # burst_cooldown effect is in force (ADR-SDX-007: interventions change
+        # wake selection only; other agents keep the base window).
         policy = session_policy(run)
         cooldown_s = int(policy.get("social_agent_cooldown_seconds", 300))
+        if await self._under_burst_cooldown(session, room_id=room.id, agent_id=agent_id, now=now):
+            cooldown_s *= 2
         if await self._in_social_cooldown(session, agent_id, run, cooldown_s):
             return False, "agent_cooldown"
         # §7.3 causal circuit breakers (depth / thread-window / fan-out).
@@ -506,6 +717,30 @@ class SocialAttentionScheduler:
             )
         ).first()
         return recent is not None
+
+    async def _under_burst_cooldown(
+        self, session: AsyncSession, *, room_id: str, agent_id: str, now: datetime
+    ) -> bool:
+        """SDX T3.4 / T-SDX-26: is the agent under an ACTIVE burst cooldown
+        (the ``sdx_dynamics_effects`` current-state surface, kind
+        ``cooldown``)? The row is written by the dynamics alert engine and
+        time-bounded by ``expires_at``; an expired or shadow (``active=False``)
+        row never blocks. No-op when the feature flag is off (the table is
+        empty then) so the flag gate stays the single switch."""
+        if not self._settings.AGORA_FEATURE_SOCIAL_DYNAMICS:
+            return False
+        row = (
+            await session.execute(
+                select(SdxDynamicsEffect.effect_kind).where(
+                    SdxDynamicsEffect.room_id == room_id,
+                    SdxDynamicsEffect.effect_kind == "cooldown",
+                    SdxDynamicsEffect.target_id == agent_id,
+                    SdxDynamicsEffect.active.is_(True),
+                    (SdxDynamicsEffect.expires_at.is_(None)) | (SdxDynamicsEffect.expires_at > now),
+                )
+            )
+        ).first()
+        return row is not None
 
     async def _upsert_attention(
         self,

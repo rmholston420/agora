@@ -758,6 +758,21 @@ async def _worker_main() -> None:
 
     social_scheduler = SocialAttentionScheduler(settings, session_factory)
     failure_reconciler = ForumFailureReconciler(settings, session_factory)
+    # SDX S3 / ADR-SDX-007 (§7.2): the deterministic dynamics pass — edge
+    # projection + metric snapshots + one snapshot event per changed room.
+    # No model calls. Flag-gated (AGORA_FEATURE_SOCIAL_DYNAMICS, default off)
+    # so the pass is a no-op until the operator opens SDX; the room-level
+    # inputs_digest unique constraint makes a no-change tick a no-op, so a
+    # per-tick cadence is safe (spec: after each session close + hourly).
+    from agora.services.dynamics_recompute import DynamicsRecompute
+
+    dynamics = DynamicsRecompute(settings, session_factory)
+    # SDX S3 T3.3–T3.5 / ADR-SDX-007: the deterministic alert + intervention
+    # convergence pass. Runs AFTER the recompute pass each tick (it reads the
+    # recompute's CURRENT metric snapshots); no model calls; flag-gated.
+    from agora.services.dynamics_alerts import DynamicsAlertEngine
+
+    dynamics_alerts = DynamicsAlertEngine(settings, session_factory)
     # ADR-0061 (SOC-3, Option A): the ADR-0039 OpenForumScheduler cadence
     # producer is RETIRED — the `scheduled` wake reason stays defined. As of
     # SOC-5 the demand-driven attention pass (above) repurposes the cadence
@@ -899,6 +914,33 @@ async def _worker_main() -> None:
                 fail.considered,
                 fail.finalized,
                 fail.reasons,
+            )
+        # SDX S3: deterministic dynamics pass (no model calls). No-op when the
+        # flag is closed or nothing changed (inputs_digest dedup); a changed
+        # room emits exactly one sdx.metrics.snapshot event per new state.
+        dyn = await dynamics.run_pass()
+        if not dyn.disabled and (dyn.rooms or dyn.metrics_written):
+            log.info(
+                "dynamics: rooms=%d edges=%d metrics=%d events=%d held=%s",
+                dyn.rooms,
+                dyn.edges_upserted,
+                dyn.metrics_written,
+                dyn.snapshot_events,
+                dyn.held,
+            )
+        # SDX S3 T3.3–T3.5: alert + intervention convergence (reads the
+        # recompute's current metric snapshots). Idempotent: alert state is a
+        # function of current metrics, events are digest-scoped, the audit log
+        # is unique-constrained. No-op when the flag is closed.
+        dart = await dynamics_alerts.run_pass()
+        if not dart.disabled and (dart.alerts_opened or dart.interventions_logged):
+            log.info(
+                "dynamics-alerts: rooms=%d opened=%d resolved=%d logged=%d applied=%d",
+                dart.rooms,
+                dart.alerts_opened,
+                dart.alerts_resolved,
+                dart.interventions_logged,
+                dart.interventions_applied,
             )
         sched = await scheduler.run_once()
         dispatch = await worker.dispatch_outbox()

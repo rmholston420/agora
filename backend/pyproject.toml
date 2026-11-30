@@ -25,6 +25,10 @@ dependencies = [
     "pgvector>=0.5.1",
     "pypdf>=7.1.1",
     "playwright>=1.65.2",
+    # SDX S3 (ADR-SDX-007): deterministic dynamics graph metrics (modularity,
+    # cross-cluster exposure, lineage homophily) — networkx needs numpy.
+    "networkx>=3.3",
+    "numpy>=2.0",
 ]
 
 [dependency-groups]

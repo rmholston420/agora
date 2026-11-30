@@ -127,6 +127,14 @@ SPEC_TABLE: set[tuple[str, str]] = {
     # SDX S2 (ADR-SDX-005/006): stances + sealed ballots (§13).
     ("GET", "/api/targets/{id}/{id}/stances"),  # SDX §13
     ("GET", "/api/rooms/{id}/ballots/{id}/seal-status"),  # SDX §13
+    # SDX S3 (ADR-SDX-007): dynamics overview + intervention policy (§13).
+    ("GET", "/api/rooms/{id}/dynamics/metrics"),  # SDX §13
+    ("GET", "/api/rooms/{id}/dynamics/alerts"),  # SDX §13
+    ("GET", "/api/rooms/{id}/dynamics/summary"),  # SDX §13
+    ("GET", "/api/rooms/{id}/dynamics/graph"),  # SDX §13
+    ("POST", "/api/rooms/{id}/dynamics/alerts/{id}/ack"),  # SDX §13
+    ("GET", "/api/rooms/{id}/intervention-policy"),  # SDX §13
+    ("POST", "/api/rooms/{id}/intervention-policy"),  # SDX §13
 }
 
 # P2 scope: what T2.2 implements today.
@@ -210,6 +218,14 @@ P2_SCOPE: set[tuple[str, str]] = {
     # SDX S2 (implemented): stances + sealed ballots (§13).
     ("GET", "/api/targets/{id}/{id}/stances"),
     ("GET", "/api/rooms/{id}/ballots/{id}/seal-status"),
+    # SDX S3 (implemented): dynamics overview + intervention policy (§13).
+    ("GET", "/api/rooms/{id}/dynamics/metrics"),
+    ("GET", "/api/rooms/{id}/dynamics/alerts"),
+    ("GET", "/api/rooms/{id}/dynamics/summary"),
+    ("GET", "/api/rooms/{id}/dynamics/graph"),
+    ("POST", "/api/rooms/{id}/dynamics/alerts/{id}/ack"),
+    ("GET", "/api/rooms/{id}/intervention-policy"),
+    ("POST", "/api/rooms/{id}/intervention-policy"),
 }
 
 # Unauthenticated ops endpoints that are not in the §16.2 table but are

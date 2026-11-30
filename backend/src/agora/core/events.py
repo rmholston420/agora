@@ -395,6 +395,62 @@ class SdxBallotStancesRevealedPayload(_Payload):
     stance_ids: list[Uuid7] = Field(default_factory=list)
 
 
+class SdxMetricsSnapshotPayload(_Payload):
+    """SDX §11.3: ``dynamics_recompute`` wrote metric snapshots for one room.
+    One event per recompute pass (NOT per metric row): ``metrics_written`` is
+    the count of new rows (duplicates suppressed by the inputs_digest unique
+    constraint, spec §18), ``formula_version`` the code-defined version, and
+    ``inputs_digest`` the room-level digest so the snapshot is reproducible."""
+
+    room_id: Uuid7
+    metrics_written: int = Field(ge=0)
+    formula_version: str = Field(min_length=1, max_length=24)
+    inputs_digest: str = Field(min_length=64, max_length=64)
+
+
+class DynamicsAlertOpenedPayload(_Payload):
+    """SDX §11.3: a dynamics alert opened for a scope. Operator-facing only
+    (spec §4.4: agents never see these unless the operator publishes one)."""
+
+    room_id: Uuid7
+    alert_id: Uuid7
+    alert_type: str = Field(min_length=1, max_length=40)
+    scope_kind: str = Field(pattern="^(room|thread|ballot|target)$")
+    scope_id: str = Field(default="", max_length=64)
+    metric_snapshot_ids: list[Uuid7] = Field(default_factory=list)
+
+
+class DynamicsAlertClosedPayload(_Payload):
+    """SDX §11.3: an alert was acknowledged / resolved / expired."""
+
+    room_id: Uuid7
+    alert_id: Uuid7
+    status: str = Field(pattern="^(acknowledged|resolved|expired)$")
+
+
+class DynamicsInterventionAppliedPayload(_Payload):
+    """SDX §11.3: an intervention was applied (or would_apply in shadow
+    mode). ``applied=False`` is the shadow/alternating-off log (ADR-SDX-007:
+    interventions are computed + logged, not applied)."""
+
+    room_id: Uuid7
+    policy_version: int = Field(ge=1)
+    alert_id: Uuid7 | None = None
+    intervention_key: str = Field(min_length=1, max_length=40)
+    applied: bool
+    evaluation_mode: str = Field(pattern="^(off|shadow|alternating)$")
+
+
+class DynamicsCooldownAppliedPayload(_Payload):
+    """SDX §11.3: a burst cooldown halved the agent's social token-bucket
+    refill for the rest of the session (spec §7.3, ``flooder`` scenario)."""
+
+    room_id: Uuid7
+    agent_id: Uuid7
+    session_run_id: Uuid7
+    burst_score: float = Field(ge=0.0)
+
+
 class ResearchAuthorizationCreatedPayload(_Payload):
     """SOC 13.2: an EXACT operator authorization for a research launch was
     created (pending). The full launch payload + its immutable SHA-256 live
@@ -947,6 +1003,12 @@ EVENT_PAYLOAD_MODELS: dict[str, type[_Payload]] = {
     "sdx.stance.revised": SdxStanceRevisedPayload,
     "ballot.sealed_phase_opened": SdxBallotSealedOpenedPayload,
     "ballot.stances_revealed": SdxBallotStancesRevealedPayload,
+    # SDX Phase S3 (ADR-SDX-007): dynamics metrics, alerts, interventions.
+    "sdx.metrics.snapshot": SdxMetricsSnapshotPayload,
+    "dynamics.alert_opened": DynamicsAlertOpenedPayload,
+    "dynamics.alert_closed": DynamicsAlertClosedPayload,
+    "dynamics.intervention_applied": DynamicsInterventionAppliedPayload,
+    "dynamics.cooldown_applied": DynamicsCooldownAppliedPayload,
     "ballot.vote_withdrawn": BallotVoteWithdrawnPayload,
     "ballot.cancelled": BallotCancelledPayload,
     "ballot.closed": BallotClosedPayload,

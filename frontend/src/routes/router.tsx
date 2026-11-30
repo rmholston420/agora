@@ -20,6 +20,9 @@ export const router = createBrowserRouter([
       { path: "rooms/:roomId", element: <RoomDetail /> },
       { path: "rooms/:roomId/forum", element: <RoomDetail /> },
       { path: "rooms/:roomId/activity", element: <Activity /> },
+      // SDX S3 (T3.6): the interaction graph — deep-links into the RoomDetail
+      // surface that renders it (the component is mounted for forum rooms).
+      { path: "rooms/:roomId/dynamics", element: <RoomDetail /> },
       // §17.1 aliases: the consolidated RoomDetail renders Evidence (claim
       // ledger) and Notebook (synthesis) inline; these routes deep-link there.
       { path: "rooms/:roomId/evidence", element: <RoomDetail /> },

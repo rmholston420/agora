@@ -470,6 +470,34 @@ class SdxRoleRotationPolicyIn(BaseModel):
     rule: dict[str, Any] = Field(default_factory=dict)
 
 
+# --- SDX S3 (ADR-SDX-007): intervention policies + alert triage ----------------
+
+
+class SdxInterventionPolicyIn(BaseModel):
+    """Spec §13 / T3.4: approve a NEW version of the room's intervention
+    policy (append-only — a wording or threshold change is a new version,
+    never an edit). ``rules`` carries the thresholds + the enabled_interventions
+    list; ``evaluation_mode`` is the A/B harness knob (off / shadow /
+    alternating) and ``seed`` the alternating seed (required when
+    ``alternating``)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    rules: dict[str, Any] = Field(default_factory=dict)
+    evaluation_mode: str = Field(default="off", min_length=3, max_length=16)
+    seed: str = Field(default="", min_length=0, max_length=24)
+
+
+class SdxAlertAckIn(BaseModel):
+    """Spec §13: operator triage of a dynamics alert — acknowledge it (keep
+    it open, operator has seen it) or resolve it (clear the condition; any
+    live effect the alert still owns is deactivated)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    action: str = Field(min_length=4, max_length=12)
+
+
 # --- SOC-10 (10c): research authorization + launch -------------------------------
 
 

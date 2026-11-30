@@ -226,6 +226,19 @@ def _fixed_sections(i: ContextInputs) -> tuple[str, list[dict[str, object]]]:
         "permitted_actions": list(i.permitted_actions),
         "resources": dict(i.resource_summary),
     }
+    # Forum-session trusted structure (SRC-1.0 ADR-0066 D3): the actionable
+    # forum surface (thread/proposal/ballot IDs + state) and the agent's
+    # frozen duty lines are trusted server structure, not peer content.
+    for key in ("forum", "role_duties"):
+        if i.run_frame.get(key):
+            frame[key] = i.run_frame[key]
+    # SDX T3.3/T3.4 (spec §12.2): trusted standing sections — the agent's own
+    # priors (own counts + room aggregates only) and the intervention-shaping
+    # record (dashboard priority order + selection reasons). Plain trusted
+    # text/metadata: never wrapped as untrusted peer data.
+    for key in ("sdx_priors", "sdx_frame"):
+        if i.run_frame.get(key):
+            frame[key] = i.run_frame[key]
     if i.operator_free_text is not None:
         frame["operator_note"] = wrap_data("operator-note", "frame", i.operator_free_text)
     meta: list[dict[str, object]] = [

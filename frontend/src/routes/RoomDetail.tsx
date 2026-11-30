@@ -17,6 +17,7 @@ import { EVENT_TYPES } from "../api/events";
 import { Forum } from "../components/forum/Forum";
 import { ForumConsole } from "../components/forum-console/ForumConsole";
 import { ControlRail } from "../components/ControlRail";
+import { DynamicsGraph } from "../components/DynamicsGraph";
 import { BudgetBars } from "../components/BudgetBars";
 import { SynthesisNotebook } from "../components/SynthesisNotebook";
 import { ClaimLedger } from "../components/ClaimLedger";
@@ -189,6 +190,8 @@ export function RoomDetail() {
           members={(room.data?.members ?? []).map((m) => ({ agent_id: m.agent_id, handle: m.handle ?? null }))}
         />
       )}
+
+      {room.data?.mode === "open_forum" && <DynamicsGraph roomId={roomId} />}
 
       <OperatorComposer roomId={roomId} hasRun={room.data?.active_run_id !== null && room.data?.active_run_id !== undefined} />
 

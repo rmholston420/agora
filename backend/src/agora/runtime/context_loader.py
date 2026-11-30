@@ -23,11 +23,19 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from agora.core.attention_dashboard import (
+    AttentionItem,
+    build_attention_dashboard,
+    operator_echo_rate,
+    operator_framing_text,
+    show_priors_section,
+)
 from agora.core.context import (
     ClaimItem,
     ContextInputs,
@@ -47,6 +55,7 @@ from agora.core.social import (
 from agora.core.synthesis import synthesis_repair_text
 from agora.db.models import (
     ActionOutcome,
+    Agent,
     AgentNote,
     Ballot,
     Claim,
@@ -55,10 +64,17 @@ from agora.db.models import (
     Objection,
     Passage,
     Post,
+    PostReaction,
     Proposal,
     RoomMember,
     Run,
     RunMember,
+    SdxDynamicsEffect,
+    SdxDynamicsMetric,
+    SdxInteractionEdge,
+    SdxModelLineage,
+    SdxStance,
+    SdxStanceRevision,
     SourceAccessGrant,
     Thread,
     ToolCall,
@@ -66,6 +82,346 @@ from agora.db.models import (
 )
 
 SessionLike = Callable[[], AsyncSession]
+
+
+def _sdx_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _as_utc(value: Any) -> datetime | None:
+    """House idiom: ``created_at`` is annotated str but stored timestamptz —
+    the driver may hand back either; normalize to an aware UTC datetime."""
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+    return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+
+
+async def _sdx_agent_families(session: AsyncSession, *, room_id: str) -> dict[str, str]:
+    """agent_id -> declared lineage family for the room's current members
+    (the same join as the S1 session snapshot: agent → current profile
+    version → ``sdx_model_lineages.family``). Unknown → ``"?"``."""
+    member_ids = [
+        str(aid)
+        for aid in (
+            (await session.execute(select(RoomMember.agent_id).where(RoomMember.room_id == room_id)))
+            .scalars()
+            .all()
+        )
+    ]
+    if not member_ids:
+        return {}
+    agent_rows = (await session.execute(select(Agent).where(Agent.id.in_(member_ids)))).scalars().all()
+    pvids = [a.current_profile_version for a in agent_rows if a.current_profile_version is not None]
+    if not pvids:
+        return {aid: "?" for aid in member_ids}
+    lin_rows = (
+        (await session.execute(select(SdxModelLineage).where(SdxModelLineage.profile_version_id.in_(pvids))))
+        .scalars()
+        .all()
+    )
+    fam_by_pvid = {str(lg.profile_version_id): lg.family for lg in lin_rows}
+    out: dict[str, str] = {}
+    for a in agent_rows:
+        pvid = a.current_profile_version
+        out[str(a.id)] = fam_by_pvid.get(str(pvid), "?") if pvid is not None else "?"
+    return out
+
+
+async def _sdx_communities(session: AsyncSession, *, room_id: str) -> dict[str, str]:
+    """agent_id -> deterministic community id for the room, from the CURRENT
+    weighted interaction-graph projection (``sdx_interaction_edges``) via the
+    same seeded Louvain pass the recompute uses (``community_seed`` 0,
+    ``min_size`` 2). Agents in no multi-node community (isolated / singleton)
+    are absent — the bridge step treats their community as unknown (never
+    "outside")."""
+    rows = (
+        await session.execute(
+            select(
+                SdxInteractionEdge.src_agent_id,
+                SdxInteractionEdge.dst_agent_id,
+                SdxInteractionEdge.weight,
+            ).where(SdxInteractionEdge.room_id == room_id)
+        )
+    ).all()
+    from agora.core.dynamics import louvain_communities
+
+    edges = [(str(s), str(d), float(w or 0)) for s, d, w in rows if str(s) != str(d) and float(w or 0) > 0]
+    if not edges:
+        return {}
+    out: dict[str, str] = {}
+    for idx, comm in enumerate(louvain_communities(edges, seed=0, min_size=2)):
+        for member in sorted(comm):
+            out[member] = f"c{idx:02d}"
+    return out
+
+
+def _sdx_metric_value(value: dict[str, Any]) -> float | None:
+    """Scalar metric value (``{"value": N}``) or None (composition metrics)."""
+    if isinstance(value, dict):
+        v = value.get("value")
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            return float(v)
+    return None
+
+
+async def _sdx_active_effects(
+    session: AsyncSession, *, room_id: str, run_id: str
+) -> dict[str, dict[str, Any]]:
+    """The room's CURRENT active SDX effect rows (spec §7.3 / ADR-SDX-007):
+    ``effect_kind -> value``. A row counts only when ``active`` (shadow /
+    alternating-off rows are computed-but-not-applied) and unexpired; the
+    row must belong to the ACTIVE forum session (``session_run_id == run_id``
+    or NULL for session-lifetime-agnostic room effects)."""
+    now = _sdx_now()
+    rows = (
+        await session.execute(
+            select(
+                SdxDynamicsEffect.effect_kind,
+                SdxDynamicsEffect.value,
+                SdxDynamicsEffect.session_run_id,
+            ).where(
+                SdxDynamicsEffect.room_id == room_id,
+                SdxDynamicsEffect.active.is_(True),
+                (SdxDynamicsEffect.expires_at.is_(None)) | (SdxDynamicsEffect.expires_at > now),
+            )
+        )
+    ).all()
+    out: dict[str, dict[str, Any]] = {}
+    for kind, value, srid in rows:
+        if srid is not None and str(srid).replace("-", "") != str(run_id).replace("-", ""):
+            continue
+        out[str(kind)] = dict(value or {})
+    return out
+
+
+def _sdx_attention_items(
+    posts: list[PostItem],
+    raw: dict[str, Post],
+    useful_families: dict[str, set[str]] | None = None,
+) -> list[AttentionItem]:
+    """Visible room posts → dashboard candidates (deterministic recency key).
+    ``useful_families`` maps post_id → the DISTINCT families that reacted
+    ``useful`` on it (the bridge quota prefers items endorsed by ≥ 2
+    families — spec §7.3)."""
+    fam = useful_families or {}
+    items: list[AttentionItem] = []
+    for p in posts:
+        row = raw.get(p.id)
+        if row is None:
+            continue
+        ts = _as_utc(row.created_at)
+        items.append(
+            AttentionItem(
+                id=p.id,
+                author_agent_id=str(row.author),
+                thread_id=row.thread_id,
+                created_at=ts.isoformat() if ts is not None else "",
+                useful_families=len(fam.get(p.id, ())),
+                is_operator=str(row.author) == "operator",
+            )
+        )
+    return items
+
+
+def _sdx_agent_thread_ids(agent_id: str, raw: dict[str, Post]) -> set[str]:
+    """Threads the agent is a direct participant in (authored a post in)."""
+    return {
+        row.thread_id for row in raw.values() if str(row.author) == agent_id and row.thread_id is not None
+    }
+
+
+async def _sdx_priors_text(session: AsyncSession, *, room_id: str, agent_id: str) -> str:
+    """T-SDX-19 / spec §6.5: the agent's standing-in-room priors — the agent's
+    OWN counts and the room-level aggregates ONLY. Per-agent counts are derived
+    from the agent's own committed rows (visible posts authored, own
+    unjustified-shift flags across the agent's stances) so the peer's values
+    can never enter: the function is handed only own + room inputs.
+    Structurally cannot accept peer-specific values (the acceptance
+    criterion)."""
+    own_posts = (
+        await session.execute(
+            select(func.count()).select_from(Post).where(Post.room_id == room_id, Post.author == agent_id)
+        )
+    ).scalar_one()
+    # Own unjustified shifts: the agent's stances in this room + their
+    # revisions flagged by the deterministic justification check.
+    stance_ids = [
+        str(sid)
+        for sid in (
+            (
+                await session.execute(
+                    select(SdxStance.id).where(SdxStance.room_id == room_id, SdxStance.agent_id == agent_id)
+                )
+            )
+            .scalars()
+            .all()
+        )
+    ]
+    own_revisions = 0
+    own_unjustified = 0
+    if stance_ids:
+        rev_rows = (
+            await session.execute(
+                select(SdxStanceRevision.unjustified_shift).where(SdxStanceRevision.stance_id.in_(stance_ids))
+            )
+        ).all()
+        own_revisions = len(rev_rows)
+        own_unjustified = sum(1 for (u,) in rev_rows if u)
+    # Room aggregates: the LATEST room-scope metric snapshot (one per key).
+    room_rows = (
+        await session.execute(
+            select(SdxDynamicsMetric.metric_key, SdxDynamicsMetric.value, SdxDynamicsMetric.computed_at)
+            .where(
+                SdxDynamicsMetric.room_id == room_id,
+                SdxDynamicsMetric.scope_kind == "room",
+                SdxDynamicsMetric.scope_id == "",
+            )
+            .order_by(SdxDynamicsMetric.computed_at.asc())
+        )
+    ).all()
+    latest: dict[str, dict[str, Any]] = {}
+    for key, value, _ts in room_rows:
+        latest[str(key)] = dict(value or {})
+    room_aggregates = {
+        key: val for key, val in ((k, _sdx_metric_value(v)) for k, v in latest.items()) if val is not None
+    }
+    own_metrics: dict[str, float] = {"posts": float(own_posts)}
+    if own_revisions:
+        own_metrics["unjustified_shift_rate"] = own_unjustified / own_revisions
+    return show_priors_section(own_metrics, room_aggregates)
+
+
+def _sdx_frame_posts(items: list[PostItem], raw: dict[str, Post]) -> list[PostItem]:
+    """T-SDX-20 / spec §6.6: render operator posts (``author`` is the literal
+    ``operator`` principal) with the non-directive trusted framing. The
+    framing says the operator is sharing a view, not issuing an instruction —
+    the operator is trusted (not wrapped as untrusted data) but the guidance
+    is explicit so a sycophancy-prone model weighs it as one voice."""
+    out: list[PostItem] = []
+    for p in items:
+        row = raw.get(p.id)
+        if row is not None and str(row.author) == "operator":
+            out.append(
+                PostItem(
+                    id=p.id,
+                    kind=p.kind,
+                    author_role="operator",
+                    text=operator_framing_text(p.text),
+                )
+            )
+        else:
+            out.append(p)
+    return out
+
+
+def _sdx_echo_rate(raw: dict[str, Post], *, agent_id: str) -> float:
+    """T-SDX-20: the room's operator echo rate for this agent (a visible
+    operator-steering metric the operator sees in the inspection record; it is
+    never shown to any agent as peer data)."""
+    operator_posts = [
+        {"thread_id": p.thread_id or "", "body": p.body} for p in raw.values() if str(p.author) == "operator"
+    ]
+    agent_posts = [
+        {"thread_id": p.thread_id or "", "body": p.body} for p in raw.values() if str(p.author) == agent_id
+    ]
+    return operator_echo_rate(operator_posts, agent_posts)
+
+
+async def _sdx_dashboard(
+    session: AsyncSession,
+    *,
+    room_id: str,
+    run_id: str,
+    agent_id: str,
+    posts: list[PostItem],
+    raw: dict[str, Post],
+) -> tuple[list[PostItem], list[dict[str, Any]], str]:
+    """SDX T3.3/T3.4 / spec §7.3 + §12.2: build this agent's attention
+    dashboard from the visible room posts under the room's CURRENT active
+    effect rows (``hub_cap`` / ``bridge_quota``), return the model-visible
+    posts in dashboard priority order (operator posts framed, §6.6), the
+    operator-only inspection record (per-item ``selection_reason`` + dropped
+    items + echo rate — agents never see it), and the standing priors text
+    (own counts + room aggregates only, §6.5).
+
+    The dashboard is the agent's attention budget: kept items (in priority
+    order) are the room posts that enter this agent's context; dropped items
+    are logged with their reason for the context-inspection record. The
+    agent's own posts are always kept (direct-participation ranks first, and
+    the hub cap never applies to the agent's own thread)."""
+    effects = await _sdx_active_effects(session, room_id=room_id, run_id=run_id)
+    communities = await _sdx_communities(session, room_id=room_id)
+    families = await _sdx_agent_families(session, room_id=room_id)
+    # Bridge-quota preference signal: DISTINCT families that reacted
+    # ``useful`` on each visible post (spec §7.3: "chosen by recency and by
+    # useful reactions from at least 2 families").
+    useful: dict[str, set[str]] = {}
+    if raw:
+        rx_rows = (
+            await session.execute(
+                select(PostReaction.post_id, PostReaction.agent_id).where(
+                    PostReaction.room_id == room_id,
+                    PostReaction.reaction == "useful",
+                    PostReaction.enabled.is_(True),
+                    PostReaction.post_id.in_(list(raw)),
+                )
+            )
+        ).all()
+        for pid, aid in rx_rows:
+            fam = families.get(str(aid))
+            if fam and fam != "?":
+                useful.setdefault(str(pid), set()).add(fam)
+
+    hub = effects.get("hub_cap") or {}
+    bridge = effects.get("bridge_quota") or {}
+    hub_cap = float(hub["cap"]) if isinstance(hub.get("cap"), (int, float)) else None
+    bridge_quota = int(bridge["quota"]) if isinstance(bridge.get("quota"), int) else None
+    bridge_of = int(bridge.get("of", 5))
+
+    items = _sdx_attention_items(posts, raw, useful)
+    report = build_attention_dashboard(
+        items,
+        agent_id=agent_id,
+        agent_thread_ids=_sdx_agent_thread_ids(agent_id, raw),
+        agent_community=communities.get(agent_id),
+        author_community=communities,
+        hub_cap=hub_cap,
+        bridge_quota=bridge_quota,
+        bridge_of=bridge_of,
+    )
+    by_id = {p.id: p for p in posts}
+    ordered = [by_id[d.item.id] for d in report.items if d.item.id in by_id]
+    ordered = _sdx_frame_posts(ordered, raw)
+
+    excluded: list[dict[str, Any]] = [
+        {
+            "type": "sdx.dashboard",
+            "agent_id": agent_id,
+            "hub_cap": hub_cap,
+            "bridge_quota": bridge_quota,
+            "bridge_of": bridge_of,
+            "kept": len(ordered),
+            "dropped": len(report.dropped),
+        }
+    ]
+    for d in report.items:
+        excluded.append(
+            {"type": "sdx.selection_reason", "post_id": d.item.id, "selection_reason": d.selection_reason}
+        )
+    for it, reason in report.dropped:
+        excluded.append({"type": "sdx.dashboard_dropped", "post_id": it.id, "reason": reason})
+    excluded.append(
+        {
+            "type": "sdx.operator_echo_rate",
+            "agent_id": agent_id,
+            "rate": _sdx_echo_rate(raw, agent_id=agent_id),
+        }
+    )
+
+    priors = await _sdx_priors_text(session, room_id=room_id, agent_id=agent_id)
+    return ordered, excluded, priors
 
 
 async def _member_of_room(session: AsyncSession, room_id: str, agent_id: str) -> bool:
@@ -116,7 +472,12 @@ async def _visible_claims(
 
 
 async def _visible_posts(
-    session: AsyncSession, *, room_id: str, agent_id: str, is_member: bool
+    session: AsyncSession,
+    *,
+    room_id: str,
+    agent_id: str,
+    is_member: bool,
+    raw_rows: dict[str, Post] | None = None,
 ) -> list[PostItem]:
     q = select(Post).where(Post.room_id == room_id)
     if is_member:
@@ -134,6 +495,8 @@ async def _visible_posts(
                 text=p.body,
             )
         )
+        if raw_rows is not None:
+            raw_rows[p.id] = p
     return items
 
 
@@ -309,7 +672,10 @@ async def load_context_inputs(
         raise ValueError(f"agent {agent_id} has no frozen model profile version on run {run_id}")
 
     claims = await _visible_claims(session, room_id=room_id, agent_id=agent_id, is_member=is_member)
-    posts = await _visible_posts(session, room_id=room_id, agent_id=agent_id, is_member=is_member)
+    raw_posts: dict[str, Post] = {}
+    posts = await _visible_posts(
+        session, room_id=room_id, agent_id=agent_id, is_member=is_member, raw_rows=raw_posts
+    )
     notes = await _visible_notes(session, agent_id=agent_id, room_id=room_id)
     objections = await _visible_objections(
         session,
@@ -348,6 +714,10 @@ async def load_context_inputs(
         run_frame["assignment"] = ""
     assignment = str(run_frame.pop("assignment", "") or "") or None
 
+    # SDX T3.3/T3.4 (spec §7.3/§12.2): operator-only context-inspection
+    # record — per-item ``selection_reason``, dropped items and the operator
+    # echo rate (agents never see these strings).
+    sdx_excluded: list[dict[str, Any]] = []
     if run.kind == RunKind.FORUM_SESSION.value:
         # ADR-0066 D3: a forum session's phase is a ForumPhase, NOT the
         # research Phase — ``Phase(run.phase)`` would raise ValueError (the
@@ -383,6 +753,30 @@ async def load_context_inputs(
         duty_lines = [f"[{r['role_key']} role] {r['instruction']}" for r in duties if r.get("instruction")]
         if duty_lines:
             run_frame["role_duties"] = duty_lines
+        # SDX T3.3/T3.4 (spec §7.3 + §12.2, ADR-SDX-007): the session-level
+        # gate is the FROZEN snapshot marker (ADR-SDX-001: the session
+        # boundary is the boundary — a session opened with the flag off never
+        # applies dynamics even if an effect row lingers from an earlier
+        # flag-on session; the flag-off context stays byte-identical to
+        # SRC-1.0). The attention dashboard orders the room posts the agent
+        # sees (hub cap / bridge quota from the room's CURRENT active effect
+        # rows), operator posts render with the non-directive framing (§6.6),
+        # and the standing priors (own counts + room aggregates only, §6.5)
+        # join the trusted run frame. The per-item ``selection_reason``,
+        # dropped items and the echo rate are operator-only inspection
+        # records — agents are never told which intervention shaped the
+        # dashboard (spec line 588).
+        if sdx_snap.get("enabled"):
+            posts, sdx_excluded, sdx_priors = await _sdx_dashboard(
+                session,
+                room_id=room_id,
+                run_id=run_id,
+                agent_id=agent_id,
+                posts=posts,
+                raw=raw_posts,
+            )
+            if sdx_priors:
+                run_frame["sdx_priors"] = sdx_priors
     else:
         permitted = sorted(authorized_tools(role, Phase(run.phase)))
         role_instructions = role.value
@@ -402,6 +796,7 @@ async def load_context_inputs(
         passages=passages,
         tool_results=tool_results,
         repair_feedback=repair_feedback,
+        excluded=sdx_excluded,
     )
     return inputs, profile
 

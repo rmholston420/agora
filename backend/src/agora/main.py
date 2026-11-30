@@ -48,6 +48,7 @@ from agora.auth import (
     unauthorized_response,
 )
 from agora.db.session import make_engine, make_session_factory
+from agora.services.dynamics_policy import DynamicsPolicyService
 from agora.services.forum_sessions import ForumSessionService
 from agora.services.mutations import MutationService
 from agora.services.proposals_ballots import ProposalBallotService
@@ -143,6 +144,7 @@ def create_app(settings: AgoraSettings | None = None) -> FastAPI:
     app.state.proposals_ballots = ProposalBallotService(session_factory, settings)
     app.state.roles = RoleService(mutation_service=app.state.mutation_service, settings=settings)
     app.state.stances = StanceService(session_factory=session_factory, settings=settings)
+    app.state.dynamics_policy = DynamicsPolicyService(session_factory, settings)
     app.state.research_authorizations = ResearchAuthorizationService(session_factory, settings)
     app.state.research_launch = ResearchLaunchService(session_factory, settings)
     app.state.research_publication = ResearchPublicationService(session_factory, settings)

@@ -17,9 +17,12 @@ from datetime import datetime
 from typing import Any
 
 from sqlalchemy import (
+    ARRAY,
     BigInteger,
     Boolean,
     CheckConstraint,
+    Column,
+    Computed,
     DateTime,
     Float,
     ForeignKey,
@@ -2253,5 +2256,215 @@ class SdxBallotSealedPhase(Base):
     sealed_closes_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     revealed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SdxDynamicsMetric(Base):
+    """SDX §7.2 / ADR-SDX-007: IMMUTABLE metric snapshot. ``dynamics_recompute``
+    is a pure function of the event log plus ``formula_version`` (spec §18);
+    the unique constraint on
+    ``(room, scope, metric_key, inputs_digest, formula_version)`` suppresses
+    duplicate rows on rerun / worker-restart (T-SDX-42). ``value`` is JSONB:
+    scalar metrics store ``{"value": <number>}``, composition metrics store
+    their full structure (e.g. ``{"families": {...}, "n_effective": 2.75,
+    "n_raw": 5}``)."""
+
+    __tablename__ = "sdx_dynamics_metrics"
+    __table_args__ = (
+        UniqueConstraint(
+            "room_id", "scope_kind", "scope_id", "metric_key", "inputs_digest",
+            "formula_version",
+            name="uq_sdx_metrics_dedup",
+        ),
+        Index("ix_sdx_metrics_room_key", "room_id", "metric_key", "computed_at"),
+        Index("ix_sdx_metrics_scope", "room_id", "scope_kind", "scope_id"),
+    )
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    scope_kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    scope_id: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    metric_key: Mapped[str] = mapped_column(String(48), nullable=False)
+    value: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    inputs_digest: Mapped[str] = mapped_column(String(64), nullable=False)
+    formula_version: Mapped[str] = mapped_column(String(24), nullable=False)
+    computed_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SdxDynamicsAlert(Base):
+    """SDX §4.4/§6.5/§7.2: dynamics alert state. One row per
+    ``(room, alert_type, scope)``; lifecycle ``open → acknowledged /
+    resolved / expired``. Re-opening after resolution resets the lifecycle
+    columns; the durable audit trail is the ``dynamics.alert_opened/closed``
+    event stream. ``recommendation`` is operator-facing text only (spec §4.4:
+    the system recommends, it never acts — agents never see these alerts
+    unless the operator publishes one)."""
+
+    __tablename__ = "sdx_dynamics_alerts"
+    __table_args__ = (
+        UniqueConstraint(
+            "room_id", "alert_type", "scope_kind", "scope_id",
+            name="uq_sdx_alert_one",
+        ),
+        Index("ix_sdx_alerts_room_status", "room_id", "status", "opened_at"),
+    )
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    alert_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    scope_kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    scope_id: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    metric_snapshot_ids: Mapped[list[str]] = mapped_column(
+        ARRAY(UUID(as_uuid=False)), nullable=False, default=list
+    )
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="open")
+    recommendation: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    opened_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    closed_at: Mapped[str | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SdxInterventionPolicy(Base):
+    """SDX §7.3/§9.3 / ADR-SDX-007: IMMUTABLE operator-approved intervention
+    policy version. ``rules`` carries the thresholds + enabled responses
+    (inform / assign_dissent / show_priors / hub_cap / bridge_quota /
+    cross_family_pairing / scout_wake / burst_cooldown / fair_share);
+    ``evaluation_mode`` is the A/B harness knob (off / shadow /
+    alternating) and ``seed`` the alternating-seed. Append-only: wording or
+    threshold changes are a NEW version, never an edit."""
+
+    __tablename__ = "sdx_intervention_policies"
+    __table_args__ = (
+        UniqueConstraint("room_id", "version", name="uq_sdx_intervention_version"),
+    )
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    rules: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    evaluation_mode: Mapped[str] = mapped_column(String(16), nullable=False, default="off")
+    seed: Mapped[str] = mapped_column(String(24), nullable=False, default="")
+    approved_by_operator_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SdxInteractionEdge(Base):
+    """SDX §7.1 / ADR-SDX-007: CURRENT weighted interaction-graph edge — one
+    row per ``(room, src, dst, edge_type)``. Maintained incrementally from
+    committed events (``weight`` accumulated, ``last_event_seq`` monotonic)
+    and reproducible from scratch by ``scripts/sdx_rebuild_projections.py``
+    (idempotent, T-SDX-45). No self-edges (``src <> dst``).
+    Independent-phase child-run content never enters (INV-5 / T-SDX-24)."""
+
+    __tablename__ = "sdx_interaction_edges"
+    __table_args__ = (
+        CheckConstraint("src_agent_id <> dst_agent_id", name="ck_sdx_edge_no_self"),
+        Index("ix_sdx_edges_room", "room_id"),
+        Index("ix_sdx_edges_dst", "dst_agent_id"),
+    )
+    room_id: Mapped[str] = mapped_column(
+        ForeignKey("rooms.id", ondelete="CASCADE"), primary_key=True
+    )
+    src_agent_id: Mapped[str] = mapped_column(
+        ForeignKey("agents.id", ondelete="CASCADE"), primary_key=True
+    )
+    dst_agent_id: Mapped[str] = mapped_column(
+        ForeignKey("agents.id", ondelete="CASCADE"), primary_key=True
+    )
+    edge_type: Mapped[str] = mapped_column(String(24), primary_key=True)
+    weight: Mapped[float] = mapped_column(Numeric(14, 6), nullable=False, default=0)
+    last_event_seq: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SdxInterventionApplication(Base):
+    """SDX §10.1/§9.3 / ADR-SDX-007: IMMUTABLE intervention decision log.
+    One row per engine decision: ``applied`` true when the intervention
+    took effect, ``false`` (= ``would_apply``) in shadow mode or on the
+    off half of an alternating A/B session. ``targets`` is the
+    deterministic target set (JSONB) so the decision replays without the
+    room's live state; ``session_id`` is the forum session the alternating
+    mode keys on. No UPDATE/DELETE path — a wrong decision is corrected by
+    a new policy version."""
+
+    __tablename__ = "sdx_intervention_applications"
+    __table_args__ = (
+        Index(
+            "ix_sdx_interv_applications_room", "room_id", "created_at"
+        ),
+    )
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    policy_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    alert_id: Mapped[str | None] = mapped_column(UUID(as_uuid=False), nullable=True)
+    intervention_key: Mapped[str] = mapped_column(String(48), nullable=False)
+    applied: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    targets: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    session_id: Mapped[str | None] = mapped_column(
+        ForeignKey("runs.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class SdxDynamicsEffect(Base):
+    """SDX §7.3 / ADR-SDX-007: CURRENT intervention-effect state the
+    dashboard builder and the wake scheduler read. ``active`` false =
+    computed but not applied (shadow / alternating-off, spec §9.3).
+    ``target_id`` = the agent (cooldown) or NULL (room-level).
+    ``value`` carries the deterministic parameters (cap fraction, quota,
+    digest count); ``session_run_id`` scopes session-lifetime effects;
+    ``expires_at`` bounds the cooldown. One row per
+    (room, kind, target); upserted by the intervention engine each pass."""
+
+    __tablename__ = "sdx_dynamics_effects"
+    __table_args__ = (
+        CheckConstraint(
+            "effect_kind IN ('cooldown', 'hub_cap', 'bridge_quota', "
+            "'cross_family_pairing', 'fair_share', 'scout_wake')",
+            name="ck_sdx_effect_kind",
+        ),
+        Index("ix_sdx_effects_kind", "effect_kind", "active"),
+        Index("ix_sdx_effects_target", "target_id"),
+    )
+    room_id: Mapped[str] = mapped_column(
+        ForeignKey("rooms.id", ondelete="CASCADE"), primary_key=True
+    )
+    effect_kind: Mapped[str] = mapped_column(String(24), primary_key=True)
+    target_id: Mapped[str | None] = mapped_column(UUID(as_uuid=False), nullable=True)
+    # GENERATED ALWAYS AS (COALESCE(target_id, 0-uuid)) STORED — the PK
+    # null-coalescing key. Computed column: excluded from ORM INSERTs.
+    target_key: Mapped[str] = Column(
+        UUID(as_uuid=False),
+        Computed("COALESCE(target_id, '00000000-0000-0000-0000-000000000000'::uuid)"),
+        primary_key=True,
+    )
+    value: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    policy_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    alert_id: Mapped[str | None] = mapped_column(UUID(as_uuid=False), nullable=True)
+    session_run_id: Mapped[str | None] = mapped_column(
+        ForeignKey("runs.id", ondelete="SET NULL"), nullable=True
+    )
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

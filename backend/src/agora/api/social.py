@@ -41,6 +41,8 @@ from agora.api.schemas import (
     ProposalSubmitIn,
     ProposalWithdrawIn,
     PublicationApproveIn,
+    SdxAlertAckIn,
+    SdxInterventionPolicyIn,
     SdxRoleAssignIn,
     SdxRoleEndIn,
     SdxRoleRotationPolicyIn,
@@ -62,6 +64,7 @@ from agora.db.models import (
 )
 from agora.db.session import session_scope
 from agora.services.budgets import scope_report
+from agora.services.dynamics_policy import DynamicsPolicyService
 from agora.services.forum_controls import _nonterminal_forum_session, forum_room_summary
 from agora.services.forum_sessions import ForumSessionService
 from agora.services.proposals_ballots import ProposalBallotService
@@ -1124,9 +1127,7 @@ async def list_stances(
     )
 
 
-@router.get(
-    "/api/rooms/{room_id}/ballots/{ballot_id}/seal-status", response_model=dict[str, Any]
-)
+@router.get("/api/rooms/{room_id}/ballots/{ballot_id}/seal-status", response_model=dict[str, Any])
 async def ballot_seal_status(room_id: str, ballot_id: str, request: Request) -> Any:
     """Spec §6.3/§13 (operator console): the ballot's sealed-phase window,
     reveal state and sealed-stance count (ADR-SDX-006)."""
@@ -1134,3 +1135,145 @@ async def ballot_seal_status(room_id: str, ballot_id: str, request: Request) -> 
     if isinstance(result, DomainError):
         raise result
     return result
+
+
+# --- SDX S3 (ADR-SDX-007): intervention policy + dynamics observability -------
+#
+# Operator-facing surface for the social-dynamics extension (spec §9.1
+# dashboard, §13 reads, T3.4 policy + T3.5 A/B modes). Reads are flag-gated
+# in the service (they raise ``mode_not_enabled`` when
+# ``AGORA_FEATURE_SOCIAL_DYNAMICS`` is off — the single switch, spec §10.3).
+# Mutations (policy approval + alert triage) ride the ``Idempotency-Key``
+# machinery and map a ``DomainError`` service return through the global
+# handler, exactly like the S1/S2 routes above.
+
+
+def _dynamics_svc(request: Request) -> DynamicsPolicyService:
+    return cast(DynamicsPolicyService, request.app.state.dynamics_policy)
+
+
+@router.get("/api/rooms/{room_id}/dynamics/summary", response_model=dict[str, Any])
+async def dynamics_summary(room_id: str, request: Request) -> Any:
+    """Spec §9.1/§13 (operator console): the room's CURRENT dynamics — latest
+    metric values, the open alerts, the active intervention effects, and the
+    lineage composition. Flag-gated (``mode_not_enabled`` when off)."""
+    return await _dynamics_svc(request).summary(request, room_id)
+
+
+@router.get("/api/rooms/{room_id}/dynamics/metrics", response_model=dict[str, Any])
+async def dynamics_metrics(
+    room_id: str,
+    request: Request,
+    metric: str | None = Query(default=None, max_length=48),
+    scope: str | None = Query(default=None, max_length=16),
+    limit: int = Query(default=50, ge=1, le=500),
+    cursor: str | None = Query(default=None, max_length=64),
+) -> Any:
+    """Spec §13: the metric time series (the immutable snapshot rows, newest
+    first). ``metric`` / ``scope`` narrow the series; the house §16.2 envelope
+    (default 50, max 500, opaque ``next_cursor`` / ``has_more``)."""
+    return await _dynamics_svc(request).metrics(
+        request, room_id, metric=metric, scope=scope, limit=limit, cursor=cursor
+    )
+
+
+@router.get("/api/rooms/{room_id}/dynamics/alerts", response_model=dict[str, Any])
+async def dynamics_alerts(
+    room_id: str,
+    request: Request,
+    status: str | None = Query(default=None, max_length=16),
+) -> Any:
+    """Spec §13: the room's alert list (all lifecycle statuses by default,
+    ``status`` filters to one). The durable trail is the
+    ``dynamics.alert_opened/closed`` event stream; this is the current-state
+    view."""
+    return await _dynamics_svc(request).alerts(request, room_id, status=status)
+
+
+@router.post(
+    "/api/rooms/{room_id}/dynamics/alerts/{alert_id}/ack",
+    status_code=200,
+    response_model=dict[str, Any],
+)
+async def dynamics_alert_ack(room_id: str, alert_id: str, body: SdxAlertAckIn, request: Request) -> Any:
+    """Spec §13: operator triage of a dynamics alert — ``acknowledge`` (keep
+    open, seen) or ``resolve`` (clear the condition; any live effect the alert
+    still owns is deactivated). Requires an Idempotency-Key."""
+    replay, key, req_hash = await _idempotency_preamble(
+        request,
+        command_kind="sdx.alert.ack",
+        room_id=room_id,
+        input_dict={"alert_id": alert_id, "action": body.action},
+    )
+    if replay is not None:
+        return replay
+    result = await _dynamics_svc(request).ack_alert(
+        room_id=room_id, alert_id=alert_id, action=body.action, key=key, req_hash=req_hash
+    )
+    if isinstance(result, DomainError):
+        raise result
+    replay = await _store_receipt(
+        request,
+        command_kind="sdx.alert.ack",
+        key=key,
+        req_hash=req_hash,
+        body=result,
+        status_code=200,
+    )
+    return replay if replay is not None else result
+
+
+@router.get("/api/rooms/{room_id}/intervention-policy", response_model=dict[str, Any])
+async def intervention_policy_list(room_id: str, request: Request) -> Any:
+    """Spec §13 / T3.4: the room's intervention-policy versions (newest
+    first) + the current (highest) version. Append-only — a wording or
+    threshold change is a NEW version (spec §7.3)."""
+    return await _dynamics_svc(request).list_policies(request, room_id)
+
+
+@router.post(
+    "/api/rooms/{room_id}/intervention-policy",
+    status_code=201,
+    response_model=dict[str, Any],
+)
+async def intervention_policy_approve(room_id: str, body: SdxInterventionPolicyIn, request: Request) -> Any:
+    """Spec §13 / T3.4: the operator approves a NEW version of the room's
+    intervention policy (append-only, never an edit — spec §7.3). Emits
+    ``sdx.policy.approved``; the dynamics engine reads the highest version
+    each pass. Requires an Idempotency-Key."""
+    replay, key, req_hash = await _idempotency_preamble(
+        request,
+        command_kind="sdx.intervention_policy",
+        room_id=room_id,
+        input_dict=body.model_dump(mode="json"),
+    )
+    if replay is not None:
+        return replay
+    result = await _dynamics_svc(request).approve_policy(
+        room_id=room_id,
+        rules=body.rules,
+        evaluation_mode=body.evaluation_mode,
+        seed=body.seed,
+        key=key,
+        req_hash=req_hash,
+    )
+    if isinstance(result, DomainError):
+        raise result
+    replay = await _store_receipt(
+        request,
+        command_kind="sdx.intervention_policy",
+        key=key,
+        req_hash=req_hash,
+        body=result,
+        status_code=201,
+    )
+    return replay if replay is not None else result
+
+
+@router.get("/api/rooms/{room_id}/dynamics/graph", response_model=dict[str, Any])
+async def dynamics_graph(room_id: str, request: Request) -> Any:
+    """Spec §9.1/§13 (T3.6 graph UI): the interaction graph — nodes (agents,
+    colored by declared lineage family + outlined by protocol role) and
+    weighted, typed edges, plus the deterministic Louvain community partition.
+    Pure read over the worker's projection (no model, no recompute)."""
+    return await _dynamics_svc(request).graph(request, room_id)
