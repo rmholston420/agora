@@ -295,3 +295,25 @@ mypy clean; S5 suite 13/13 (11 + 2 new regression tests:
 Soak proceeds: DBOS drained, stale test-residue queued activations cancelled,
 worker relaunched with the fix; §21.5 forum capability probes for the 3 t61
 profile versions in flight (per-activation dispatch gate), then the 2 h soak.
+
+## 2026-11-30 — T-SDX-50 LIVE soak CLOSED + ADR-SDX-014 (fabricated-citation fix)
+
+The operator approved T-SDX-50 at G6 (spec §22). The 2h loopback soak
+(14:50→16:50 EST, `:8090` qwen3.8-27b-code, run `ba92457d…`) ran to a
+clean operator close: **14 model calls / 11 activations / 10 agent
+posts**, 199.4k/2M session tokens, 2/3 capability families (gamma never
+activated — per-version forum-family gate held). Self-propagation proven
+both ways (autonomous round-1–2 → 33-min convergence → round-4 re-arm at
+16:45). Forensics on the 2 `failed/workflow dead` activations found the
+real defect: a **model-invented `passage_id`** → `NoResultFound` out of
+the durable step → dead workflow (each with a succeeded twin).
+**ADR-SDX-014** (commit `d7d25c8`): the agent action paths now guard with
+`passage_exists()` and skip the citation — the post stays visible, the
+citation contributes no support (§13.1); all 5 call sites (forum + 4
+research paths); live regression test added. D1/D2/D3
+spec-vs-config observations recorded in the soak report (session
+ScopeLedger ceiling, §4.1 daily scopes — which also surfaced as the
+post-soak `global_social` 200k/day suite interaction, fixed by the
+standard dev-state reset — and `run.started_at` NULL on the direct-DB
+path). **G6 verdict: PASS — final acceptance; all six SDX gates are
+complete.** Report: `docs/sdx/gates/T-SDX-50-soak-report.md`.
