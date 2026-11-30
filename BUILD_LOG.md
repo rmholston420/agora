@@ -271,3 +271,27 @@ drain (activation/wake drain exists; scope rows now shown to accumulate across r
   — spec §22 makes its approval the operator's explicit G6 decision (loopback
   endpoint only, no tunnel). G6 verdict (walkthrough portion): **PASS**; final
   acceptance awaits the operator's T-SDX-50 approve/defer. `docs/sdx/gates/G6.md`.
+
+## 2026-11-30 — SDX S5 regression (ADR-SDX-012) — standing population + non-fatal per-room failure
+
+T-SDX-50 (operator-approved live soak) caught a fatal defect on the worker's
+first tick: dev-DB test residue carried a room (`9051bea6…`) with a post
+`author='member'` (a literal string — `posts.author` is `String(64)` with **no
+FK**, i.e. untrusted ledger data). `StandingRecompute.recompute_room` keyed its
+per-agent candidate set by raw author values and bound each as
+`sdx_standing_snapshots.agent_id` (an FK to `agents.id`) → asyncpg
+`invalid UUID 'member'` → uncaught through `run_pass` → **worker death** (it owns
+all live dispatch). Fix (ADR-SDX-012, two parts in
+`services/standing_recompute.py`): (1) the candidate population is the room's
+REAL members (intersection with `_member_lineage_families` keys — spec §5
+"every agent in the room"; no-op for every clean room, so digest and row counts
+are unchanged); (2) a per-room recompute failure is now logged
+(`exc_info`) + skipped instead of raised, so one bad room can no longer kill
+the worker (the pass is per-tick → automatic retry). Verified: ruff + format +
+mypy clean; S5 suite 13/13 (11 + 2 new regression tests:
+`test_non_member_author_no_snapshot_t55` — the exact live residue shape — and
+`test_run_pass_survives_bad_room_t55`); **live pass over the whole dev DB**
+(267 candidate rooms incl. the offender) → 240 snapshots written, no crash.
+Soak proceeds: DBOS drained, stale test-residue queued activations cancelled,
+worker relaunched with the fix; §21.5 forum capability probes for the 3 t61
+profile versions in flight (per-activation dispatch gate), then the 2 h soak.
