@@ -821,3 +821,74 @@ async def test_calibration_mapping_t52(client: TestClient, session_factory):
 
     bad = await svc.set_calibration_mapping(launch_id=launch_id, outcome_value=0.5)
     assert isinstance(bad, DomainError)
+
+
+# ---------------------------------------------------------------------------
+# Regression: non-member (untrusted) ledger author must not break the pass
+# ---------------------------------------------------------------------------
+# Live soak T-SDX-50 (2026-11-30) caught: a room with a Post whose ``author``
+# was a non-UUID string (test residue, author='member') made recompute_room
+# bind that value into SdxStandingSnapshot.agent_id (an FK to agents.id) →
+# asyncpg "invalid UUID 'member'" → uncaught through run_pass → the WORKER
+# DIED (it owns all live dispatch). Fix: the candidate population is
+# restricted to the room's real members (standing is a per-member record),
+# and a per-room failure skips + logs instead of raising out of run_pass.
+
+
+async def test_non_member_author_no_snapshot_t55(client: TestClient, session_factory):
+    """A post whose author is not a room member (untrusted ledger value) is
+    excluded from the standing population — no snapshot row for it, no crash,
+    and member snapshots still land. The pre-fix code raised
+    ``invalid UUID`` on exactly this state."""
+    pvid = mk_profile(client, "fam-k")
+    agents = [mk_agent(client, r, pvid) for r in ("investigator", "critic", "auditor")]
+    room = mk_forum_room(client, agents)
+    # A member posts normally (snapshot-eligible) ...
+    await _mk_post(session_factory, room, agents[0], kind="comment")
+    # ... and the room carries a post authored by a NON-member literal
+    # (the live-observed residue shape: author='member', not a UUID).
+    await _mk_post(session_factory, room, "member", kind="finding")
+
+    svc = _svc(session_factory)
+    async with session_factory() as s:
+        written, digest = await svc.recompute_room(s, room_id=room)
+        await s.commit()
+    # The worker's per-tick standing pass may have pre-written the member's
+    # snapshot (shared dev DB) — the FINAL STATE is the assertion: exactly
+    # one member snapshot, zero for the non-member author.
+    assert await _count_snapshots(session_factory, room, agents[0]) == 1
+    assert written in (0, 1)
+    async with session_factory() as s:
+        # The snapshot's agent_id is a UUID FK — the non-member author can
+        # have NO row at all. Total room rows must equal the member count.
+        total_rows = (
+            await s.execute(
+                select(func.count()).select_from(SdxStandingSnapshot).where(SdxStandingSnapshot.room_id == room)
+            )
+        ).scalar_one()
+    assert total_rows == 1
+    # Idempotent: a second pass on unchanged state writes nothing new.
+    async with session_factory() as s:
+        written2, digest2 = await svc.recompute_room(s, room_id=room)
+        await s.commit()
+    assert written2 == 0 and digest2 == digest
+
+
+async def test_run_pass_survives_bad_room_t55(client: TestClient, session_factory, monkeypatch):
+    """A room whose recompute fails must not raise out of run_pass (the
+    worker tick owns ALL live dispatch) — the pass skips it and completes."""
+    pvid = mk_profile(client, "fam-l")
+    agents = [mk_agent(client, r, pvid) for r in ("investigator", "critic", "auditor")]
+    room = mk_forum_room(client, agents)
+
+    svc = _svc(session_factory)
+
+    async def _boom(self, session, *, room_id, now=None):
+        raise RuntimeError("simulated bad ledger state")
+
+    monkeypatch.setattr(StandingRecompute, "recompute_room", _boom)
+    report = await svc.run_pass(room_ids={room})
+    # No exception propagated; the failing room was skipped (not counted).
+    assert report.rooms == 0
+    assert report.snapshots_written == 0
+    assert report.snapshot_events == 0

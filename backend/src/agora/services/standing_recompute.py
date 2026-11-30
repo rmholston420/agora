@@ -41,6 +41,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -78,6 +79,8 @@ from agora.db.models import (
 )
 from agora.services.mutations import SYSTEM_STATE_ID, MutationRequest, MutationService
 from agora.settings import AgoraSettings
+
+log = logging.getLogger("agora.standing")
 
 #: Pass-level advisory key (distinct from DYNAMICS_ADVISORY_KEY and the
 #: scheduler key — two passes can run in the same tick window).
@@ -521,6 +524,14 @@ class StandingRecompute:
             inputs.activations,
         ):
             agents.update(mapping.keys())
+        # §5: standing is a per-member record. Restrict the candidate
+        # population to the room's REAL members (``family_of`` is keyed by
+        # exactly the member agent-ids) — the snapshot's ``agent_id`` is an
+        # FK to ``agents.id``, and raw ledger author values are untrusted
+        # (test residue can carry a non-UUID ``Post.author``). Non-members
+        # have no standing by design; in every room whose post authors are
+        # all members this is a no-op.
+        agents &= set(family_of.keys())
 
         # digest over the whole-room ledger inputs (stable across reruns —
         # the window shifts with the wall clock but the DERIVED inputs are
@@ -684,7 +695,16 @@ class StandingRecompute:
                     await csession.commit()
                 except BaseException:
                     await csession.rollback()
-                    raise
+                    # Deterministic pass: one room's bad ledger state must
+                    # not kill the worker (which owns ALL live dispatch).
+                    # Skip + log; the pass is per-tick, so the room retries
+                    # next tick (and any fixed residue is picked up).
+                    log.error(
+                        "standing pass: room %s failed; skipping (worker continues)",
+                        room_id,
+                        exc_info=True,
+                    )
+                    continue
             report.rooms += 1
             report.snapshots_written += written
             if written == 0:
