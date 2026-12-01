@@ -102,12 +102,13 @@ Applied at all 5 call sites (forum post + 4 research paths). Live
 regression test:
 `test_forum_execution_soc66.py::test_forum_publish_post_fabricated_citation_does_not_kill_activation`.
 
-**D5 — minor: `close_session` leaves `room.status=running` with no active run.**
-The canonical close path (FORK: fence → FORUM_CLOSING → summary →
-`runs.state=completed/DONE`) does not reset `room.status` back to `idle`.
-`active_run_id` is correctly NULL; the reconcile-detached pass tolerates it
-(status in idle/paused is its trigger, not `running`). Cosmetic status-lag; not
-a correctness issue. Tracked in ADR-SDX-014 notes.
+**D5 — minor, FIXED (ADR-SDX-015): `close_session` left `room.status=running`
+with no active run.** The canonical close path (fence → FORUM_CLOSING →
+summary → `runs.state=completed/DONE`) cleared `active_run_id` but never
+reset `room.status`. Fixed: a clean close now returns the room to its default
+`idle` status (the failure/stop/archive paths keep their deliberate `paused`
++ renewal hold). Regression assertion added to
+`test_forum_soc3.py::test_bounded_session_create_and_close_deterministic`.
 
 ## §21.5 / ADR re-confirmation (soak re-validates the gate invariants)
 - §21.5 capability gate held: only gate-passed profiles dispatched; gamma was

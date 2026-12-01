@@ -317,3 +317,24 @@ post-soak `global_social` 200k/day suite interaction, fixed by the
 standard dev-state reset — and `run.started_at` NULL on the direct-DB
 path). **G6 verdict: PASS — final acceptance; all six SDX gates are
 complete.** Report: `docs/sdx/gates/T-SDX-50-soak-report.md`.
+
+## 2026-12-01 — D5 fix (ADR-SDX-015) + lint/format gate repair
+
+Two closeout items from the SDX ladder:
+
+1. **D5 (ADR-SDX-015):** `close_session` left `room.status=running` with no
+   active run (the T-SDX-50 soak status-lag). A clean close now returns the
+   room to its default `idle` status — the failure/stop/archive paths keep
+   their deliberate `paused` + renewal hold. Regression assertion added to
+   `test_forum_soc3.py::test_bounded_session_create_and_close_deterministic`.
+2. **Canonical lint/format gate repair:** `make check-backend` runs
+   `ruff check .` AND `ruff format --check .`; the SDX S2–S5 test + service
+   files had 17 pre-existing ruff check errors (long lines, unused imports,
+   unsorted blocks, one Yoda condition) and 16 files failing the format
+   check — the earlier "ruff clean" reads only ran `ruff check` on a
+   subset. All fixed mechanically (auto-fix + line wraps + `ruff format`);
+   the affected suites re-run green (174 passed). The gate is now genuinely
+   `check` + `format` clean.
+3. **Packaged stack SDX sync:** `AGORA_FEATURE_SOCIAL_DYNAMICS=true` added to
+   the packaged api + worker env (DB was already at `sdx_0011`). Containers
+   recreated; worker boots with the live tripwire open, `recovered=0`.
