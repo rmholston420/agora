@@ -437,3 +437,49 @@ the ADR: t42 "agents list" step fails on the shared dev stack
 (`GET /api/agents` never resolves — page stuck on "loading…"); valid A/B
 (pre-polish Agents.tsx fails identically) + header-only diff prove it
 environmental, not a regression.
+
+## 2026-12-01 — Close-out: N+1 fix, P5 visual language, dashboard polish, packaged rebuild
+
+The "open issues 1–7" close-out on top of the GUI redesign (ADR-0077).
+
+1. **API N+1 fix** (`3d49656`): `/api/agents` did one `agent_instruction_versions`
+   SELECT per agent (52k agents = 52k round-trips → `GET /api/agents` hung the
+   GUI's agents page). Now a single batched `agent_id IN (...)` SELECT mapped to
+   a dict. Same commit: the dev DB was purged of 52,677 test-residue agents
+   (1,168 test rooms archived; FK-ordered, backup kept in /tmp) and
+   `backend/tests/conftest.py` gained a `pytest_sessionfinish` hook that deletes
+   any agents a run created (snapshot at `pytest_sessionstart`), so the residue
+   cannot accumulate again. Agent tests 10/10; e2e t42 4/4.
+2. **P5 visual language** (`a524c57`): toast system (Zustand store + `ToastHost`,
+   4.2s auto-dismiss, cap 4, role=status) wired to discussion-created /
+   run-started / composer-sent / participant-added; forum animated live
+   updates (first paint silent, streamed posts keep `post-enter` slide-in —
+   frozen first-paint baseline per thread, no replay on reopen); skeleton
+   loading (forum threads/posts, agents page). Coverage: `toasts.test.ts`,
+   new Forum animation tests, and live e2e `t51-visual-language.spec.ts`
+   (expert-toggle persistence + gating, toast auto-dismiss). Gate 324/324.
+3. **Dashboard polish round 2** (`046bdae`): an AI pixel-level review
+   (qwen3.6-a3b-vl, :8083) of the dashboard screenshot flagged five defects —
+   all fixed: card elevation (`--bg`→`--surface`), metadata contrast
+   (`--faint`→`--muted`), `chip-idle` "Ready" made a pill (was bare text),
+   mode chip made a quiet uppercase category tag, and the native "show
+   archived" checkbox replaced with a custom switch. Gate 324/324.
+4. **Packaged rebuild** (item 6): `docker build -f deploy/Dockerfile
+   -t agora-app:latest` → image `1039989f`; stack recreated (api+worker+
+   searxng co-recreated — sidecar rule); in-worker SearXNG `search=200`,
+   api `/api/health/live=200`, worker tripwire `open=True`. Both DBs already
+   at migration `sdx_0011` (no drift). Packaged static export verified to
+   carry the redesigned markers (toast-stack / chip-mode / skeleton-bar /
+   post-enter / switch-track / font-face).
+5. **Daemon flake root cause** (item 7): the browser-harness daemon's
+   screenshot timeouts were caused by ACCUMULATED CDP page targets (9 stale
+   tabs from repeated `new_tab`) — the daemon raced a dead page. Closing the
+   extras (keep 1) made all captures reliable. Standing practice: close stale
+   CDP tabs via `http://127.0.0.1:9222/json/close/<id>` and copy the shared
+   `shot.png` to a stable path immediately (it is overwritten per capture).
+6. **Full e2e suite**: 24 passed; the 9 failures were all
+   "agent notes never started flowing (worker not live?)" — environmental:
+   the dev worker (fake mode, dev DB :5435) was not running, only the
+   packaged prod worker on the docker DB. Dev worker relaunched (captured
+   env → `/tmp/start-dev-worker.sh`) + `dbos.*` tables truncated (20 stale
+   ERROR workflows) → 9-test re-run in progress to confirm environmental.
