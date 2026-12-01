@@ -70,3 +70,45 @@ frontend-only, no API/migration changes:
   animated live updates — the "visual language" follow-up; and
   expert-gating the Settings/Models surfaces, which are operator
   pages by design and left as-is.
+
+## Follow-up (2026-11-30): production polish pass (commit `e25bab1`)
+
+Operator feedback: the P1–P4 result was functionally right but looked cheap.
+Researched 2025–26 production dark-dashboard practice (Linear / Vercel /
+Sentry class — elevation via surface luminance, whisper-thin
+semi-transparent borders, one saturated accent, deliberate variable type)
+and rebuilt the visual system:
+
+* **Tokens** — `:root` rewritten as a semantic token set: surfaces are
+  luminance steps (`--bg #0a0c10 → --surface #12161c → --surface-2/3`)
+  so elevation comes from lightness, not 1px solid gray borders (the
+  classic "cheap" tell); borders are `rgba(255,255,255,0.05–0.14)`;
+  one blue accent in a desaturated system; desaturated,
+  luminance-boosted semantic colors; radii/shadow/timing tokens.
+* **Type** — Inter Variable (Linear's `cv01`/`ss03` features) + JetBrains
+  Mono for data/metrics, bundled via `@fontsource-variable`
+  (self-hosted — no network dependency); a real 11.5–20px scale,
+  uppercase tracked section labels, tight h1 tracking, tabular numerals.
+* **Interaction** — real `:focus-visible` rings, hover/active states,
+  120–160ms transitions, quiet scrollbars, `prefers-reduced-motion`
+  honored globally; posts animate in; designed empty state with a CTA.
+* **Layout** — new `page-head` pattern (title + one-line description
+  left, tools right, hairline divider) applied to all six pages; nav is a
+  52px blurred sticky bar with a brand mark; chips became flat
+  dot+label pills; budget bars got gradient fills. The last jargon
+  holdout was removed (Agents h1 → "Participants").
+
+Anti-slop self-audit (the 10 tells): ≈1/10 — the only borderline tell is
+the post left-rails, which are semantic (mapped to post kind by
+`kindTone`), not decoration. Surface commitment: Monitor (glanceable
+state) + Configure (wizard) — no hero composition.
+
+Evidence: `pnpm lint` + `pnpm typecheck` clean; `pnpm test --run`
+318/318 (37 files); live DOM verification (CDP :9222) of dashboard
+(50 cards on the new surfaces, Inter Variable, 20px/640/-0.36px h1),
+discussion detail (plain chip, forum visible, raw stream hidden in plain
+mode), and the 3-step wizard. E2E note: the t42 "agents list" step fails
+on the shared dev stack because `GET /api/agents` does not resolve
+(page renders "loading…" forever) — proven environmental by a valid
+A/B (pre-polish `Agents.tsx` fails identically) and by the fact that the
+Agents change is header-only (no query-hook touch).

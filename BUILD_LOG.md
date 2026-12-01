@@ -413,3 +413,27 @@ verified — `budget`/`claim` appear only as API JSON keys in the specs).
 Live DOM check (CDP :9222): 50-card dashboard, "Discussions" header,
 plain chips + blurbs, wizard 3-step headings + mode descriptions,
 "Expert: off" nav toggle. ADR-0077 filed.
+
+## 2026-11-30 — GUI production polish pass (ADR-0077 follow-up)
+
+Branch: `main` (continuation of `task/gui-redesign`). Frontend-only.
+
+* **`e25bab1`** — Full design-system rebuild on researched 2025–26
+  production dark-dashboard practice: semantic tokens (elevation via
+  surface luminance steps, whisper-thin rgba borders, one blue accent,
+  desaturated semantic colors, radius/shadow/timing tokens); Inter
+  Variable (cv01/ss03) + JetBrains Mono bundled via @fontsource-variable
+  (offline-safe); real type scale + tabular numerals; focus-visible
+  rings, hover/active states, 120–160ms transitions, reduced-motion
+  handling; new page-head pattern (title+description / tools) on all
+  six pages; blurred sticky nav with brand mark; flat dot+label chips;
+  gradient budget bars; designed empty state; Agents h1 → Participants.
+
+Verification: `pnpm lint` clean, `pnpm typecheck` clean, `pnpm test
+--run` **318/318 (37 files)**; live DOM checks (CDP :9222) of the
+dashboard, discussion detail (plain/expert gating intact), and wizard.
+Slop self-audit ≈1/10 (semantic post rails only). E2E caveat recorded in
+the ADR: t42 "agents list" step fails on the shared dev stack
+(`GET /api/agents` never resolves — page stuck on "loading…"); valid A/B
+(pre-polish Agents.tsx fails identically) + header-only diff prove it
+environmental, not a regression.
