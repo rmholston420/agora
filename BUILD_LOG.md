@@ -24,6 +24,7 @@ One entry per task, newest last. Format: date — task — what — gate/test ev
 
 Follow-up (not SDX): add budget-scope drain to `backend/tests/conftest.py` session-start
 drain (activation/wake drain exists; scope rows now shown to accumulate across runs).
+CLOSED 2026-12-01 in `7fcd950` (RED/GREEN test `test_conftest_drain_scopes.py`).
 
 ## 2026-11-29 — SDX S1 (Phase S1, gate G1) — `1e15707`
 
@@ -483,3 +484,48 @@ The "open issues 1–7" close-out on top of the GUI redesign (ADR-0077).
    packaged prod worker on the docker DB. Dev worker relaunched (captured
    env → `/tmp/start-dev-worker.sh`) + `dbos.*` tables truncated (20 stale
    ERROR workflows) → 9-test re-run in progress to confirm environmental.
+
+## 2026-12-01 — Hygiene pass: conftest budget-scope drain + durable e2e fixtures — `7fcd950`
+
+Closes the three deferred items from the 2026-12-01 cleanup review, in
+dependency order (drain → fixtures → branch deletion).
+
+1. **Conftest budget-scope drain** (the G0 follow-up from 2026-11-29, re-proven
+   by the t50 e2e work twice today). `tests/conftest.py::_drain_in_flight`
+   covered activations/wakes/DBOS but not `resource_budget_scopes`: rows
+   accumulate `spent`/`reserved` across runs (global_social ~333k vs its 200k
+   ceiling; today a stale session scope caused `budget.scope_exhausted` denials
+   + a mid-suite room re-pause). The drain now resets ONLY residue — UTC-day
+   `*_social` scopes whose window has CLOSED (a live day belongs to the running
+   dev stack and is never touched) and `session` scopes whose run no longer
+   exists (a crashed run abandoned the projection; an active run's scope is
+   never touched). Scope-key comparison is dash-normalized so either uuid form
+   matches. Returns a 5-tuple; `pytest_sessionstart` logs the two new counters.
+   RED/GREEN regression test `tests/integration/test_conftest_drain_scopes.py`
+   (shared rows snapshotted + restored byte-for-byte; probe rows use unique
+   keys; the probe run targets a room with no active run to respect the
+   `uq_runs_one_nonterminal_per_room` constraint).
+
+   **A/B against the quiesced dev DB** (worker restarted, `dbos.*` truncated),
+   the 7 worker/dispatcher/tracing/tools/forum-execution integration files:
+   clean main 19F/25P vs this tree 17F/27P — the drain's failures are a strict
+   subset; `test_worker_run_with_inference_gate` and
+   `test_tool_execute_persist_continue` (both budget-scope-sensitive) fail on
+   clean main and PASS here. The 17 residual failures are the documented
+   dev-worker-race/DBOS environmental class, identical without these changes.
+2. **pytest collection repair** (uncovered by the full-suite run): the tests
+   tree has no `__init__.py`, so pytest's prepend import mode left the backend
+   root off `sys.path` and five SOC-5.3/SDX files doing `from
+   tests.integration...` failed COLLECTION on clean main (`uv run pytest`
+   aborted at ~1.2s with 24 collected / 5 errors). `pythonpath = ["."]` in
+   `pyproject.toml` fixes it: collection is clean (2926/2950, 24 deselected).
+   Full suite on this tree: **2907 passed / 19 failed** (the 19 = the
+   environmental class above). ruff + format clean, mypy 130/130.
+3. **Durable e2e fixture scripts**: `t50_reseed_live.py` + `t61_seed.py` moved
+   from `~/.hermes/cache/scratch` (24h prune risk) to `e2e/scripts/`, rewritten
+   with repo-relative paths (`parents[2]`); the t61 spec resolves the repo seed
+   first with a legacy-scratch fallback; the runtime output JSONs are
+   gitignored.
+4. **Branch hygiene**: `task/SOC-5.3-policy-version`, `task/SOC-8-research-
+   bridge`, `task/gui-redesign` — all three verified fully merged
+   (`git merge-base --is-ancestor`) and deleted. No local task branches remain.
