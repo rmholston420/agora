@@ -131,38 +131,51 @@ export function RoomDetail() {
 
   return (
     <main className="card">
-      <header className="row">
-        <h1>{room.data?.title ?? "…"}</h1>
-        <span className="muted" data-testid="room-mode">
-          {room.data?.mode}
-        </span>
-        <strong data-testid="room-detail-status">{room.data?.status}</strong>
-        {room.data && (
-          <span
-            className={`chip chip-${room.data.status}`}
-            data-testid="room-status-plain"
-            title={room.data.status}
-          >
-            {plainStatus(room.data.status)}
+      <header className="page-head">
+        <div style={{ minWidth: 0 }}>
+          <Link to="/rooms" data-testid="room-back" className="room-back">
+            ← discussions
+          </Link>
+          <h1 style={{ overflowWrap: "anywhere" }}>{room.data?.title ?? "…"}</h1>
+          <div className="row" style={{ marginTop: 4 }}>
+            {room.data && (
+              <span
+                className={`chip chip-${room.data.status}`}
+                data-testid="room-status-plain"
+                title={room.data.status}
+              >
+                {plainStatus(room.data.status)}
+              </span>
+            )}
+            <span className="muted" data-testid="room-mode">
+              {room.data?.mode}
+            </span>
+            <strong className="muted" data-testid="room-detail-status">
+              {room.data?.status}
+            </strong>
+          </div>
+        </div>
+        <div className="page-tools">
+          {run.data && (
+            <span className="muted" data-testid="room-phase">
+              phase {run.data.phase} · round {run.data.round}
+            </span>
+          )}
+          <span className="muted">
+            run: <span data-testid="room-run-id">{room.data?.active_run_id ?? "none"}</span>
           </span>
-        )}
-        {run.data && (
-          <span className="muted" data-testid="room-phase">
-            phase {run.data.phase} · round {run.data.round}
-          </span>
-        )}
-        <span className="muted">run: <span data-testid="room-run-id">{room.data?.active_run_id ?? "none"}</span></span>
-        {room.data !== undefined && (
-          <ControlRail
-            roomId={roomId}
-            status={room.data.status}
-            hasRun={room.data.active_run_id !== null}
-            held={gs.data?.scheduling_hold ?? false}
-          />
-        )}
-        <Link to={`/rooms/${encodeURIComponent(roomId)}/activity`} data-testid="room-activity-link">
-          activity
-        </Link>
+          {room.data !== undefined && (
+            <ControlRail
+              roomId={roomId}
+              status={room.data.status}
+              hasRun={room.data.active_run_id !== null}
+              held={gs.data?.scheduling_hold ?? false}
+            />
+          )}
+          <Link to={`/rooms/${encodeURIComponent(roomId)}/activity`} data-testid="room-activity-link">
+            activity
+          </Link>
+        </div>
       </header>
       {expertMode && run.data && <BudgetBars run={run.data} />}
       {expertMode && summary.data && <RunSummaryCard summary={summary.data} />}
@@ -242,11 +255,6 @@ export function RoomDetail() {
           </ol>
         </section>
       )}
-      <p>
-        <Link to="/rooms" data-testid="back-to-rooms">
-          ← discussions
-        </Link>
-      </p>
     </main>
   );
 }

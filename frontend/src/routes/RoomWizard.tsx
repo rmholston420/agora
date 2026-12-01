@@ -142,11 +142,17 @@ export function RoomWizard() {
 
   return (
     <main className="card">
-      <h1>New discussion</h1>
-      <p className="muted">
-        Three steps: what you're discussing, who's in the room, and how it runs. The §14.2
-        composition check runs locally and again on the server (create + run start).
-      </p>
+      <header className="page-head">
+        <div>
+          <Link to="/rooms" className="room-back">
+            ← discussions
+          </Link>
+          <h1>New discussion</h1>
+          <p className="page-desc">
+            Three quick steps: what you're discussing, who's in the room, and how it runs.
+          </p>
+        </div>
+      </header>
 
       <section aria-label="mode">
         <h2>1 · What are you discussing?</h2>

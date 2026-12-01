@@ -49,28 +49,35 @@ export function Rooms() {
 
   return (
     <main className="card">
-      <header className="row">
-        <h1>Discussions</h1>
-        <input
-          data-testid="rooms-search"
-          className="input"
-          placeholder="Search discussions…"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          aria-label="search discussions"
-        />
-        <label className="row muted">
+      <header className="page-head">
+        <div>
+          <h1>Discussions</h1>
+          <p className="page-desc">
+            Every conversation your participants are having — what's running, what's waiting, and what finished.
+          </p>
+        </div>
+        <div className="page-tools">
           <input
-            type="checkbox"
-            data-testid="rooms-show-archived"
-            checked={showArchived}
-            onChange={(e) => setShowArchived(e.target.checked)}
-          />{" "}
-          show archived
-        </label>
-        <Link to="/rooms/new" className="btn" data-testid="new-room">
-          + New discussion
-        </Link>
+            data-testid="rooms-search"
+            className="input"
+            placeholder="Search discussions…"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            aria-label="search discussions"
+          />
+          <label className="muted">
+            <input
+              type="checkbox"
+              data-testid="rooms-show-archived"
+              checked={showArchived}
+              onChange={(e) => setShowArchived(e.target.checked)}
+            />{" "}
+            show archived
+          </label>
+          <Link to="/rooms/new" className="btn btn-primary" data-testid="new-room">
+            New discussion
+          </Link>
+        </div>
       </header>
       {rooms.isError ? (
         <p role="alert" data-testid="rooms-error">
@@ -83,9 +90,17 @@ export function Rooms() {
           ))}
         </div>
       ) : roomRows.length === 0 ? (
-        <p className="muted" data-testid="rooms-empty">
+        <div className="empty" data-testid="rooms-empty">
           {q ? `No discussions match “${q}”.` : "No discussions yet."}
-        </p>
+          {!q && (
+            <>
+              <br />
+              <Link to="/rooms/new" className="btn btn-primary" style={{ marginTop: 8 }}>
+                Start your first discussion
+              </Link>
+            </>
+          )}
+        </div>
       ) : (
         <>
           <div className="dash" data-testid="rooms-list">

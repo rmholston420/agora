@@ -280,13 +280,17 @@ export function Models() {
 
   return (
     <main className="card cap-page" data-testid="models-page">
-      <h1>Models</h1>
-      <p className="muted">
-        Capability state per model profile (spec §21.5). A capability run is
-        operator-authorized and asynchronous; unsupported output modes are
-        reported as unsupported, and a profile without a usable report is
-        blocked from live runs.
-      </p>
+      <header className="page-head">
+        <div>
+          <h1>Models</h1>
+          <p className="page-desc">
+            Capability state per model profile (spec §21.5). A capability run is
+            operator-authorized and asynchronous; unsupported output modes are
+            reported as unsupported, and a profile without a usable report is
+            blocked from live runs.
+          </p>
+        </div>
+      </header>
       {all.length > 0 && (
         <div className="row models-toolbar">
           <input

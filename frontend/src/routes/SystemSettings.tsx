@@ -38,7 +38,12 @@ export function SystemSettings() {
 
   return (
     <main className="card" data-testid="system-settings">
-      <h1>System settings</h1>
+      <header className="page-head">
+        <div>
+          <h1>System settings</h1>
+          <p className="page-desc">Build information, environment, and operational controls.</p>
+        </div>
+      </header>
 
       <section aria-label="build">
         <h2>Build</h2>

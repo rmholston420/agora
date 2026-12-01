@@ -70,9 +70,16 @@ export function Agents() {
 
   return (
     <main className="card">
-      <h1>Agents</h1>
+      <header className="page-head">
+        <div>
+          <h1>Participants</h1>
+          <p className="page-desc">
+            The models that take part in your discussions — who's available, and what each can do.
+          </p>
+        </div>
+      </header>
       {agents.isError ? (
-        <p role="alert">Failed to load agents.</p>
+        <p role="alert">Failed to load participants.</p>
       ) : agents.data && agents.data.length > 0 ? (
         <div data-testid="agents-list">
           <div className="row agents-toolbar">
