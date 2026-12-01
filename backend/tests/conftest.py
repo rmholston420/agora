@@ -257,14 +257,12 @@ def _cleanup_agents() -> None:
                 for stmt in (
                     f"UPDATE agora.rooms SET step_activation = NULL WHERE step_activation IN ({aq})",
                     f"UPDATE agora.posts SET reply_target = NULL WHERE id IN ({pq})",
-                    "UPDATE agora.agents SET current_instruction_version = NULL "
-                    f"WHERE id IN ({vq})",
+                    f"UPDATE agora.agents SET current_instruction_version = NULL WHERE id IN ({vq})",
                     f"DELETE FROM agora.tool_calls WHERE activation_id IN ({aq})",
                     "DELETE FROM agora.agent_notes WHERE owner_agent_id IN "
                     f"({vq}) OR activation_id IN ({aq})",
                     f"DELETE FROM agora.evidence_links WHERE passage_id IN ({passages})",
-                    "DELETE FROM agora.post_citations WHERE post_id IN ("
-                    f"{pq}) OR passage_id IN ({passages})",
+                    f"DELETE FROM agora.post_citations WHERE post_id IN ({pq}) OR passage_id IN ({passages})",
                     f"DELETE FROM agora.source_versions WHERE fetching_activation_id IN ({aq})",
                     f"DELETE FROM agora.posts WHERE id IN ({pq})",
                     "DELETE FROM agora.wake_items WHERE agent_id IN "
@@ -274,8 +272,7 @@ def _cleanup_agents() -> None:
                     f"DELETE FROM agora.activations WHERE id IN ({aq})",
                     f"DELETE FROM agora.run_members WHERE agent_id IN ({vq})",
                     f"DELETE FROM agora.ballot_electorate WHERE agent_id IN ({vq})",
-                    "DELETE FROM agora.agent_instruction_versions WHERE agent_id IN "
-                    f"({vq})",
+                    f"DELETE FROM agora.agent_instruction_versions WHERE agent_id IN ({vq})",
                     f"DELETE FROM agora.room_members WHERE agent_id IN ({vq})",
                     f"DELETE FROM agora.phase_assignments WHERE agent_id IN ({vq})",
                     f"DELETE FROM agora.source_access_grants WHERE owner_agent_id IN ({vq})",
