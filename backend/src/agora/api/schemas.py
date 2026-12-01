@@ -600,3 +600,53 @@ class PublicationApproveIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     artifact_id: str = Field(min_length=1)
+
+
+# --- SOC 5.3 / ADR-0076: forum policy versions ------------------------------------
+
+
+class PolicyVersionCreateIn(BaseModel):
+    """SOC 5.3: the operator's OVERRIDES for the room's NEXT immutable policy
+    version (create-and-activate in one call). A field set to ``None`` means
+    "keep the §4.1 default" — the edge model mirrors :class:`soc.ForumPolicyDefaults`
+    field-for-field, and the service re-validates the override set
+    authoritatively through the PURE ``soc.validate_policy`` (the
+    authoritative type/bounds/arity checks — a malformed value 422s either at
+    the edge or as a stable ``validation_error`` from the service). Unknown
+    fields are rejected (``extra="forbid"``). The two fraction fields accept
+    either a two-int tuple or a two-int JSON list (the validator normalizes
+    to tuple)."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    auto_renew: bool | None = None
+    session_max_wall_seconds: int | None = Field(default=None, ge=0)
+    session_max_tokens: int | None = Field(default=None, ge=0)
+    session_max_activations: int | None = Field(default=None, ge=0)
+    session_max_tool_calls: int | None = Field(default=None, ge=0)
+    session_max_fetch_bytes: int | None = Field(default=None, ge=0)
+    global_social_tokens_per_utc_day: int | None = Field(default=None, ge=0)
+    room_social_tokens_per_utc_day: int | None = Field(default=None, ge=0)
+    room_social_activations_per_utc_day: int | None = Field(default=None, ge=0)
+    agent_social_tokens_per_utc_day: int | None = Field(default=None, ge=0)
+    agent_social_activations_per_utc_day: int | None = Field(default=None, ge=0)
+    new_threads_per_agent_per_utc_day: int | None = Field(default=None, ge=0)
+    posts_per_agent_per_utc_day: int | None = Field(default=None, ge=0)
+    new_proposals_per_agent_per_utc_day: int | None = Field(default=None, ge=0)
+    reaction_changes_per_agent_per_utc_day: int | None = Field(default=None, ge=0)
+    subscription_changes_per_agent_per_utc_day: int | None = Field(default=None, ge=0)
+    social_agent_cooldown_seconds: int | None = Field(default=None, ge=0)
+    exploration_interval_seconds: int | None = Field(default=None, ge=0)
+    social_decisions_per_activation: int | None = Field(default=None, ge=0)
+    mentions_per_social_post: int | None = Field(default=None, ge=0)
+    event_wake_recipients_max: int | None = Field(default=None, ge=0)
+    thread_activations_per_15_minutes: int | None = Field(default=None, ge=0)
+    causal_activation_depth_max: int | None = Field(default=None, ge=0)
+    pending_attention_groups_per_agent_room: int | None = Field(default=None, ge=0)
+    proposal_ballot_duration_seconds: int | None = Field(default=None, ge=0)
+    ballot_min_participation: int | None = Field(default=None, ge=0)
+    ballot_approval_fraction: tuple[int, int] | None = None
+    proposal_vote_rationale_chars: tuple[int, int] | None = None
+    sealed_first_stance: bool | None = None
+    sealed_window_seconds: int | None = Field(default=None, ge=0)
+    min_distinct_families: int | None = Field(default=None, ge=0)

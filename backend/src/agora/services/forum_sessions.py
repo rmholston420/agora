@@ -40,6 +40,7 @@ from agora.db.models import (
     Activation,
     Agent,
     ContextBundle,
+    ForumPolicyVersion,
     ForumSessionSummary,
     ModelCall,
     Post,
@@ -119,16 +120,32 @@ class ForumSessionService:
         return soc.forum_mode_enabled(soc_forum_enabled=self._settings.AGORA_SOC_FORUM_ENABLED)
 
     @staticmethod
-    def _policy_snapshot(room: Room) -> dict[str, Any]:
-        """SOC 3.2: the session freezes the CURRENT policy. SOC-3 creates no
-        operator policy versions yet (SOC-10), so the frozen snapshot is the
-        §4.1 default table; the row carries the ``forum_policy_versions`` /
-        charter references when one exists (null in SOC-3)."""
+    async def _policy_snapshot(session: AsyncSession, room: Room) -> dict[str, Any]:
+        """SOC 3.2 / SOC 5.3 (ADR-0076): the session freezes the CURRENT
+        policy. When ``room.current_policy_version_id`` is set, the frozen
+        policy is the validated JSONB of the IMMUTABLE
+        ``forum_policy_versions`` row (source ``policy_version``); when it is
+        null, the snapshot is EXACTLY the §4.1 default table (source
+        ``defaults`` — the no-policy path is byte-identical to SOC-3)."""
+        if room.current_policy_version_id is None:
+            return {
+                "source": "defaults",
+                "policy_version_id": None,
+                "charter_version_id": room.current_charter_version_id,
+                "policy": soc.default_policy(),
+            }
+        row = (
+            await session.execute(
+                select(ForumPolicyVersion).where(ForumPolicyVersion.id == room.current_policy_version_id)
+            )
+        ).scalar_one_or_none()
+        if row is None:
+            raise not_found("policy version")
         return {
-            "source": "defaults" if room.current_policy_version_id is None else "policy_version",
-            "policy_version_id": room.current_policy_version_id,
+            "source": "policy_version",
+            "policy_version_id": row.id,
             "charter_version_id": room.current_charter_version_id,
-            "policy": soc.default_policy(),
+            "policy": row.policy,
         }
 
     @staticmethod
@@ -338,7 +355,7 @@ class ForumSessionService:
             agents = {a.id: a for a in agent_rows}
             if len(agents) != len(members):
                 raise _validation("one or more forum members do not reference a known agent")
-            snapshot = self._policy_snapshot(room)
+            snapshot = await self._policy_snapshot(session, room)
             # SDX S1 (T1.4): freeze roles + lineage fingerprints at the
             # session boundary (ADR-SDX-001). SDX-off: empty marker, no reads.
             snapshot["sdx"] = await self._sdx_snapshot(
@@ -433,6 +450,104 @@ class ForumSessionService:
             "run_id": (result.result or payload)["run_id"],
             "phase": FORUM_PHASE,
             "member_count": (result.result or payload)["member_count"],
+            "accepted": True,
+        }
+
+    # --- policy versions (SOC 5.3, ADR-0076) -----------------------------------
+
+    async def create_policy_version(
+        self, *, room_id: str, overrides: dict[str, object], created_by: str
+    ) -> dict[str, Any] | DomainError:
+        """SOC 5.3 / ADR-0076: create the room's NEXT immutable policy version
+        and activate it atomically. The overrides are validated by the PURE
+        :func:`soc.validate_policy` (unknown key / type mismatch / negative /
+        malformed fraction -> ``validation_error``); the full validated policy
+        is stored on a new ``forum_policy_versions`` row (``v{N}``, 1-based per
+        room, from the existing max) with its canonical-JSON SHA-256, and
+        ``room.current_policy_version_id`` moves to the new row in the SAME
+        transaction (the current version is never edited — immutability by
+        design; the next change is a new version). Unknown room ->
+        ``not_found``. The event is ``forum.policy_changed`` (SOC 13.2: the
+        version ref + SHA-256 only — the full policy JSONB lives on the row)."""
+        # Pre-state discriminator for a STABLE effect key: the version label
+        # is derived from the existing max per room (max + 1), so it embeds
+        # the current max — identical for a true retry, unique per committed
+        # version (SOC 7.4, same pattern as open_ballot's pre-open version).
+        max_n = 0
+        async with self._session_factory() as session:
+            room = (await session.execute(select(Room).where(Room.id == room_id))).scalar_one_or_none()
+            if room is None:
+                raise not_found("room")
+            max_n = (
+                await session.execute(
+                    select(func.max(ForumPolicyVersion.version)).where(ForumPolicyVersion.room_id == room_id)
+                )
+            ).scalar_one() or 0
+            max_n = int(str(max_n).lstrip("v") or 0)
+
+        holder: dict[str, Any] = {"policy_version_id": "", "version": "", "sha256": ""}
+
+        async def apply(session: AsyncSession) -> None:
+            room = (
+                await session.execute(select(Room).where(Room.id == room_id).with_for_update())
+            ).scalar_one()
+            if room.mode is not RoomMode.open_forum:
+                raise _validation(f"policy versions require an open_forum room (room is {room.mode.value})")
+            try:
+                policy = soc.validate_policy(overrides)
+            except ValueError as exc:
+                raise _validation(str(exc), details={"overrides": overrides}) from exc
+            # Recompute the version label under the room lock (max + 1).
+            cur_max = (
+                await session.execute(
+                    select(func.max(ForumPolicyVersion.version)).where(ForumPolicyVersion.room_id == room_id)
+                )
+            ).scalar_one() or 0
+            n = int(str(cur_max).lstrip("v") or 0) + 1
+            sha = soc.canonical_policy_sha256(policy)
+            row = ForumPolicyVersion(
+                room_id=room_id,
+                version=f"v{n}",
+                policy=policy,
+                sha256=sha,
+                created_by=created_by,
+            )
+            session.add(row)
+            await session.flush()
+            room.current_policy_version_id = row.id
+            holder["policy_version_id"] = row.id
+            holder["version"] = row.version
+            holder["sha256"] = sha
+            # House rule: apply mutates the payload the receipt/event stores.
+            payload["policy_version_id"] = row.id
+            payload["version"] = row.version
+            payload["sha256"] = sha
+            await session.flush()
+
+        payload: dict[str, Any] = {
+            "policy_version_id": "",
+            "version": "",
+            "sha256": "",
+        }
+        result = await self._run_effect(
+            MutationRequest(
+                room_id=room_id,
+                effect_key=f"forum:{room_id}:policy:version:{max_n + 1}",
+                input={"create_policy_version": {"room_id": room_id, "overrides": overrides}},
+                actor_type="operator",
+                actor_id="operator",
+                event_type="forum.policy_changed",
+                payload=payload,
+                apply=apply,
+            )
+        )
+        if isinstance(result, DomainError):
+            return result
+        saved = result.result or payload
+        return {
+            "policy_version_id": saved["policy_version_id"],
+            "version": saved["version"],
+            "sha256": saved["sha256"],
             "accepted": True,
         }
 

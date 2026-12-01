@@ -90,6 +90,7 @@ SPEC_TABLE: set[tuple[str, str]] = {
     ("GET", "/api/rooms/{id}/forum"),  # SOC-10 10a
     ("GET", "/api/rooms/{id}/forum/renewal"),  # SOC-10 10a
     ("GET", "/api/rooms/{id}/scope-report"),  # SOC-10 10a
+    ("POST", "/api/rooms/{id}/policy-versions"),  # SOC 5.3 (ADR-0076)
     # proposals + ballots
     ("GET", "/api/rooms/{id}/proposals"),  # SOC-10 10b
     ("GET", "/api/rooms/{id}/proposals/{id}"),  # SOC-10 10b
@@ -194,6 +195,7 @@ P2_SCOPE: set[tuple[str, str]] = {
     ("GET", "/api/rooms/{id}/forum"),  # SOC-10 10a
     ("GET", "/api/rooms/{id}/forum/renewal"),  # SOC-10 10a
     ("GET", "/api/rooms/{id}/scope-report"),  # SOC-10 10a
+    ("POST", "/api/rooms/{id}/policy-versions"),  # SOC 5.3 (ADR-0076, implemented)
     ("GET", "/api/rooms/{id}/proposals"),  # SOC-10 10b
     ("GET", "/api/rooms/{id}/proposals/{id}"),  # SOC-10 10b
     ("POST", "/api/rooms/{id}/proposals"),  # SOC-10 10b

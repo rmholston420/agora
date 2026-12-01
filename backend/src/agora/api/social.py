@@ -36,6 +36,7 @@ from agora.api.schemas import (
     BallotVoteIn,
     BallotVoteWithdrawIn,
     ChallengeCreateIn,
+    PolicyVersionCreateIn,
     ProposalCreateIn,
     ProposalReviseIn,
     ProposalSubmitIn,
@@ -183,6 +184,41 @@ async def get_forum_renewal(room_id: str, request: Request) -> Any:
     if isinstance(result, Exception):
         raise result
     return result
+
+
+@router.post("/api/rooms/{room_id}/policy-versions", status_code=201, response_model=dict[str, Any])
+async def create_policy_version(room_id: str, body: PolicyVersionCreateIn, request: Request) -> Any:
+    """SOC 5.3 / ADR-0076: the operator creates the room's NEXT immutable
+    policy version AND activates it atomically (create-and-activate in one
+    call — the room's ``current_policy_version_id`` moves to the new row in
+    the same transaction; the previous version is never edited). Only the
+    OVERRIDES are supplied; every other §4.1 field keeps its default. The
+    validated full policy is frozen into the NEXT session (a running session
+    keeps the snapshot frozen at its creation)."""
+    replay, key, req_hash = await _idempotency_preamble(
+        request,
+        command_kind="social.policy_version.create",
+        room_id=room_id,
+        input_dict={"create": body.model_dump(mode="json")},
+    )
+    if replay is not None:
+        return replay
+    # Only the fields the operator actually set (None = keep default).
+    overrides = {k: v for k, v in body.model_dump(mode="json").items() if v is not None}
+    result = await _forums(request).create_policy_version(
+        room_id=room_id, overrides=overrides, created_by="operator"
+    )
+    if isinstance(result, DomainError):
+        raise result
+    replay = await _store_receipt(
+        request,
+        command_kind="social.policy_version.create",
+        key=key,
+        req_hash=req_hash,
+        body=result,
+        status_code=201,
+    )
+    return replay if replay is not None else result
 
 
 async def _uncertain_for_scope(session: AsyncSession, scope_id: str) -> float:

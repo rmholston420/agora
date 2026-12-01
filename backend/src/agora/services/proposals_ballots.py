@@ -52,6 +52,7 @@ from agora.db.models import (
     BallotElectorate,
     BallotVote,
     BallotVoteHistory,
+    ForumPolicyVersion,
     Proposal,
     ProposalVersion,
     ResearchAuthorization,
@@ -323,13 +324,28 @@ class ProposalBallotService:
 
     @staticmethod
     async def _policy_snapshot(session: AsyncSession, room: Room) -> dict[str, Any]:
-        """SOC 10.2: snapshot the EXACT policy at opening (the room's current
-        policy version if one exists, else the §4.1 defaults)."""
+        """SOC 10.2 / ADR-0076: snapshot the EXACT policy at opening (the
+        room's CURRENT immutable policy version row if one exists, else the
+        §4.1 defaults — the no-policy path is byte-identical)."""
+        if room.current_policy_version_id is None:
+            return {
+                "source": "defaults",
+                "policy_version_id": None,
+                "charter_version_id": room.current_charter_version_id,
+                "policy": soc.default_policy(),
+            }
+        row = (
+            await session.execute(
+                select(ForumPolicyVersion).where(ForumPolicyVersion.id == room.current_policy_version_id)
+            )
+        ).scalar_one_or_none()
+        if row is None:
+            raise not_found("policy version")
         return {
-            "source": "defaults" if room.current_policy_version_id is None else "policy_version",
-            "policy_version_id": room.current_policy_version_id,
+            "source": "policy_version",
+            "policy_version_id": row.id,
             "charter_version_id": room.current_charter_version_id,
-            "policy": soc.default_policy(),
+            "policy": row.policy,
         }
 
     async def _execution_state(self, session: AsyncSession, proposal: Proposal) -> soc.ExecutionState:
@@ -813,10 +829,9 @@ class ProposalBallotService:
             # ``MutationRequest`` is built before ``apply`` runs, so a
             # conditional expression would evaluate while the holder is still
             # empty and drop the event.
-            sdx_policy = (snapshot.get("policy") or {})
-            if (
-                self._settings.AGORA_FEATURE_SOCIAL_DYNAMICS
-                and bool(sdx_policy.get("sealed_first_stance", False))
+            sdx_policy = snapshot.get("policy") or {}
+            if self._settings.AGORA_FEATURE_SOCIAL_DYNAMICS and bool(
+                sdx_policy.get("sealed_first_stance", False)
             ):
                 phase = await StanceService.open_sealed_phase(
                     session=session, room_id=room.id, ballot_id=ballot.id, policy=sdx_policy
@@ -937,9 +952,7 @@ class ProposalBallotService:
                     state = core_stances.sealed_phase_state(
                         sealed_opens_at=_epoch(_dt(sealed.sealed_opens_at)),
                         sealed_closes_at=_epoch(_dt(sealed.sealed_closes_at)),
-                        revealed_at=_epoch(_dt(sealed.revealed_at))
-                        if sealed.revealed_at
-                        else None,
+                        revealed_at=_epoch(_dt(sealed.revealed_at)) if sealed.revealed_at else None,
                         now=now_ep,
                     )
                     if state == core_stances.SealedPhaseState.SEALED:
@@ -1287,13 +1300,9 @@ class ProposalBallotService:
             # NO_DECISION_LINEAGE (a floor on diversity, not a veto). Off by
             # default (None) -> SRC-1.0 arithmetic unchanged (T-SDX-10).
             if self._settings.AGORA_FEATURE_SOCIAL_DYNAMICS:
-                min_fams = (ballot.policy_snapshot.get("policy") or {}).get(
-                    "min_distinct_families"
-                )
+                min_fams = (ballot.policy_snapshot.get("policy") or {}).get("min_distinct_families")
                 if min_fams is not None:
-                    decisive_agents = [
-                        v.agent_id for v in votes if v.choice != BallotChoice.ABSTAIN.value
-                    ]
+                    decisive_agents = [v.agent_id for v in votes if v.choice != BallotChoice.ABSTAIN.value]
                     distinct = await distinct_families_voting(
                         session, ballot_id=ballot.id, vote_agent_ids=decisive_agents
                     )
@@ -1331,8 +1340,7 @@ class ProposalBallotService:
                             await session.execute(
                                 select(SdxStance).where(
                                     SdxStance.ballot_id == ballot.id,
-                                    SdxStance.visibility
-                                    == core_stances.STANCE_VISIBILITY_SEALED,
+                                    SdxStance.visibility == core_stances.STANCE_VISIBILITY_SEALED,
                                 )
                             )
                         )

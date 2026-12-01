@@ -319,6 +319,70 @@ def default_policy() -> dict[str, object]:
     }
 
 
+#: §4.1 fields stored as an EXACT (first, second) integer pair (SOC 10.3
+#: integer-arity ballot math). JSON round-trips turn tuples into lists, so
+#: ``validate_policy`` accepts ``list[int, int]`` and normalizes to tuple.
+POLICY_FRACTION_FIELDS = frozenset({"ballot_approval_fraction", "proposal_vote_rationale_chars"})
+
+
+def validate_policy(overrides: dict[str, object]) -> dict[str, object]:
+    """SOC 5.3 / ADR-0076: the PURE policy-version validator.
+
+    Starts from a fresh :func:`default_policy`, applies ``overrides``, and
+    enforces: (a) every override key must be a known §4.1 field (unknown key
+    -> ``ValueError`` with a stable message); (b) the type must match the
+    default's type EXACTLY (bool for bool fields; int for int fields — bool
+    is rejected for int fields; ``tuple[int, int]`` for the fraction fields,
+    accepting ``list[int, int]`` from JSON and normalizing to tuple);
+    (c) every int >= 0 (including the two elements of a fraction pair);
+    (d) for ``ballot_approval_fraction`` and ``proposal_vote_rationale_chars``:
+    0 < first and first <= second. Returns the FULL validated policy dict
+    (defaults + overrides applied). Pure: no I/O, no settings, no clock.
+    """
+    if not isinstance(overrides, dict):
+        raise ValueError("policy overrides must be a dict")
+    policy = default_policy()
+    for key, value in overrides.items():
+        if key not in policy:
+            raise ValueError(f"unknown policy field: {key}")
+        expected = policy[key]
+        if expected is None:
+            # Field whose default is null (``min_distinct_families``): the
+            # override must be null (a no-op) or a nonnegative int.
+            if value is not None and (not isinstance(value, int) or isinstance(value, bool) or value < 0):
+                raise ValueError(f"policy field must be null or a nonnegative int: {key}")
+            policy[key] = value
+            continue
+        if key in POLICY_FRACTION_FIELDS:
+            if isinstance(value, list):
+                value = tuple(value)
+            if not (
+                isinstance(value, tuple)
+                and len(value) == 2
+                and all(isinstance(part, int) and not isinstance(part, bool) and part >= 0 for part in value)
+            ):
+                raise ValueError(f"policy field must be an (int, int) pair: {key}")
+            first, second = value
+            if first <= 0 or first > second:
+                raise ValueError(f"policy field requires 0 < first <= second: {key}")
+            policy[key] = (first, second)
+            continue
+        if type(expected) is not type(value):
+            raise ValueError(f"policy field type mismatch: {key}")
+        if isinstance(value, int) and value < 0:
+            raise ValueError(f"policy field must be >= 0: {key}")
+        policy[key] = value
+    return policy
+
+
+def canonical_policy_sha256(policy: dict[str, object]) -> str:
+    """ADR-0076: deterministic SHA-256 over the validated policy (canonical
+    JSON: sorted keys, compact separators). Stored on the immutable
+    ``forum_policy_versions.sha256``; recomputed by audits and drift checks."""
+    canon = json.dumps(policy, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(canon.encode("utf-8")).hexdigest()
+
+
 # ---------------------------------------------------------------------------
 # Forum action limits (SOC 6.1) — pure constants + payload validators
 # ---------------------------------------------------------------------------
