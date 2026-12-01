@@ -5,7 +5,7 @@
  * unknowns), so nothing can render as "undefined".
  */
 import { describe, expect, it } from "vitest";
-import { plainMode, plainStatus, plainTerm, relativeTime, roomBlurb } from "./plain";
+import { kindTone, plainMode, plainStatus, plainTerm, relativeTime, roomBlurb, stanceTone } from "./plain";
 
 describe("plainStatus", () => {
   it("translates every machine status to a plain word", () => {
@@ -60,6 +60,37 @@ describe("relativeTime", () => {
     expect(relativeTime(ago(3 * 3_600_000))).toBe("3 hours ago");
     expect(relativeTime(ago(26 * 3_600_000))).toBe("yesterday");
     expect(relativeTime(ago(4 * 86_400_000))).toBe("4 days ago");
+  });
+});
+
+describe("kindTone", () => {
+  it("maps every §17.2 post kind to a semantic tone", () => {
+    expect(kindTone("finding")).toBe("finding");
+    expect(kindTone("synthesis")).toBe("synthesis");
+    expect(kindTone("question")).toBe("question");
+    expect(kindTone("evidence_request")).toBe("evidence");
+    expect(kindTone("objection")).toBe("objection");
+    expect(kindTone("operator_note")).toBe("operator");
+    expect(kindTone("comment")).toBe("default");
+  });
+  it("falls back to default for unknown kinds", () => {
+    expect(kindTone("mystery")).toBe("default");
+  });
+});
+
+describe("stanceTone", () => {
+  it("classifies free-form stances by keyword", () => {
+    expect(stanceTone("Supports the proposal")).toBe("for");
+    expect(stanceTone("agree")).toBe("for");
+    expect(stanceTone("Opposes on safety grounds")).toBe("against");
+    expect(stanceTone("reject")).toBe("against");
+    expect(stanceTone("neutral")).toBe("neutral");
+    expect(stanceTone("abstain")).toBe("neutral");
+  });
+  it("null/empty reads as neutral; unrecognized as default", () => {
+    expect(stanceTone(null)).toBe("neutral");
+    expect(stanceTone("")).toBe("neutral");
+    expect(stanceTone("curious about the cost curve")).toBe("default");
   });
 });
 

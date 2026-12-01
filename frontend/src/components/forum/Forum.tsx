@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 import { api, type ForumCitation, type ForumPost, type ForumThread } from "../../api/client";
 import { citationStatus, highlightHtml } from "../../lib/citations";
 import { renderMarkdown } from "../../lib/markdown";
+import { kindTone } from "../../lib/plain";
 import { FORUM_INVALIDATING_EVENTS, KIND_LABELS, forumPostsKey, forumThreadsKey } from "./forum-model";
 
 export interface ForumEventFeed {
@@ -109,12 +110,12 @@ function ForumPostItem({ post }: { post: ForumPost }) {
   const quotes = post.citations.map((c) => c.quote).filter((q) => q.trim().length > 0);
   const bodyHtml = highlightHtml(renderMarkdown(post.body), quotes);
   return (
-    <li data-testid={`post-${post.id}`} data-kind={post.kind} data-visibility={post.visibility}>
+    <li data-testid={`post-${post.id}`} data-kind={post.kind} data-visibility={post.visibility} className={`bubble bubble-${kindTone(post.kind)}`}>
       <header className="post-head">
         <span className="post-author" data-testid={`post-author-${post.id}`}>
           {post.author}
         </span>
-        <span className="post-kind" data-testid={`post-kind-${post.id}`}>
+        <span className={`post-kind post-kind-${kindTone(post.kind)}`} data-testid={`post-kind-${post.id}`}>
           {KIND_LABELS[post.kind] ?? post.kind}
         </span>
         {draft && (

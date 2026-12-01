@@ -92,3 +92,38 @@ export function roomBlurb(status: string, activity: string, archived: boolean): 
   if (status === "idle") return "Ready — no activity yet";
   return base;
 }
+
+/**
+ * P2 — semantic tone for a post kind (the §17.2 fixed set). Returns a CSS
+ * tone suffix; unknown kinds fall back to `default` so they stay visible.
+ * The tone is a color/weight hint for the chip — the label text is unchanged
+ * (KIND_LABELS in forum-model), so tests on the text still pass.
+ */
+const KIND_TONES: Record<string, string> = {
+  finding: "finding",
+  synthesis: "synthesis",
+  question: "question",
+  evidence_request: "evidence",
+  objection: "objection",
+  comment: "default",
+  framing: "default",
+  operator_note: "operator",
+};
+
+export function kindTone(kind: string): string {
+  return KIND_TONES[kind] ?? "default";
+}
+
+/**
+ * P2 — semantic tone for a member's free-form stance (String(64), no fixed
+ * enum). Keyword-classified so "Supports X" / "agree" / "opposes" / "neutral"
+ * each get a color; anything unrecognized (or null) reads as neutral.
+ */
+export function stanceTone(stance: string | null | undefined): string {
+  if (!stance) return "neutral";
+  const s = stance.toLowerCase();
+  if (/(support|agree|for\b|endorse|affirm|back)/.test(s)) return "for";
+  if (/(oppose|against|reject|disagree|no\b|deny|refute)/.test(s)) return "against";
+  if (/(neutr|abstain|wait|hold|uncommitted|undecided)/.test(s)) return "neutral";
+  return "default";
+}

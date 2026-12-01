@@ -15,7 +15,7 @@ import { useRoomStream } from "../api/useRoomStream";
 import { orderedEvents, roomEventsKey, type RoomEventCache } from "../api/room-cache";
 import { EVENT_TYPES } from "../api/events";
 import { Forum } from "../components/forum/Forum";
-import { plainStatus } from "../lib/plain";
+import { plainStatus, stanceTone } from "../lib/plain";
 import { ForumConsole } from "../components/forum-console/ForumConsole";
 import { ControlRail } from "../components/ControlRail";
 import { DynamicsGraph } from "../components/DynamicsGraph";
@@ -174,7 +174,11 @@ export function RoomDetail() {
           {(room.data?.members ?? []).map((m) => (
             <li key={m.id} data-testid={`member-${m.protocol_role}`}>
               {m.handle ?? m.agent_id} <span className="muted">· {m.protocol_role}</span>
-              {m.initial_stance ? <em> · {m.initial_stance}</em> : null}{" "}
+              {m.initial_stance ? (
+                <span className={`stance-chip stance-${stanceTone(m.initial_stance)}`}>
+                  {m.initial_stance}
+                </span>
+              ) : null}{" "}
               <MemberRemove roomId={roomId} agentId={m.agent_id} idle={room.data?.status === "idle"} />
             </li>
           ))}
