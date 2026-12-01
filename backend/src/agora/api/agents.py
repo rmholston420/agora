@@ -103,9 +103,23 @@ async def _ensure_profile_version(session: AsyncSession, profile_version_id: str
 async def list_agents(request: Request) -> Any:
     async with session_scope(request.app.state.session_factory) as session:
         rows = (await session.execute(select(Agent).order_by(Agent.handle))).scalars().all()
+        # Batch the instruction-version lookup: one IN-query for all current
+        # versions instead of one round-trip per agent (the list endpoint is
+        # the most contention-exposed read on the shared dev DB).
+        iv_ids = [a.current_instruction_version for a in rows if a.current_instruction_version is not None]
+        iv_rows: dict[str, AgentInstructionVersion] = {}
+        if iv_ids:
+            iv_rows = {
+                iv.id: iv
+                for iv in (
+                    await session.execute(
+                        select(AgentInstructionVersion).where(AgentInstructionVersion.id.in_(iv_ids))
+                    )
+                ).scalars()
+            }
         out: list[dict[str, Any]] = []
         for a in rows:
-            out.append(_agent_out(a, iv=await _instruction_version(session, a)))
+            out.append(_agent_out(a, iv=iv_rows.get(a.current_instruction_version or "")))
         return out
 
 

@@ -55,6 +55,7 @@ def offline_guard(request, monkeypatch):
 # warning. Disable with AGORA_TEST_CLEANUP=0.
 # ---------------------------------------------------------------------------
 _pre_run_room_ids: set[str] | None = None
+_pre_run_agent_ids: set[str] = set()
 
 
 def _cleanup_url() -> str | None:
@@ -118,12 +119,12 @@ async def _drain_in_flight() -> tuple[int, int, int, bool]:
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:
-    global _pre_run_room_ids
+    global _pre_run_room_ids, _pre_run_agent_ids
     url = _cleanup_url()
     if not url:
         return
 
-    async def _snapshot() -> set[str]:
+    async def _snapshot() -> tuple[set[str], set[str]]:
         from sqlalchemy import text
         from sqlalchemy.ext.asyncio import create_async_engine
 
@@ -133,14 +134,16 @@ def pytest_sessionstart(session: pytest.Session) -> None:
                 rows = (
                     await conn.execute(text("SELECT id::text FROM agora.rooms WHERE archived_at IS NULL"))
                 ).fetchall()
+                agents = (await conn.execute(text("SELECT id::text FROM agora.agents"))).fetchall()
         finally:
             await engine.dispose()
-        return {row[0] for row in rows}
+        return {row[0] for row in rows}, {row[0] for row in agents}
 
     try:
-        ids = asyncio.run(_snapshot())
+        ids, agent_ids = asyncio.run(_snapshot())
         _pre_run_room_ids = ids
-        print(f"\n[test cleanup] pre-run visible rooms snapshotted: {len(ids)}")
+        _pre_run_agent_ids = agent_ids
+        print(f"\n[test cleanup] pre-run visible rooms snapshotted: {len(ids)}; agents: {len(agent_ids)}")
         acts, wakes, _zero, dbos_ok = asyncio.run(_drain_in_flight())
         print(
             f"[test cleanup] in-flight drained: activations_cancelled={acts} "
@@ -196,5 +199,96 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
             print(f"\n[test cleanup] archived {archived} test room(s); visible: {remaining}")
         else:
             print(f"\n[test cleanup] no test rooms to archive; visible: {remaining}")
+        _cleanup_agents()
     except Exception as exc:  # pragma: no cover - best-effort hook
         print(f"\n[test cleanup] archive failed (continuing): {exc}")
+
+
+def _cleanup_agents() -> None:
+    """Delete agents created by THIS pytest session (residue prevention).
+
+    Integration suites create agents per run (uuid/fixture handles) and never
+    delete them — left alone, the agents table grew to ~52k rows and the
+    unbounded GET /api/agents payload buried the dev seed past the virtual
+    list's first viewport (t42 e2e failure, 2026-12-01). Deletion targets
+    ONLY ids unseen at sessionstart and skips any ``dev-%`` handle (seed),
+    and clears NO-ACTION children in the order validated by the one-time
+    dev-DB purge (child rows outlive their parent's created_at, so
+    created_at alone is not a safe predicate)."""
+    url = _cleanup_url()
+    if not url or not isinstance(_pre_run_room_ids, set):
+        return  # no snapshot taken — sessionstart failed; leave cleanup off
+    if not _pre_run_agent_ids:
+        return
+
+    async def _delete() -> tuple[int, int]:
+        from sqlalchemy import text
+        from sqlalchemy.ext.asyncio import create_async_engine
+
+        engine = create_async_engine(url)
+        try:
+            async with engine.begin() as conn:
+                # NEW ids = created since sessionstart (IN-list is exact).
+                placeholders = ",".join(f":id{i}" for i in range(len(_pre_run_agent_ids)))
+                params = {f"id{i}": aid for i, aid in enumerate(_pre_run_agent_ids)}
+                new_ids: list[str] = []
+                result = await conn.execute(
+                    text(f"SELECT id::text FROM agora.agents WHERE id::text NOT IN ({placeholders})"),
+                    params,
+                )
+                for row in result:
+                    new_ids.append(row[0])
+                # Dev seed is never deleted, even if it appears as "new".
+                new_ids = [aid for aid in new_ids if not aid.startswith("dev-")]
+                if not new_ids:
+                    total = (await conn.execute(text("SELECT count(*) FROM agora.agents"))).scalar_one()
+                    return 0, total
+                vp = ",".join(f":v{i}" for i in range(len(new_ids)))
+                vparams = {f"v{i}": aid for i, aid in enumerate(new_ids)}
+                vq = f"SELECT id FROM agora.agents WHERE id IN ({vp})"
+                aq = f"SELECT id FROM agora.activations WHERE agent_id IN ({vq})"
+                pq = f"SELECT id FROM agora.posts WHERE activation_id IN ({aq})"
+                # Passages of the victim activations' source versions.
+                passages = (
+                    "SELECT p.id FROM agora.passages p "
+                    "JOIN agora.source_versions sv ON sv.id = p.source_version_id "
+                    f"WHERE sv.fetching_activation_id IN ({aq})"
+                )
+                for stmt in (
+                    f"UPDATE agora.rooms SET step_activation = NULL WHERE step_activation IN ({aq})",
+                    f"UPDATE agora.posts SET reply_target = NULL WHERE id IN ({pq})",
+                    "UPDATE agora.agents SET current_instruction_version = NULL "
+                    f"WHERE id IN ({vq})",
+                    f"DELETE FROM agora.tool_calls WHERE activation_id IN ({aq})",
+                    "DELETE FROM agora.agent_notes WHERE owner_agent_id IN "
+                    f"({vq}) OR activation_id IN ({aq})",
+                    f"DELETE FROM agora.evidence_links WHERE passage_id IN ({passages})",
+                    "DELETE FROM agora.post_citations WHERE post_id IN ("
+                    f"{pq}) OR passage_id IN ({passages})",
+                    f"DELETE FROM agora.source_versions WHERE fetching_activation_id IN ({aq})",
+                    f"DELETE FROM agora.posts WHERE id IN ({pq})",
+                    "DELETE FROM agora.wake_items WHERE agent_id IN "
+                    f"({vq}) OR owning_activation_id IN ({aq})",
+                    "DELETE FROM agora.model_calls WHERE context_bundle_id IN ("
+                    f"SELECT cb.id FROM agora.context_bundles cb WHERE cb.activation_id IN ({aq}))",
+                    f"DELETE FROM agora.activations WHERE id IN ({aq})",
+                    f"DELETE FROM agora.run_members WHERE agent_id IN ({vq})",
+                    f"DELETE FROM agora.ballot_electorate WHERE agent_id IN ({vq})",
+                    "DELETE FROM agora.agent_instruction_versions WHERE agent_id IN "
+                    f"({vq})",
+                    f"DELETE FROM agora.room_members WHERE agent_id IN ({vq})",
+                    f"DELETE FROM agora.phase_assignments WHERE agent_id IN ({vq})",
+                    f"DELETE FROM agora.source_access_grants WHERE owner_agent_id IN ({vq})",
+                    f"DELETE FROM agora.agents WHERE id IN ({vq})",
+                ):
+                    await conn.execute(text(stmt), vparams)
+                total = (await conn.execute(text("SELECT count(*) FROM agora.agents"))).scalar_one()
+                return len(new_ids), total
+        finally:
+            await engine.dispose()
+
+    try:
+        deleted, total = asyncio.run(_delete())
+        print(f"\n[test cleanup] agents: run-created deleted={deleted}; total now {total}")
+    except Exception as exc:  # pragma: no cover - best-effort
+        print(f"\n[test cleanup] agent cleanup failed (continuing): {exc}")
