@@ -290,3 +290,56 @@ describe("Forum — §17.3 live invalidation (events refetch the projection)", (
     expect(listThreads).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("Forum — animated live updates (P5)", () => {
+  const streamedPost = { ...(publicPost as object), id: "p3", author: "investigator-c", body: "A live addition." };
+
+  it("the initial load renders silently; a streamed post gets the slide-in", async () => {
+    vi.spyOn(api, "listThreads").mockResolvedValue({ room_id: "r1", threads: [thread] } as never);
+    const threadPosts = vi
+      .spyOn(api, "threadPosts")
+      .mockResolvedValueOnce({ thread_id: "t1", room_id: "r1", posts: [publicPost] } as never)
+      .mockResolvedValue({ thread_id: "t1", room_id: "r1", posts: [publicPost, streamedPost] } as never);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { rerender } = render(
+      <QueryClientProvider client={qc}>
+        <Forum roomId="r1" feed={{ events: [] }} />
+      </QueryClientProvider>,
+    );
+    await userEvent.click(await threadButton("t1"));
+    const first = screen.getByTestId("post-p1");
+    expect(first.className).not.toContain("post-enter"); // initial load: silent
+
+    // Stream event → refetch resolves with one extra post: the NEW post
+    // animates, the existing one stays static.
+    rerender(
+      <QueryClientProvider client={qc}>
+        <Forum roomId="r1" feed={{ events: [{ event_type: "post.created", id: "e1" }] }} />
+      </QueryClientProvider>,
+    );
+    const newPost = await screen.findByTestId("post-p3");
+    expect(newPost.className).toContain("post-enter");
+    expect(screen.getByTestId("post-p1").className).not.toContain("post-enter");
+    expect(threadPosts).toHaveBeenCalledTimes(2);
+  });
+
+  it("reopening the same thread does not replay the animation", async () => {
+    vi.spyOn(api, "listThreads").mockResolvedValue({ room_id: "r1", threads: [thread] } as never);
+    vi.spyOn(api, "threadPosts").mockResolvedValue({
+      thread_id: "t1",
+      room_id: "r1",
+      posts: [publicPost],
+    } as never);
+    wrap();
+    await userEvent.click(await threadButton("t1"));
+    const opened = await screen.findByTestId("post-p1");
+    expect(opened.className).not.toContain("post-enter");
+    // Toggle off, then back on: the first paint of the reopened thread is
+    // the silent baseline again.
+    await userEvent.click(await threadButton("t1"));
+    await screen.findByTestId("forum-threads");
+    await userEvent.click(await threadButton("t1"));
+    const reopened = await screen.findByTestId("post-p1");
+    expect(reopened.className).not.toContain("post-enter");
+  });
+});

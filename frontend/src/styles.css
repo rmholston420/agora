@@ -722,6 +722,62 @@ pre {
   animation: dash-shimmer 1.4s ease-in-out infinite;
 }
 @keyframes dash-shimmer { to { background-position: -200% 0; } }
+/* Skeleton bar (lists/rows loading). */
+.skeleton-bar {
+  height: 14px;
+  border-radius: 6px;
+  background: linear-gradient(100deg, var(--surface) 40%, var(--surface-2) 50%, var(--surface) 60%);
+  background-size: 200% 100%;
+  animation: dash-shimmer 1.4s ease-in-out infinite;
+}
+/* Toasts (P5): transient confirmations, bottom-right, slide-up in. */
+.toast-stack {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(360px, calc(100vw - 32px));
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--success);
+  box-shadow: var(--shadow-lift);
+  font-size: 13px;
+  color: var(--fg);
+  animation: toast-in 0.18s cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+}
+.toast-error { border-left-color: var(--danger); }
+.toast-msg { flex: 1; }
+.toast-close {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+.toast-close:hover { color: var(--fg); background: rgba(255, 255, 255, 0.06); }
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+/* Animated live updates (P5): streamed posts slide into the thread. */
+.post-enter { animation: post-in 0.22s cubic-bezier(0.25, 0.46, 0.45, 0.94) both; }
+@keyframes post-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

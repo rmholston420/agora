@@ -8,7 +8,7 @@
  * raw HTML, inert code blocks, external links `noopener noreferrer nofollow`.
  */
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api, type ForumCitation, type ForumPost, type ForumThread } from "../../api/client";
 import { citationStatus, highlightHtml } from "../../lib/citations";
 import { renderMarkdown } from "../../lib/markdown";
@@ -23,6 +23,14 @@ export interface ForumEventFeed {
 export function Forum({ roomId, feed }: { roomId: string; feed: ForumEventFeed }) {
   const qc = useQueryClient();
   const [selected, setSelected] = useState<string | null>(null);
+
+  // P5 animated live updates: the FIRST paint of a thread is the silent
+  // baseline; any post arriving after it (the stream's invalidation path)
+  // keeps the slide-in class permanently — CSS `animation ... both` plays it
+  // exactly once when the element mounts with the class, and re-renders with
+  // the same class never restart it. Ids reset per thread so reopening is
+  // silent (no replay of the whole list).
+  const [baselinePostIds, setBaselinePostIds] = useState<Set<string> | null>(null);
 
   const threads = useQuery({
     queryKey: forumThreadsKey(roomId),
@@ -50,12 +58,38 @@ export function Forum({ roomId, feed }: { roomId: string; feed: ForumEventFeed }
     enabled: selected !== null,
   });
 
+  // Reopen/switch thread → forget the old thread's baseline (fresh first paint).
+  useEffect(() => {
+    setBaselinePostIds(null);
+  }, [selected]);
+
+  const postIds = useMemo(() => posts.data?.posts.map((p) => p.id) ?? [], [posts.data]);
+  // New posts = present now but absent from the thread's first-paint baseline
+  // (initial load stays silent). Once set, the baseline never grows, so a
+  // streamed post keeps its animation class across re-renders.
+  const newPostIds = useMemo(
+    () => new Set(baselinePostIds === null ? [] : postIds.filter((id) => !baselinePostIds.has(id))),
+    [postIds, baselinePostIds],
+  );
+  useEffect(() => {
+    // Freeze the baseline when the thread's data first arrives (possibly an
+    // empty list). Until then it stays null so the initial load is silent.
+    if (baselinePostIds === null && posts.data !== undefined) {
+      setBaselinePostIds(new Set(postIds));
+    }
+  }, [postIds, baselinePostIds, posts.data]);
+
   return (
     <section aria-label="forum" className="forum" data-testid="forum">
       <h2 data-testid="forum-threads">
         Threads <span className="muted">{threads.data?.threads.length ?? 0}</span>
       </h2>
-      {threads.isLoading && <p className="muted">Loading threads…</p>}
+      {threads.isLoading && (
+        <div className="skeleton" aria-hidden="true">
+          <div className="skeleton-bar" style={{ width: "40%", marginBottom: 8 }} />
+          <div className="skeleton-bar" style={{ width: "55%" }} />
+        </div>
+      )}
       {threads.isError && <p role="alert">Thread list unavailable.</p>}
       {threads.data && threads.data.threads.length === 0 && (
         <p className="muted" data-testid="forum-empty">
@@ -84,11 +118,17 @@ export function Forum({ roomId, feed }: { roomId: string; feed: ForumEventFeed }
           <h3>
             {thread.title} <span className="muted">(by {thread.creator})</span>
           </h3>
-          {posts.isLoading && <p className="muted">Loading posts…</p>}
+          {posts.isLoading && (
+            <div className="skeleton" aria-hidden="true" data-testid="posts-loading">
+              <div className="skeleton-bar" style={{ width: "80%", marginBottom: 8 }} />
+              <div className="skeleton-bar" style={{ width: "65%", marginBottom: 8 }} />
+              <div className="skeleton-bar" style={{ width: "72%" }} />
+            </div>
+          )}
           {posts.isError && <p role="alert">Posts unavailable.</p>}
           <ol className="forum-posts" data-testid="post-list">
             {posts.data?.posts.map((p) => (
-              <ForumPostItem key={p.id} post={p} />
+              <ForumPostItem key={p.id} post={p} animate={newPostIds.has(p.id)} />
             ))}
           </ol>
           {posts.data && posts.data.posts.length === 0 && (
@@ -102,7 +142,7 @@ export function Forum({ roomId, feed }: { roomId: string; feed: ForumEventFeed }
   );
 }
 
-function ForumPostItem({ post }: { post: ForumPost }) {
+function ForumPostItem({ post, animate = false }: { post: ForumPost; animate?: boolean }) {
   const draft = post.visibility === "private";
   // T5.6: highlight cited quotes in the rendered body (text nodes only, so the
   // sanitized HTML structure is preserved) and surface each citation's
@@ -110,7 +150,12 @@ function ForumPostItem({ post }: { post: ForumPost }) {
   const quotes = post.citations.map((c) => c.quote).filter((q) => q.trim().length > 0);
   const bodyHtml = highlightHtml(renderMarkdown(post.body), quotes);
   return (
-    <li data-testid={`post-${post.id}`} data-kind={post.kind} data-visibility={post.visibility} className={`bubble bubble-${kindTone(post.kind)}`}>
+    <li
+      data-testid={`post-${post.id}`}
+      data-kind={post.kind}
+      data-visibility={post.visibility}
+      className={`bubble bubble-${kindTone(post.kind)}${animate ? " post-enter" : ""}`}
+    >
       <header className="post-head">
         <span className="post-author" data-testid={`post-author-${post.id}`}>
           {post.author}

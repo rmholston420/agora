@@ -22,6 +22,7 @@ import {
 } from "../lib/composition";
 import { filteredCapped } from "../lib/combobox";
 import { MODE_DESCRIPTIONS, plainMode } from "../lib/plain";
+import { useToastStore } from "../stores/toasts";
 
 interface AgentRow {
   id: string;
@@ -33,6 +34,7 @@ interface AgentRow {
 export function RoomWizard() {
   const qc = useQueryClient();
   const nav = useNavigate();
+  const pushToast = useToastStore((s) => s.push);
 
   // --- wizard state (client only) -------------------------------------------
   const [mode, setMode] = useState<RoomMode>("research");
@@ -108,6 +110,7 @@ export function RoomWizard() {
     onSuccess: (room) => {
       setCreatedRoomId(room.id);
       setServerIssues(null);
+      pushToast(`“${room.title}” created`);
       qc.invalidateQueries({ queryKey: ["rooms"] });
     },
     onError: (e: Error) => {
@@ -132,6 +135,7 @@ export function RoomWizard() {
   const startMut = useMutation({
     mutationFn: () => api.startRun(createdRoomId as string, { max_activations: maxActivations }, {}, undefined, autoPhaseExit),
     onSuccess: () => {
+      pushToast("Run started");
       qc.invalidateQueries({ queryKey: ["rooms"] });
       qc.invalidateQueries({ queryKey: ["room", createdRoomId] });
       nav(`/rooms/${createdRoomId}`);

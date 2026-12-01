@@ -9,6 +9,7 @@ import { api } from "../api/client";
 import { VirtualList } from "../components/VirtualList";
 import { ROLES, type ProtocolRole } from "../lib/composition";
 import { computeWindow, windowRowCount } from "../lib/virtual";
+import { useToastStore } from "../stores/toasts";
 import type { components } from "../api/generated/openapi";
 
 type ProfileOut = components["schemas"]["ModelProfileOut"];
@@ -19,6 +20,7 @@ const HEIGHT = 480;
 
 export function Agents() {
   const qc = useQueryClient();
+  const pushToast = useToastStore((s) => s.push);
   const agents = useQuery({ queryKey: ["agents"], queryFn: ({ signal }) => api.listAgents(signal) });
   const profiles = useQuery({
     queryKey: ["model-profiles"],
@@ -57,12 +59,14 @@ export function Agents() {
         instructions: instructions.trim() || null,
         profile_version_id: profileId,
       }),
-    onSuccess: () => {
+    onSuccess: (created) => {
+      pushToast(`${created.handle} added`);
       qc.invalidateQueries({ queryKey: ["agents"] });
       setHandle("");
       setDisplayName("");
       setInstructions("");
     },
+    onError: (e: Error) => pushToast(e.message, "error"),
   });
 
   const handleOk = /^[a-z0-9][a-z0-9\-_]{1,63}$/.test(handle.trim());
@@ -126,8 +130,15 @@ export function Agents() {
             <p className="muted">No agents match “{query}”.</p>
           )}
         </div>
+      ) : agents.data ? (
+        <p className="muted">No agents yet.</p>
       ) : (
-        <p className="muted">{agents.data ? "No agents yet." : "loading…"}</p>
+        <div className="skeleton" aria-hidden="true">
+          <div className="skeleton-bar" style={{ width: "100%", marginBottom: 8 }} />
+          <div className="skeleton-bar" style={{ width: "95%", marginBottom: 8 }} />
+          <div className="skeleton-bar" style={{ width: "90%", marginBottom: 8 }} />
+          <div className="skeleton-bar" style={{ width: "85%" }} />
+        </div>
       )}
 
       <section aria-label="create-agent">

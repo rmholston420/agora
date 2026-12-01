@@ -14,6 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { GlobalControls } from "../components/GlobalControls";
 import { GpuStrip } from "../components/GpuStrip";
+import { ToastHost } from "../components/ToastHost";
 import { useUiStore } from "../stores/ui";
 
 export function AppLayout() {
@@ -78,6 +79,7 @@ export function AppLayout() {
       ) : (
         <Outlet />
       )}
+      <ToastHost />
     </div>
   );
 }

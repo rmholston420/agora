@@ -18,6 +18,7 @@ import { EVENT_TYPES } from "../api/events";
 import { Forum } from "../components/forum/Forum";
 import { plainStatus, stanceTone } from "../lib/plain";
 import { ForumConsole } from "../components/forum-console/ForumConsole";
+import { useToastStore } from "../stores/toasts";
 import { ControlRail } from "../components/ControlRail";
 import { DynamicsGraph } from "../components/DynamicsGraph";
 import { SdxNorms } from "../components/SdxNorms";
@@ -295,6 +296,7 @@ function RunSummaryCard({ summary }: { summary: import("../api/client").RunSumma
 function OperatorComposer({ roomId, hasRun }: { roomId: string; hasRun: boolean }) {
   const [text, setText] = useState("");
   const [state, setState] = useState<{ status: "idle" | "sending" | "ok" | "error"; detail?: string }>({ status: "idle" });
+  const pushToast = useToastStore((s) => s.push);
 
   const send = async (kind: "message" | "nudge") => {
     const body = text.trim();
@@ -304,6 +306,7 @@ function OperatorComposer({ roomId, hasRun }: { roomId: string; hasRun: boolean 
       await api.roomCommand(roomId, kind, { message: body });
       setText("");
       setState({ status: "ok", detail: `${kind} acknowledged` });
+      pushToast(kind === "nudge" ? "Nudge sent" : "Message sent");
     } catch (err) {
       setState({ status: "error", detail: err instanceof Error ? err.message : String(err) });
     }
