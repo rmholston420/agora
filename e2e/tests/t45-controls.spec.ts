@@ -227,10 +227,21 @@ test("step runs exactly one activation and returns the room to paused", async ({
   await page.getByTestId("control-step").click();
   await expect(page.getByTestId("control-ack")).toContainText("step acknowledged", { timeout: 10_000 });
 
-  // Room returns to paused after the single stepped activation completes
-  // (§15.3 + the T4.5 finalize fix).
+  // The room passes through `stepping` while the single stepped activation
+  // runs, then returns to `paused` (§15.3 + the T4.5 finalize fix). Assert
+  // the stepping→paused transition rather than `paused` alone: the room was
+  // already paused before the step, so a bare `paused` wait can succeed
+  // while the UI is still stale (the step's events have not committed yet).
+  await expect(page.getByTestId("room-detail-status")).toHaveText("stepping", { timeout: 20_000 });
   await expect(page.getByTestId("room-detail-status")).toHaveText("paused", { timeout: 90_000 });
-  const after = await noteCount(page, roomId);
+  // Poll for the stepped activation's notes (same idiom as the pause/resume
+  // test above) — the ack is not a server-commit barrier.
+  let after = before;
+  for (let t0 = Date.now(); Date.now() - t0 < 60_000; ) {
+    after = await noteCount(page, roomId);
+    if (after > before) break;
+    await page.waitForTimeout(1_000);
+  }
   expect(after).toBeGreaterThan(before);
 });
 
