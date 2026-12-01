@@ -1,0 +1,80 @@
+/**
+ * Plain-language vocabulary (GUI redesign P1): the translation helpers are
+ * pure — status/mode words, generic terms, relative time, and the card
+ * blurb. The raw machine values must always be recoverable (pass-through for
+ * unknowns), so nothing can render as "undefined".
+ */
+import { describe, expect, it } from "vitest";
+import { plainMode, plainStatus, plainTerm, relativeTime, roomBlurb } from "./plain";
+
+describe("plainStatus", () => {
+  it("translates every machine status to a plain word", () => {
+    expect(plainStatus("running")).toBe("Discussing");
+    expect(plainStatus("paused")).toBe("Paused");
+    expect(plainStatus("stepping")).toBe("Working");
+    expect(plainStatus("completed")).toBe("Finished");
+    expect(plainStatus("failed")).toBe("Had trouble");
+    expect(plainStatus("idle")).toBe("Ready");
+  });
+
+  it("passes unknown statuses through unchanged", () => {
+    expect(plainStatus("mystery")).toBe("mystery");
+  });
+});
+
+describe("plainMode", () => {
+  it("translates the four room modes", () => {
+    expect(plainMode("debate")).toBe("Debate");
+    expect(plainMode("research")).toBe("Research");
+    expect(plainMode("independent")).toBe("Independent");
+    expect(plainMode("open_forum")).toBe("Open forum");
+  });
+  it("passes unknown modes through unchanged", () => {
+    expect(plainMode("custom")).toBe("custom");
+  });
+});
+
+describe("plainTerm", () => {
+  it("translates the P1 rename set", () => {
+    expect(plainTerm("Rooms")).toBe("Discussions");
+    expect(plainTerm("New room")).toBe("New discussion");
+    expect(plainTerm("Agents")).toBe("Participants");
+    expect(plainTerm("room")).toBe("discussion");
+  });
+  it("passes other terms through unchanged", () => {
+    expect(plainTerm("Models")).toBe("Models");
+  });
+});
+
+describe("relativeTime", () => {
+  const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+  it("handles empty/invalid input", () => {
+    expect(relativeTime(null)).toBe("");
+    expect(relativeTime(undefined)).toBe("");
+    expect(relativeTime("not-a-date")).toBe("");
+  });
+  it("buckets minutes/hours/days", () => {
+    expect(relativeTime(ago(30_000))).toBe("just now");
+    expect(relativeTime(ago(90_000))).toBe("1 minute ago");
+    expect(relativeTime(ago(10 * 60_000))).toBe("10 minutes ago");
+    expect(relativeTime(ago(3 * 3_600_000))).toBe("3 hours ago");
+    expect(relativeTime(ago(26 * 3_600_000))).toBe("yesterday");
+    expect(relativeTime(ago(4 * 86_400_000))).toBe("4 days ago");
+  });
+});
+
+describe("roomBlurb", () => {
+  it("archived wins over everything", () => {
+    expect(roomBlurb("running", "2 minutes ago", true)).toBe("Archived — no longer active");
+  });
+  it("combines plain status + relative activity", () => {
+    expect(roomBlurb("running", "2 minutes ago", false)).toBe("Discussing · last active 2 minutes ago");
+    expect(roomBlurb("failed", "1 hour ago", false)).toBe("Had trouble · last active 1 hour ago");
+  });
+  it("idle with no activity reads as ready", () => {
+    expect(roomBlurb("idle", "", false)).toBe("Ready — no activity yet");
+  });
+  it("non-idle with no activity falls back to the plain status", () => {
+    expect(roomBlurb("paused", "", false)).toBe("Paused");
+  });
+});

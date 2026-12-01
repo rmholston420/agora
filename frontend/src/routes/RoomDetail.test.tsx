@@ -181,6 +181,6 @@ describe("RoomDetail", () => {
   it("shows a not-found alert when the room fetch fails", async () => {
     vi.spyOn(api, "getRoom").mockRejectedValue(Object.assign(new Error("404"), { status: 404 }));
     wrap();
-    expect(await screen.findByRole("alert")).toHaveTextContent("Room not found");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Discussion not found");
   });
 });

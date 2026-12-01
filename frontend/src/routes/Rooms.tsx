@@ -1,26 +1,26 @@
 /**
- * Rooms list (T4.2): server state via TanStack Query; the "New room" button
- * opens the creation wizard.
+ * Home / discussions dashboard (GUI redesign P1).
  *
- * Discovery improvements: a title/topic search box (server-side `q`), and
- * Created / Last activity date columns — the server now carries
- * `created_at` and `last_activity_at` per room and orders by recency, so
- * recently used rooms surface first instead of an id-sorted dump.
+ * Replaces the raw operator table with plain-language status cards for a
+ * non-technical operator: a discussion is something that is "Discussing",
+ * "Paused", or "Ready", with a one-line "what's happening" blurb and a
+ * relative last-active time. The raw values (status/mode/seq) stay in data
+ * attributes and testids so the E2E contract and the expert view (P4) are
+ * untouched.
  *
- * Pagination (ADR-0074 / §16.2): the server returns a keyset-cursor page
- * (default 50, max 500). The list uses `useInfiniteQuery` and a "Load more"
- * control so rooms beyond the first page are reachable in the UI (a plain
- * `useQuery` silently showed only page one).
+ * Server state: keyset-paginated `useInfiniteQuery` (ADR-0074 / §16.2) —
+ * search is server-side `q`, "Load more" fetches the next cursor page.
  */
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { api, type RoomRow } from "../api/client";
+import { plainMode, plainStatus, relativeTime, roomBlurb } from "../lib/plain";
 
 function fmtDate(iso: string | null | undefined): string {
   if (!iso) return "—";
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString();
+  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString();
 }
 
 export function Rooms() {
@@ -50,14 +50,14 @@ export function Rooms() {
   return (
     <main className="card">
       <header className="row">
-        <h1>Rooms</h1>
+        <h1>Discussions</h1>
         <input
           data-testid="rooms-search"
           className="input"
-          placeholder="search title or topic…"
+          placeholder="Search discussions…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          aria-label="search rooms"
+          aria-label="search discussions"
         />
         <label className="row muted">
           <input
@@ -69,58 +69,57 @@ export function Rooms() {
           show archived
         </label>
         <Link to="/rooms/new" className="btn" data-testid="new-room">
-          + New room
+          + New discussion
         </Link>
       </header>
       {rooms.isError ? (
         <p role="alert" data-testid="rooms-error">
-          Failed to load rooms.
+          Couldn't load your discussions. Check the connection and try again.
         </p>
       ) : !rooms.data ? (
-        <p className="muted">loading…</p>
+        <div className="dash" data-testid="rooms-list">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="dash-card skeleton" aria-hidden="true" />
+          ))}
+        </div>
       ) : roomRows.length === 0 ? (
         <p className="muted" data-testid="rooms-empty">
-          {q ? `No rooms match “${q}”.` : "No rooms yet."}
+          {q ? `No discussions match “${q}”.` : "No discussions yet."}
         </p>
       ) : (
         <>
-          <table className="list" data-testid="rooms-list">
-            <thead>
-              <tr>
-                <th>Title</th>
-                <th>Mode</th>
-                <th>Status</th>
-                <th>Created</th>
-                <th>Last activity</th>
-                <th>Seq</th>
-              </tr>
-            </thead>
-            <tbody>
-              {roomRows.map((r: RoomRow) => {
-                const created = r.created_at;
-                const lastActivity = r.last_activity_at;
-                const archived = r.archived;
-                return (
-                  <tr key={r.id}>
-                    <td>
-                      <Link to={`/rooms/${r.id}`} data-testid={`room-${r.id}`}>
-                        {r.title}
-                      </Link>
-                      {r.topic ? <div className="muted room-topic">{r.topic}</div> : null}
-                    </td>
-                    <td>{r.mode}</td>
-                    <td data-testid={`room-status-${r.id}`}>
-                      {r.status}
-                      {archived ? <span className="muted"> · archived</span> : null}
-                    </td>
-                    <td data-testid={`room-created-${r.id}`}>{fmtDate(created)}</td>
-                    <td data-testid={`room-activity-${r.id}`}>{fmtDate(lastActivity)}</td>
-                    <td>{r.last_seq}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <div className="dash" data-testid="rooms-list">
+            {roomRows.map((r: RoomRow) => {
+              const activity = relativeTime(r.last_activity_at ?? r.created_at);
+              return (
+                <article key={r.id} className="dash-card" data-archived={r.archived || undefined}>
+                  <Link to={`/rooms/${r.id}`} data-testid={`room-${r.id}`}>
+                    <h3 className="dash-title">{r.title}</h3>
+                  </Link>
+                  {r.topic ? <p className="muted dash-topic">{r.topic}</p> : null}
+                  <div className="row chips">
+                    <span className="chip" data-testid={`room-mode-${r.id}`}>
+                      {plainMode(r.mode)}
+                    </span>
+                    <span
+                      className={`chip chip-${r.status}`}
+                      data-testid={`room-status-${r.id}`}
+                      title={r.status}
+                    >
+                      {plainStatus(r.status)}
+                    </span>
+                  </div>
+                  <p className="dash-blurb" data-testid={`room-blurb-${r.id}`}>
+                    {roomBlurb(r.status, activity, r.archived)}
+                  </p>
+                  <p className="muted dash-meta">
+                    started {fmtDate(r.created_at)}
+                    {r.member_count > 0 ? ` · ${r.member_count} participant${r.member_count === 1 ? "" : "s"}` : ""}
+                  </p>
+                </article>
+              );
+            })}
+          </div>
           {hasMore ? (
             <footer className="row" style={{ marginTop: "0.75rem", justifyContent: "center" }}>
               <button

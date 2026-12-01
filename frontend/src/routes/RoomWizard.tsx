@@ -141,7 +141,7 @@ export function RoomWizard() {
 
   return (
     <main className="card">
-      <h1>New room</h1>
+      <h1>New discussion</h1>
       <p className="muted">
         Mode, composition, operator framing and run budget — the §14.2 gate runs locally and again on the
         server (create + run start).

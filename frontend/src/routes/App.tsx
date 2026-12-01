@@ -37,10 +37,10 @@ export function AppLayout() {
       <nav className="nav" aria-label="main">
         <span className="nav-brand">Agora</span>
         <NavLink to="/" end data-testid="nav-rooms">
-          Rooms
+          Discussions
         </NavLink>
         <NavLink to="/agents" data-testid="nav-agents">
-          Agents
+          Participants
         </NavLink>
         <NavLink to="/models" data-testid="nav-models">
           Models

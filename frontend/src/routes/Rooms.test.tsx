@@ -67,36 +67,45 @@ const page = (rows: never[]) => ({
 });
 
 describe("Rooms", () => {
-  it("renders one row per room with title, mode, status and seq", async () => {
+  it("renders one card per room with title, kind, plain status and raw values", async () => {
     vi.spyOn(api, "listRooms").mockResolvedValue(page(rooms));
     wrap();
     const first = await screen.findByTestId("room-room-1");
     expect(first).toHaveTextContent("Typed decision protocols");
     expect(screen.getByTestId("room-room-2")).toHaveTextContent("Local inference cost");
-    expect(screen.getByTestId("room-status-room-1")).toHaveTextContent("running");
-    expect(screen.getByTestId("room-status-room-2")).toHaveTextContent("idle");
-    // The rows carry the seq column and a link into the room.
-    expect(screen.getByTestId("rooms-list").textContent).toContain("42");
+    // Plain-language status chips; the raw machine status stays in title.
+    const st1 = screen.getByTestId("room-status-room-1");
+    expect(st1).toHaveTextContent("Discussing");
+    expect(st1).toHaveAttribute("title", "running");
+    const st2 = screen.getByTestId("room-status-room-2");
+    expect(st2).toHaveTextContent("Ready");
+    expect(st2).toHaveAttribute("title", "idle");
+    // Kind chip uses the plain mode word.
+    expect(screen.getByTestId("room-mode-room-1")).toHaveTextContent("Debate");
+    // The card blurb is plain language (status + relative activity).
+    expect(screen.getByTestId("room-blurb-room-1")).toBeTruthy();
+    // A card links into the room.
     expect(first.getAttribute("href")).toBe("/rooms/room-1");
   });
 
-  it("shows the empty state when there are no rooms", async () => {
+  it("shows the empty state when there are no discussions", async () => {
     vi.spyOn(api, "listRooms").mockResolvedValue(page([]));
     wrap();
-    expect(await screen.findByText("No rooms yet.")).toBeTruthy();
+    expect(await screen.findByText("No discussions yet.")).toBeTruthy();
     expect(screen.queryByTestId("rooms-list")).toBeNull();
   });
 
   it("shows an error alert when the fetch fails", async () => {
     vi.spyOn(api, "listRooms").mockRejectedValue(Object.assign(new Error("500"), { status: 500 }));
     wrap();
-    expect(await screen.findByTestId("rooms-error")).toHaveTextContent("Failed to load rooms");
+    expect(await screen.findByTestId("rooms-error")).toHaveTextContent("Couldn't load");
   });
 
-  it("exposes the New room entry point", async () => {
+  it("exposes the New discussion entry point", async () => {
     vi.spyOn(api, "listRooms").mockResolvedValue(page(rooms));
     wrap();
     const link = await screen.findByTestId("new-room");
+    expect(link).toHaveTextContent("New discussion");
     expect(link.getAttribute("href")).toBe("/rooms/new");
   });
 

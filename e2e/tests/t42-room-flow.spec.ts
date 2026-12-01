@@ -28,14 +28,14 @@ test.beforeEach(async ({ page }) => {
   // Each test re-mints its own dev session by hitting the app fresh.
   await page.goto("/");
   await expect(page.getByTestId("booting")).toHaveCount(0, { timeout: 20_000 });
-  await expect(page.getByRole("link", { name: "Rooms" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Discussions" })).toBeVisible();
 });
 
 test("dev session auto-authenticates the operator", async ({ page }) => {
   // If the session were not minted, the shell would show the operator
   // sign-in card instead of the room list.
   await expect(page.getByTestId("sign-in")).toHaveCount(0);
-  await expect(page.getByTestId("rooms-list").or(page.getByText("No rooms yet"))).toBeVisible();
+  await expect(page.getByTestId("rooms-list").or(page.getByText("No discussions yet"))).toBeVisible();
 });
 
 test("agents list shows the dev seed", async ({ page }) => {

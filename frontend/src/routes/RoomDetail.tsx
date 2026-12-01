@@ -15,6 +15,7 @@ import { useRoomStream } from "../api/useRoomStream";
 import { orderedEvents, roomEventsKey, type RoomEventCache } from "../api/room-cache";
 import { EVENT_TYPES } from "../api/events";
 import { Forum } from "../components/forum/Forum";
+import { plainStatus } from "../lib/plain";
 import { ForumConsole } from "../components/forum-console/ForumConsole";
 import { ControlRail } from "../components/ControlRail";
 import { DynamicsGraph } from "../components/DynamicsGraph";
@@ -117,8 +118,8 @@ export function RoomDetail() {
   if (room.isError) {
     return (
       <main className="card">
-        <h1>Room</h1>
-        <p role="alert">{entityError(room.error, "Room")}</p>
+        <h1>Discussion</h1>
+        <p role="alert">{entityError(room.error, "Discussion")}</p>
       </main>
     );
   }
@@ -131,6 +132,15 @@ export function RoomDetail() {
           {room.data?.mode}
         </span>
         <strong data-testid="room-detail-status">{room.data?.status}</strong>
+        {room.data && (
+          <span
+            className={`chip chip-${room.data.status}`}
+            data-testid="room-status-plain"
+            title={room.data.status}
+          >
+            {plainStatus(room.data.status)}
+          </span>
+        )}
         {run.data && (
           <span className="muted" data-testid="room-phase">
             phase {run.data.phase} · round {run.data.round}
@@ -223,7 +233,7 @@ export function RoomDetail() {
       </section>
       <p>
         <Link to="/rooms" data-testid="back-to-rooms">
-          ← rooms
+          ← discussions
         </Link>
       </p>
     </main>
