@@ -380,3 +380,36 @@ ballot snapshot builder was touched); full backend suite **2924 passed,
 24 deselected**; ruff check/format (touched files) + mypy (130 files)
 clean. (The 11 files failing `ruff format --check .` at `main` HEAD are
 pre-existing debt from the stashed SDX WIP, not this change.)
+
+## 2026-11-30 — GUI redesign for non-technical users (ADR-0077)
+
+Branch `task/gui-redesign` from `5ad0494` (post-SOC-5.3). Frontend-only,
+one commit per phase, no API/migration changes:
+
+* **P1** `965b594` — `lib/plain.ts` vocabulary module (plainStatus,
+  plainMode, plainTerm, roomBlurb, relativeTime) + unit tests; nav
+  renames (Rooms→Discussions, Agents→Participants); `Rooms` rewritten
+  as a card dashboard (plain status chip + blurb, raw values in `title`);
+  `RoomDetail` plain status chip alongside the raw t45-pinned testid;
+  t42 text pins updated. Gate: 311/311.
+* **P2** `be775c3` — chat-style timeline: semantic `tone-*` classes on
+  post bubbles by kind (`kindTone`), stance chips on members
+  (`stanceTone`), colored left rail per post kind. Gate: 315/315.
+* **P3** `0efaaaa` — RoomWizard 5 sections → 3 steps ("What are you
+  discussing?" / "Who's participating?" / "Framing & start"); mode
+  radio cards with `MODE_DESCRIPTIONS`; same state/mutations/testids.
+  Gate: 316/316.
+* **P4** `9fefa30` — Expert-mode toggle in nav (`stores/ui`, zustand
+  persist key `agora-ui`, defaults plain). Expert-only in `RoomDetail`:
+  BudgetBars, RunSummaryCard, raw Frame JSON, ClaimLedger, raw event
+  Stream; forum/members/composer/status render in both modes. RoomDetail
+  test harness opts into expert mode + new P4 plain-view test.
+  Gate: 318/318.
+
+Verification: `pnpm lint` + `pnpm typecheck` clean at every phase;
+`pnpm test --run` **318/318 (37 files)** at P4 HEAD. E2E contract intact:
+e2e text pins are testid-scoped or still-rendered in both modes (grep-
+verified — `budget`/`claim` appear only as API JSON keys in the specs).
+Live DOM check (CDP :9222): 50-card dashboard, "Discussions" header,
+plain chips + blurbs, wizard 3-step headings + mode descriptions,
+"Expert: off" nav toggle. ADR-0077 filed.
