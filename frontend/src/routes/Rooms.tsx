@@ -65,14 +65,15 @@ export function Rooms() {
             onChange={(e) => setQ(e.target.value)}
             aria-label="search discussions"
           />
-          <label className="muted">
+          <label className="switch">
             <input
               type="checkbox"
               data-testid="rooms-show-archived"
               checked={showArchived}
               onChange={(e) => setShowArchived(e.target.checked)}
-            />{" "}
-            show archived
+            />
+            <span className="switch-track" aria-hidden="true" />
+            <span className="switch-label">show archived</span>
           </label>
           <Link to="/rooms/new" className="btn btn-primary" data-testid="new-room">
             New discussion
@@ -113,7 +114,7 @@ export function Rooms() {
                   </Link>
                   {r.topic ? <p className="muted dash-topic">{r.topic}</p> : null}
                   <div className="row chips">
-                    <span className="chip" data-testid={`room-mode-${r.id}`}>
+                    <span className="chip chip-mode" data-testid={`room-mode-${r.id}`}>
                       {plainMode(r.mode)}
                     </span>
                     <span
