@@ -338,3 +338,45 @@ Two closeout items from the SDX ladder:
 3. **Packaged stack SDX sync:** `AGORA_FEATURE_SOCIAL_DYNAMICS=true` added to
    the packaged api + worker env (DB was already at `sdx_0011`). Containers
    recreated; worker boots with the live tripwire open, `recovered=0`.
+
+## 2026-11-30 — SOC 5.3: ForumPolicyVersion production wiring (ADR-0076)
+
+The `forum_policy_versions` table was catalog-ready (SOC 5.3 / Map B) but
+nothing in production authorized, validated, or loaded it: both snapshot
+builders (`create_session`, ballot `open_ballot`) computed
+`source="policy_version"` yet always froze `soc.default_policy()`, and
+`room.current_policy_version_id` was never set by any code.
+
+**ADR-0076** (commit `e83de23`, on `task/SOC-5.3-policy-version` from
+`47125eb`):
+
+1. **PURE validator** `soc.validate_policy` in `core/social.py` (no I/O):
+   known keys only, exact type match (bool-for-int rejected), ints ≥ 0,
+   fraction pairs `0 < first <= second`, JSON list→tuple normalization; plus
+   `canonical_policy_sha256` (sorted-key compact JSON) for the immutable
+   row's hash.
+2. **Create-and-activate**: `ForumSessionService.create_policy_version` —
+   one MutationService transaction: validate → immutable `v{N}` row
+   (1-based per room) → `room.current_policy_version_id` move. Stable
+   pre-state effect key (`forum:{room}:policy:version:{max+1}`), event
+   `forum.policy_changed` (version ref + sha256 only, §7.4). Versions are
+   immutable by design — no update/delete endpoint exists.
+3. **Freeze wiring**: both `_policy_snapshot` builders now load the row
+   (`source=policy_version` + row JSONB); the no-policy path stays
+   byte-identical (`source=defaults`, default table). Session budget and
+   ballot quorum/fraction math now derive from the frozen row.
+4. **API**: `POST /api/rooms/{id}/policy-versions` (operator,
+   Idempotency-Key, strict override schema; 422 stable codes).
+
+Verification: unit `test_forum_policy_version.py` **20 passed**; integration
+`test_forum_policy_version.py` **11 passed** (real dev DB, fake model —
+freeze-into-session, defaults-preserved, v2 progression, 422 unknown-key /
+wrong-type / negative / malformed-fraction, no-policy regression guard,
+immutability, 404 unknown room); the new POST route is registered in the
+§16.2 OpenAPI contract table so `test_no_off_table_routes` stays green;
+regression suites green: `test_forum_soc3.py` + `test_forum_soc5.py` +
+unit (43 passed) and `test_proposals_ballots_soc7.py` (15 passed — the
+ballot snapshot builder was touched); full backend suite **2924 passed,
+24 deselected**; ruff check/format (touched files) + mypy (130 files)
+clean. (The 11 files failing `ruff format --check .` at `main` HEAD are
+pre-existing debt from the stashed SDX WIP, not this change.)
