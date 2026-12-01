@@ -157,19 +157,13 @@ def cross_cluster_exposure(
         in_w[b] += w
         if a in comm_of and b in comm_of and comm_of[a] != comm_of[b]:
             in_cross[b] += w
-    fracs = [
-        (in_cross[n] / in_w[n])
-        for n in in_w
-        if in_w[n] > 0
-    ]
+    fracs = [(in_cross[n] / in_w[n]) for n in in_w if in_w[n] > 0]
     if not fracs:
         return 0.0
     return _round(sum(fracs) / len(fracs))
 
 
-def lineage_homophily(
-    edges: list[tuple[str, str, float]], family_of: dict[str, str]
-) -> float:
+def lineage_homophily(edges: list[tuple[str, str, float]], family_of: dict[str, str]) -> float:
     """Spec §7.2: assortativity of the interaction graph by family. Positive
     → agents interact more within their own family (homophily); negative →
     more across families. Unknown families are grouped under ``"?"``.
@@ -201,9 +195,7 @@ def lineage_homophily(
     return _round(coeff)
 
 
-def neglected_questions(
-    question_posts: list[dict[str, Any]], *, neglect_sessions: int = 2
-) -> int:
+def neglected_questions(question_posts: list[dict[str, Any]], *, neglect_sessions: int = 2) -> int:
     """Spec §7.2: count of ``intent=question`` posts older than
     ``neglect_age`` (default 2 sessions) with NO non-author substantive reply.
 
@@ -213,8 +205,7 @@ def neglected_questions(
     return sum(
         1
         for q in question_posts
-        if int(q.get("session_age", 0)) >= neglect_sessions
-        and not q.get("has_nonauthor_reply", False)
+        if int(q.get("session_age", 0)) >= neglect_sessions and not q.get("has_nonauthor_reply", False)
     )
 
 

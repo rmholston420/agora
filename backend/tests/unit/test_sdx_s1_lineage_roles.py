@@ -217,9 +217,7 @@ def test_dissenter_tie_broken_by_least_recent_tenure():
         {"agent_id": "q1", "family": "qwen3"},
         {"agent_id": "l1", "family": "llama-4"},
     ]
-    pick = pick_dissenter(
-        majority, candidates, last_dissented_at={"l1": "2026-11-01", "q1": "2026-10-01"}
-    )
+    pick = pick_dissenter(majority, candidates, last_dissented_at={"l1": "2026-11-01", "q1": "2026-10-01"})
     # q1 dissented least recently → q1
     assert pick["agent_id"] == "q1"
 

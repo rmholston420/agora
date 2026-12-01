@@ -2663,7 +2663,10 @@ class SdxStandingSnapshot(Base):
     __tablename__ = "sdx_standing_snapshots"
     __table_args__ = (
         UniqueConstraint(
-            "room_id", "agent_id", "formula_version", "inputs_digest",
+            "room_id",
+            "agent_id",
+            "formula_version",
+            "inputs_digest",
             name="uq_sdx_standing_digest",
         ),
         Index("ix_sdx_standing_lookup", "room_id", "agent_id", "created_at"),

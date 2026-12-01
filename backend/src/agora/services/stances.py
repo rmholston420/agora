@@ -87,9 +87,7 @@ async def _target_created_at(session: AsyncSession, kind: str, target_id: str) -
     """
     if kind == "proposal_version":
         row = (
-            await session.execute(
-                select(ProposalVersion.created_at).where(ProposalVersion.id == target_id)
-            )
+            await session.execute(select(ProposalVersion.created_at).where(ProposalVersion.id == target_id))
         ).scalar_one_or_none()
     elif kind == "thread":
         row = (
@@ -101,9 +99,7 @@ async def _target_created_at(session: AsyncSession, kind: str, target_id: str) -
         ).scalar_one_or_none()
     elif kind == "claim_version":
         row = (
-            await session.execute(
-                select(ClaimVersion.created_at).where(ClaimVersion.id == target_id)
-            )
+            await session.execute(select(ClaimVersion.created_at).where(ClaimVersion.id == target_id))
         ).scalar_one_or_none()
     else:
         return 0.0  # source: no creation-time record in the repo
@@ -128,9 +124,7 @@ def _row_to_core(row: SdxStance) -> core_stances.StanceRow:
     )
 
 
-async def _validate_declare_fields(
-    session: AsyncSession, *, room: Room, agent_id: str, action: Any
-) -> None:
+async def _validate_declare_fields(session: AsyncSession, *, room: Room, agent_id: str, action: Any) -> None:
     """spec §6.1 controller-enforced shape checks (target visible, one
     stance per key, confidence resolution, rationale bound)."""
     if not core_stances.position_ok(action.position):
@@ -234,18 +228,14 @@ class StanceService:
                 ):
                     sp = (
                         await session.execute(
-                            select(SdxBallotSealedPhase).where(
-                                SdxBallotSealedPhase.ballot_id == r.ballot_id
-                            )
+                            select(SdxBallotSealedPhase).where(SdxBallotSealedPhase.ballot_id == r.ballot_id)
                         )
                     ).scalar_one_or_none()
                     revealed[r.ballot_id] = sp.revealed_at if sp is not None else None
             out: list[dict[str, Any]] = []
             for r in rows:
                 revealed_at = revealed.get(r.ballot_id) if r.ballot_id is not None else None
-                item = self._stance_out(
-                    r, revealed_at=revealed_at, requester_agent_id=requester_agent_id
-                )
+                item = self._stance_out(r, revealed_at=revealed_at, requester_agent_id=requester_agent_id)
                 if item is None:
                     continue
                 item["ballot_id"] = str(r.ballot_id) if r.ballot_id else None
@@ -373,9 +363,7 @@ class StanceService:
                                 )
                             ).scalar_one_or_none()
                             if dup is not None:
-                                raise _validation(
-                                    "a sealed stance already exists for this ballot"
-                                )
+                                raise _validation("a sealed stance already exists for this ballot")
             confidence = core_stances.normalize_confidence(action.confidence)
             stance = SdxStance(
                 room_id=room.id,
@@ -493,15 +481,19 @@ class StanceService:
             if action.change_basis not in core_stances.CHANGE_BASES:
                 raise _validation(f"unknown change_basis: {action.change_basis!r}")
             stance = (
-                await session.execute(
-                    select(SdxStance).where(
-                        SdxStance.room_id == room.id,
-                        SdxStance.agent_id == agent_id,
-                        SdxStance.target_kind == action.target_kind,
-                        SdxStance.target_id == action.target_id,
+                (
+                    await session.execute(
+                        select(SdxStance).where(
+                            SdxStance.room_id == room.id,
+                            SdxStance.agent_id == agent_id,
+                            SdxStance.target_kind == action.target_kind,
+                            SdxStance.target_id == action.target_id,
+                        )
                     )
                 )
-            ).scalars().first()
+                .scalars()
+                .first()
+            )
             if stance is None:
                 raise _denied(
                     ErrorCode.not_found,
@@ -527,9 +519,7 @@ class StanceService:
             for post_id in list(action.argument_refs or []):
                 kind, _, ref_id = post_id.partition(":")
                 pid = ref_id if kind else post_id
-                p = (
-                    await session.execute(select(Post).where(Post.id == pid))
-                ).scalar_one_or_none()
+                p = (await session.execute(select(Post).where(Post.id == pid))).scalar_one_or_none()
                 if p is not None:
                     argument_created[pid] = _epoch(p.created_at)
                     argument_author[pid] = p.author
@@ -696,9 +686,7 @@ class StanceService:
                 raise _validation("sealed phase already revealed")
             now = datetime.now(UTC)
             if _epoch(sp.sealed_closes_at) > now.timestamp():
-                raise _validation(
-                    "sealed window is still open; the reveal is due at sealed_closes_at"
-                )
+                raise _validation("sealed window is still open; the reveal is due at sealed_closes_at")
             stances = list(
                 (
                     await session.execute(
@@ -790,9 +778,7 @@ async def distinct_families_voting(
     diversity, ADR-SDX-003)."""
     if not vote_agent_ids:
         return 0
-    rows = (
-        (await session.execute(select(Agent).where(Agent.id.in_(vote_agent_ids)))).scalars().all()
-    )
+    rows = (await session.execute(select(Agent).where(Agent.id.in_(vote_agent_ids)))).scalars().all()
     pvids = [a.current_profile_version for a in rows if a.current_profile_version is not None]
     version_to_family: dict[str, str] = {}
     if pvids:

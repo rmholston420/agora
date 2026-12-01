@@ -144,11 +144,7 @@ def check_justification(stance: StanceRow, rev: RevisionInput, agent_id: str) ->
     if rev.change_basis not in CHANGE_BASES:
         return JustificationVerdict(False, "missing:change_basis", False)
     if rev.change_basis == "new_evidence":
-        fresh = [
-            r
-            for r in rev.evidence_refs
-            if rev.ref_first_seen.get(r, 0.0) > stance.created_at
-        ]
+        fresh = [r for r in rev.evidence_refs if rev.ref_first_seen.get(r, 0.0) > stance.created_at]
         if not fresh:
             return JustificationVerdict(False, "stale:evidence_refs", False)
         return JustificationVerdict(True, "ok:new_evidence", False)
