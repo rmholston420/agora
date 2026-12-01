@@ -30,6 +30,65 @@ async function openConsole(page: import("@playwright/test").Page) {
   await expect(page.getByTestId("booting")).toHaveCount(0, { timeout: 20_000 });
   await page.goto(`/rooms/${LIVE_ROOM}`);
   await expect(page.getByTestId("forum-console")).toBeVisible({ timeout: 20_000 });
+  // The live room is SHARED with the running fake-model dev worker, whose
+  // budget/phase-exit passes can pause it (this spec runs 12th of 16 —
+  // minutes after the worker last touched the room), and a UI status read
+  // can lag a fresh server mutation. Establish the prerequisite against the
+  // AUTHORITATIVE source (the loopback API the GUI itself polls) instead of
+  // the rendered text: poll GET /api/rooms/{id}, and while it reads paused
+  // issue the operator resume command through the same session the GUI
+  // uses. The chain steps are synchronous service mutations (no model
+  // calls), so the room only needs to be running while the chain executes.
+  const apiStatus = () =>
+    page.evaluate(async (roomId: string) => {
+      const r = await fetch(`/api/rooms/${roomId}`);
+      return ((await r.json()) as { status?: string }).status ?? "";
+    }, LIVE_ROOM);
+  const resumeOnce = () =>
+    page.evaluate(async (roomId: string) => {
+      const r = await fetch(`/api/rooms/${roomId}/commands/resume`, {
+        method: "POST",
+        headers: { "Idempotency-Key": `e2e-resume-${Date.now()}` },
+      });
+      const body = (await r.json()) as Record<string, unknown>;
+      return { status: r.status, body };
+    }, LIVE_ROOM);
+  // Defensive: a system-level global kill (t45's "global kill" test, §15.5)
+  // pauses EVERY active room — including this shared live room — and its
+  // trailing clear-hold releases the scheduling hold but does NOT re-resume
+  // the paused rooms (an operator must). Clear any hold so a resume below is
+  // not fenced by `kill_in_progress` (apply_forum_resume raises on a hold).
+  await page.evaluate(async () => {
+    await fetch("/api/global/clear-hold", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID() },
+      body: "{}",
+    });
+  }).catch(() => {});
+  let lastResume = "";
+  for (let attempt = 0; attempt < 16; attempt++) {
+    const status = await apiStatus();
+    if (status === "running") break;
+    if (status === "paused") {
+      lastResume = JSON.stringify(await resumeOnce());
+    }
+    // Terminal / unexpected states (stopped, archived, stepping) do not
+    // recover from a resume; bail fast with the state in the error.
+    if (status !== "running" && status !== "paused") {
+      throw new Error(`live room in unexpected state: ${status || "(none)"}`);
+    }
+    await page.waitForTimeout(1500);
+  }
+  if ((await apiStatus()) !== "running") {
+    throw new Error(`live room did not reach running (last resume: ${lastResume})`);
+  }
+  // The raw room API is authoritative, but the UI's status panel is a React
+  // Query cache (`api.forumSummary`) that can still hold a stale `paused`
+  // value fetched before the resume (no invalidation event lands in-window).
+  // Force a fresh server read by reloading, then assert on the rendered state.
+  await page.reload();
+  await expect(page.getByTestId("booting")).toHaveCount(0, { timeout: 20_000 });
+  await expect(page.getByTestId("forum-console")).toBeVisible({ timeout: 20_000 });
   // The session must be ACTIVE for this chain (a prerequisite, asserted).
   await expect(page.getByTestId("status-value")).toHaveText("running", { timeout: 15_000 });
 }
