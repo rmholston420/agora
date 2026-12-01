@@ -5,3 +5,5 @@ playwright-report/
 .env.local
 .DS_Store
 .e2e-pre-run-rooms.json
+scripts/t61-room-id.json
+scripts/t50-reseed-run.json

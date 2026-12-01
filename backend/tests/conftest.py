@@ -69,23 +69,36 @@ def _drain_url() -> str | None:
     return url
 
 
-async def _drain_in_flight() -> tuple[int, int, int, bool]:
+async def _drain_in_flight() -> tuple[int, int, int, int, bool]:
     """Drain prior-run in-flight residue (queued/running activations, claimed
-    wakes, DBOS rows) so the §19.5 backup tests see a quiesced DB.
+    wakes, budget-scope projections, DBOS rows) so the §19.5 backup tests see
+    a quiesced DB.
 
     The canonical run stops the dev worker, so ANY non-terminal in-flight
     state at session start is residue from an earlier run — not a live
     operator run. Cancelling/claiming residue here reproduces the standard
     manual drain recipe as durable test hygiene; the production backup
     fail-closed behavior (agora.ops.backup) is untouched. DBOS truncate is
-    best-effort (skipped when the system DB URL is unset)."""
+    best-effort (skipped when the system DB URL is unset).
+
+    Budget-scope residue (2026-12-01): ``resource_budget_scopes`` rows
+    accumulate spent/reserved across runs (global_social hit ~333k vs its
+    200k ceiling; stale room_social/session scopes caused
+    budget.scope_exhausted denials + a mid-suite room re-pause). The drain
+    resets ONLY residue: UTC-day social scopes whose window has CLOSED
+    (today's rows belong to the live dev stack) and session scopes whose
+    run no longer exists (abandoned by a crashed run). Active-run session
+    scopes and open-day rows are never touched.
+
+    Returns (activations, wakes, scopes, orphan_sessions, dbos_ok).
+    """
     from sqlalchemy import text
     from sqlalchemy.ext.asyncio import create_async_engine
 
     dbos_ok = False
     url = _drain_url()
     if not url:
-        return 0, 0, 0, False
+        return 0, 0, 0, 0, False
     engine = create_async_engine(url)
     try:
         async with engine.connect() as conn:
@@ -94,6 +107,36 @@ async def _drain_in_flight() -> tuple[int, int, int, bool]:
             )
             wakes = await conn.execute(
                 text("UPDATE agora.wake_items SET state='pending' WHERE state='claimed'")
+            )
+            # UTC-day social scopes whose window has CLOSED are pure residue.
+            scopes = await conn.execute(
+                text(
+                    """
+                    UPDATE resource_budget_scopes
+                    SET spent = '{}', reserved = '{}'
+                    WHERE scope_type IN ('global_social', 'room_social', 'agent_social')
+                      AND window_end IS NOT NULL
+                      AND window_end <= (date_trunc('day', now()))
+                    """
+                )
+            )
+            # Session scopes whose run no longer exists (a crashed run
+            # abandoned the projection; a live run's scope is never touched).
+            # scope_key holds the run id (uuid, dashed or hex) — normalize
+            # both sides so either form matches.
+            orphans = await conn.execute(
+                text(
+                    """
+                    UPDATE resource_budget_scopes
+                    SET spent = '{}', reserved = '{}'
+                    WHERE scope_type = 'session'
+                      AND scope_key IS NOT NULL
+                      AND replace(scope_key, '-', '') NOT IN (
+                          SELECT replace(rn.id::text, '-', '')
+                          FROM agora.runs rn
+                      )
+                    """
+                )
             )
             await conn.commit()
         # The DBOS system DB is separate; truncate its workflow tables (the
@@ -113,7 +156,7 @@ async def _drain_in_flight() -> tuple[int, int, int, bool]:
                 dbos_ok = True
             finally:
                 await dconn.close()
-        return acts.rowcount, wakes.rowcount, 0, dbos_ok
+        return acts.rowcount, wakes.rowcount, scopes.rowcount, orphans.rowcount, dbos_ok
     finally:
         await engine.dispose()
 
@@ -144,10 +187,11 @@ def pytest_sessionstart(session: pytest.Session) -> None:
         _pre_run_room_ids = ids
         _pre_run_agent_ids = agent_ids
         print(f"\n[test cleanup] pre-run visible rooms snapshotted: {len(ids)}; agents: {len(agent_ids)}")
-        acts, wakes, _zero, dbos_ok = asyncio.run(_drain_in_flight())
+        acts, wakes, scopes, orphans, dbos_ok = asyncio.run(_drain_in_flight())
         print(
             f"[test cleanup] in-flight drained: activations_cancelled={acts} "
-            f"wakes_reclaimed={wakes} dbos_truncated={dbos_ok}"
+            f"wakes_reclaimed={wakes} scope_days_reset={scopes} "
+            f"orphan_sessions_reset={orphans} dbos_truncated={dbos_ok}"
         )
     except Exception as exc:  # pragma: no cover - best-effort hook
         _pre_run_room_ids = None

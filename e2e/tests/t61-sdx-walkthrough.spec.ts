@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync, existsSync } from "node:fs";
+import path from "node:path";
 
 /**
  * T-SDX-49 (S6): headed live-stack walkthrough of the SDX (Social Dynamics)
@@ -40,7 +41,14 @@ import { readFileSync, existsSync } from "node:fs";
  */
 
 const SHOTS = "/home/rmholston/dev/agora/e2e/screenshots/t61";
-const SEED_PATH = "/home/rmholston/.hermes/cache/scratch/t61-room-id.json";
+// The seed script (e2e/scripts/t61_seed.py) writes the room id into the repo
+// (durable — the scratch dir is pruned after 24h). Resolve repo copy first,
+// then fall back to the legacy scratch location for runs predating the move.
+const SEED_CANDIDATES = [
+  path.join(__dirname, "..", "scripts", "t61-room-id.json"),
+  "/home/rmholston/.hermes/cache/scratch/t61-room-id.json",
+];
+const SEED_PATH = SEED_CANDIDATES.find((p) => existsSync(p)) ?? SEED_CANDIDATES[0];
 
 const SEED = existsSync(SEED_PATH)
   ? (JSON.parse(readFileSync(SEED_PATH, "utf8")) as { room_id: string; case_a: string })

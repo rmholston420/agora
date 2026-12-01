@@ -52,6 +52,10 @@ packages = ["src/agora"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# The tests tree has no __init__.py, so pytest's prepend import mode puts only
+# each test dir (not the backend root) on sys.path; `from tests.<sub>...`
+# imports (SOC-5.3 / SDX S3/S4 helpers) therefore need the backend root too.
+pythonpath = ["."]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 markers = [
