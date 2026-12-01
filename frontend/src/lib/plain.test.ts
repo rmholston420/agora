@@ -5,7 +5,7 @@
  * unknowns), so nothing can render as "undefined".
  */
 import { describe, expect, it } from "vitest";
-import { kindTone, plainMode, plainStatus, plainTerm, relativeTime, roomBlurb, stanceTone } from "./plain";
+import { kindTone, MODE_DESCRIPTIONS, plainMode, plainStatus, plainTerm, relativeTime, roomBlurb, stanceTone } from "./plain";
 
 describe("plainStatus", () => {
   it("translates every machine status to a plain word", () => {
@@ -31,6 +31,14 @@ describe("plainMode", () => {
   });
   it("passes unknown modes through unchanged", () => {
     expect(plainMode("custom")).toBe("custom");
+  });
+});
+
+describe("MODE_DESCRIPTIONS", () => {
+  it("has a plain-language line for every mode", () => {
+    for (const m of ["research", "debate", "independent", "open_forum"]) {
+      expect((MODE_DESCRIPTIONS[m] ?? "").trim().length).toBeGreaterThan(10);
+    }
   });
 });
 

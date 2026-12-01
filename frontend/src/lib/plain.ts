@@ -46,6 +46,17 @@ export function plainMode(mode: string): string {
 }
 
 /**
+ * P3 — one-line plain-language description of each mode, for the wizard.
+ * Keeps the operator's mental model honest without explaining the protocol.
+ */
+export const MODE_DESCRIPTIONS: Record<string, string> = {
+  research: "Participants gather evidence, check it against each other, and reach a synthesis.",
+  debate: "Two sides argue from opposite positions; an independent voice judges the exchange.",
+  independent: "Each participant works on their own; the room collects their independent takes.",
+  open_forum: "An ongoing conversation with no fixed phases — posts, proposals and votes as they arise.",
+};
+
+/**
  * Generic term translation. Kept narrow on purpose — the P1 rename pass
  * (nav, lists, detail header, wizard) uses exactly these; P2/P3 add more as
  * they land rather than pre-emptively renaming every string in the app.

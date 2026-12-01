@@ -21,6 +21,7 @@ import {
   type RoomMode,
 } from "../lib/composition";
 import { filteredCapped } from "../lib/combobox";
+import { MODE_DESCRIPTIONS, plainMode } from "../lib/plain";
 
 interface AgentRow {
   id: string;
@@ -143,14 +144,14 @@ export function RoomWizard() {
     <main className="card">
       <h1>New discussion</h1>
       <p className="muted">
-        Mode, composition, operator framing and run budget — the §14.2 gate runs locally and again on the
-        server (create + run start).
+        Three steps: what you're discussing, who's in the room, and how it runs. The §14.2
+        composition check runs locally and again on the server (create + run start).
       </p>
 
       <section aria-label="mode">
-        <h2>1 · Mode</h2>
+        <h2>1 · What are you discussing?</h2>
         {MODES.map((m) => (
-          <label key={m} className="radio">
+          <label key={m} className="radio mode-opt">
             <input
               type="radio"
               name="mode"
@@ -159,7 +160,10 @@ export function RoomWizard() {
               onChange={() => changeMode(m)}
               data-testid={`mode-${m}`}
             />
-            {m}
+            <span>
+              <strong>{plainMode(m)}</strong>
+              <span className="muted mode-desc"> — {MODE_DESCRIPTIONS[m] ?? m}</span>
+            </span>
           </label>
         ))}
         <p className="muted">
@@ -168,7 +172,7 @@ export function RoomWizard() {
       </section>
 
       <section aria-label="title">
-        <h2>2 · Title and topic</h2>
+        <h3>Give it a name</h3>
         <label>
           Title
           <input
@@ -192,10 +196,10 @@ export function RoomWizard() {
       </section>
 
       <section aria-label="members">
-        <h2>3 · Members ({members.length})</h2>
+        <h2>2 · Who's participating? ({members.length})</h2>
         {agents.isError && (
           <p role="alert" data-testid="agents-error">
-            Failed to load agents — create agents first (Agents tab).
+            Failed to load agents — create agents first (Participants tab).
           </p>
         )}
         <label className="row">
@@ -212,7 +216,7 @@ export function RoomWizard() {
         <table className="list" data-testid="member-rows">
           <thead>
             <tr>
-              <th>Agent</th>
+              <th>Participant</th>
               <th>Role</th>
               <th>Stance (investigator)</th>
               <th />
@@ -298,14 +302,14 @@ export function RoomWizard() {
         disabled={!valid || createMut.isPending}
         onClick={() => createMut.mutate()}
       >
-        {createMut.isPending ? "creating…" : "Create room"}
+        {createMut.isPending ? "creating…" : "Create discussion"}
       </button>
 
       {createdRoomId && !isForum && (
         <section aria-label="frame" className="wizard-next">
-          <h2>4 · Operator framing</h2>
+          <h2>3 · Set the goal</h2>
           <label>
-            Objective (required)
+            Objective (required) — what should the participants work out?
             <textarea
               data-testid="frame-objective"
               value={frameObjective}
@@ -339,16 +343,16 @@ export function RoomWizard() {
             disabled={!frameValid || frameMut.isPending}
             onClick={() => frameMut.mutate()}
           >
-            {frameMut.isPending ? "framing…" : "Submit framing"}
+            {frameMut.isPending ? "saving…" : "Save goal"}
           </button>
         </section>
       )}
 
       {createdRoomId && (isForum || frameMut.isSuccess) && (
         <section aria-label="run" className="wizard-next">
-          <h2>{isForum ? "4" : "5"} · Run budget and start</h2>
+          {!isForum && <h2>3 · How it runs</h2>}
           <label>
-            Max activations
+            Max activations (how much work the run may do)
             <input
               type="number"
               min={1}
@@ -364,10 +368,10 @@ export function RoomWizard() {
               checked={autoPhaseExit}
               onChange={(e) => setAutoPhaseExit(e.target.checked)}
             />
-            Auto-advance phases to synthesis (§14.5 driver)
+            Advance automatically (recommended)
           </label>
           <p className="muted">
-            Leave unchecked to keep the run in each phase until you step or pause it manually.
+            Uncheck to keep the run in each phase until you step or pause it manually.
           </p>
           <button
             className="btn btn-primary"
@@ -375,18 +379,18 @@ export function RoomWizard() {
             disabled={startMut.isPending}
             onClick={() => startMut.mutate()}
           >
-            {startMut.isPending ? "starting…" : "Start run"}
+            {startMut.isPending ? "starting…" : "Start discussion"}
           </button>
         </section>
       )}
 
       {createdRoomId && (
         <p>
-          Room created: <Link to={`/rooms/${createdRoomId}`} data-testid="goto-room">open room</Link>
+          Discussion created: <Link to={`/rooms/${createdRoomId}`} data-testid="goto-room">open discussion</Link>
         </p>
       )}
       <p>
-        <Link to="/">← back to rooms</Link>
+        <Link to="/">← back to discussions</Link>
       </p>
     </main>
   );

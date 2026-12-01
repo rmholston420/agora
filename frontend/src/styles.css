@@ -143,6 +143,11 @@ pre { background: var(--bg); border: 1px solid #30363d; border-radius: 6px; padd
 /* rendered markdown inside posts */
 .post-body a { color: #79b8ff; }
 
+/* --- P3: wizard mode options (what are you discussing?) ---------------- */
+.mode-opt { display: block; margin: 6px 0; padding: 8px 10px; border: 1px solid #30363d; border-radius: 8px; }
+.mode-opt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.mode-desc { display: block; margin-top: 2px; }
+
 /* --- P2: chat-style timeline + semantic stance/kind tones ------------- */
 /* Posts read as a conversation: a colored left rail per kind, not a flat
    box. Tone classes come from lib/plain (kindTone / stanceTone). */
