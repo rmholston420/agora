@@ -31,8 +31,8 @@ import pytest
 from sqlalchemy import select, text
 
 from agora.db.models import (
-    Agent,
     Activation,
+    Agent,
     ModelProfile,
     ModelProfileVersion,
     OutputMode,
@@ -207,9 +207,7 @@ async def _mk_scout_role(session_factory, room_id: str, agent_id: str) -> None:
 async def _wakes(session_factory, room_id: str) -> list:
     async with session_factory() as s:
         return (
-            (
-                await s.execute(select(WakeItem).where(WakeItem.room_id == room_id).order_by(WakeItem.id))
-            )
+            (await s.execute(select(WakeItem).where(WakeItem.room_id == room_id).order_by(WakeItem.id)))
             .scalars()
             .all()
         )
@@ -372,7 +370,7 @@ async def test_scout_wake_coalesced(session_factory):
     room = await _mk_forum_room(session_factory)
     try:
         scout = await _mk_family_agent(session_factory, room, "alpha")
-        other = await _mk_family_agent(session_factory, room, "beta")
+        await _mk_family_agent(session_factory, room, "beta")
         run = await _mk_forum_run(session_factory, room)
         await _mk_scout_role(session_factory, room, scout)
         await _seed_effect(session_factory, room, "scout_wake", value={"digest_count": 3})
@@ -410,7 +408,9 @@ async def test_scout_wake_coalesced(session_factory):
 
         # A scheduling hold suppresses the pass entirely.
         async with session_factory() as s:
-            sysrow = (await s.execute(select(SystemState).where(SystemState.id == SYSTEM_STATE_ID))).scalar_one()
+            sysrow = (
+                await s.execute(select(SystemState).where(SystemState.id == SYSTEM_STATE_ID))
+            ).scalar_one()
             sysrow.scheduling_hold = True
             await s.commit()
         report_held = await sched.run_pass()
@@ -418,7 +418,9 @@ async def test_scout_wake_coalesced(session_factory):
         assert len(await _wakes(session_factory, room)) == 1
     finally:
         async with session_factory() as s:
-            sysrow = (await s.execute(select(SystemState).where(SystemState.id == SYSTEM_STATE_ID))).scalar_one()
+            sysrow = (
+                await s.execute(select(SystemState).where(SystemState.id == SYSTEM_STATE_ID))
+            ).scalar_one()
             sysrow.scheduling_hold = False
             await s.commit()
         await _cleanup(session_factory, room)

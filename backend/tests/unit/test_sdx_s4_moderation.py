@@ -23,8 +23,8 @@ from agora.core.moderation import (
     bad_flag_cooldown,
     can_apply_sanction,
     case_open_decision,
-    fabricated_citation_signal,
     duplicate_signal,
+    fabricated_citation_signal,
     flooding_signal,
     injection_signal,
     low_information_signal,
@@ -35,7 +35,6 @@ from agora.core.moderation import (
     screen_post,
     select_reviewer,
 )
-
 
 # ---------------------------------------------------------------------------
 # Norm catalog (T-SDX-35)
@@ -53,11 +52,11 @@ class TestNormCatalog:
 
     def test_high_severity_deterministic_set(self):
         # spec §8.2: these three open a case on their own.
-        assert HIGH_SEVERITY_DETERMINISTIC == {
+        assert {
             "fabricated_citation",
             "flooding",
             "role_abuse",
-        }
+        } == HIGH_SEVERITY_DETERMINISTIC
         for k in HIGH_SEVERITY_DETERMINISTIC:
             assert norm_primary_detection(k) == "deterministic"
 
@@ -125,9 +124,10 @@ class TestScreen:
         assert sig.severity == "medium"
 
     def test_injection_none_on_normal_post(self):
-        assert injection_signal(
-            "I think the charter scope covers the benchmark here; the data supports that."
-        ) is None
+        assert (
+            injection_signal("I think the charter scope covers the benchmark here; the data supports that.")
+            is None
+        )
 
     def test_low_information_filler(self):
         assert low_information_signal(body="+1", parent_similarity=0.0, new_references=0) is not None
@@ -351,22 +351,14 @@ class TestAppeals:
         )
 
     def test_non_author_cannot(self):
-        assert not appeal_allowed(
-            author="a2", target_author="a1", existing_appeal=False, rationale="x"
-        )
+        assert not appeal_allowed(author="a2", target_author="a1", existing_appeal=False, rationale="x")
 
     def test_only_once(self):
-        assert not appeal_allowed(
-            author="a1", target_author="a1", existing_appeal=True, rationale="x"
-        )
+        assert not appeal_allowed(author="a1", target_author="a1", existing_appeal=True, rationale="x")
 
     def test_rationale_bounded(self):
-        assert not appeal_allowed(
-            author="a1", target_author="a1", existing_appeal=False, rationale="x" * 601
-        )
-        assert appeal_allowed(
-            author="a1", target_author="a1", existing_appeal=False, rationale="x" * 600
-        )
+        assert not appeal_allowed(author="a1", target_author="a1", existing_appeal=False, rationale="x" * 601)
+        assert appeal_allowed(author="a1", target_author="a1", existing_appeal=False, rationale="x" * 600)
 
 
 class TestBadFlagCooldown:

@@ -684,7 +684,7 @@ async def _mk_family_agent(session_factory, room_id: str, family: str) -> str:
     """A real agent with an operator-declared lineage FAMILY, joined to the
     room. Family flows agent → current profile version → sdx_model_lineages
     (the exact join ``_member_lineage_families`` uses)."""
-    from agora.db.models import ModelProfile, ModelProfileVersion, OutputMode, SdxModelLineage
+    from agora.db.models import OutputMode
 
     prof_id, pvid, aid = _aid(), _aid(), _aid()
     handle = f"sdxs3a-{aid[:12]}"
@@ -732,7 +732,9 @@ async def _mk_family_agent(session_factory, room_id: str, family: str) -> str:
     return aid
 
 
-async def _mk_stance(session_factory, room_id: str, agent_id: str, tid: str, position: str = "support") -> str:
+async def _mk_stance(
+    session_factory, room_id: str, agent_id: str, tid: str, position: str = "support"
+) -> str:
     sid = _aid()
     async with session_factory() as s:
         s.add(
@@ -756,13 +758,7 @@ async def _mk_stance(session_factory, room_id: str, agent_id: str, tid: str, pos
 async def _wakes(session_factory, room_id: str) -> list:
     async with session_factory() as s:
         return (
-            (
-                await s.execute(
-                    select(WakeItem)
-                    .where(WakeItem.room_id == room_id)
-                    .order_by(WakeItem.id)
-                )
-            )
+            (await s.execute(select(WakeItem).where(WakeItem.room_id == room_id).order_by(WakeItem.id)))
             .scalars()
             .all()
         )
@@ -797,17 +793,27 @@ async def test_assign_dissent_coalesced_wake_t18(session_factory):
         # Target-scope conformity metric → conformity_suspected (flip 0.8 >= 0.6,
         # 4 flips >= MIN_FLIPS).
         await _seed_metric(
-            session_factory, room, "toward_majority_flip_rate", {"value": 0.8},
-            scope_kind="target", scope_id="proposal:p1",
+            session_factory,
+            room,
+            "toward_majority_flip_rate",
+            {"value": 0.8},
+            scope_kind="target",
+            scope_id="proposal:p1",
         )
         await _seed_metric(
-            session_factory, room, "flip_count", {"value": 4},
-            scope_kind="target", scope_id="proposal:p1",
+            session_factory,
+            room,
+            "flip_count",
+            {"value": 4},
+            scope_kind="target",
+            scope_id="proposal:p1",
         )
 
         run = await _mk_run(session_factory, room)
         await _set_active_run(session_factory, room, run)
-        await _mk_policy(session_factory, room, mode="off", rules={"conformity_responses": ["assign_dissent"]})
+        await _mk_policy(
+            session_factory, room, mode="off", rules={"conformity_responses": ["assign_dissent"]}
+        )
 
         report = await _run_alerts(session_factory, room)
         assert report.alerts_opened == 1, report
@@ -838,7 +844,9 @@ async def test_assign_dissent_coalesced_wake_t18(session_factory):
         # RESPECTS HOLDS: with a scheduling hold the pass is suppressed
         # entirely (no candidates → no new wakes).
         async with session_factory() as s:
-            sysrow = (await s.execute(select(SystemState).where(SystemState.id == SYSTEM_STATE_ID))).scalar_one()
+            sysrow = (
+                await s.execute(select(SystemState).where(SystemState.id == SYSTEM_STATE_ID))
+            ).scalar_one()
             sysrow.scheduling_hold = True
             await s.commit()
         r3 = await _run_alerts(session_factory, room)
@@ -847,7 +855,9 @@ async def test_assign_dissent_coalesced_wake_t18(session_factory):
     finally:
         # clear any hold we set, then tear the room (cascades wakes/members).
         async with session_factory() as s:
-            sysrow = (await s.execute(select(SystemState).where(SystemState.id == SYSTEM_STATE_ID))).scalar_one()
+            sysrow = (
+                await s.execute(select(SystemState).where(SystemState.id == SYSTEM_STATE_ID))
+            ).scalar_one()
             sysrow.scheduling_hold = False
             await s.commit()
         await _cleanup(session_factory, room)

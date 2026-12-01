@@ -59,6 +59,11 @@ services:
     container_name: agora-app-api
     environment:
       AGORA_ENV: prod
+      # SDX (AGORA-EXT-SDX-1.0): the operator's live deployment runs the social
+      # dynamics extension. Demand-driven — no active run, no wakes. The API
+      # needs it too (the SDX read surfaces + operator action endpoints are
+      # flag-gated), the worker enforces the per-activation capability gates.
+      AGORA_FEATURE_SOCIAL_DYNAMICS: "true"
       # SEC-1: the API binds loopback INSIDE the container; the container port
       # is published to the host's loopback only (127.0.0.1:18400).
       AGORA_API_HOST: 127.0.0.1
@@ -121,6 +126,10 @@ services:
     command: ["python", "-m", "agora.runtime.worker"]
     environment:
       AGORA_ENV: prod
+      # SDX (AGORA-EXT-SDX-1.0): live social dynamics — the social scheduler is
+      # demand-driven (only inside active runs) and the per-activation
+      # capability gates stay fail-closed without a usable forum-family report.
+      AGORA_FEATURE_SOCIAL_DYNAMICS: "true"
       AGORA_DATABASE_URL: postgresql+asyncpg://agora:${AGORA_APP_PG_PASSWORD:?}@postgres:5432/agora
       DBOS_SYSTEM_DATABASE_URL: postgresql://agora:${AGORA_APP_PG_PASSWORD:?}@postgres:5432/agora_dbos
       AGORA_OPERATOR_TOKEN: ${AGORA_APP_OPERATOR_TOKEN:?set AGORA_APP_OPERATOR_TOKEN (make app-token)}

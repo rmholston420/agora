@@ -557,6 +557,13 @@ class ForumSessionService:
             summary, model_calls, duration = await ForumSessionService._commit_close(
                 session, run, room, reason
             )
+            # D5 (ADR-SDX-015): a CLEAN close returns the room to its default
+            # state — no active run AND no "running" status (the T-SDX-50 soak
+            # left the room reporting running with no active run). The failure
+            # / stop / archive paths deliberately set paused + a persistent
+            # renewal hold; a clean close holds nothing, so idle is correct.
+            if room.status in (RoomStatus.running, RoomStatus.stepping):
+                room.status = RoomStatus.idle
             holder["summary_id"] = summary.id
             holder["model_calls"] = model_calls
             holder["duration"] = duration

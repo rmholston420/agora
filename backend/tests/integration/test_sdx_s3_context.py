@@ -33,7 +33,6 @@ from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
 
 from agora.core.policy import Role
 from agora.core.social import ForumPhase, RunKind
@@ -41,7 +40,6 @@ from agora.db.models import (
     ModelProfile,
     ModelProfileVersion,
     Post,
-    RoomMember,
     Run,
     RunMember,
     SdxDynamicsEffect,
@@ -159,9 +157,7 @@ def mk_room(client: TestClient, agents: list[str]) -> str:
     return r.json()["id"]
 
 
-async def _seed_forum_run(
-    session_factory, room_id: str, agents: list[str], *, sdx_enabled: bool
-) -> str:
+async def _seed_forum_run(session_factory, room_id: str, agents: list[str], *, sdx_enabled: bool) -> str:
     """A FORUM_SESSION run + member rows with the FROZEN sdx snapshot
     (ADR-SDX-001: the session-boundary marker is the context gate). Each
     agent gets a fresh profile version on its member row (the loader
@@ -325,7 +321,7 @@ async def _load(session_factory, *, room_id: str, run_id: str, agent_id: str):
 
 def _selection_reasons(excluded: object) -> list[str]:
     out: list[str] = []
-    for e in (excluded if isinstance(excluded, list) else []):
+    for e in excluded if isinstance(excluded, list) else []:
         if isinstance(e, dict) and e.get("type") == "sdx.selection_reason":
             r = e.get("selection_reason")
             if isinstance(r, str):
@@ -335,7 +331,7 @@ def _selection_reasons(excluded: object) -> list[str]:
 
 def _dropped_reasons(excluded: object) -> list[str]:
     out: list[str] = []
-    for e in (excluded if isinstance(excluded, list) else []):
+    for e in excluded if isinstance(excluded, list) else []:
         if isinstance(e, dict) and e.get("type") == "sdx.dashboard_dropped":
             r = e.get("reason")
             if isinstance(r, str):
@@ -355,9 +351,7 @@ async def test_t19_show_priors_own_and_room_only(client, session_factory) -> Non
     agent_b = mk_agent(client, "t19b", b_pvid)
     agent_c = mk_agent(client, "t19c", c_pvid)
     room = mk_room(client, [agent_a, agent_b, agent_c])
-    run_id = await _seed_forum_run(
-        session_factory, room, [agent_a, agent_b, agent_c], sdx_enabled=True
-    )
+    run_id = await _seed_forum_run(session_factory, room, [agent_a, agent_b, agent_c], sdx_enabled=True)
 
     # Agent A: one visible post + one unjustified-shift revision on a stance.
     await _mk_post(session_factory, room, agent_a, body="alpha post by A")
@@ -556,7 +550,9 @@ async def test_t22_bridge_quota_includes_out_of_community(client, session_factor
     # posts (oldest) are the bridge-quota candidates.
     for i in range(21):
         await _mk_post(
-            session_factory, room, subject if i % 2 == 0 else peer,
+            session_factory,
+            room,
+            subject if i % 2 == 0 else peer,
             created_at=base + _timedelta_minutes(100 + i),
         )
     await _mk_post(session_factory, room, out1, created_at=base)
@@ -591,7 +587,9 @@ async def test_t22b_bridge_degrades_gracefully(client, session_factory) -> None:
     base = datetime(2026, 1, 1, tzinfo=UTC)
     for i in range(21):
         await _mk_post(
-            session_factory, room, subject if i % 2 == 0 else peer,
+            session_factory,
+            room,
+            subject if i % 2 == 0 else peer,
             created_at=base + _timedelta_minutes(100 + i),
         )
     # Only ONE out-of-community item exists; quota asks for 3 -> keep the one.

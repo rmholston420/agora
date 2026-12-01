@@ -186,13 +186,24 @@ def test_reveal_not_due_once_revealed():
 
 def test_sealed_phase_state_transitions():
     opens, closes, now = 100.0, 200.0, 150.0
-    assert cs.sealed_phase_state(sealed_opens_at=opens, sealed_closes_at=closes, revealed_at=None, now=now) is cs.SealedPhaseState.SEALED
+    assert (
+        cs.sealed_phase_state(sealed_opens_at=opens, sealed_closes_at=closes, revealed_at=None, now=now)
+        is cs.SealedPhaseState.SEALED
+    )
     # after close, unrevealed -> REVEALED (due)
-    assert cs.sealed_phase_state(sealed_opens_at=opens, sealed_closes_at=closes, revealed_at=None, now=300.0) is cs.SealedPhaseState.REVEALED
+    assert (
+        cs.sealed_phase_state(sealed_opens_at=opens, sealed_closes_at=closes, revealed_at=None, now=300.0)
+        is cs.SealedPhaseState.REVEALED
+    )
     # explicitly revealed -> REVEALED
-    assert cs.sealed_phase_state(sealed_opens_at=opens, sealed_closes_at=closes, revealed_at=250.0, now=300.0) is cs.SealedPhaseState.REVEALED
+    assert (
+        cs.sealed_phase_state(sealed_opens_at=opens, sealed_closes_at=closes, revealed_at=250.0, now=300.0)
+        is cs.SealedPhaseState.REVEALED
+    )
     # no sealed phase configured -> None
-    assert cs.sealed_phase_state(sealed_opens_at=None, sealed_closes_at=None, revealed_at=None, now=now) is None
+    assert (
+        cs.sealed_phase_state(sealed_opens_at=None, sealed_closes_at=None, revealed_at=None, now=now) is None
+    )
 
 
 def test_no_sealed_stance_flag():

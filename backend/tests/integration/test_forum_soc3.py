@@ -388,6 +388,9 @@ async def test_bounded_session_create_and_close_deterministic(client: TestClient
     room_row = await _room_row(session_factory, room["id"])
     assert room_row.active_run_id is None
     assert room_row.last_session_run_id == run_id
+    # D5 (ADR-SDX-015): a clean close returns the room to its default status —
+    # NOT left "running" with no active run (the T-SDX-50 soak status-lag).
+    assert room_row.status.value == "idle"
 
     # Idempotent close on the terminal run returns the committed summary.
     again = await svc.close_session(run_id=run_id, reason="operator_stop")

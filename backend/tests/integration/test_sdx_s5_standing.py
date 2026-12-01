@@ -863,7 +863,9 @@ async def test_non_member_author_no_snapshot_t55(client: TestClient, session_fac
         # have NO row at all. Total room rows must equal the member count.
         total_rows = (
             await s.execute(
-                select(func.count()).select_from(SdxStandingSnapshot).where(SdxStandingSnapshot.room_id == room)
+                select(func.count())
+                .select_from(SdxStandingSnapshot)
+                .where(SdxStandingSnapshot.room_id == room)
             )
         ).scalar_one()
     assert total_rows == 1
