@@ -417,6 +417,63 @@ async def test_scheduler_creates_activation_and_outbox(session_factory, settings
         assert queued_events[0].payload["stepped"] is False
 
 
+# --- scheduler: a paused room must not starve the scan window ------------------------
+
+
+async def test_scheduler_paused_room_does_not_starve_scan(session_factory, settings) -> None:
+    """Regression (2026-12-01 e2e starvation): run_once scans the first
+    limit_rooms rooms that have pending wakes, ORDER BY id. A paused room's
+    phase_entry wake stays pending forever, so a pile of old paused rooms
+    (timed-out e2e runs) permanently filled the scan window and every
+    newer room's wakes were never scheduled — the "worker not live"
+    failures on the shared dev DB. Paused rooms must drop out of the scan
+    so a single eligible room schedules even when older paused rooms sort
+    before it (limit_rooms=1 is the starvation in its purest form)."""
+    await _neutralize_wakes(session_factory)
+    old_id = "00000000-0000-7000-8000-000000000001"  # sorts before any UUIDv7
+    target_room, target_agent, target_profile, target_run = await _seed_full(session_factory)
+    async with session_factory() as session:
+        session.add(Room(id=old_id, title="t36 stale paused", mode="research"))
+        await session.flush()
+        old_run = Run(
+            id=uid(),
+            room_id=old_id,
+            state="active",
+            phase="INDEPENDENT",
+            phase_generation=1,
+            config_snapshot={"topic": "stale"},
+            budget={"max": 1},
+            spent={},
+            reserved={},
+        )
+        session.add(old_run)
+        room = (await session.execute(select(Room).where(Room.id == old_id))).scalar_one()
+        room.status = RoomStatus.paused
+        room.active_run_id = old_run.id
+        await session.commit()
+    await _seed_wake(session_factory, old_id, old_run.id, target_agent, "phase_entry")
+    target_wake = await _seed_wake(session_factory, target_room, target_run, target_agent, "assignment")
+    try:
+        report = await Scheduler(settings, session_factory).run_once(limit_rooms=1)
+        async with session_factory() as session:
+            wake = (await session.execute(select(WakeItem).where(WakeItem.id == target_wake))).scalar_one()
+            assert wake.state is WakeState.claimed, "the target room's wake was starved by a paused room"
+            acts = (
+                (await session.execute(select(Activation).where(Activation.run_id == target_run)))
+                .scalars()
+                .all()
+            )
+            assert len(acts) == 1 and acts[0].state is ActivationState.queued
+            assert report.scheduled == 1
+    finally:
+        await _neutralize_wakes(session_factory)
+        async with session_factory() as session:
+            await session.execute(
+                text("DELETE FROM rooms WHERE id IN (:a, :b)"), {"a": old_id, "b": target_room}
+            )
+            await session.commit()
+
+
 # --- T-BUD: frozen run budget caps activations ---------------------------------------
 
 

@@ -150,7 +150,19 @@ class Scheduler:
                             .where(
                                 Room.id.in_(
                                     select(WakeItem.room_id).where(WakeItem.state == WakeState.pending)
-                                )
+                                ),
+                                # A paused room can never be scheduled (gate 3
+                                # in _schedule_room) — yet its phase_entry wake
+                                # stays pending forever (resume/step create
+                                # fresh wakes; the original is never reused).
+                                # Without this filter a pile of paused rooms
+                                # from timed-out e2e runs permanently fills
+                                # the limit_rooms scan window (ORDER BY id),
+                                # starving every newer room's wakes — the
+                                # "worker not live" failures on the shared
+                                # dev DB. Paused rooms drop out of the scan
+                                # the instant they pause.
+                                Room.status != RoomStatus.paused,
                             )
                             .order_by(Room.id)
                         )
