@@ -13,4 +13,12 @@ describe("ui store", () => {
   it("global kill is visible by default (SEC-9)", () => {
     expect(useUiStore.getState().globalKillVisible).toBe(true);
   });
+
+  it("expert mode defaults to plain and toggles", () => {
+    expect(useUiStore.getState().expertMode).toBe(false);
+    useUiStore.getState().toggleExpertMode();
+    expect(useUiStore.getState().expertMode).toBe(true);
+    useUiStore.getState().toggleExpertMode();
+    expect(useUiStore.getState().expertMode).toBe(false);
+  });
 });

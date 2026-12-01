@@ -12,6 +12,7 @@ import { useParams } from "react-router-dom";
 import { api } from "../api/client";
 import { entityError } from "../lib/errors";
 import { useRoomStream } from "../api/useRoomStream";
+import { useUiStore } from "../stores/ui";
 import { orderedEvents, roomEventsKey, type RoomEventCache } from "../api/room-cache";
 import { EVENT_TYPES } from "../api/events";
 import { Forum } from "../components/forum/Forum";
@@ -80,6 +81,10 @@ export function RoomDetail() {
 
   const cache = qc.getQueryData<RoomEventCache>(roomEventsKey(roomId));
   const latest = cache ? orderedEvents(cache).slice(-20) : [];
+  // GUI redesign P4: expert mode — the operator-jargon surfaces (budgets,
+  // run summary, frame JSON, claim ledger, raw event stream) are hidden in
+  // the plain (default) view; the forum, members and composer stay.
+  const expertMode = useUiStore((s) => s.expertMode);
 
   // T4.5: the active run (budgets/phase/round) + global hold state feed the
   // control rail. The rail is acknowledged-state: it disables per
@@ -159,9 +164,9 @@ export function RoomDetail() {
           activity
         </Link>
       </header>
-      {run.data && <BudgetBars run={run.data} />}
-      {summary.data && <RunSummaryCard summary={summary.data} />}
-      {summary.isError && (
+      {expertMode && run.data && <BudgetBars run={run.data} />}
+      {expertMode && summary.data && <RunSummaryCard summary={summary.data} />}
+      {expertMode && summary.isError && (
         <p role="alert" data-testid="run-summary-error">
           Failed to load run summary.
         </p>
@@ -186,7 +191,7 @@ export function RoomDetail() {
         <MemberManager roomId={roomId} status={room.data?.status ?? "idle"} />
       </section>
 
-      {room.data?.frame && (
+      {expertMode && room.data?.frame && (
         <section aria-label="frame">
           <h2>Frame</h2>
           <pre data-testid="room-frame">{JSON.stringify(room.data.frame, null, 2)}</pre>
@@ -196,7 +201,7 @@ export function RoomDetail() {
 
       {notebookRunId !== null && <SynthesisNotebook runId={notebookRunId} />}
 
-      <ClaimLedger roomId={roomId} />
+      {expertMode && <ClaimLedger roomId={roomId} />}
 
       <Forum roomId={roomId} feed={{ events: latest }} />
 
@@ -220,21 +225,23 @@ export function RoomDetail() {
 
       <OperatorComposer roomId={roomId} hasRun={room.data?.active_run_id !== null && room.data?.active_run_id !== undefined} />
 
-      <section aria-label="stream">
-        <h2>
-          Stream <span className="muted" data-testid="stream-status">{stream.status}</span>
-          <span className="muted"> · cursor {stream.lastSeq} · resyncs {stream.resyncs}</span>
-        </h2>
-        <ol className="event-log" data-testid="event-log">
-          {latest.length === 0 && <li className="muted">waiting for events…</li>}
-          {latest.map((e) => (
-            <li key={e.id} data-testid={`event-${e.event_type}`} data-seq={e.room_seq}>
-              <span className="muted">#{e.room_seq}</span> {e.event_type}
-              {e.event_type === EVENT_TYPES.NOTE_WRITTEN ? ` — ${JSON.stringify(e.payload)}` : ""}
-            </li>
-          ))}
-        </ol>
-      </section>
+      {expertMode && (
+        <section aria-label="stream">
+          <h2>
+            Stream <span className="muted" data-testid="stream-status">{stream.status}</span>
+            <span className="muted"> · cursor {stream.lastSeq} · resyncs {stream.resyncs}</span>
+          </h2>
+          <ol className="event-log" data-testid="event-log">
+            {latest.length === 0 && <li className="muted">waiting for events…</li>}
+            {latest.map((e) => (
+              <li key={e.id} data-testid={`event-${e.event_type}`} data-seq={e.room_seq}>
+                <span className="muted">#{e.room_seq}</span> {e.event_type}
+                {e.event_type === EVENT_TYPES.NOTE_WRITTEN ? ` — ${JSON.stringify(e.payload)}` : ""}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       <p>
         <Link to="/rooms" data-testid="back-to-rooms">
           ← discussions

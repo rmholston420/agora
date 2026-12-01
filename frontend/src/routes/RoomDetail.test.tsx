@@ -12,6 +12,7 @@ import { createElement, type ReactNode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { RoomDetail } from "./RoomDetail";
 import { api } from "../api/client";
+import { useUiStore } from "../stores/ui";
 // The stream driver does a real relative fetch (invalid in jsdom); the SSE
 // transport is covered by room-stream.test.ts / useRoomStream.test.ts. Stub it
 // here so the PAGE wiring (header/members/composer/invalidation) is what's
@@ -24,6 +25,7 @@ vi.mock("../api/room-stream", async (importOriginal) => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  useUiStore.getState().setExpertMode(false);
 });
 
 const room = {
@@ -92,6 +94,9 @@ function mockPage(over: { room?: object; runError?: boolean } = {}) {
 function wrap() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: qc }, children);
+  // GUI redesign P4: these tests exercise the operator surfaces (frame JSON,
+  // raw event stream), which live in Expert mode — opt in explicitly.
+  useUiStore.getState().setExpertMode(true);
   const routes = createElement(
     MemoryRouter,
     { initialEntries: ["/rooms/room-1"] },
@@ -182,5 +187,21 @@ describe("RoomDetail", () => {
     vi.spyOn(api, "getRoom").mockRejectedValue(Object.assign(new Error("404"), { status: 404 }));
     wrap();
     expect(await screen.findByRole("alert")).toHaveTextContent("Discussion not found");
+  });
+
+  it("GUI redesign P4: the plain view hides operator surfaces but keeps forum/composer", async () => {
+    mockPage();
+    wrap(); // expert mode ON from the harness…
+    useUiStore.getState().setExpertMode(false); // …now switch to plain
+    await screen.findByTestId("room-detail-status");
+    // The plain (non-technical) view keeps the human surfaces…
+    expect(screen.getByTestId("room-members")).toBeTruthy();
+    expect(screen.getByTestId("forum")).toBeTruthy();
+    expect(screen.getByTestId("composer-text")).toBeTruthy();
+    // …and hides the operator-jargon internals (no rerender needed — the
+    // store subscription updates the page in place).
+    await waitFor(() => expect(screen.queryByTestId("event-log")).toBeNull());
+    expect(screen.queryByTestId("room-frame")).toBeNull();
+    expect(screen.queryByTestId("run-summary")).toBeNull();
   });
 });

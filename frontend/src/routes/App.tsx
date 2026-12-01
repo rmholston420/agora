@@ -14,9 +14,12 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { GlobalControls } from "../components/GlobalControls";
 import { GpuStrip } from "../components/GpuStrip";
+import { useUiStore } from "../stores/ui";
 
 export function AppLayout() {
   const [authed, setAuthed] = useState<boolean | null>(null); // null = booting
+  const expertMode = useUiStore((s) => s.expertMode);
+  const toggleExpertMode = useUiStore((s) => s.toggleExpertMode);
 
   useEffect(() => {
     let alive = true;
@@ -48,6 +51,16 @@ export function AppLayout() {
         <NavLink to="/settings/system" data-testid="nav-settings">
           Settings
         </NavLink>
+        <button
+          type="button"
+          className={`btn btn-sm expert-toggle${expertMode ? " expert-on" : ""}`}
+          data-testid="expert-toggle"
+          aria-pressed={expertMode}
+          title="Show technical detail (budgets, events, internals)"
+          onClick={toggleExpertMode}
+        >
+          {expertMode ? "Expert: on" : "Expert: off"}
+        </button>
         {version.data && (
           <span className="muted nav-version" data-testid="app-version" title="server build">
             {version.data.name} {version.data.version}
