@@ -191,11 +191,7 @@ async def passage_exists(session: AsyncSession, passage_id: str) -> bool:
     ``NoResultFound`` out of the durable DBOS step and killing the
     activation.
     """
-    row = (
-        (await session.execute(select(Passage.id).where(Passage.id == str(passage_id))))
-        .scalars()
-        .first()
-    )
+    row = (await session.execute(select(Passage.id).where(Passage.id == str(passage_id)))).scalars().first()
     return row is not None
 
 

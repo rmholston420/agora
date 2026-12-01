@@ -157,29 +157,19 @@ async def _member_lineage_families(session: AsyncSession, room_id: str) -> dict[
     member_ids = [
         str(aid)
         for aid in (
-            (
-                await session.execute(
-                    select(RoomMember.agent_id).where(RoomMember.room_id == room_id)
-                )
-            )
+            (await session.execute(select(RoomMember.agent_id).where(RoomMember.room_id == room_id)))
             .scalars()
             .all()
         )
     ]
     if not member_ids:
         return {}
-    agent_rows = (
-        (await session.execute(select(Agent).where(Agent.id.in_(member_ids)))).scalars().all()
-    )
+    agent_rows = (await session.execute(select(Agent).where(Agent.id.in_(member_ids)))).scalars().all()
     pvids = [a.current_profile_version for a in agent_rows if a.current_profile_version is not None]
     if not pvids:
         return {aid: "?" for aid in member_ids}
     lin_rows = (
-        (
-            await session.execute(
-                select(SdxModelLineage).where(SdxModelLineage.profile_version_id.in_(pvids))
-            )
-        )
+        (await session.execute(select(SdxModelLineage).where(SdxModelLineage.profile_version_id.in_(pvids))))
         .scalars()
         .all()
     )
@@ -195,11 +185,7 @@ async def _attention_groups_by_thread(session: AsyncSession, room_id: str) -> di
     """Attention groups (durable attention rows) per thread — the
     'activations across active threads' concentration (spec §7.2)."""
     rows = (
-        (
-            await session.execute(
-                select(SocialAttention.group_key).where(SocialAttention.room_id == room_id)
-            )
-        )
+        (await session.execute(select(SocialAttention.group_key).where(SocialAttention.room_id == room_id)))
         .scalars()
         .all()
     )
@@ -218,27 +204,21 @@ async def _question_neglect_inputs(
     """Spec §7.2: intent=question posts older than the neglect age with no
     non-author substantive reply."""
     posts = (
-        (
-            await session.execute(
-                select(Post.id, Post.author, Post.created_at).where(
-                    Post.room_id == room_id, Post.intent == "question"
-                )
+        await session.execute(
+            select(Post.id, Post.author, Post.created_at).where(
+                Post.room_id == room_id, Post.intent == "question"
             )
         )
-        .all()
-    )
+    ).all()
     if not posts:
         return []
     replies = (
-        (
-            await session.execute(
-                select(Post.reply_target, Post.author).where(
-                    Post.room_id == room_id, Post.reply_target.is_not(None)
-                )
+        await session.execute(
+            select(Post.reply_target, Post.author).where(
+                Post.room_id == room_id, Post.reply_target.is_not(None)
             )
         )
-        .all()
-    )
+    ).all()
     replied_by: dict[str, set[str]] = {}
     for target, author in replies:
         if target is None:
@@ -262,12 +242,7 @@ async def _question_neglect_inputs(
 
 async def _burst_posts(session: AsyncSession, room_id: str) -> list[tuple[str, datetime]]:
     """(author, created_at) for published posts — burst windows."""
-    rows = (
-        (
-            await session.execute(select(Post.author, Post.created_at).where(Post.room_id == room_id))
-        )
-        .all()
-    )
+    rows = (await session.execute(select(Post.author, Post.created_at).where(Post.room_id == room_id))).all()
     return [(str(a), c) for a, c in ((x, _as_dt(y)) for x, y in rows) if c is not None]
 
 
@@ -291,19 +266,13 @@ def _burst_windows(posts: list[tuple[str, datetime]]) -> tuple[list[int], float]
         return [], 0.0
     per_agent_max.sort()
     n = len(per_agent_max)
-    median = (
-        per_agent_max[n // 2]
-        if n % 2
-        else (per_agent_max[n // 2 - 1] + per_agent_max[n // 2]) / 2
-    )
+    median = per_agent_max[n // 2] if n % 2 else (per_agent_max[n // 2 - 1] + per_agent_max[n // 2]) / 2
     return per_agent_max, float(median)
 
 
 async def _stance_target_inputs(session: AsyncSession, room_id: str) -> dict[str, dict[str, Any]]:
     """Per target (kind:id) — conformity metric inputs (spec §6.4)."""
-    stances = (
-        (await session.execute(select(SdxStance).where(SdxStance.room_id == room_id))).scalars().all()
-    )
+    stances = (await session.execute(select(SdxStance).where(SdxStance.room_id == room_id))).scalars().all()
     if not stances:
         return {}
     targets: dict[str, dict[str, Any]] = {}
@@ -340,9 +309,7 @@ async def _stance_target_inputs(session: AsyncSession, room_id: str) -> dict[str
         revisions = (
             (
                 await session.execute(
-                    select(SdxStanceRevision).where(
-                        SdxStanceRevision.stance_id.in_(stance_ids)
-                    )
+                    select(SdxStanceRevision).where(SdxStanceRevision.stance_id.in_(stance_ids))
                 )
             )
             .scalars()
@@ -356,15 +323,12 @@ async def _stance_target_inputs(session: AsyncSession, room_id: str) -> dict[str
     ballot_ids = {t["ballot_id"] for t in targets.values() if t.get("ballot_id")}
     for bid in ballot_ids:
         rows = (
-            (
-                await session.execute(
-                    select(BallotVote.agent_id, BallotVote.choice).where(
-                        BallotVote.ballot_id == bid, BallotVote.active.is_(True)
-                    )
+            await session.execute(
+                select(BallotVote.agent_id, BallotVote.choice).where(
+                    BallotVote.ballot_id == bid, BallotVote.active.is_(True)
                 )
             )
-            .all()
-        )
+        ).all()
         vote_map = {str(a): c for a, c in rows}
         for t in targets.values():
             if t.get("ballot_id") == bid:
@@ -381,9 +345,7 @@ def _majority_choice(votes: dict[str, str]) -> str | None:
     return "approve" if approve > reject else "reject"
 
 
-def target_conformity_metrics(
-    target: dict[str, Any], family_of: dict[str, str]
-) -> dict[str, dict[str, Any]]:
+def target_conformity_metrics(target: dict[str, Any], family_of: dict[str, str]) -> dict[str, dict[str, Any]]:
     """Pure: one target's §6.4 conformity metrics (deterministic)."""
     out: dict[str, dict[str, Any]] = {}
     stances: list[dict[str, Any]] = target.get("stances", [])
@@ -581,20 +543,17 @@ class DynamicsRecompute:
                 scope_kind, scope_id, mkey = "target", f"{kind}:{tid}", msub
             row_digest = _digest(inputs_digest, mkey)
             existing = (
-                (
-                    await session.execute(
-                        select(SdxDynamicsMetric.id).where(
-                            SdxDynamicsMetric.room_id == room_id,
-                            SdxDynamicsMetric.scope_kind == scope_kind,
-                            SdxDynamicsMetric.scope_id == scope_id,
-                            SdxDynamicsMetric.metric_key == mkey,
-                            SdxDynamicsMetric.inputs_digest == row_digest,
-                            SdxDynamicsMetric.formula_version == FORMULA_VERSION,
-                        )
+                await session.execute(
+                    select(SdxDynamicsMetric.id).where(
+                        SdxDynamicsMetric.room_id == room_id,
+                        SdxDynamicsMetric.scope_kind == scope_kind,
+                        SdxDynamicsMetric.scope_id == scope_id,
+                        SdxDynamicsMetric.metric_key == mkey,
+                        SdxDynamicsMetric.inputs_digest == row_digest,
+                        SdxDynamicsMetric.formula_version == FORMULA_VERSION,
                     )
                 )
-                .scalar_one_or_none()
-            )
+            ).scalar_one_or_none()
             if existing is not None:
                 continue
             session.add(
@@ -674,11 +633,8 @@ class DynamicsRecompute:
                     active = False
                     if active_run_id is not None:
                         run = (
-                            (
-                                await session.execute(select(Run.state).where(Run.id == active_run_id))
-                            )
-                            .scalar_one_or_none()
-                        )
+                            await session.execute(select(Run.state).where(Run.id == active_run_id))
+                        ).scalar_one_or_none()
                         active = run is not None and str(run) == "active"
                     candidates.append((str(room_id), active))
                 await session.commit()

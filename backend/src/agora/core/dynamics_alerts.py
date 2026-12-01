@@ -303,8 +303,7 @@ def evaluate_target_conformity(
             alert_type="conformity_suspected",
             scope_kind="target",
             scope_id=target_key,
-            recommendation="Stance revisions lack recorded change_basis; "
-            "review the justification sample.",
+            recommendation="Stance revisions lack recorded change_basis; review the justification sample.",
             metric_keys=("unjustified_shift_rate", "revision_count"),
         )
     return None

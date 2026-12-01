@@ -125,14 +125,12 @@ async def extract_room_edges(session: AsyncSession, room_id: str) -> RoomEdgeInp
 
     # 1. Forum posts in the room (with thread + author + reply target).
     posts = (
-        (
-            await session.execute(
-                select(Post.id, Post.thread_id, Post.author, Post.reply_target,
-                       Post.run_id, Post.created_at).where(Post.room_id == room_id_u)
-            )
+        await session.execute(
+            select(
+                Post.id, Post.thread_id, Post.author, Post.reply_target, Post.run_id, Post.created_at
+            ).where(Post.room_id == room_id_u)
         )
-        .all()
-    )
+    ).all()
 
     # 2. Which post ids belong to a NON-TERMINAL child run (INV-5 exclusion).
     #    Plain text: the DB enum is the source of truth (the ORM enum is a
@@ -195,15 +193,10 @@ async def extract_room_edges(session: AsyncSession, room_id: str) -> RoomEdgeInp
 
     # --- reaction edges: reactor → post author (0.25) ---
     reactions = (
-        (
-            await session.execute(
-                select(PostReaction.post_id, PostReaction.agent_id).where(
-                    PostReaction.room_id == room_id_u
-                )
-            )
+        await session.execute(
+            select(PostReaction.post_id, PostReaction.agent_id).where(PostReaction.room_id == room_id_u)
         )
-        .all()
-    )
+    ).all()
     for post_id, agent_id in reactions:
         if str(post_id) in excluded_posts:
             continue
@@ -213,14 +206,12 @@ async def extract_room_edges(session: AsyncSession, room_id: str) -> RoomEdgeInp
 
     # --- stance_agree edges: same CURRENT position on a target (0.5/target) ---
     stances = (
-        (
-            await session.execute(
-                select(SdxStance.agent_id, SdxStance.target_kind, SdxStance.target_id,
-                       SdxStance.position).where(SdxStance.room_id == room_id_u)
+        await session.execute(
+            select(SdxStance.agent_id, SdxStance.target_kind, SdxStance.target_id, SdxStance.position).where(
+                SdxStance.room_id == room_id_u
             )
         )
-        .all()
-    )
+    ).all()
     by_target: dict[tuple[str, str], list[tuple[str, str]]] = {}
     for agent_id, kind, tid, pos in stances:
         by_target.setdefault((str(kind), str(tid)), []).append((str(agent_id), str(pos)))

@@ -437,9 +437,7 @@ class DynamicsPolicyService:
         if not self._settings.AGORA_FEATURE_SOCIAL_DYNAMICS:
             return _not_enabled()
         if action not in ("acknowledge", "resolve"):
-            return _validation(
-                "action must be acknowledge|resolve", details={"action": action}
-            )
+            return _validation("action must be acknowledge|resolve", details={"action": action})
         holder: dict[str, Any] = {}
 
         async def apply(session: AsyncSession) -> None:

@@ -118,8 +118,12 @@ def test_modularity_two_cliques_hand_verified():
     # explicit partition — this is the regression guard for the partition
     # promotion: a node→int dict silently returned 0.0 before the fix).
     edges = [
-        ("a1", "a2", 1.0), ("a1", "a3", 1.0), ("a2", "a3", 1.0),
-        ("b1", "b2", 1.0), ("b1", "b3", 1.0), ("b2", "b3", 1.0),
+        ("a1", "a2", 1.0),
+        ("a1", "a3", 1.0),
+        ("a2", "a3", 1.0),
+        ("b1", "b2", 1.0),
+        ("b1", "b3", 1.0),
+        ("b2", "b3", 1.0),
         ("a1", "b1", 1.0),
     ]
     import networkx as nx
@@ -186,8 +190,12 @@ def test_lineage_homophily_within_dominant_is_positive():
     # every edge is within-family (t = 1) while the random expectation is
     # s = 0.5 → (1 − s)/(1 − s) = 1.0.
     edges = [
-        ("q1", "q2", 1.0), ("q1", "q3", 1.0), ("q2", "q3", 1.0),
-        ("g1", "g2", 1.0), ("g1", "g3", 1.0), ("g2", "g3", 1.0),
+        ("q1", "q2", 1.0),
+        ("q1", "q3", 1.0),
+        ("q2", "q3", 1.0),
+        ("g1", "g2", 1.0),
+        ("g1", "g3", 1.0),
+        ("g2", "g3", 1.0),
     ]
     val = d.lineage_homophily(
         edges,
@@ -212,9 +220,7 @@ def test_lineage_homophily_no_edges_zero():
 def test_lineage_homophily_unknown_family_treated_one_group():
     # All-unknown → one family → every edge within-family → same as all-same.
     edges = [("a", "b", 1.0), ("a", "c", 1.0)]
-    assert d.lineage_homophily(edges, {}) == d.lineage_homophily(
-        edges, {"a": "x", "b": "x", "c": "x"}
-    )
+    assert d.lineage_homophily(edges, {}) == d.lineage_homophily(edges, {"a": "x", "b": "x", "c": "x"})
 
 
 # --- neglected questions (§7.2; T-SDX-21 family) -----------------------------
