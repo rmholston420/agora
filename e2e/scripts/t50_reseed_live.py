@@ -51,7 +51,8 @@ ENV = _env_file_values()
 sys.path.insert(0, str(REPO_ROOT / "backend" / "src"))
 from agora.settings import AgoraSettings  # type: ignore
 from agora.db.session import make_engine, make_session_factory  # type: ignore
-from agora.db.models import Room, Run  # type: ignore
+from agora.db.models import Agent, Room, RoomMember, Run, RunMember  # type: ignore
+from agora.core import social as soc  # type: ignore
 from sqlalchemy import select  # type: ignore
 
 
@@ -99,6 +100,46 @@ async def main() -> None:
         )
         s.add(run)
         await s.flush()  # insert the Run FIRST (FK target), then wire the room
+
+        # ELECTIONATE (the 2026-12-01 lesson, round 2): open_ballot snapshots
+        # the eligible electorate from RunMember rows (SOC 10.2) — a session
+        # with ZERO run_members denies QUORUM_INFEASIBLE (HTTP 403) so no
+        # ballot opens and the t50 chain breaks at openBallot. Mirror
+        # ForumSessionService.create_session exactly: one RunMember per
+        # room_member, participation = participant + default permissions
+        # (all but USE_WEB), frozen role/stance from the room membership.
+        members = list(
+            (await s.execute(select(RoomMember).where(RoomMember.room_id == room.id))).scalars()
+        )
+        agent_rows = (
+            await s.execute(select(Agent).where(Agent.id.in_([m.agent_id for m in members])))
+        ).scalars()
+        agents = {a.id: a for a in agent_rows}
+        participation = {
+            "role": soc.ForumRole.PARTICIPANT.value,
+            "permissions": sorted(f.value for f in soc.PARTICIPANT_DEFAULT_PERMISSIONS),
+        }
+        for m in members:
+            agent = agents.get(m.agent_id)
+            if agent is None or not agent.enabled:
+                continue
+            s.add(
+                RunMember(
+                    run_id=run.id,
+                    agent_id=m.agent_id,
+                    frozen_role=m.protocol_role,
+                    instruction_version_id=agent.current_instruction_version,
+                    profile_version_id=agent.current_profile_version,
+                    tool_permissions={},
+                    stance=m.initial_stance,
+                    forum_participation=participation,
+                )
+            )
+        if len(members) < 3:
+            raise RuntimeError(
+                f"reseed needs >=3 eligible room members for a feasible ballot "
+                f"(got {len(members)})"
+            )
         # the wiring the seed missed — same transaction:
         room.active_run_id = run_id
         room.last_session_run_id = run_id
@@ -112,7 +153,9 @@ async def main() -> None:
         run = (await s.execute(select(Run).where(Run.id == run_id))).scalar_one()
         print("room:", room.mode.value, room.status.value, "active_run_id", room.active_run_id)
         print("run:", run.state.value, run.phase, run.kind, "budget", run.budget)
-        assert room.active_run_id == run_id
+        # the column maps to str (the 2026-12-01 spurious AssertionError —
+        # the reseed itself had succeeded; compare as normalized strings):
+        assert str(room.active_run_id) == run_id
         assert room.status.value == "running"
         assert run.state.value == "active"
         assert run.kind == "forum_session"

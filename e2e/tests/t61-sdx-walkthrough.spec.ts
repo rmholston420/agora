@@ -44,8 +44,11 @@ const SHOTS = "/home/rmholston/dev/agora/e2e/screenshots/t61";
 // The seed script (e2e/scripts/t61_seed.py) writes the room id into the repo
 // (durable — the scratch dir is pruned after 24h). Resolve repo copy first,
 // then fall back to the legacy scratch location for runs predating the move.
+// Note: Playwright's ESM transform does NOT define __dirname — use the
+// process CWD (the e2e root, where `playwright test` is invoked from).
+const E2E_ROOT = process.cwd();
 const SEED_CANDIDATES = [
-  path.join(__dirname, "..", "scripts", "t61-room-id.json"),
+  path.join(E2E_ROOT, "scripts", "t61-room-id.json"),
   "/home/rmholston/.hermes/cache/scratch/t61-room-id.json",
 ];
 const SEED_PATH = SEED_CANDIDATES.find((p) => existsSync(p)) ?? SEED_CANDIDATES[0];
