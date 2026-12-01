@@ -63,8 +63,13 @@ export function SynthesisNotebook({ runId }: { runId: string | null }) {
               <p className="muted">none</p>
             ) : (
               <ul data-testid={`notebook-items-${title.toLowerCase().replace(/[^a-z]+/g, "-")}`}>
-                {items.map((it) => (
-                  <li key={it}>{it}</li>
+                {items.map((it, i) => (
+                  // Key by index, not the item text: the backend can emit two
+                  // identical gap/finding strings, and `key={it}` then collides
+                  // (React "two children with the same key" warning). The list
+                  // is static (written once at terminal phase; the query stops
+                  // polling once it lands), so an index key is stable.
+                  <li key={i}>{it}</li>
                 ))}
               </ul>
             )}
