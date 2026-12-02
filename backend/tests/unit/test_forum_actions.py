@@ -400,6 +400,63 @@ def test_forum_salvage_repairs_tail_bracket() -> None:
     assert salvaged.actions[0].type == "yield"
 
 
+def test_forum_salvage_repairs_trailing_stray_closer() -> None:
+    # The 27B's second-dominant forum corruption (15/17 genuine attempt-5
+    # cases, ADR-SDX-024): a COMPLETE valid batch plus one EXTRA trailing
+    # closer. json.loads dies with "Extra data"; _balance_brackets refuses the
+    # extra-closer direction, so this is the one class the old engine dropped.
+    # Exercised through the PRODUCTION path (parse_forum_batch opts the flag
+    # in; the research path stays closed by its contract).
+    good = json.dumps(_batch({"type": "yield"}))
+    assert good.endswith("}]}")
+    # stray single closer after the complete value
+    fumbled = good + "}"
+    try:
+        json.loads(fumbled)
+        raise AssertionError("fumbled doc should not parse")
+    except json.JSONDecodeError:
+        pass
+    batch, err = fa.parse_forum_batch(fumbled)
+    assert err is None, f"parse_forum_batch should have salvaged the stray-closer batch, got {err!r}"
+    assert batch is not None and batch.actions[0].type == "yield"
+    # a stray closer RUN ("]}") is also recovered
+    fumbled_run = good + "]}"
+    batch_run, err_run = fa.parse_forum_batch(fumbled_run)
+    assert err_run is None and batch_run is not None
+
+
+def test_forum_salvage_trailing_does_not_swallow_second_doc() -> None:
+    # A genuine second JSON value after the batch is NOT a stray-closer run —
+    # the repair must refuse (the trailing run contains "{" / quotes) so the
+    # batch the model intended is never silently truncated to its prefix.
+    good = json.dumps(_batch({"type": "yield"}))
+    trailing_doc = good + ' {"unrelated": 1}'
+    try:
+        json.loads(trailing_doc)
+        raise AssertionError("fumbled doc should not parse")
+    except json.JSONDecodeError:
+        pass
+    batch, err = fa.parse_forum_batch(trailing_doc)
+    assert batch is None and err == "structural_rejection"
+
+
+def test_research_path_still_refuses_trailing_closer() -> None:
+    # ADR-SDX-024 is FORUM-only: the shared engine's trailing-closer candidate
+    # is OFF by default, so the RESEARCH contract (a stray extra closer after a
+    # complete batch is "a real mid-document break, not a tail fumble") holds
+    # unchanged. This is the pin test_salvage_refuses_mid_document_extra_close
+    # guards, restated against the flag-gated engine.
+    from agora.core.actions import salvage_batch
+    from agora.core.forum_actions import ForumActionBatch
+
+    broken = '{"summary":"s","actions":[{"type":"yield"}]}]}'
+    # default flag (research) -> refused
+    assert salvage_batch(broken, ForumActionBatch) is None
+    # explicit opt-in (forum) -> rescued
+    rescued = salvage_batch(broken, ForumActionBatch, allow_trailing_closers=True)
+    assert rescued is not None
+
+
 def test_forum_salvage_never_fabricates_content() -> None:
     # A truncated batch that ends inside a string (no closing quote) is true
     # truncation, beyond the repair's classes -> None (no fabrication).

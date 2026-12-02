@@ -649,7 +649,9 @@ def parse_forum_batch(
         try:
             raw = json.loads(raw)
         except (TypeError, ValueError):
-            salvaged = salvage_batch(raw, model)
+            salvaged = salvage_batch(
+                raw, model, allow_trailing_closers=True
+            )  # ADR-SDX-024: rescue the complete-batch + stray-closer class
             if isinstance(salvaged, model):
                 return salvaged, None
             return None, "structural_rejection"

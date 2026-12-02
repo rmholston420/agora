@@ -557,7 +557,44 @@ def _balance_brackets(text: str) -> str | None:
     return "".join(fixed)
 
 
-def salvage_batch(raw: object, model: type) -> object | None:
+def _salvage_trailing_closers(text: str) -> str | None:
+    """String-aware repair of a TRAILING stray-closer run (ADR-SDX-024).
+
+    The 27B's second-dominant forum corruption (15/17 genuine attempt-5
+    corruptions): it emits a COMPLETE, valid batch and then one (or a run of)
+    EXTRA closers — ``..."}]}`` + ``}``. ``json.loads`` dies with ``Extra
+    data``; ``_balance_brackets`` refuses the extra-closer direction (an extra
+    closer counts as a real break). Parse the FIRST complete JSON value with
+    ``raw_decode``; if the only trailing data is a pure run of bracket closers
+    (no other tokens), the batch the model intended is that first value —
+    return it. This never swallows a genuine second document (the trailing
+    run would then contain ``{``/``"``/other and the repair refuses).
+    Acceptance is NOT this function alone: the caller validates the candidate
+    through the FULL model, which is the final arbiter (a first value that is
+    not a valid batch is discarded).
+    """
+    import json
+
+    try:
+        _, end = json.JSONDecoder().raw_decode(text)
+    except (TypeError, ValueError):
+        return None
+    if end >= len(text):
+        return None  # no trailing data — not this corruption
+    tail = text[end:]
+    if not tail.strip():
+        return None  # whitespace only, not a closer run
+    if set(tail.strip()) <= set("{}[]"):
+        return text[:end]
+    return None  # real trailing content — refuse
+
+
+def salvage_batch(
+    raw: object,
+    model: type,
+    *,
+    allow_trailing_closers: bool = False,
+) -> object | None:
     """Model-parameterized salvage driver (SOC-4).
 
     The single salvage engine for BOTH the research (schema v1) and forum
@@ -573,6 +610,15 @@ def salvage_batch(raw: object, model: type) -> object | None:
     T-ACT-1 is preserved: salvage only RESCUES a batch the model intended;
     it never relaxes any constraint, and an unrepairable document still
     rejects. See ADR-0052 (27B JSON-corruption salvage).
+
+    ``allow_trailing_closers`` (ADR-SDX-024, FORUM path only): when True,
+    also attempt to rescue the "complete batch + stray trailing closer run"
+    corruption by parsing the FIRST complete JSON value and dropping a
+    pure-closer tail. It is OFF by default because the research contract
+    (test_salvage_refuses_mid_document_extra_close) explicitly forbids
+    guessing on that shape there; the forum path opts in on the strength of
+    empirical evidence (16/17 genuine attempt-5 forum corruptions are exactly
+    this shape, and a forum model emits exactly one batch).
     """
     if not isinstance(raw, str) or not raw:
         return None
@@ -603,6 +649,17 @@ def salvage_batch(raw: object, model: type) -> object | None:
     balanced = _balance_brackets(text)
     if balanced is not None:
         candidates.append(balanced)
+    if allow_trailing_closers:
+        # trailing stray-closer run (ADR-SDX-024, forum path): a complete
+        # valid batch plus extra closers — parse the first complete value and
+        # drop the tail run (never a genuine second document, see the helper).
+        trailing = _salvage_trailing_closers(text)
+        if trailing is not None:
+            candidates.append(trailing)
+        if repaired is not None:
+            combined_trailing = _salvage_trailing_closers(repaired)
+            if combined_trailing is not None:
+                candidates.append(combined_trailing)
     # combined: escape unescaped quotes, then balance the tail brackets
     if repaired is not None:
         combined = _balance_brackets(repaired)
