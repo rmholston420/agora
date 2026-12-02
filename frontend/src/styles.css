@@ -191,10 +191,11 @@ button:focus-visible, [tabindex]:focus-visible { outline: none; }
 }
 .nav-brand::before {
   content: "";
-  width: 8px; height: 8px;
-  border-radius: 3px;
-  background: linear-gradient(135deg, var(--accent), #8f6bff);
-  box-shadow: 0 0 8px var(--accent-glow);
+  width: 24px; height: 24px;
+  border-radius: 8px;
+  background: url("/brand/agora-logo-64.png") center / cover no-repeat;
+  box-shadow: 0 0 10px var(--accent-glow);
+  flex: none;
 }
 .nav a {
   color: var(--fg-2);
