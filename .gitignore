@@ -32,3 +32,4 @@ frontend/dist/
 playwright-report/
 test-results/
 .coverage
+ops/benchmarks/section23/out/**/.launch.lock
