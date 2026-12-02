@@ -36,6 +36,7 @@ stance_agree 0.5 (per target). Self-edges are dropped.
 
 from __future__ import annotations
 
+import uuid
 from dataclasses import dataclass, field
 
 from sqlalchemy import select, text
@@ -56,6 +57,32 @@ ATTENTION_DERIVE_KIND = "forum.attention.derive"
 TERMINAL_RUN_STATES = ("completed", "cancelled", "failed")
 #: Child-run kind (research) whose non-terminal posts are excluded (INV-5).
 CHILD_RUN_KIND = "research_protocol"
+
+
+def _is_agent_id(value: object) -> bool:
+    """True if ``value`` is a canonical agent id (a UUID string) — i.e. safe
+    to bind into the ``SdxInteractionEdge.src_agent_id`` / ``dst_agent_id``
+    UUID FK columns.
+
+    The operator pseudo-author (the T4.3 "Operator notes" post,
+    ``Post.author == "operator"``) is a bare String, NOT an agent UUID. An
+    agent REPLYING TO (or reacting to) an operator nudge would otherwise
+    yield an edge with ``"operator"`` as an endpoint, and the edge upsert
+    binds endpoints into UUID columns -> ``invalid UUID 'operator'`` on
+    EVERY worker tick. Because the whole dynamics pass runs in the worker's
+    main tick loop (no per-room isolation), one such room crashed the worker
+    process into a container-restart loop (2026-12-02, r7 forum round: an
+    agent answered the round-1 nudge). The operator is a control actor, not
+    a panel member — agent<->operator edges are not panel dynamics, so
+    dropping them is correct, not a data loss.
+    """
+    try:
+        if not isinstance(value, str):
+            return False
+        uuid.UUID(value)
+    except (ValueError, AttributeError, TypeError):
+        return False
+    return True
 
 
 @dataclass(frozen=True)
@@ -158,8 +185,9 @@ async def extract_room_edges(session: AsyncSession, room_id: str) -> RoomEdgeInp
         if p.id in excluded_posts or p.reply_target is None:
             continue
         dst = author_of.get(str(p.reply_target))
-        if dst and dst != str(p.author):
-            raw.append(EdgeInput(src=str(p.author), dst=dst, edge_type="reply"))
+        src = str(p.author)
+        if dst and src != dst and _is_agent_id(src) and _is_agent_id(dst):
+            raw.append(EdgeInput(src=src, dst=dst, edge_type="reply"))
 
     # --- mention edges: durable outbox attn-derive intents (0.5) ---
     mentions = (
@@ -201,8 +229,13 @@ async def extract_room_edges(session: AsyncSession, room_id: str) -> RoomEdgeInp
         if str(post_id) in excluded_posts:
             continue
         dst = author_of.get(str(post_id))
-        if dst and dst != str(agent_id):
-            raw.append(EdgeInput(src=str(agent_id), dst=dst, edge_type="reaction"))
+        src = str(agent_id)
+        # Same UUID-guard as reply edges: a reaction to an OPERATOR post would
+        # otherwise bind dst="operator" into the UUID dst_agent_id column.
+        # (src is FK agents.id so it is always a real agent — the guard is
+        # defensive symmetry, not a behaviour change.)
+        if dst and src != dst and _is_agent_id(src) and _is_agent_id(dst):
+            raw.append(EdgeInput(src=src, dst=dst, edge_type="reaction"))
 
     # --- stance_agree edges: same CURRENT position on a target (0.5/target) ---
     stances = (

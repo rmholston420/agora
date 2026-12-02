@@ -13,8 +13,34 @@ rules of §7.1 that every alert/intervention downstream depends on.
 
 from __future__ import annotations
 
+import uuid
+
 from agora.core import dynamics as d
-from agora.services.dynamics_edges import EdgeInput, derive_edges
+from agora.services.dynamics_edges import EdgeInput, _is_agent_id, derive_edges
+
+# --- _is_agent_id (operator pseudo-author guard, 2026-12-02 r7) -------------
+
+
+def test_is_agent_id_operator_pseudo_author_is_not_agent():
+    """The T4.3 operator-note pseudo-author is a bare String, NOT an agent
+    UUID. It must be rejected — binding it into the SdxInteractionEdge
+    src/dst_agent_id UUID columns is what crash-looped the worker in r7."""
+    assert _is_agent_id("operator") is False
+
+
+def test_is_agent_id_accepts_real_agent_uuids():
+    # Canonical hyphenated + undashed hex (the test fixtures use uuid4().hex).
+    assert _is_agent_id("01a23620-481c-7fbd-8208-e8d0bdcdeaa9") is True
+    assert _is_agent_id(uuid.uuid4().hex) is True
+
+
+def test_is_agent_id_rejects_malformed_and_absent():
+    assert _is_agent_id("") is False
+    assert _is_agent_id("not-a-uuid") is False
+    assert _is_agent_id("12345") is False  # too short / non-hex
+    assert _is_agent_id(None) is False
+    assert _is_agent_id(12345) is False  # non-str input is not an agent id
+
 
 # --- HHI (hub detection, §7.2; T-SDX-21) ------------------------------------
 

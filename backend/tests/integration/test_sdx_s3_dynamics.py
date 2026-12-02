@@ -602,6 +602,52 @@ async def test_projection_rebuild_script_t45(client: TestClient, session_factory
         await _cleanup(session_factory, room)
 
 
+# --- regression: operator pseudo-author poison edge (2026-12-02 r7) ---------
+
+
+async def test_operator_note_reply_does_not_poison_dynamics_sdx020(client: TestClient, session_factory):
+    """ADR-SDX-020 (r7 crash): an agent REPLYING TO (or reacting to) an
+    operator nudge note used to yield a reply/reaction edge with
+    ``"operator"`` (a bare String, NOT an agent UUID) as an endpoint. The
+    SdxInteractionEdge upsert binds endpoints into UUID FK columns, so the
+    dynamics pass threw ``invalid UUID 'operator'`` on EVERY 0.5s worker tick.
+    Because the dynamics pass runs in the worker's main loop (no per-room
+    isolation), one such room crash-restarted the whole worker process.
+    r7 solo arm: the agent answered the round-1 nudge. The operator is a
+    control actor, not a panel member — agent<->operator edges are not panel
+    dynamics; the query layer must drop them so the pass survives."""
+    pa = mk_profile(client, "qwen")
+    pb = mk_profile(client, "granite")
+    ag_a = mk_agent(client, "investigator", pa)
+    ag_b = mk_agent(client, "critic", pb)
+    ag_c = mk_agent(client, "auditor", pb)  # open_forum needs 3-6 members (ADR-0039)
+    room = mk_room(client, [ag_a, ag_b, ag_c])
+    try:
+        tid = await _mk_thread(session_factory, room)
+        # The operator nudge note (T4.3: Post.author = "operator", a String).
+        op_post = await _mk_post(session_factory, room, "operator", thread_id=tid)
+        # The agent ANSWERS the nudge (ADR-0066f expects this) + reacts to it.
+        await _mk_post(session_factory, room, ag_b, thread_id=tid, reply_target=op_post)
+        await _mk_reaction(session_factory, room, op_post, ag_b)
+        # A normal agent<->agent reply must still project.
+        pa_post = await _mk_post(session_factory, room, ag_a, thread_id=tid)
+        await _mk_post(session_factory, room, ag_b, thread_id=tid, reply_target=pa_post)
+
+        svc = _svc(session_factory)
+        # Pre-fix this RAISED (invalid UUID) — the production entry point is
+        # the worker-tick path that died.
+        edges_upserted, written, _ = await _recompute(session_factory, svc, room)
+        assert edges_upserted >= 1, edges_upserted
+
+        rows = await _edge_rows(session_factory, room)
+        # No 'operator' endpoint in ANY projected edge.
+        assert not any("operator" in (src, dst) for (src, dst, _t) in rows), rows
+        # The agent<->agent reply still lands with the §7.1 weight.
+        assert rows.get((ag_b, ag_a, "reply")) == 1.0
+    finally:
+        await _cleanup(session_factory, room)
+
+
 # --- plumbing ----------------------------------------------------------------
 
 
