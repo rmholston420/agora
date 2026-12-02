@@ -328,6 +328,103 @@ def test_format_batch_error_forum_rejects_empty_actions() -> None:
     assert "at least 1 item" in err
 
 
+# --- ADR-SDX-018: the repair prompt must diagnose the SDX (v4) grammar ---------
+#
+# The validator (_forum_batch_validator(sdx=True)) accepts the v4 SDX batch
+# (stance family) when AGORA_FEATURE_SOCIAL_DYNAMICS is on. The repair
+# diagnosis (format_batch_error) MUST re-parse against the SAME schema, else it
+# reports a VALID declare_stance as an unknown tag and tells the model to remove
+# an action it was taught to emit (spec §21.5 lockstep: validator/repair/probe).
+SDX_V4 = 4
+
+
+def _stance_v4_json() -> str:
+    return json.dumps(
+        {
+            "schema_version": SDX_V4,
+            "summary": "declare a stance",
+            "actions": [
+                {
+                    "type": "declare_stance",
+                    "target_kind": "hypothesis_post",
+                    "target_id": "h1",
+                    "position": "support",
+                    "confidence": 0.7,
+                    "rationale": "the cited evidence supports the hypothesis",
+                    "evidence_refs": [],
+                    "role_context": "organic",
+                }
+            ],
+        }
+    )
+
+
+def test_format_batch_error_sdx_valid_stance_accepted_sdx018() -> None:
+    # The lockstep fix: a VALID v4 stance batch is accepted when diagnosed
+    # against the SDX schema (sdx=True) — exactly what the live worker's
+    # validator accepts under AGORA_FEATURE_SOCIAL_DYNAMICS=1.
+    assert format_batch_error(_stance_v4_json(), forum=True, sdx=True) is None
+
+
+def test_format_batch_error_sdx_stance_rejected_on_v2_schema_sdx018() -> None:
+    # The bug the fix removes, pinned: without sdx the SAME valid v4 batch is
+    # re-parsed against the 13-family v2 model and the stance action is flagged
+    # as an unknown tag — the repair prompt would tell the model to remove an
+    # action it was taught to emit.
+    err = format_batch_error(_stance_v4_json(), forum=True)  # old behavior
+    assert err is not None
+    assert "declare_stance" in err
+    assert "does not match any of the expected tags" in err
+
+
+def test_format_batch_error_sdx_invalid_diagnosed_on_right_schema_sdx018() -> None:
+    # A genuinely INVALID v4 batch (a stance with an out-of-range confidence)
+    # diagnosed against the SDX schema (sdx=True): the message is built from
+    # the SDX model's fields. The discriminator is that the SDX variant classes
+    # (DeclareStance/ReviseStance) appear in the diagnosis — the plain v2 model
+    # has NO stance variant, so a v2 diagnosis could never name DeclareStance.
+    # This is the §21.5 lockstep: repair diagnoses the SAME schema the validator
+    # accepts, so a valid stance batch is not re-reported as an unknown tag.
+    bad = json.loads(_stance_v4_json())
+    bad["actions"][0]["confidence"] = 1.5  # out of [0.0, 1.0]
+    err = format_batch_error(json.dumps(bad), forum=True, sdx=True)
+    assert err is not None
+    assert "DeclareStance" in err  # SDX variant diagnosed (v2 has no stance variant)
+    assert "confidence" in err  # the real failing field surfaces
+    # Control: the SAME batch diagnosed with the OLD v2-only path names no SDX
+    # variant (it just sees the tag it doesn't know) — the pre-fix behavior.
+    old = format_batch_error(json.dumps(bad), forum=True)
+    assert old is not None
+    assert "DeclareStance" not in old
+
+
+def test_format_batch_error_sdx_flag_off_still_uses_v2_sdx018() -> None:
+    # Feature-off lockstep: with sdx=False the SDX repair prompt keeps the v2
+    # grammar (a stance batch is a structural rejection) — flag off = no SDX
+    # actions in the schema (T-SDX-01), so the diagnosis matches that.
+    err = format_batch_error(_stance_v4_json(), forum=True, sdx=False)
+    assert err is not None
+    assert "does not match any of the expected tags" in err
+
+
+def test_forum_validator_sdx_lockstep_with_repair_sdx018() -> None:
+    # The two halves the worker wires together must AGREE on a valid v4 batch:
+    # the validator (sdx=True) accepts it AND the repair diagnosis (sdx=True)
+    # returns None (nothing to repair) — so a valid batch never gets a spurious
+    # repair message. This is the §21.5 invariant the live stack relies on
+    # (AGORA_FEATURE_SOCIAL_DYNAMICS=1).
+    assert _forum_batch_validator(_stance_v4_json(), sdx=True) is True
+    assert format_batch_error(_stance_v4_json(), forum=True, sdx=True) is None
+    # And they must DISAGREE on a genuinely-invalid v4 batch: the validator
+    # rejects it (False) and the repair diagnosis is non-None (a real fix to
+    # feed back) — both driven by the SAME SDX schema.
+    bad = json.loads(_stance_v4_json())
+    bad["actions"][0]["confidence"] = 1.5
+    bad_json = json.dumps(bad)
+    assert _forum_batch_validator(bad_json, sdx=True) is False
+    assert format_batch_error(bad_json, forum=True, sdx=True) is not None
+
+
 # ---------------------------------------------------------------------------
 # (g) read cap + DecisionStepOut surface
 # ---------------------------------------------------------------------------

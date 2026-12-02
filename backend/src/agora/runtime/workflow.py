@@ -721,7 +721,11 @@ async def run_model_step(
         if is_forum
         else _batch_validator
     )
-    repair_feedback = (lambda b: format_batch_error(b, forum=True)) if is_forum else format_batch_error
+    repair_feedback = (
+        (lambda b: format_batch_error(b, forum=True, sdx=bool(settings.AGORA_FEATURE_SOCIAL_DYNAMICS)))
+        if is_forum
+        else format_batch_error
+    )
     runner = AttemptRunner(
         gateway,
         validator,

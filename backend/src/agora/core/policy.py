@@ -299,7 +299,7 @@ def parse_batch(raw: object) -> tuple[ActionBatch | None, str | None]:
         return None, "structural_rejection"
 
 
-def format_batch_error(batch_json: str, *, forum: bool = False) -> str | None:
+def format_batch_error(batch_json: str, *, forum: bool = False, sdx: bool = False) -> str | None:
     """A compact, model-readable diagnosis of why ``batch_json`` failed
     structural validation (T8.2 live-run defect fix).
 
@@ -314,15 +314,26 @@ def format_batch_error(batch_json: str, *, forum: bool = False) -> str | None:
     ADR-0066: ``forum=True`` validates against the FORUM wire schema
     (``ForumActionBatch``) — the §21.5 lockstep rule: the repair message
     must diagnose the schema the model was actually taught.
+
+    ADR-SDX-018: ``sdx=True`` (with ``forum=True``) diagnoses against the
+    SAME model the SDX dispatch validates with (``SdxForumActionBatch``,
+    wire v4: stance family). Without it, the SDX repair prompt re-parses the
+    batch against the 13-family v2 model and reports a VALID ``declare_stance``
+    action as "does not match any of the expected tags" — telling the model to
+    remove an action it was taught to emit. The structural error lines are the
+    same Pydantic ``loc``/``msg`` pairs either way; the schema selection just
+    has to match the validator (spec §21.5: probe/production/repair lockstep).
     """
     import json
 
     from pydantic import ValidationError
 
     if forum:
-        from agora.core.forum_actions import ForumActionBatch
+        from agora.core.forum_actions import ForumActionBatch, SdxForumActionBatch
 
-        batch_model: type[ActionBatch | ForumActionBatch] = ForumActionBatch
+        batch_model: type[ActionBatch | ForumActionBatch | SdxForumActionBatch] = (
+            SdxForumActionBatch if sdx else ForumActionBatch
+        )
     else:
         batch_model = ActionBatch
     try:
