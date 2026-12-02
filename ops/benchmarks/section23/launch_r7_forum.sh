@@ -26,6 +26,17 @@ AGORA=/home/rmholston/dev/agora
 OUT="$AGORA/ops/benchmarks/section23/out/r7-forum"
 LOG="$OUT/round.log"
 mkdir -p "$OUT"
+
+# A single ~3h round must never run twice (three duplicate dispatches hit this
+# launcher on 2026-12-02; a double-launch would burn the 27B slot for 6h and
+# interleave two rounds into the same log). flock the script's own fd: the
+# second invocation exits 0 without touching anything.
+exec 9>"$OUT/.launch.lock"
+if ! flock -n 9; then
+  echo "r7 launcher already running (lock held) — exiting without starting a second round."
+  exit 0
+fi
+
 exec >>"$LOG" 2>&1
 
 echo "=== r7 forum round start $(date '+%Y-%m-%d %H:%M:%S %Z') ==="
