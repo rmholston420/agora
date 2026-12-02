@@ -31,6 +31,7 @@ from agora.llm.gateway import (
     GatewayResult,
     LiveGateway,
     ModelRequest,
+    _success_raw_cap,
 )
 from agora.settings import load_settings
 
@@ -327,3 +328,95 @@ async def test_no_feedback_preserves_blind_retry():
     await runner.run(_req("k"))
     assert gw.seen_messages[0] == gw.seen_messages[1]
     assert len(gw.seen_messages[1]) == 1  # no appended message
+
+
+# --- ADR-SDX-023: success-path raw cap sized from the request -----------------
+
+
+async def test_success_raw_cap_sized_from_max_tokens():
+    """The success-path raw cap scales with the request's real max_tokens
+    (thinking models return reasoning_content AND content in one envelope),
+    with a 20k floor — replacing the flat 20000 that destroyed long raws."""
+    # no max_tokens -> floor
+    assert _success_raw_cap(ModelRequest(logical_key="k", profile_model="m", messages=[])) == 20_000
+    # max_tokens=8000 (the qwen3.8-27b profile) -> 64k, comfortably above a real
+    # 32-65k thinking envelope.
+    assert (
+        _success_raw_cap(
+            ModelRequest(logical_key="k", profile_model="m", messages=[], settings={"max_tokens": 8000})
+        )
+        == 64_000
+    )
+    # a small max_tokens still yields the 20k floor (never below it).
+    assert (
+        _success_raw_cap(
+            ModelRequest(logical_key="k", profile_model="m", messages=[], settings={"max_tokens": 100})
+        )
+        == 20_000
+    )
+
+
+async def test_live_gateway_keeps_full_thinking_envelope(monkeypatch):
+    """A 40k response body (reasoning + content) survives intact when the
+    request declares max_tokens=8000, and is truncated to the 20k floor when
+    it doesn't — the before/after the ADR-SDX-022 json_corruption replay
+    was confounded by."""
+    import json
+
+    import httpx
+
+    big_content = "x" * 30_000
+    envelope = {
+        "choices": [
+            {
+                "finish_reason": "stop",
+                "message": {
+                    "role": "assistant",
+                    "content": big_content,
+                    "reasoning_content": "y" * 10_000,
+                },
+            }
+        ],
+        "usage": {"completion_tokens": 10_000},
+    }
+    body = json.dumps(envelope)
+    assert len(body) > 20_000  # would have been truncated by the old flat cap
+
+    class _Resp:
+        status_code = 200
+
+        def json(self):
+            return envelope
+
+        @property
+        def text(self):
+            return body
+
+    class _Client:
+        def __init__(self, *a, **k):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def post(self, *a, **k):
+            return _Resp()
+
+    monkeypatch.setattr(httpx, "AsyncClient", _Client)
+    gw = LiveGateway("http://127.0.0.1:1/v1", "EMPTY", capability_ok=lambda: True)
+
+    # request declares the real budget -> cap 64k -> full body kept.
+    result = await gw.complete(
+        ModelRequest(logical_key="k", profile_model="m", messages=[], settings={"max_tokens": 8000})
+    )
+    assert result.outcome.value == "ok"
+    assert result.raw == body  # not truncated
+    assert result.content == big_content
+
+    # request without max_tokens -> 20k floor -> truncated (legacy behavior).
+    result2 = await gw.complete(ModelRequest(logical_key="k", profile_model="m", messages=[]))
+    assert result2.outcome.value == "ok"
+    assert len(result2.raw) == 20_000

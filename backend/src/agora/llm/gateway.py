@@ -220,7 +220,7 @@ class LiveGateway:
                 content=content,
                 usage=usage or None,
                 finish_reason=choice.get("finish_reason"),
-                raw=resp.text[:20000],
+                raw=resp.text[: _success_raw_cap(req)],
                 elapsed_ms=_ms(started),
             )
         except asyncio.CancelledError:
@@ -228,6 +228,21 @@ class LiveGateway:
         except Exception as exc:  # noqa: BLE001 — network layer boundary
             outcome = ModelOutcome.timeout if "timed out" in str(exc).lower() else ModelOutcome.http_error
             return GatewayResult(outcome=outcome, elapsed_ms=_ms(started), raw=f"{exc!r}")
+
+
+def _success_raw_cap(req: ModelRequest) -> int:
+    """Char budget for the persisted success-path raw response.
+
+    A thinking model returns ``reasoning_content`` AND ``content`` in one
+    envelope, drawn from a single ``max_tokens`` budget; ~4 chars/token for
+    Qwen-class BPE, up to ~8 with JSON escaping (quotes/newlines double).
+    Sizing from the request's real limit (not a flat constant) with a 20k
+    floor keeps post-hoc invalid analysis possible — the old flat 20000
+    cap truncated legitimate 32–65k envelopes mid-string and destroyed the
+    raw for offline replay (ADR-SDX-023).
+    """
+    max_tokens = int(req.settings.get("max_tokens") or 0)
+    return max(20_000, max_tokens * 8)
 
 
 def _ms(started: float) -> int:
