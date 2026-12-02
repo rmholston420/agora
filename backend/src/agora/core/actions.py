@@ -314,6 +314,11 @@ def action_schema_text() -> str:
         f"SCHEMA: {_BATCH_JSON_SCHEMA}\n"
         f"Rules: 1 to 4 actions; each action's 'type' MUST be exactly one of: {types}; "
         "keep 'summary' under 600 chars. "
+        "HARD LENGTH CAPS — a string over its cap is REJECTED, so keep every value under "
+        "its cap (if an idea needs more room, split it across several posts/actions or "
+        "trim it, never exceed the limit): 'publish_post' 'body' <=8000 chars; 'yield' "
+        "'reason' <=500; 'propose_claim' 'evidence' quotes <=600 each; 'subquestions' "
+        "each <=500. "
         "Tools (web_search, fetch_url, library_search, read_passages) are NOT action types: "
         "invoke one with a single tool_request action, e.g. "
         '{"type": "tool_request", "tool": "web_search", "args": {"query": "..."}} — '

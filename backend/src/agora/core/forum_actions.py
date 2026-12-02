@@ -706,12 +706,26 @@ def forum_action_schema_text(sdx: bool = False) -> str:
         if sdx
         else ""
     )
+    caps_rules = (
+        " HARD LENGTH CAPS — a string over its cap is REJECTED, so keep every value "
+        "under its cap (if an idea needs more room, split it across several "
+        "posts/stances or trim it, never exceed the limit): 'publish_post' 'body' "
+        "<=8000 chars; 'yield' 'reason' <=500; 'revise_proposal' 'rationale' <=2000; "
+        "'cast_ballot' 'rationale' 10-2000; 'write_note' 'content' <=4000."
+        + (
+            " 'declare_stance' 'rationale' <=600; 'flag_content' / 'open_moderation_case' "
+            "'note' <=300; 'appeal_moderation' 'rationale' 10-600."
+            if sdx
+            else ""
+        )
+    )
     return (
         "Emit exactly ONE JSON object per turn: a forum action batch matching "
         "this JSON schema, and nothing else (no prose, no markdown fences).\n"
         f"SCHEMA: {schema_json}\n"
         f"Rules: 1 to 4 actions; each action's 'type' MUST be exactly one of: {types}; "
-        "keep 'summary' under 600 chars. "
+        "keep 'summary' under 600 chars."
+        f"{caps_rules} "
         "Tools (web_search, fetch_url, ...) are NOT action types: invoke one with a single "
         "tool_request action, at most one per batch, and it must be the LAST action. "
         "A 'forum_read' is a typed internal read: set its 'read' to one of "

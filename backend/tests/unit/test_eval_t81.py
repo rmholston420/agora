@@ -449,3 +449,38 @@ def test_code_revision_ignores_blank_env(monkeypatch) -> None:
     which returns a non-empty short SHA or 'unknown' — never '')."""
     monkeypatch.setenv("AGORA_EVAL_CODE_REVISION", "   ")
     assert run_module._code_revision().strip() != ""
+
+
+# --- §19.2 GPU-coverage note (ADR-0049 degrade contract) --------------------
+# ADR-0049: when NVML is unavailable the worker records no gpu_samples; the
+# report MUST state that explicitly (never read as "monitoring passed").
+
+
+def test_gpu_coverage_note_zero_samples_is_explicit_not_observed():
+    snap = _snap(gpu_samples=0, gpu_covered=0)
+    note = export.gpu_coverage_note([snap])
+    assert "NOT OBSERVED" in note
+    assert "must not be read as monitoring passing" in note
+    assert "§19.2" in note
+
+
+def test_gpu_coverage_note_uses_per_run_coverage_when_observed():
+    a = _snap(run_id="aaaaaaaa-0000-0000-0000-000000000001", gpu_samples=10, gpu_covered=8)
+    b = _snap(run_id="bbbbbbbb-0000-0000-0000-000000000002", gpu_samples=5, gpu_covered=5)
+    note = export.gpu_coverage_note([a, b])
+    assert "NOT OBSERVED" not in note
+    assert "aaaaaaaa 8/10 (80%)" in note
+    assert "bbbbbbbb 5/5 (100%)" in note
+
+
+def test_gpu_coverage_note_mixed_marks_missing_runs():
+    a = _snap(run_id="aaaaaaaa-0000-0000-0000-000000000001", gpu_samples=4, gpu_covered=4)
+    b = _snap(run_id="bbbbbbbb-0000-0000-0000-000000000002", gpu_samples=0, gpu_covered=0)
+    note = export.gpu_coverage_note([a, b])
+    assert "1 run(s) NOT OBSERVED (zero samples)" in note
+    assert "aaaaaaaa 4/4 (100%)" in note
+
+
+def test_gpu_coverage_note_empty_snapshots_states_no_runs():
+    note = export.gpu_coverage_note([])
+    assert "NOT OBSERVED" in note and "no runs" in note

@@ -54,6 +54,39 @@ def _metric_cols() -> tuple[str, ...]:
 METRIC_COLS: tuple[str, ...] = _metric_cols()
 
 
+def gpu_coverage_note(snaps: Sequence[RunSnapshot]) -> str:
+    """§19.2 — the report must state GPU-telemetry coverage honestly.
+
+    ADR-0049: NVML may be unavailable in the runtime (snap Docker / driver
+    mismatch), in which case the worker records NO ``gpu_samples``. A report
+    that is silent about that would read as "monitoring passed" — the §19.2
+    degrade path instead states the coverage explicitly. Returns a Notes-line
+    string (never empty): per-run coverage when observed, or an explicit
+    "NOT OBSERVED" when no run produced a sample.
+    """
+    if not snaps:
+        return (
+            "§19.2 GPU telemetry: NOT OBSERVED — no runs were reported, so GPU "
+            "coverage could not be measured; this is not evidence that thermal "
+            "monitoring passed."
+        )
+    observed = [s for s in snaps if s.gpu_samples > 0]
+    if not observed:
+        return (
+            "§19.2 GPU telemetry: NOT OBSERVED — the worker recorded zero "
+            "gpu_samples for every run (NVML unavailable in this runtime — "
+            "ADR-0049). Thermal monitoring was NOT active for this round; "
+            "this must not be read as monitoring passing."
+        )
+    parts = []
+    for s in observed:
+        cov = (100.0 * s.gpu_covered / s.gpu_samples) if s.gpu_samples else 0.0
+        parts.append(f"{s.run_id[:8]} {s.gpu_covered}/{s.gpu_samples} ({cov:.0f}%)")
+    missing = [s for s in snaps if s.gpu_samples == 0]
+    tail = f"; {len(missing)} run(s) NOT OBSERVED (zero samples)" if missing else ""
+    return "§19.2 GPU telemetry: " + ", ".join(parts) + f" sample coverage{tail}."
+
+
 def run_row(
     s: RunSnapshot,
     *,

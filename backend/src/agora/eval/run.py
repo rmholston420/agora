@@ -202,6 +202,9 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
         code_revision=_code_revision(),
         rows=rows,
         base_name=f"eval-{args.run[0][:13]}",
+        notes=[
+            export.gpu_coverage_note(snaps),
+        ],
         repro=repro,
     )
     print(f"wrote {csv_p}")
@@ -531,6 +534,7 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
             f"Topic version: {doc.version}; code revision: {code_rev}.",
             "A ledger `supported` label is not objective truth (§23.2).",
             "Seeding does not prove deterministic live inference (§23.3).",
+            export.gpu_coverage_note([s for s, _ri in snaps_reps]),
         ],
         repro=repro,
     )

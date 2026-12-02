@@ -353,3 +353,83 @@ def test_position_ok():
     for p in cs.STANCE_POSITIONS:
         assert cs.position_ok(p) is True
     assert cs.position_ok("maybe") is False
+
+
+# --- ADR-SDX-022: the grammar teaches the hard length caps (no drift) --------
+# r7 attempt-4: 46/68 invalids were string_too_long (declare_stance rationale
+# 34× 601-1191 vs cap 600, publish_post body 6× 8187-10367 vs 8000, yield
+# reason 5× 517-756 vs 500, flag note 1× 326 vs 300). The model was never told
+# most of these caps (only stance rationale, buried deep) — teaching them
+# converts "fail→repair" into "pass first try". The taught caps must equal
+# the Pydantic bounds (single source, §21.5 probe inherits both).
+
+
+def test_forum_grammar_teaches_hard_caps_matching_bounds():
+    """The SDX forum grammar states every length cap that the Pydantic model
+    enforces, with values equal to the actual Field(max_length=...) bounds."""
+    from agora.core.actions import PublishPost as ResearchPublishPost
+    from agora.core.actions import Yield
+    from agora.core.forum_actions import (
+        CastBallot,
+        DeclareStance,
+        FlagContent,
+        ForumPublishPost,
+        ForumWriteNote,
+        ReviseProposal,
+    )
+    from agora.core.social import POST_BODY_MAX, YIELD_REASON_MAX
+
+    def _cap(cls, field) -> int | None:
+        # canonical rendered bound (Pydantic v2 keeps it in FieldInfo.metadata —
+        # works for nullable fields whose JSON schema nests maxLength in anyOf)
+        for m in cls.model_fields[field].metadata or ():
+            if getattr(m, "max_length", None) is not None:
+                return m.max_length
+        return None
+
+    text = forum_action_schema_text(sdx=True)
+    assert "HARD LENGTH CAPS" in text
+    # each taught cap == the actual bound (no drift)
+    assert f"'body' <={POST_BODY_MAX}" in text
+    assert _cap(ForumPublishPost, "body") == POST_BODY_MAX
+    assert f"'reason' <={YIELD_REASON_MAX}" in text
+    assert _cap(Yield, "reason") == YIELD_REASON_MAX
+    for cls, field in (
+        (DeclareStance, "rationale"),
+        (ReviseProposal, "rationale"),
+        (CastBallot, "rationale"),
+        (ForumWriteNote, "content"),
+        (FlagContent, "note"),
+    ):
+        cap = _cap(cls, field)
+        assert cap is not None, f"{cls.__name__}.{field} has no rendered maxLength"
+        assert str(cap) in text, f"cap {cap} for {cls.__name__}.{field} not taught"
+    # the dominant r7 offender (34×) is named explicitly
+    assert "'declare_stance' " in text and "'rationale' <=600" in text
+    # research publish_post shares the same body cap (taught in BOTH grammars)
+    assert _cap(ResearchPublishPost, "body") == POST_BODY_MAX
+    from agora.core.actions import action_schema_text
+
+    assert "HARD LENGTH CAPS" in action_schema_text()
+    assert f"'body' <={POST_BODY_MAX}" in action_schema_text()
+
+
+def test_forum_grammar_flag_off_caps_teach_no_sdx_actions():
+    """§21.5 lockstep: the flag-off grammar teaches base caps (body/yield/
+    ballot/note/revise) but MUST NOT name SDX-only actions (declare_stance,
+    moderation) that the flag-off model cannot emit — and still teaches the
+    base caps (they are the r7 failure classes, not SDX-only)."""
+    from agora.core.social import POST_BODY_MAX, YIELD_REASON_MAX
+
+    text = forum_action_schema_text(sdx=False)
+    assert "HARD LENGTH CAPS" in text
+    for t in SDX_FORUM_ACTION_TYPES:
+        assert t not in text
+    assert "flag_content" not in text and "appeal_moderation" not in text
+    # base caps still present with real values
+    assert f"'body' <={POST_BODY_MAX}" in text
+    assert f"'reason' <={YIELD_REASON_MAX}" in text
+    assert "'cast_ballot' " in text and "'write_note' " in text
+    from agora.core.forum_actions import AppealModeration
+
+    assert AppealModeration.model_json_schema()["properties"]["rationale"].get("maxLength") == 600
