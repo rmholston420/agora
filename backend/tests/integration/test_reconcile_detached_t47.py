@@ -214,17 +214,18 @@ async def _seed_queued_activation(
     return activation_id
 
 
-async def _seed_outbox_intent(session_factory, activation_id: str) -> None:
+async def _seed_outbox_intent(session_factory, activation_id: str, *, state: str = "pending") -> None:
     async with session_factory() as session:
         await session.execute(
             text(
                 "INSERT INTO outbox (id, kind, payload, deduplication_key, state, attempts, created_at) "
-                "VALUES (:id, 'activation.enqueue', CAST(:payload AS jsonb), :key, 'pending', 0, now())"
+                "VALUES (:id, 'activation.enqueue', CAST(:payload AS jsonb), :key, :state, 0, now())"
             ),
             {
                 "id": uid(),
                 "payload": json.dumps({"activation_id": activation_id}),
                 "key": f"act-enqueue:{activation_id}",
+                "state": state,
             },
         )
         await session.commit()
@@ -332,6 +333,65 @@ async def test_queued_with_outbox_intent_is_live(session_factory, settings) -> N
     await _seed_outbox_intent(session_factory, act)
 
     await _run_pass(session_factory, settings, table={})
+
+    assert await _activation_state(session_factory, act) == "queued"
+
+
+async def test_queued_with_dispatched_outbox_and_no_workflow_is_orphan_sdx017(
+    session_factory, settings
+) -> None:
+    """ADR-SDX-017: the DBOS TRUNCATE wedge.
+
+    A ``dbos.*`` TRUNCATE deletes the workflow row but leaves the outbox
+    intent in its terminal ``dispatched`` state. The dispatcher never re-claims
+    a dispatched row, so the activation's only real owner (its DBOS workflow)
+    is gone — it is an ORPHAN. The old code treated any outbox row as liveness
+    and left it queued forever, pinning a global activation slot.
+    """
+    room_id = await _seed_room(session_factory)
+    run_id = await _seed_run(session_factory, room_id)
+    agent_id = await _seed_agent(session_factory, f"inv-{uuid.uuid4().hex[:8]}")
+    act = await _seed_queued_activation(session_factory, room_id, run_id, agent_id)
+    # Terminal outbox row + NO workflow row (table={}).
+    await _seed_outbox_intent(session_factory, act, state="dispatched")
+
+    await _run_pass(session_factory, settings, table={})
+
+    assert await _activation_state(session_factory, act) == "failed"
+
+
+async def test_queued_with_failed_outbox_and_no_workflow_is_orphan_sdx017(session_factory, settings) -> None:
+    """ADR-SDX-017: a terminal ``failed`` outbox row is also not liveness.
+
+    ``fail`` drives a row to ``failed`` (out of attempts) and the dispatcher
+    never re-claims it — same wedge as ``dispatched`` if the workflow is gone.
+    """
+    room_id = await _seed_room(session_factory)
+    run_id = await _seed_run(session_factory, room_id)
+    agent_id = await _seed_agent(session_factory, f"inv-{uuid.uuid4().hex[:8]}")
+    act = await _seed_queued_activation(session_factory, room_id, run_id, agent_id)
+    await _seed_outbox_intent(session_factory, act, state="failed")
+
+    await _run_pass(session_factory, settings, table={})
+
+    assert await _activation_state(session_factory, act) == "failed"
+
+
+async def test_queued_with_dispatched_outbox_but_live_workflow_is_live_sdx017(
+    session_factory, settings
+) -> None:
+    """ADR-SDX-017 control: a terminal outbox row is fine when the DBOS
+    workflow still owns the activation — the reconciliation must NOT cancel a
+    live activation just because its outbox intent was ack'd."""
+    room_id = await _seed_room(session_factory)
+    run_id = await _seed_run(session_factory, room_id)
+    agent_id = await _seed_agent(session_factory, f"inv-{uuid.uuid4().hex[:8]}")
+    act = await _seed_queued_activation(session_factory, room_id, run_id, agent_id)
+    await _seed_outbox_intent(session_factory, act, state="dispatched")
+
+    # A live DBOS workflow row (the dispatcher ack'd the outbox and the
+    # workflow is in-flight): this activation is live.
+    await _run_pass(session_factory, settings, table={f"act:{act}": ("PENDING", None)})
 
     assert await _activation_state(session_factory, act) == "queued"
 

@@ -23,15 +23,17 @@ is terminally dead. Two further classes leave the scheduler's capacity gate
 
 Liveness rule (conservative — never touches live work):
 
-* orphan: outbox intent row present (any state) → live (the dispatcher owns
-  it); workflow row present → live (DBOS owns it); neither, and the
-  activation's own grace window (``AGORA_ACTIVATION_RECONCILE_GRACE_S``,
-  anchored on ``created_at``) has elapsed → orphan → cancel as ``failed``.
-  Rooms that are ``running`` / ``stepping`` AND not archived are never
-  considered (their queued activations may simply be waiting for a free
-  slot); an ARCHIVED room can never schedule regardless of its ``status``
-  column (test archives via raw SQL can leave ``status='running'`` behind),
-  so its queued activations are eligible orphans.
+* orphan: a NON-TERMINAL outbox intent row (``pending`` / ``leased``) → live
+  (the dispatcher still owns it — it re-drives those states); a terminal row
+  (``dispatched`` / ``failed``) is NOT liveness, because the dispatcher never
+  re-claims it (ADR-SDX-017); workflow row present → live (DBOS owns it);
+  neither live, and the activation's own grace window
+  (``AGORA_ACTIVATION_RECONCILE_GRACE_S``, anchored on ``created_at``) has
+  elapsed → orphan → cancel as ``failed``. Rooms that are ``running`` /
+  ``stepping`` AND not archived are never considered (their queued activations
+  may simply be waiting for a free slot); an ARCHIVED room can never schedule
+  regardless of its ``status`` column (test archives via raw SQL can leave
+  ``status='running'`` behind), so its queued activations are eligible orphans.
 * detached run: room must be ``idle`` / ``paused`` with
   ``active_run_id != run.id``, OR the room must be archived (a real archive
   closes the session run; one that bypassed it leaves the run stuck behind a
@@ -58,6 +60,7 @@ from agora.db.models import (
     ActivationState,
     Event,
     Outbox,
+    OutboxState,
     Room,
     RoomStatus,
     Run,
@@ -173,16 +176,25 @@ async def reconcile_orphaned_queued(
     if not rows:
         return (0, 0, 0)
 
-    # Batch the outbox-intent existence check (any state: a pending/leased row
-    # means the dispatcher still owns it; dispatched/failed means the intent was
-    # written and the normal recovery paths apply).
+    # Batch the outbox-intent liveness check. Only NON-TERMINAL rows prove the
+    # dispatcher owns this activation: ``pending`` is re-driven by
+    # ``claim_eligible`` and ``leased`` is returned to ``pending`` by
+    # ``reclaim_expired``. A TERMINAL row (``dispatched`` = ack, ``failed`` =
+    # out of attempts) is never re-claimed — the dispatcher owns nothing. The
+    # activation's real owner is its DBOS workflow; if that row is gone (e.g. a
+    # ``dbos.*`` TRUNCATE that deletes workflow rows but leaves the outbox row),
+    # a terminal outbox row must NOT keep the activation "live" or it pins the
+    # global activation slot forever (ADR-SDX-017).
     dedup_keys = [_enqueue_dedup_key(r[0]) for r in rows]
     async with session_factory() as session:
         present = {
             row[0]
             for row in (
                 await session.execute(
-                    select(Outbox.deduplication_key).where(Outbox.deduplication_key.in_(dedup_keys))
+                    select(Outbox.deduplication_key).where(
+                        Outbox.deduplication_key.in_(dedup_keys),
+                        Outbox.state.in_([OutboxState.pending, OutboxState.leased]),
+                    )
                 )
             ).all()
         }
