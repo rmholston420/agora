@@ -68,6 +68,7 @@ from agora.services.dynamics_recompute import (
     DYNAMICS_ACTOR,
     DYNAMICS_ADVISORY_KEY,
     SESSION_CLOSE_WINDOW,
+    dynamics_session_recent,
 )
 from agora.services.mutations import (
     SYSTEM_STATE_ID,
@@ -323,7 +324,7 @@ class DynamicsAlertEngine:
         if not self._settings.AGORA_FEATURE_SOCIAL_DYNAMICS:
             report.disabled = True
             return report
-        candidates = await self._candidates(session_factory=self._session_factory, now=now)
+        candidates = await self._candidates(session_factory=self._session_factory, now=now, room_ids=room_ids)
         mutations = MutationService(self._session_factory)
         for room_id, active_run_id in candidates:
             if room_ids is not None and room_id not in room_ids:
@@ -348,10 +349,20 @@ class DynamicsAlertEngine:
                     report.interventions_logged += 1
         return report
 
-    async def _candidates(self, *, session_factory: Any, now: datetime) -> list[tuple[str, str | None]]:
+    async def _candidates(
+        self, *, session_factory: Any, now: datetime, room_ids: set[str] | None = None
+    ) -> list[tuple[str, str | None]]:
         """Candidate rooms: the same forum/hybrid active-or-recently-closed
-        set the recompute pass uses (spec §7.2), returning (room_id,
-        active_run_id)."""
+        set the recompute pass uses (spec §7.2, ADR-SDX-016), returning
+        (room_id, active_run_id).
+
+        §7.2 bound: only rooms with an ACTIVE session (nonterminal run) or a
+        RECENTLY-CLOSED one (``ended_at`` within ``SESSION_CLOSE_WINDOW``).
+        A cold room's alert state is frozen-consistent (its latest snapshots
+        are unchanged, so the resolve check re-derives the same ``triggered``
+        set), so skipping it opens/closes nothing. An explicit ``room_ids``
+        override bypasses the recency gate (the recompute override + the
+        integration tests seed rooms with no active run)."""
         async with session_factory() as session:
             try:
                 await session.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": DYNAMICS_ADVISORY_KEY})
@@ -360,13 +371,35 @@ class DynamicsAlertEngine:
                 ).scalar_one()
                 if system.scheduling_hold or system.thermal_hold:
                     return []
-                rows = (
-                    await session.execute(
-                        select(
-                            Room.id, Room.mode, Room.archived_at, Room.renewal_hold_reason, Room.active_run_id
+                if room_ids is not None:
+                    rows = (
+                        await session.execute(
+                            select(
+                                Room.id,
+                                Room.mode,
+                                Room.archived_at,
+                                Room.renewal_hold_reason,
+                                Room.active_run_id,
+                            ).where(Room.id.in_([str(rid) for rid in room_ids]))
                         )
-                    )
-                ).all()
+                    ).all()
+                else:
+                    rows = (
+                        await session.execute(
+                            select(
+                                Room.id,
+                                Room.mode,
+                                Room.archived_at,
+                                Room.renewal_hold_reason,
+                                Room.active_run_id,
+                            ).where(
+                                Room.mode.in_(["open_forum", "hybrid"]),
+                                Room.archived_at.is_(None),
+                                Room.renewal_hold_reason.is_(None),
+                                dynamics_session_recent(now),
+                            )
+                        )
+                    ).all()
                 out: list[tuple[str, str | None]] = []
                 for room_id, mode, archived_at, hold_reason, active_run_id in rows:
                     if str(mode) not in ("open_forum", "hybrid"):

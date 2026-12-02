@@ -464,6 +464,61 @@ async def test_run_pass_held_on_thermal_t41(client: TestClient, session_factory)
             await s.commit()
 
 
+async def test_candidate_bound_active_recent_cold_sdx016(client: TestClient, session_factory):
+    """ADR-SDX-016 (§7.2): the production pass (``room_ids=None``) is bounded to
+    rooms with an **active** session (nonterminal run) or a **recently-closed**
+    one (``ended_at`` within the 1h window). A **cold** room (no such run) and
+    an **old-closed** room (``ended_at`` > 1h) are skipped. An explicit
+    ``room_ids`` override still recomputes a cold room (T-SDX-45 / tests).
+
+    The shared dev DB may hold other active forum rooms (the live soak room),
+    so the assertions are RELATIVE to the seeded rooms, not absolute counts."""
+    pa = mk_profile(client, "qwen")
+    ag_a = mk_agent(client, "investigator", pa)
+    ag_b = mk_agent(client, "critic", pa)
+    ag_c = mk_agent(client, "auditor", pa)
+    room_active = mk_room(client, [ag_a, ag_b, ag_c])
+    room_recent = mk_room(client, [ag_a, ag_b, ag_c])
+    room_cold = mk_room(client, [ag_a, ag_b, ag_c])
+    room_old = mk_room(client, [ag_a, ag_b, ag_c])
+    try:
+        # Give every room committed content so a recompute WOULD write metrics.
+        for room in (room_active, room_recent, room_cold, room_old):
+            tid = await _mk_thread(session_factory, room)
+            first = await _mk_post(session_factory, room, ag_a, thread_id=tid)
+            await _mk_post(session_factory, room, ag_b, thread_id=tid, reply_target=first)
+
+        # room_active: a nonterminal run → candidate.
+        await _mk_run(session_factory, room_active, kind="research_protocol", state="active")
+        # room_recent: a completed run whose ended_at is now (within the 1h window).
+        recent_run = await _mk_run(session_factory, room_recent, kind="research_protocol", state="completed")
+        # room_old: a completed run whose ended_at is 2h ago (OUTSIDE the window).
+        old_run = await _mk_run(session_factory, room_old, kind="research_protocol", state="completed")
+        async with session_factory() as s:
+            await s.execute(text("UPDATE runs SET ended_at = now() WHERE id = :id"), {"id": recent_run})
+            await s.execute(
+                text("UPDATE runs SET ended_at = now() - interval '2 hours' WHERE id = :id"),
+                {"id": old_run},
+            )
+            # room_cold: leave it with no run at all.
+            await s.commit()
+
+        svc = _svc(session_factory)
+        # --- Production pass (room_ids=None): bounded to the §7.2 set -------
+        await svc.run_pass(now=datetime.now(UTC))
+        assert await _metric_count(session_factory, room_active) >= 1, "active room must be recomputed"
+        assert await _metric_count(session_factory, room_recent) >= 1, "recently-closed room must be recomputed"
+        assert await _metric_count(session_factory, room_cold) == 0, "cold room must be skipped by the §7.2 bound"
+        assert await _metric_count(session_factory, room_old) == 0, "old-closed (>1h) room must be skipped"
+
+        # --- Override pass (room_ids={room_cold}): bypasses the bound -------
+        await svc.run_pass(now=datetime.now(UTC), room_ids={room_cold})
+        assert await _metric_count(session_factory, room_cold) >= 1, "room_ids override must bypass the recency gate"
+    finally:
+        for room in (room_active, room_recent, room_cold, room_old):
+            await _cleanup(session_factory, room)
+
+
 async def test_extract_room_edges_pure_layer(client: TestClient, session_factory):
     """T-SDX-17 pure-layer: derive_edges accumulates weight per (src,dst,type)."""
     from agora.services.dynamics_edges import EdgeInput

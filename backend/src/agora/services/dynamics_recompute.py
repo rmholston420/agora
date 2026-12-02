@@ -46,7 +46,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import and_, exists, or_, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -71,6 +71,7 @@ from agora.db.models import (
     Room,
     RoomMember,
     Run,
+    RunState,
     SdxDynamicsMetric,
     SdxInteractionEdge,
     SdxModelLineage,
@@ -142,6 +143,33 @@ def _as_dt(value: Any) -> datetime | None:
     if isinstance(value, datetime):
         return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
     return datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+
+
+def dynamics_session_recent(now: datetime) -> Any:
+    """§7.2 candidate predicate: the room has an **active** session (a
+    nonterminal run) OR a **recently-closed** one (a run whose ``ended_at``
+    is within ``SESSION_CLOSE_WINDOW``).
+
+    This is the single source of truth for the dynamics candidate bound,
+    shared by the recompute and alert passes so they cannot drift (ADR-SDX-016).
+    A cold room (neither active nor recently closed) receives no new committed
+    content, so recomputing it writes 0 new rows (digest-gated) and its alert
+    state is frozen-consistent — it is safe to skip. The bound is applied only
+    to the production (``room_ids=None``) path; an explicit ``room_ids``
+    override bypasses it (the T-SDX-45 rebuild + the tests seed rooms with no
+    active run)."""
+    return exists(
+        select(Run.id).where(
+            Run.room_id == Room.id,
+            or_(
+                Run.state.in_([RunState.active.value, RunState.awaiting_operator.value]),
+                and_(
+                    Run.ended_at.is_not(None),
+                    Run.ended_at > now - SESSION_CLOSE_WINDOW,
+                ),
+            ),
+        )
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -598,9 +626,21 @@ class DynamicsRecompute:
         if not self._settings.AGORA_FEATURE_SOCIAL_DYNAMICS:
             report.disabled = True  # flag off: no SDX scheduler workflows (§10.3)
             return report
-        # Candidate rooms: forum/hybrid rooms not archived or on renewal hold,
-        # whose session is active OR closed within the 1h window (spec §7.2:
-        # after each session close + hourly while active).
+        # Candidate rooms: forum/hybrid rooms not archived or on renewal hold.
+        #
+        # §7.2 bound (ADR-SDX-016): the pass is cadence-driven "after each
+        # session close + hourly while a session is active", so the candidate
+        # set is rooms with an ACTIVE session (a nonterminal run) OR a
+        # RECENTLY-CLOSED one (``ended_at`` within ``SESSION_CLOSE_WINDOW``).
+        # A clean forum close returns the room to ``idle`` and the worker
+        # never posts to idle rooms — a cold room receives no new committed
+        # content, so recomputing it is digest-gated to 0 new rows (pure
+        # waste: it drove a ~40-65s tick on 464 idle test rooms). The bound
+        # is applied in SQL for the production (``room_ids=None``) path.
+        #
+        # An explicit ``room_ids`` override bypasses the recency gate: the
+        # T-SDX-45 projection-rebuild path and the integration tests seed
+        # rooms with no active run and must still be recomputed.
         candidates: list[tuple[str, bool]] = []
         async with self._session_factory() as session:
             try:
@@ -612,31 +652,46 @@ class DynamicsRecompute:
                     report.held = True
                     await session.commit()
                     return report
-                rows = (
-                    await session.execute(
-                        select(
-                            Room.id,
-                            Room.mode,
-                            Room.archived_at,
-                            Room.renewal_hold_reason,
-                            Room.active_run_id,
+                if room_ids is not None:
+                    # Explicit override: keep every requested room (no recency
+                    # gate), preserving the active flag per room.
+                    rows = (
+                        await session.execute(
+                            select(
+                                Room.id,
+                                Room.mode,
+                                Room.archived_at,
+                                Room.renewal_hold_reason,
+                                Room.active_run_id,
+                            ).where(Room.id.in_([str(rid) for rid in room_ids]))
                         )
-                    )
-                ).all()
-                for room_id, mode, archived_at, hold_reason, active_run_id in rows:
-                    if room_ids is not None and str(room_id) not in room_ids:
-                        continue
-                    if str(mode) not in ("open_forum", "hybrid"):
-                        continue
-                    if archived_at is not None or hold_reason is not None:
-                        continue
-                    active = False
-                    if active_run_id is not None:
-                        run = (
-                            await session.execute(select(Run.state).where(Run.id == active_run_id))
-                        ).scalar_one_or_none()
-                        active = run is not None and str(run) == "active"
-                    candidates.append((str(room_id), active))
+                    ).all()
+                    for room_id, mode, archived_at, hold_reason, active_run_id in rows:
+                        if str(mode) not in ("open_forum", "hybrid"):
+                            continue
+                        if archived_at is not None or hold_reason is not None:
+                            continue
+                        active = False
+                        if active_run_id is not None:
+                            run = (
+                                await session.execute(select(Run.state).where(Run.id == active_run_id))
+                            ).scalar_one_or_none()
+                            active = run is not None and str(run) == "active"
+                        candidates.append((str(room_id), active))
+                else:
+                    # Production path: bound to the §7.2 candidate set.
+                    rows = (
+                        await session.execute(
+                            select(Room.id, Room.mode).where(
+                                Room.mode.in_(["open_forum", "hybrid"]),
+                                Room.archived_at.is_(None),
+                                Room.renewal_hold_reason.is_(None),
+                                dynamics_session_recent(now),
+                            )
+                        )
+                    ).all()
+                    for room_id, _mode in rows:
+                        candidates.append((str(room_id), False))
                 await session.commit()
             except BaseException:
                 await session.rollback()
