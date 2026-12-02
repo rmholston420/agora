@@ -2,7 +2,8 @@
 # attempt-6 boundary runbook — the round-end handoff as one script.
 #
 # When the r7 attempt-5 round ends, this performs the packaged-stack
-# handoff to the attempt-6 image (ADR-SDX-022 tree, e7bc0a9) and verifies
+# handoff to the attempt-6 image (ADR-SDX-022 caps + ADR-SDX-023 raw cap,
+# built from HEAD 4669b8f) and verifies
 # every launch precondition BEFORE launch_r7_forum.sh is run.
 #
 # Every step is read-only or idempotent; safe to re-run. Steps:
@@ -52,20 +53,35 @@ DBOS_AFTER=$($PGDBOS "select count(*) from dbos.workflow_status" 2>/dev/null || 
 note "   dbos.workflow_status rows after drain: $DBOS_AFTER"
 [ "${DBOS_AFTER:-9}" -eq 0 ] 2>/dev/null || bad "DBOS drain incomplete"
 
-# --- 3. recreate the stack on the current image -----------------------------
-note "3. recreating stack (worker + searxng co-recreate + api)..."
+# --- 3. build the attempt-6 image from HEAD, then recreate ------------------
+# The launcher (launch_r7_forum.sh) does NOT build — it runs the driver in
+# the api container from whatever image is present. HEAD carries
+# ADR-SDX-023 (success-path raw cap, e74a529) on top of ADR-SDX-022; without
+# this the attempt-6 round would run on the pre-fix image and the 20k cap
+# would confound the before/after again. Build is CPU-only (zero :8090 load)
+# and must precede the co-recreate so the new image is what `up -d` pulls.
+REV=$(git -C "$AGORA" rev-parse --short HEAD)
+note "3a. building image from HEAD=$REV ..."
+if ! $COMPOSE build api worker >/dev/null 2>&1; then
+  echo "[boundary] FAIL: compose build failed — aborting (do NOT recreate on the stale image)"
+  exit 1
+fi
+note "   image built"
+note "3b. recreating stack (worker + searxng co-recreate + api) on the new image..."
 $COMPOSE up -d >/dev/null 2>&1 || bad "compose up -d failed"
 sleep 12
 UP=$(docker ps --filter "name=agora-app" --format '{{.Names}} {{.Status}}' | wc -l)
 note "   agora-app containers up: $UP"
 [ "${UP:-0}" -ge 3 ] || bad "expected 3-4 agora-app containers up, got $UP"
 
-# --- 4. worker carries ADR-SDX-022 ------------------------------------------
+# --- 4. worker carries ADR-SDX-022 + ADR-SDX-023 -----------------------------
 CAPS=$(docker exec agora-app-worker sh -c "grep -c 'HARD LENGTH CAPS' /app/src/agora/core/forum_actions.py" 2>/dev/null || echo "0")
 NOTE=$(docker exec agora-app-worker sh -c "grep -c 'gpu_coverage_note' /app/src/agora/eval/export.py" 2>/dev/null || echo "0")
-note "4. worker ADR-SDX-022: HARD LENGTH CAPS=$CAPS gpu_coverage_note=$NOTE"
+RAWCAP=$(docker exec agora-app-worker sh -c "grep -c '_success_raw_cap' /app/src/agora/llm/gateway.py" 2>/dev/null || echo "0")
+note "4. worker ADR-SDX-022/023: HARD LENGTH CAPS=$CAPS gpu_coverage_note=$NOTE _success_raw_cap=$RAWCAP"
 [ "${CAPS:-0}" -ge 1 ] || bad "worker image lacks the grammar caps line (wrong image?)"
 [ "${NOTE:-0}" -ge 1 ] || bad "worker image lacks the §19.2 coverage note (wrong image?)"
+[ "${RAWCAP:-0}" -ge 1 ] || bad "worker image lacks the ADR-SDX-023 raw cap (build didn't carry e74a529?)"
 
 # --- 5. SearXNG sidecar 200 from INSIDE the worker --------------------------
 SIDE=$(docker exec agora-app-worker curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:8080/search?q=test&format=json' 2>/dev/null || echo "000")
