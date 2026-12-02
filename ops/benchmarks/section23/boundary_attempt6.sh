@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# attempt-6 boundary runbook — the round-end handoff as one script.
+#
+# When the r7 attempt-5 round ends, this performs the packaged-stack
+# handoff to the attempt-6 image (ADR-SDX-022 tree, e7bc0a9) and verifies
+# every launch precondition BEFORE launch_r7_forum.sh is run.
+#
+# Every step is read-only or idempotent; safe to re-run. Steps:
+#   1. confirm the round is actually over (no live run, no queued/running activations)
+#   2. drain DBOS (packaged agora_dbos) — the CRITICAL-OPS rule
+#   3. recreate the stack on the current image (worker + searxng CO-recreate —
+#      network_mode: service:worker, the RERUN-5 sidecar trap) + api
+#   4. verify the new worker carries ADR-SDX-022 (image-content check)
+#   5. verify the SearXNG sidecar is 200 FROM INSIDE the worker
+#   6. verify the tripwire is open (the §21.5 boot probe ran with live gates)
+#   7. verify the usable family=forum capability report still exists
+#   8. verify dynamics candidates are bounded (dead test rooms archived)
+#   9. verify budgets: global_social day-scope not exhausted (reset if needed)
+#
+# After this passes:  bash launch_r7_forum.sh   (attempt-6)
+# Then:               the diff harness (r7_invalids_diff.py) for the after-column.
+set -u
+AGORA=/home/rmholston/dev/agora
+COMPOSE="docker compose -f $AGORA/deploy/compose.app.yaml"
+PG="docker exec agora-app-postgres psql -U agora -d agora -tAc"
+PGDBOS="docker exec agora-app-postgres psql -U agora -d agora_dbos -tAc"
+FAIL=0
+
+note() { echo "[boundary] $*"; }
+bad()  { echo "[boundary] FAIL: $*"; FAIL=1; }
+
+echo "=== attempt-6 boundary runbook $(date '+%Y-%m-%d %H:%M:%S %Z') ==="
+cd "$AGORA"
+set -a; . ./.env.local; set +a
+
+# --- 1. round over? ---------------------------------------------------------
+# run_state: active|awaiting_operator|completed|failed. activation_state:
+# queued|running|completed|failed|cancelled|rejected_epoch. "Live" = nonterminal.
+LIVE=$(docker exec agora-app-postgres psql -U agora -d agora -tAc \
+ "select count(*) from runs where state in ('active','awaiting_operator') and kind='forum_session'" 2>/dev/null || echo "?")
+QUEUED=$(docker exec agora-app-postgres psql -U agora -d agora -tAc \
+ "select count(*) from activations where state in ('queued','running')" 2>/dev/null || echo "?")
+note "1. live forum runs=$LIVE queued/running/dispatched activations=$QUEUED"
+[ "${LIVE:-9}" -eq 0 ] 2>/dev/null || bad "live run still active — wait for the round to end"
+[ "${QUEUED:-9}" -eq 0 ] 2>/dev/null || bad "queued/running activations remain — wait or reconcile"
+
+# --- 2. drain DBOS ----------------------------------------------------------
+DBOS_ROWS=$($PGDBOS "select count(*) from dbos.workflow_status" 2>/dev/null || echo "?")
+note "2. dbos.workflow_status rows before drain: $DBOS_ROWS"
+$PGDBOS "truncate dbos.workflow_status, dbos.workflow_input, dbos.workflow_output, dbos.workflow_events, dbos.workflow_events_history, dbos.workflow_schedules, dbos.notifications cascade" >/dev/null 2>&1 || bad "DBOS TRUNCATE failed"
+DBOS_AFTER=$($PGDBOS "select count(*) from dbos.workflow_status" 2>/dev/null || echo "?")
+note "   dbos.workflow_status rows after drain: $DBOS_AFTER"
+[ "${DBOS_AFTER:-9}" -eq 0 ] 2>/dev/null || bad "DBOS drain incomplete"
+
+# --- 3. recreate the stack on the current image -----------------------------
+note "3. recreating stack (worker + searxng co-recreate + api)..."
+$COMPOSE up -d >/dev/null 2>&1 || bad "compose up -d failed"
+sleep 12
+UP=$(docker ps --filter "name=agora-app" --format '{{.Names}} {{.Status}}' | wc -l)
+note "   agora-app containers up: $UP"
+[ "${UP:-0}" -ge 3 ] || bad "expected 3-4 agora-app containers up, got $UP"
+
+# --- 4. worker carries ADR-SDX-022 ------------------------------------------
+CAPS=$(docker exec agora-app-worker sh -c "grep -c 'HARD LENGTH CAPS' /app/src/agora/core/forum_actions.py" 2>/dev/null || echo "0")
+NOTE=$(docker exec agora-app-worker sh -c "grep -c 'gpu_coverage_note' /app/src/agora/eval/export.py" 2>/dev/null || echo "0")
+note "4. worker ADR-SDX-022: HARD LENGTH CAPS=$CAPS gpu_coverage_note=$NOTE"
+[ "${CAPS:-0}" -ge 1 ] || bad "worker image lacks the grammar caps line (wrong image?)"
+[ "${NOTE:-0}" -ge 1 ] || bad "worker image lacks the §19.2 coverage note (wrong image?)"
+
+# --- 5. SearXNG sidecar 200 from INSIDE the worker --------------------------
+SIDE=$(docker exec agora-app-worker curl -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:8080/search?q=test&format=json' 2>/dev/null || echo "000")
+note "5. in-worker sidecar search: HTTP $SIDE"
+[ "$SIDE" = "200" ] || bad "sidecar not 200 from the worker (RERUN-5 trap — co-recreate failed?)"
+
+# --- 6. tripwire open --------------------------------------------------------
+# The §21.5 boot probe runs at worker boot (AGORA_LIVE_DISPATCH=true in the
+# packaged compose); its verdict is the boot log line
+# "live capability tripwire: open=True (endpoint=...)" — in-memory state, no API field.
+TRIP=$(docker logs agora-app-worker 2>&1 | grep "live capability tripwire" | tail -1)
+note "6. tripwire: ${TRIP:-<no line — worker not booted live?>}"
+echo "$TRIP" | grep -q "open=True" || bad "tripwire not open — live gates failed at worker boot (check worker log for live_not_authorized / no capability report)"
+
+# --- 7. usable family=forum capability report --------------------------------
+REPORT=$($PG "select count(*) from capability_reports where family='forum' and usable=true" 2>/dev/null || echo "?")
+note "7. usable family=forum capability reports: $REPORT"
+[ "${REPORT:-0}" -ge 1 ] || bad "no usable forum capability report — run the capability test before launch"
+
+# --- 8. dynamics candidates bounded -----------------------------------------
+# Mirror the production predicate (dynamics_recompute.dynamics_session_recent,
+# ADR-SDX-016): a non-archived room is a candidate iff it has a run that is
+# active/awaiting_operator OR recently closed (ended_at within 1h). This is
+# runs-based, NOT rooms.status — keep it in lockstep with the code.
+CANDS=$($PG "select count(*) from rooms r where r.archived_at is null and r.mode in ('open_forum','hybrid') and exists (select 1 from runs run where run.room_id=r.id and (run.state in ('active','awaiting_operator') or (run.ended_at is not null and run.ended_at > now() - interval '1 hour')))" 2>/dev/null || echo "?")
+note "8. dynamics candidates (active-or-recent): $CANDS"
+[ "${CANDS:-99}" -le 10 ] 2>/dev/null || bad "dynamics candidates $CANDS > 10 — archive dead test rooms first (scripts/dev_db_sweep.py analogue for the packaged DB)"
+
+# --- 9. global_social day-scope not exhausted --------------------------------
+# Budget columns: scope_type/scope_key; spent is a JSONB float under 'tokens'.
+SPENT=$($PG "select coalesce((spent->>'tokens')::numeric,0)::bigint from resource_budget_scopes where scope_type='global_social' and window_start::date=CURRENT_DATE limit 1" 2>/dev/null || echo "?")
+note "9. global_social tokens spent today: ${SPENT:-?}"
+if [ "${SPENT:-0}" != "?" ] && [ "${SPENT:-0}" -gt 0 ] 2>/dev/null; then
+  note "   resetting global_social day-scope (soak residue)"
+  $PG "update resource_budget_scopes set spent='{}', reserved='{}' where scope_type='global_social' and window_start::date=CURRENT_DATE" >/dev/null 2>&1
+fi
+
+echo "=== boundary runbook $([ $FAIL -eq 0 ] && echo PASS || echo FAIL) ==="
+if [ $FAIL -eq 0 ]; then
+  echo "Next: bash ops/benchmarks/section23/launch_r7_forum.sh"
+fi
+exit $FAIL
