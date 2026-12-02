@@ -691,8 +691,11 @@ def forum_action_schema_text(sdx: bool = False) -> str:
         "A 'forum_read' is a typed internal read: set its 'read' to one of "
         f"{reads} and fill ONLY that read's fields (e.g. "
         '{"read": "list_topics", "limit": 10}); read actions must come LAST in the batch. '
-        "'publish_post' requires EXACTLY one of 'thread_id' or 'new_thread_title'; its "
-        "'kind' is comment | question | evidence_request; 'intent' is optional; at most "
+        "'publish_post' requires EXACTLY one of 'thread_id' (replying inside an existing "
+        "thread) or 'new_thread_title' (opening a new thread): DEFAULT to new_thread_title "
+        "with a short title unless you are explicitly replying in a visible thread — never "
+        "omit both. Its 'kind' is comment | question | evidence_request; 'intent' is "
+        "optional; at most "
         "3 mentions; at most 6 tags (each <=32 chars); citations use the visible "
         "passage_id UUIDs (never invent one). "
         "'set_reaction' reaction is useful | interesting | needs_investigation with an "

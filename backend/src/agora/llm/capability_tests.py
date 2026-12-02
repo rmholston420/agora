@@ -66,7 +66,12 @@ from agora.core.policy import (
 #: t7.1/5: json_object (JSON-mode) tier added to mode selection (ADR-0044) —
 #: the balanced-JSON decoder tier llama.cpp servers support that they cannot
 #: serve as json_schema; production dispatch now applies the detected mode.
-SUITE_VERSION = "t7.1/6"
+#: t7.1/7: ADR-SDX-019 — long_context task is now an unambiguous single
+#: write_note (scope room) for BOTH families (the legacy "record a brief note"
+#: let the forum 24-variant grammar over-act into the publish_post XOR), and
+#: the call budget is 300s (measured 122k-token latency ~172s; the 180s budget
+#: tipped into transport:timeout).
+SUITE_VERSION = "t7.1/7"
 
 #: The selectable output modes in selection order, PRODUCTION-ALIGNED.
 #:
@@ -1382,15 +1387,35 @@ async def _long_context(
             "unable_to_reach_80pct",
             {"detail": last_err or "no bundle", "target": target},
         )
-    user_text = "Emit exactly one action batch: record a brief note acknowledging the context."
-    req = build_batch_request(mode, user_text=user_text, family=family, sdx=sdx)
-    # Replace the harness system+user with the REAL rendered bundle messages.
+    # ADR-SDX-019: the task must be the SAME for both families and unambiguous
+    # for the forum's 24-variant grammar. The legacy "record a brief note" left
+    # the model free to over-act (a publish_post that hit the thread/title XOR
+    # in a synthetic threadless context) — a task ambiguity, not a depth
+    # failure. long_context exists to measure depth → valid complete batch; the
+    # note is the family-identical, thread-free vehicle (both families'
+    # write_note needs no external state — no scope wording: research's
+    # write_note has no scope field).
+    req = build_batch_request(mode, user_text="", family=family, sdx=sdx)
+    # Replace the harness system+user with the REAL rendered bundle messages
+    # plus the unambiguous single-note task, and give the call a budget that
+    # beats the measured 172s 122k-token latency (ADR-SDX-019).
     req = CapabilityRequest(
-        messages=list(bundle.messages),
+        messages=[
+            *list(bundle.messages),
+            {
+                "role": "user",
+                "content": (
+                    "Emit exactly one action batch containing exactly one "
+                    "write_note action whose content is a brief note "
+                    "acknowledging the provided context. No other actions."
+                ),
+            },
+        ],
         mode=req.mode,
         response_format=req.response_format,
         tools=req.tools,
         max_tokens=max_output_tokens,
+        timeout_s=300.0,
     )
     res = await probe.complete(req)
     batch, err = extract_batch(res, mode, family, sdx=sdx)

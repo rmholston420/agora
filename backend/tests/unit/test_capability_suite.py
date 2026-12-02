@@ -504,6 +504,41 @@ async def test_forum_suite_compliant_probe_all_pass():
 
 
 @pytest.mark.asyncio
+async def test_long_context_task_is_unambiguous_single_note():
+    """ADR-SDX-019: the long_context probe task must be an unambiguous single
+    write_note (the legacy "record a brief note" let the forum 24-variant
+    grammar over-act into the publish_post thread/title XOR), and the call
+    budget must beat the measured ~172s 122k-token latency (300s)."""
+    probe = ForumFakeCapabilityProbe(mode_supported={"json_schema": False, "tool_call": False})
+    await ct._long_context(
+        probe, "json_object", input_limit=32000, max_output_tokens=2048, family="forum", sdx=True
+    )
+    lc_reqs = [r for r in probe.requests if "write_note action" in r.messages[-1]["content"]]
+    assert len(lc_reqs) == 1, f"expected exactly one long_context request, got {len(lc_reqs)}"
+    req = lc_reqs[0]
+    task = req.messages[-1]["content"]
+    assert "exactly one" in task and "write_note" in task
+    assert "No other actions" in task
+    # The task must NOT re-introduce the ambiguous phrasing that caused the
+    # over-acting, and must carry a budget > the measured 172s.
+    assert "record a brief note" not in task
+    assert req.timeout_s >= 300.0
+
+
+@pytest.mark.asyncio
+async def test_long_context_passes_with_compliant_forum_probe():
+    """The compliant forum probe satisfies the new unambiguous long_context
+    task (a single write_note), so a model that emits a clean note batch at
+    depth passes the test — no thread-state confound."""
+    probe = ForumFakeCapabilityProbe(mode_supported={"json_schema": False, "tool_call": False})
+    t = await ct._long_context(
+        probe, "json_object", input_limit=32000, max_output_tokens=2048, family="forum", sdx=True
+    )
+    assert t.passed is True, f"{t.metric}: {t.detail}"
+    assert t.detail["finish_reason"] == "stop"
+
+
+@pytest.mark.asyncio
 async def test_forum_research_families_are_distinct_reports():
     """A research report and a forum report for the same profile version are
     DISTINCT records — the fingerprint schema tags differ and the family
