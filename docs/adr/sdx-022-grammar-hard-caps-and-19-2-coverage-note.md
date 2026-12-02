@@ -88,6 +88,30 @@ it reproduced the published baseline **exactly** — solo 25.0% / 52 calls /
 surprise at the attempt-5 finish line; attempt-5's report will be written by
 the `2c77d9d` image code (no GPU note — that ships with the attempt-6 image).
 
+## Before/after measurement (attempt-5 partial, 2026-12-02 16:10 UTC)
+
+The diff harness (`r7_invalids_diff.py`) run on attempt-5's two TERMINAL
+arms (solo, panel — the full arm was live at measurement time) gives the
+first clean before/after. Attempt-5's image is `2c77d9d` — it carries
+ADR-SDX-021 (flat union + length-aware repair feedback) but NOT the caps
+line — so this isolates the repair-feedback lever:
+
+| arm | attempt-4 (2c77d9d-less) | attempt-5 (SDX-021) | Δ |
+|---|---|---|---|
+| solo | 25.0% (13/52) | **20.0%** (7/35) | −5.0 pts |
+| panel | 23.5% (19/81) | **16.9%** (15/89) | −6.6 pts |
+| full | 26.5% (36/136) | live (19/88 = 21.6% mid-run) | — |
+
+Class shift: `string_too_long` collapsed (solo 7→1, panel 14→6 — the
+length-aware repair feedback works: the model now trims by the reported
+delta instead of guessing), and the residual is now dominated by
+`json_corruption` (solo 6/7, panel 9/15) — the class the caps line does
+NOT address (mid-document unescaped-quote breaks). The attempt-6 round
+(caps line + this round's full-arm completion) is the next before/after:
+if the caps line lands where the replay predicted, the surviving
+`declare_stance.rationale`/`body` violations should fall further while
+`json_corruption` stays flat (a model property, not a grammar gap).
+
 ## Consequences
 
 - attempt-6's `invalid_output` rate is the §23.3 before/after: ADR-SDX-021
