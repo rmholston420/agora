@@ -340,26 +340,54 @@ def format_batch_error(batch_json: str, *, forum: bool = False, sdx: bool = Fals
         raw = json.loads(batch_json)
     except (TypeError, ValueError) as exc:
         # JSONDecodeError carries the offset + a 30-char context window —
-        # exactly what the model needs to find the broken character.
-        head = batch_json[:600] if len(batch_json) > 600 else batch_json
+        # but the 27B's corruption sits MID-document (r7 forum rounds:
+        # parse offsets 4.8k-7k chars into a 5-15k response), so the FIRST
+        # 600 chars never contain the broken character. Anchor the context
+        # window on the decoder's own position instead.
+        pos = getattr(exc, "pos", None)
+        if pos is not None:
+            start = max(0, pos - 80)
+            end = min(len(batch_json), pos + 80)
+            context = (
+                ("…" if start > 0 else "") + batch_json[start:end] + ("…" if end < len(batch_json) else "")
+            )
+            context_desc = f"Context around char {pos} (the broken spot): {context!r}."
+        else:
+            head = batch_json[:600] if len(batch_json) > 600 else batch_json
+            context_desc = f"Start of the broken output (first {len(head)} chars): {head!r}."
         return (
             "Your previous response was NOT valid JSON and could not be parsed. "
-            f"Parse error: {exc}. "
-            f"Start of the broken output (first {len(head)} chars): {head!r}. "
-            "Emit ONE valid JSON object only — no markdown fences, no prose — "
-            "that matches the required action-batch schema."
+            f"Parse error: {exc}. {context_desc} "
+            "Almost always an UNESCAPED double quote inside a string value — "
+            'escape every double quote inside strings (use \\") and never emit '
+            "raw control characters. Re-emit ONE valid JSON object only — no "
+            "markdown fences, no prose — matching the required action-batch schema."
         )
     try:
         batch_model.model_validate(raw)
         return None
     except ValidationError as exc:
         errs = exc.errors()[:8]
-        lines = [f"{'.'.join(str(x) for x in e['loc'])}: {e['msg']}" for e in errs]
+        lines = []
+        for e in errs:
+            loc = ".".join(str(x) for x in e["loc"])
+            msg = e["msg"]
+            # ADR-SDX-021: the 27B's dominant forum failure is a string
+            # PAST a max_length cap (r7: 34/46 schema rejections are
+            # string_too_long, mostly @rationale). "String should have at
+            # most 600 characters" never tells the model how long IT was —
+            # append the actual length so the repair can trim by a known
+            # amount instead of guessing.
+            if e["type"] in ("string_too_long", "string_too_short") and isinstance(e.get("input"), str):
+                bound = e.get("ctx", {}).get("max_length") or e.get("ctx", {}).get("min_length")
+                msg = f"{msg} (your value was {len(e['input'])} chars; cap is {bound})"
+            lines.append(f"{loc}: {msg}")
         detail = "; ".join(lines) if lines else "invalid action batch"
         return (
             "Your previous response parsed as JSON but failed the action-batch schema: "
-            f"{detail}. Fix those exact fields and re-emit the whole batch as one "
-            "valid JSON object."
+            f"{detail}. Fix those exact fields (keep the content, shorten "
+            "over-long strings under their cap) and re-emit the whole batch as "
+            "one valid JSON object."
         )
 
 

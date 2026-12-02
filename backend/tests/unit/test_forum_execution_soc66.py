@@ -379,23 +379,24 @@ def test_format_batch_error_sdx_stance_rejected_on_v2_schema_sdx018() -> None:
 
 def test_format_batch_error_sdx_invalid_diagnosed_on_right_schema_sdx018() -> None:
     # A genuinely INVALID v4 batch (a stance with an out-of-range confidence)
-    # diagnosed against the SDX schema (sdx=True): the message is built from
-    # the SDX model's fields. The discriminator is that the SDX variant classes
-    # (DeclareStance/ReviseStance) appear in the diagnosis — the plain v2 model
-    # has NO stance variant, so a v2 diagnosis could never name DeclareStance.
-    # This is the §21.5 lockstep: repair diagnoses the SAME schema the validator
-    # accepts, so a valid stance batch is not re-reported as an unknown tag.
+    # diagnosed against the SDX schema (sdx=True): the stance tag is RECOGNIZED
+    # and the diagnosis surfaces the real failing FIELD (confidence), proving
+    # the SDX schema validated the action rather than flagging it as an unknown
+    # tag. ADR-SDX-021: with the flat 22-family union the error is a single
+    # precise field line (loc actions.0.declare_stance.confidence), not the
+    # 58-line class-name cascade the old nested union produced — so the
+    # discriminator is now the field, not a class name.
     bad = json.loads(_stance_v4_json())
     bad["actions"][0]["confidence"] = 1.5  # out of [0.0, 1.0]
     err = format_batch_error(json.dumps(bad), forum=True, sdx=True)
     assert err is not None
-    assert "DeclareStance" in err  # SDX variant diagnosed (v2 has no stance variant)
+    assert "declare_stance" in err  # SDX tag recognized (not an unknown tag)
     assert "confidence" in err  # the real failing field surfaces
-    # Control: the SAME batch diagnosed with the OLD v2-only path names no SDX
-    # variant (it just sees the tag it doesn't know) — the pre-fix behavior.
+    # Control: the SAME batch diagnosed with the v2-only path does NOT know the
+    # stance family — it flags the tag as unknown (the pre-ADR-SDX-018 bug).
     old = format_batch_error(json.dumps(bad), forum=True)
     assert old is not None
-    assert "DeclareStance" not in old
+    assert "does not match any of the expected tags" in old
 
 
 def test_format_batch_error_sdx_flag_off_still_uses_v2_sdx018() -> None:
@@ -423,6 +424,86 @@ def test_forum_validator_sdx_lockstep_with_repair_sdx018() -> None:
     bad_json = json.dumps(bad)
     assert _forum_batch_validator(bad_json, sdx=True) is False
     assert format_batch_error(bad_json, forum=True, sdx=True) is not None
+
+
+# --- ADR-SDX-021: de-noised SDX union signal + precise repair feedback --------
+#
+# The r7 live round's 68 forum invalid_output calls decomposed into 21 JSON
+# corruption + 46 schema rejections (34 of them string_too_long@rationale).
+# Two independent code defects amplified the cost: (1) the nested
+# `ForumAction | DeclareStance | ...` union made Pydantic cascade-probe every
+# base branch on ONE real defect (58 noise lines that corrupted the repair
+# message); (2) format_batch_error omitted the model's actual string length and
+# anchored JSON-parse context at the wrong end. These tests pin both fixes.
+
+
+def test_sdx_mixed_batch_reports_single_precise_error_sdx021() -> None:
+    # A valid declare_stance + a publish_post whose ONLY defect is an
+    # over-length rationale: the flat 22-family union reports EXACTLY ONE
+    # precise error (the string_too_long) — not the 58-line class-name cascade
+    # the old nested union produced (S70h: the real r7 mixed batch went from
+    # 58 errors to 1 after the flat-union fix, accept/reject unchanged).
+    import uuid
+
+    from pydantic import ValidationError
+
+    from agora.core.forum_actions import SdxForumActionBatch
+
+    mixed = {
+        "schema_version": 4,
+        "summary": "post + stance",
+        "actions": [
+            {
+                "type": "publish_post",
+                "new_thread_title": "t",
+                "body": "b",
+                "kind": "comment",
+                "intent": "discussion",
+                "tags": [],
+                "mentions": [],
+            },
+            {
+                "type": "declare_stance",
+                "target_kind": "thread",
+                "target_id": str(uuid.uuid4()),
+                "position": "support",
+                "confidence": 0.72,
+                "rationale": "x" * 900,  # > 600 cap
+                "evidence_refs": [],
+            },
+        ],
+    }
+    with pytest.raises(ValidationError) as excinfo:
+        SdxForumActionBatch.model_validate(mixed)
+    errs = excinfo.value.errors()
+    assert len(errs) == 1, [e["type"] for e in errs]
+    assert errs[0]["type"] == "string_too_long"
+    assert tuple(errs[0]["loc"]) == ("actions", 1, "declare_stance", "rationale")
+
+
+def test_repair_feedback_reports_actual_string_length_sdx021() -> None:
+    # string_too_long now names the model's ACTUAL length and the cap, so the
+    # repair can trim by a known amount instead of guessing (r7: 34/46 schema
+    # rejections were over-length rationale).
+    bad = json.loads(_stance_v4_json())
+    bad["actions"][0]["rationale"] = "x" * 900
+    err = format_batch_error(json.dumps(bad), forum=True, sdx=True)
+    assert err is not None
+    assert "your value was 900 chars" in err
+    assert "cap is 600" in err
+
+
+def test_repair_feedback_anchors_json_parse_error_position_sdx021() -> None:
+    # The 27B's JSON corruption sits MID-document (r7 parse offsets 4.8k-7k
+    # chars), so the feedback anchors the context window on the decoder's own
+    # offset — not the first 600 chars, which never contain the broken quote.
+    prefix = "x" * 5000  # push the broken char far past the old 600-char head
+    broken = f'{{"summary": "{prefix}unescaped " quote here"}}'
+    err = format_batch_error(broken, forum=True, sdx=True)
+    assert err is not None
+    assert "char " in err  # the decoder offset is named
+    assert "unescaped \" quote" in err  # the context window is AROUND the spot
+    assert "UNESCAPED double quote" in err  # the 27B's dominant root cause named
 
 
 # ---------------------------------------------------------------------------

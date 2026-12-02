@@ -491,6 +491,43 @@ ForumActionUnion = (
 
 ForumAction = Annotated[ForumActionUnion, Discriminator("type")]
 
+#: SDX §11.1: the FULL 22-family discriminated union (13 SRC-1.0 + 2 stance +
+#: 7 moderation). A FLAT ``Annotated[union, Discriminator("type")]`` — NOT the
+#: nested ``ForumAction | DeclareStance | …`` — because nesting a
+#: discriminated union inside another flat union makes Pydantic smart-union
+#: probe every base branch when an SDX action is present, reporting 50+
+#: cascade errors (``union_tag_invalid`` / ``literal_error`` /
+#: ``extra_forbidden``) for ONE real defect. The flat form routes straight to
+#: the matching member on the ``type`` tag and reports only the true errors
+#: (S70h: a clean flat union over the 68 r7 invalid forum calls rejects the
+#: IDENTICAL set as the nested production model — accept/reject is
+#: byte-identical; only the error signal is de-noised). ADR-SDX-021.
+SdxForumAction = Annotated[
+    ForumPublishPost
+    | SetReaction
+    | SetSubscription
+    | CreateProposal
+    | ReviseProposal
+    | SubmitProposal
+    | WithdrawProposal
+    | CastBallot
+    | WithdrawBallot
+    | ForumReadAction
+    | ToolRequest
+    | ForumWriteNote
+    | Yield
+    | DeclareStance
+    | ReviseStance
+    | FlagContent
+    | OpenModerationCase
+    | StewardLabel
+    | StewardCollapse
+    | StewardLinkDuplicate
+    | AppealModeration
+    | SubmitModerationFinding,
+    Discriminator("type"),
+]
+
 #: The 13 forum action discriminator values, in union order (spec §6.1).
 FORUM_ACTION_TYPES = tuple(model_cls.model_fields["type"].default for model_cls in ForumActionUnion.__args__)
 
@@ -525,18 +562,7 @@ class SdxForumActionBatch(BaseModel):
 
     schema_version: int = Field(default=SDX_FORUM_SCHEMA_VERSION, ge=2)
     summary: str = Field(default="", max_length=soc.BATCH_SUMMARY_MAX)
-    actions: list[
-        ForumAction
-        | DeclareStance
-        | ReviseStance
-        | FlagContent
-        | OpenModerationCase
-        | StewardLabel
-        | StewardCollapse
-        | StewardLinkDuplicate
-        | AppealModeration
-        | SubmitModerationFinding
-    ] = Field(min_length=soc.BATCH_ACTIONS_MIN, max_length=soc.BATCH_ACTIONS_MAX)
+    actions: list[SdxForumAction] = Field(min_length=soc.BATCH_ACTIONS_MIN, max_length=soc.BATCH_ACTIONS_MAX)
 
     @model_validator(mode="after")
     def _batch_constraints(self) -> SdxForumActionBatch:
