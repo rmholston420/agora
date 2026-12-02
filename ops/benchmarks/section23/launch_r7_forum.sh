@@ -46,11 +46,9 @@ cd "$AGORA/backend"
 set -a && . "$AGORA/.env.local" && set +a
 
 # §23.3: pin the code revision to the tree the worker image actually carries.
-# The image is rebuilt from HEAD at round launch (the SDX-020 operator-note
-# poison-edge fix — ADR-SDX-020 — is in this tree; the pre-fix 30795d3 image
-# crash-looped the worker on the first r7 attempt). The v6 lesson: a mid-round
+# The image is rebuilt from HEAD at round launch. The v6 lesson: a mid-round
 # host HEAD corrupts the record, so pin the image-verified tree.
-PIN="${AGORA_EVAL_CODE_REVISION:-798dfa6}"
+PIN="${AGORA_EVAL_CODE_REVISION:-2c77d9d}"
 export AGORA_EVAL_CODE_REVISION="$PIN"
 echo "=== pinned code revision: $PIN ==="
 PVID="01a2077f-c474-76b9-81a6-f3fae7bbf0f3"  # dev-default profile version (qwen3.8-27b-code)
