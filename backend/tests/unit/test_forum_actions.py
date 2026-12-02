@@ -553,3 +553,103 @@ def test_forum_policy_observer_denied_and_unknown_action_denied() -> None:
     )
     assert ok3 is False
     assert code3 == soc.DenialCode.NOT_A_FORUM_SESSION
+
+
+# --- SDX v4 batch constraints (the r7 path — SdxForumActionBatch) -------------
+# Probe-3 (ADR-SDX-022) hand-rolled the v4 model for the grammar caps, so the
+# v4 validator's own constraint branch never ran under coverage. The v2 (base)
+# batch has its own pins above; these are the v4 equivalents — identical rules,
+# but a DIFFERENT validator (the one production SDX dispatch validates with).
+
+
+def _sdx_batch(*actions: dict) -> dict:
+    return {"schema_version": 4, "summary": "s", "actions": list(actions)}
+
+
+def test_sdx_tool_request_must_be_last_and_unique() -> None:
+    tool = {"type": "tool_request", "tool": "web_search", "args": {"query": "q"}}
+    react = {"type": "set_reaction", "post_id": UUID, "reaction": "useful", "enabled": True}
+    # two tool_requests -> violation
+    with pytest.raises(ValidationError):
+        fa.SdxForumActionBatch.model_validate(_sdx_batch(react, tool, tool))
+    # tool_request NOT last -> violation
+    with pytest.raises(ValidationError):
+        fa.SdxForumActionBatch.model_validate(_sdx_batch(tool, react))
+    # tool_request last -> ok
+    ok = fa.SdxForumActionBatch.model_validate(_sdx_batch(react, tool))
+    assert ok.actions[-1].type == "tool_request"
+
+
+def test_sdx_forum_read_must_be_last_in_batch() -> None:
+    react = {"type": "set_reaction", "post_id": UUID, "reaction": "useful", "enabled": True}
+    read = {"type": "forum_read", "read": {"read": "list_topics", "limit": 5}}
+    # read BEFORE the action it observes -> violation
+    with pytest.raises(ValidationError):
+        fa.SdxForumActionBatch.model_validate(_sdx_batch(read, react))
+    # read last -> ok
+    ok = fa.SdxForumActionBatch.model_validate(_sdx_batch(react, read))
+    assert ok.actions[-1].type == "forum_read"
+
+
+def test_sdx_yield_alone_last_and_xor_tool() -> None:
+    y = {"type": "yield"}
+    tool = {"type": "tool_request", "tool": "web_search", "args": {}}
+    react = {"type": "set_reaction", "post_id": UUID, "reaction": "useful", "enabled": True}
+    # two yields -> violation
+    with pytest.raises(ValidationError):
+        fa.SdxForumActionBatch.model_validate(_sdx_batch(y, y))
+    # yield + tool_request in the same batch -> violation
+    with pytest.raises(ValidationError):
+        fa.SdxForumActionBatch.model_validate(_sdx_batch(y, tool))
+    # yield last -> ok
+    ok = fa.SdxForumActionBatch.model_validate(_sdx_batch(react, y))
+    assert ok.actions[-1].type == "yield"
+
+
+def test_base_batch_at_most_one_yield() -> None:
+    # the v2 batch shares the rules — pin the two-yield raise on it too
+    # (the v2 pin above only exercises yield-alone / yield-XOR-tool).
+    y = {"type": "yield"}
+    with pytest.raises(ValidationError):
+        fa.ForumActionBatch.model_validate({"schema_version": 2, "actions": [y, y]})
+
+
+# --- structural-rejection salvage branches ------------------------------------
+
+
+def test_parse_forum_batch_unrepairable_is_structural_rejection() -> None:
+    # no JSON at all -> json.loads fails, salvage finds nothing to repair,
+    # the caller gets the structural_rejection code (the repair loop still
+    # gets its feedback message).
+    batch, err = fa.parse_forum_batch("The model rambled instead of emitting JSON.")
+    assert batch is None
+    assert err == "structural_rejection"
+
+
+def test_parse_batch_unrepairable_is_structural_rejection() -> None:
+    # same branch on the RESEARCH v1 parser (parse_batch).
+    batch, err = parse_batch("not json at all")
+    assert batch is None
+    assert err == "structural_rejection"
+
+
+# --- format_batch_error: no-offset fallback (ADR-0052 defensive branch) --------
+
+
+def test_format_batch_error_without_pos_uses_head_fallback(monkeypatch) -> None:
+    # json.JSONDecodeError always carries .pos; a bare ValueError (some
+    # backends / wrappers) does not — the formatter must degrade to the
+    # first-600-chars window instead of raising AttributeError.
+    import json as _json
+
+    from agora.core.policy import format_batch_error
+
+    def _boom(_s: str):
+        raise ValueError("unparseable (no offset available)")
+
+    monkeypatch.setattr(_json, "loads", _boom)
+    msg = format_batch_error('{"summary": "s", "actions": []}', forum=True, sdx=True)
+    assert msg is not None
+    assert "Parse error: unparseable (no offset available)" in msg
+    assert "Start of the broken output" in msg
+    assert "first 31 chars" in msg  # full input (31 < 600, no truncation)
