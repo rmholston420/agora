@@ -163,6 +163,23 @@ async def _drain_in_flight() -> tuple[int, int, int, int, bool]:
 
 def pytest_sessionstart(session: pytest.Session) -> None:
     global _pre_run_room_ids, _pre_run_agent_ids
+
+    # Hermetic isolation (2026-12-02): before ANY test hook touches the DB,
+    # redirect this session onto its OWN scratch DB pair so the live dev
+    # worker (which only ever sees the dev DB) cannot claim test outbox
+    # intents or touch test workflow rows. Must run before the snapshot/drain
+    # hooks below so they observe the scratch DB. Falls back to the shared dev
+    # DB (previous behavior) on any failure or AGORA_TEST_SCRATCH=0.
+    import sys as _sys
+    from pathlib import Path as _Path
+
+    _tests_dir = str(_Path(__file__).resolve().parent)
+    if _tests_dir not in _sys.path:
+        _sys.path.insert(0, _tests_dir)
+    import _scratch_db
+
+    _scratch_active = _scratch_db.setup_scratch_databases()
+
     url = _cleanup_url()
     if not url:
         return
@@ -187,12 +204,23 @@ def pytest_sessionstart(session: pytest.Session) -> None:
         _pre_run_room_ids = ids
         _pre_run_agent_ids = agent_ids
         print(f"\n[test cleanup] pre-run visible rooms snapshotted: {len(ids)}; agents: {len(agent_ids)}")
-        acts, wakes, scopes, orphans, dbos_ok = asyncio.run(_drain_in_flight())
-        print(
-            f"[test cleanup] in-flight drained: activations_cancelled={acts} "
-            f"wakes_reclaimed={wakes} scope_days_reset={scopes} "
-            f"orphan_sessions_reset={orphans} dbos_truncated={dbos_ok}"
-        )
+        # The in-flight drain is dev-DB hygiene: it cancels queued/running
+        # activations, reclaims claimed wakes, and TRUNCATEs the DBOS workflow
+        # tables (the standard "unblock the scheduler after a wedged run"
+        # recipe). A FRESH scratch DB has none of that residue, and running the
+        # drain against the LIVE dev DB would destroy the running dev worker's
+        # in-flight state — so it is skipped whenever the scratch pair is
+        # active (the whole point: the test session is hermetic and the dev
+        # worker keeps running undisturbed).
+        if _scratch_active:
+            print("[test cleanup] in-flight drain SKIPPED (hermetic scratch DB — dev worker untouched)")
+        else:
+            acts, wakes, scopes, orphans, dbos_ok = asyncio.run(_drain_in_flight())
+            print(
+                f"[test cleanup] in-flight drained: activations_cancelled={acts} "
+                f"wakes_reclaimed={wakes} scope_days_reset={scopes} "
+                f"orphan_sessions_reset={orphans} dbos_truncated={dbos_ok}"
+            )
     except Exception as exc:  # pragma: no cover - best-effort hook
         _pre_run_room_ids = None
         print(f"\n[test cleanup] snapshot failed (cleanup disabled): {exc}")
@@ -246,6 +274,12 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
         _cleanup_agents()
     except Exception as exc:  # pragma: no cover - best-effort hook
         print(f"\n[test cleanup] archive failed (continuing): {exc}")
+
+    # Hermetic isolation: drop the session's scratch DB pair (after all DB
+    # hygiene so teardown's DROP sees no live connections from this session).
+    import _scratch_db
+
+    _scratch_db.teardown_scratch_databases()
 
 
 def _cleanup_agents() -> None:

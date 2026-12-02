@@ -31,9 +31,20 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import create_async_engine
 
-DB_URL = "postgresql+asyncpg://agora:agora@127.0.0.1:5435/agora"
+from agora.settings import load_settings
 
 CEILINGS = json.dumps({"tokens": 200000, "activations": 24})
+
+
+def _db_url() -> str:
+    """The DB the session runs on — the hermetic scratch DB when conftest
+    enabled it (2026-12-02), else the dev DB. MUST be resolved at call time:
+    the module-level ``DB_URL`` literal pointed at the LIVE dev DB, and
+    running the drain against it would TRUNCATE the running dev worker's
+    ``dbos.*`` tables and cancel its in-flight activations. The drain is pure
+    hygiene logic, so exercising it on the scratch DB (the DB the suite
+    actually runs on) is the correct, non-destructive target."""
+    return load_settings().AGORA_DATABASE_URL
 
 
 def _where() -> str:
@@ -103,9 +114,23 @@ async def test_drain_resets_closed_day_and_orphan_session_scopes():
     # Shared rows this test touches — snapshot for byte-for-byte restore.
     saved: dict[str, tuple | None] = {}
 
-    engine = create_async_engine(DB_URL)
+    db_url = _db_url()
+    engine = create_async_engine(db_url)
     try:
         async with engine.begin() as conn:
+            # The scratch DB (hermetic, 2026-12-02) starts empty; the probe
+            # room the test's `active run` FK points at must exist. The dev
+            # DB already has ~36k such rooms, so this is a no-op there.
+            room_id = uuid.uuid4()
+            await conn.execute(
+                text(
+                    "INSERT INTO agora.rooms (id, title, mode, status, "
+                    "control_epoch, last_seq) "
+                    "VALUES (:id, 'drain-scope-probe', 'research', 'idle', 0, 0) "
+                    "ON CONFLICT (id) DO NOTHING"
+                ),
+                {"id": room_id},
+            )
             probe_room = (
                 await conn.execute(
                     text(
@@ -154,14 +179,21 @@ async def test_drain_resets_closed_day_and_orphan_session_scopes():
             )
             # an ACTIVE run's session scope must survive the drain; the probe
             # run points at a real room (FK) and is deleted in teardown.
+            # uncertain / paused_seconds_total / wall_elapsed_seconds are
+            # supplied explicitly: all are NOT NULL and, on a fresh head-schema
+            # DB (hermetic scratch, 2026-12-02) the initial create_all leaves
+            # them WITHOUT server defaults, so omitting them only ever worked
+            # against the pre-existing dev DB.
             await conn.execute(
                 text(
                     """
                     INSERT INTO agora.runs
                         (id, room_id, state, phase, kind, phase_generation,
-                         round, config_snapshot, budget, spent, reserved)
+                         round, config_snapshot, budget, spent, reserved,
+                         uncertain, paused_seconds_total,
+                         wall_elapsed_seconds)
                     VALUES (:id, :room, 'active', 'FORUM', 'forum_session', 0,
-                            1, '{}', '{}', '{}', '{}')
+                            1, '{}', '{}', '{}', '{}', '{}', 0.0, 0.0)
                     ON CONFLICT (id) DO NOTHING
                     """
                 ),
@@ -190,9 +222,12 @@ async def test_drain_resets_closed_day_and_orphan_session_scopes():
         assert spec is not None and spec.loader is not None
         cft = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cft)
-        # The drain resolves its URL from the same env the whole suite runs on;
-        # pin it to the seeded DB so the test is deterministic.
-        os.environ["AGORA_DATABASE_URL"] = DB_URL
+        # The drain resolves its URL from the same env the whole suite runs on.
+        # Pin it to THIS session's DB (hermetic scratch DB when conftest enabled
+        # it, 2026-12-02; the dev DB on fallback) so the test stays deterministic
+        # and never points the drain — which TRUNCATEs dbos.* — at the LIVE dev
+        # DB (it would destroy the running dev worker's workflow state).
+        os.environ["AGORA_DATABASE_URL"] = db_url
         acts, wakes, scopes, orphans, _ = await cft._drain_in_flight()
 
         # --- assertions ------------------------------------------------------

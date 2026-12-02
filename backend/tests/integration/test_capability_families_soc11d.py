@@ -21,6 +21,7 @@ Live (TestClient + dev Postgres on 127.0.0.1:5435, integration marker):
 
 from __future__ import annotations
 
+import os
 import uuid
 from typing import Any
 
@@ -39,7 +40,7 @@ pytestmark = [pytest.mark.integration]
 
 TOKEN = "op-2x8k4m9p2q7w5e3r1t6y4u8o3i9a5s2d7g1h6j4k8m3"
 HOST = "127.0.0.1:8400"
-DB_URL = "postgresql+asyncpg://agora:agora@127.0.0.1:5435/agora"
+DB_URL = os.environ.get("AGORA_DATABASE_URL", "postgresql+asyncpg://agora:agora@127.0.0.1:5435/agora")
 
 
 def runid() -> str:

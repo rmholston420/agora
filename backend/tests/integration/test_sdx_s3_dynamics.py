@@ -21,6 +21,7 @@ file exercises the DB-wired seams the unit tests cannot:
 
 from __future__ import annotations
 
+import os
 import uuid
 from datetime import UTC, datetime
 
@@ -48,7 +49,7 @@ from agora.settings import AgoraSettings
 
 HOST = "127.0.0.1:8400"
 TOKEN = "op-9f4t7m2q5w8e1r6t3y7u0i4o8p2a5s9d4g8h1j5t9u3y7i1o5p9a3s7d"
-DB_URL = "postgresql+asyncpg://agora:agora@127.0.0.1:5435/agora"
+DB_URL = os.environ.get("AGORA_DATABASE_URL", "postgresql+asyncpg://agora:agora@127.0.0.1:5435/agora")
 
 
 def runid() -> str:
@@ -507,13 +508,19 @@ async def test_candidate_bound_active_recent_cold_sdx016(client: TestClient, ses
         # --- Production pass (room_ids=None): bounded to the §7.2 set -------
         await svc.run_pass(now=datetime.now(UTC))
         assert await _metric_count(session_factory, room_active) >= 1, "active room must be recomputed"
-        assert await _metric_count(session_factory, room_recent) >= 1, "recently-closed room must be recomputed"
-        assert await _metric_count(session_factory, room_cold) == 0, "cold room must be skipped by the §7.2 bound"
+        assert await _metric_count(session_factory, room_recent) >= 1, (
+            "recently-closed room must be recomputed"
+        )
+        assert await _metric_count(session_factory, room_cold) == 0, (
+            "cold room must be skipped by the §7.2 bound"
+        )
         assert await _metric_count(session_factory, room_old) == 0, "old-closed (>1h) room must be skipped"
 
         # --- Override pass (room_ids={room_cold}): bypasses the bound -------
         await svc.run_pass(now=datetime.now(UTC), room_ids={room_cold})
-        assert await _metric_count(session_factory, room_cold) >= 1, "room_ids override must bypass the recency gate"
+        assert await _metric_count(session_factory, room_cold) >= 1, (
+            "room_ids override must bypass the recency gate"
+        )
     finally:
         for room in (room_active, room_recent, room_cold, room_old):
             await _cleanup(session_factory, room)

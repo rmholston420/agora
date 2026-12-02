@@ -31,6 +31,7 @@ invoke models"). SOC 7.1-7.3 acceptance exercised here:
 
 from __future__ import annotations
 
+import os
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -73,7 +74,7 @@ pytestmark = [pytest.mark.integration]
 
 HOST = "127.0.0.1:8400"
 TOKEN = "op-9f4t7m2q5w8e1r6t3y7u0i4o8p2a5s9d4g8h1j5t9u3y7i1o5p9a3s7d"
-DB_URL = "postgresql+asyncpg://agora:agora@127.0.0.1:5435/agora"
+DB_URL = os.environ.get("AGORA_DATABASE_URL", "postgresql+asyncpg://agora:agora@127.0.0.1:5435/agora")
 
 
 def runid() -> str:

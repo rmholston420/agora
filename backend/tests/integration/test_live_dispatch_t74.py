@@ -21,6 +21,7 @@ dispatch path is proven via the stub/closed-loopback URL as in test_gateway.
 
 from __future__ import annotations
 
+import os
 import uuid
 
 import pytest
@@ -35,7 +36,7 @@ from agora.settings import AgoraSettings, load_settings
 
 pytestmark = [pytest.mark.integration]
 
-DB_URL = "postgresql+asyncpg://agora:***@127.0.0.1:5435/agora"
+DB_URL = os.environ.get("AGORA_DATABASE_URL", "postgresql+asyncpg://agora:agora@127.0.0.1:5435/agora")
 TOKEN = "op-2x8k4m9p2q7w5e3r1t6y4u8o3i9a5s2d7g1h6j4k8m3"
 
 

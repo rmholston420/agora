@@ -24,6 +24,7 @@ Acceptance exercised (ADR-0037):
 from __future__ import annotations
 
 import asyncio
+import os
 import uuid
 
 import pytest
@@ -36,7 +37,7 @@ pytestmark = [pytest.mark.integration]
 
 TOKEN = "op-" + "k3t9m2p7q1w4e8r5t2y6u0i3o5p9a2s4d6g8h0j2"
 HOST = "127.0.0.1:8400"
-DB_URL = "postgresql+asyncpg://agora:agora@127.0.0.1:5435/agora"
+DB_URL = os.environ.get("AGORA_DATABASE_URL", "postgresql+asyncpg://agora:agora@127.0.0.1:5435/agora")
 
 
 def runid() -> str:

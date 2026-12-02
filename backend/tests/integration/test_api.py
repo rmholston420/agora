@@ -15,6 +15,7 @@ Acceptance exercised here:
 
 from __future__ import annotations
 
+import os
 import uuid
 
 import pytest
@@ -42,7 +43,9 @@ def _settings() -> AgoraSettings:
         AGORA_MODEL_FAKE=True,
         AGORA_MODEL_BASE_URL="http://127.0.0.1:9/v1",
         AGORA_OPERATOR_TOKEN=TOKEN,
-        AGORA_DATABASE_URL="postgresql+asyncpg://agora:agora@127.0.0.1:5435/agora",
+        AGORA_DATABASE_URL=os.environ.get(
+            "AGORA_DATABASE_URL", "postgresql+asyncpg://agora:agora@127.0.0.1:5435/agora"
+        ),
         AGORA_ALLOWED_HOSTS="127.0.0.1:8400",
         AGORA_ALLOWED_ORIGINS="http://127.0.0.1:8400",
     )  # type: ignore[arg-type]
