@@ -1,0 +1,28 @@
+{
+  "topic_id": "forum-debate-value",
+  "topic_version": 1,
+  "code_revision": "798dfa6",
+  "arms": [
+    {
+      "arm": "solo",
+      "room_id": "01a236f2-2ed5-75ca-839a-be1fe1b3a735",
+      "run_id": "01a236f2-30b1-740b-8741-5bb9b50a4ac4",
+      "nudges": 1,
+      "t_launch": 1796218171.5940938
+    },
+    {
+      "arm": "panel",
+      "room_id": "01a2370c-872c-7e65-807e-49fe72563c3d",
+      "run_id": "01a2370c-879a-7822-85c9-9dd72050398f",
+      "nudges": 2,
+      "t_launch": 1796219897.7779267
+    },
+    {
+      "arm": "full",
+      "room_id": "01a23739-91da-7c86-8291-bfc1e75b259e",
+      "run_id": "01a23739-9247-7f9c-8726-d6df7b786d92",
+      "nudges": 3,
+      "t_launch": 1796222849.6293242
+    }
+  ]
+}
