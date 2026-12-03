@@ -710,3 +710,76 @@ def test_format_batch_error_without_pos_uses_head_fallback(monkeypatch) -> None:
     assert "Parse error: unparseable (no offset available)" in msg
     assert "Start of the broken output" in msg
     assert "first 31 chars" in msg  # full input (31 < 600, no truncation)
+
+
+# --- §21.5 lockstep: taught caps == enforced caps (attempt-7 ADR) -------------
+
+
+def _schema_string_caps(model) -> dict[tuple[str, str], int]:
+    """Every (action_type, str_field) -> max_length across the batch model's
+    discriminated-union members (introspected by the `type` Literal default)."""
+    import agora.core.actions as _ac
+
+    caps: dict[tuple[str, str], int] = {}
+    for _mod in (fa, _ac):
+        for _name, _obj in vars(_mod).items():
+            if not (isinstance(_obj, type) and hasattr(_obj, "model_fields")):
+                continue
+            _tf = _obj.model_fields.get("type")
+            if _tf is None or not isinstance(getattr(_tf, "default", None), str):
+                continue
+            for _f, _fi in _obj.model_fields.items():
+                _mx = None
+                for _m in _fi.metadata or ():
+                    _c = getattr(_m, "max_length", None)
+                    if _c is not None:
+                        _mx = _c
+                if _mx is not None:
+                    caps[(_tf.default, _f)] = int(_mx)
+    return caps
+
+
+def _taught_caps(sdx: bool) -> dict[tuple[str, str], int]:
+    """Every cap the grammar TEXT teaches (caps_rules + the tags line).
+
+    caps_rules forms:
+      'publish_post' 'body' <=8000 chars
+      'cast_ballot' 'rationale' 10-2000
+      'flag_content' / 'open_moderation_case' 'note' <=300
+    plus: 'at most 6 tags' -> publish_post.tags.
+    """
+    import re as _re
+
+    text = fa.forum_action_schema_text(sdx=sdx)
+    caps: dict[tuple[str, str], int] = {}
+    for m in _re.finditer(r"'(\w+)'(?:\s*/\s*'(\w+)')?\s+'(\w+)'\s*(?:<=)?(\d+)\s*chars?", text):
+        act, alt, field, val = m.group(1), m.group(2), m.group(3), int(m.group(4))
+        for a in (act, alt):
+            if a:
+                caps[(a, field)] = val
+    tm = _re.search(r"at most (\d+) tags", text)
+    if tm:
+        caps[("publish_post", "tags")] = int(tm.group(1))
+    return caps
+
+
+@pytest.mark.parametrize("sdx", [False, True], ids=["v2-flag-off", "v3-sdx"])
+def test_teach_caps_match_schema_caps_sdx027(sdx: bool) -> None:
+    """§21.5 lockstep (the ADR-0058 class): every length cap the forum grammar
+    TEACHES must equal the cap the Pydantic model ENFORCES, for both flag
+    states. attempt-7 (SDX-026) root-caused a 300-vs-500 taught/forced scare to
+    a probe artifact, and the full arm's 21/32 invalids were string_too_long —
+    the model over-ran a *taught* cap. A taught/forced divergence would make the
+    model follow the number it was taught and pay a repair round-trip for the
+    difference, indistinguishable from model discipline. This pin fails the
+    build if any taught cap ever drifts from the schema cap (either direction),
+    so a future field re-cap is forced to touch both in the same change.
+    """
+    schema = _schema_string_caps(fa._forum_batch_model(sdx))
+    taught = _taught_caps(sdx)
+    assert taught, "taught-caps parser returned nothing — caps_rules format changed; update the regex"
+    mismatch = {k: (taught[k], schema.get(k)) for k in taught if schema.get(k) != taught[k]}
+    assert not mismatch, (
+        f"§21.5 lockstep violated (sdx={sdx}): taught != enforced for {mismatch!r} — "
+        "the model is taught one number and the schema rejects at another"
+    )
