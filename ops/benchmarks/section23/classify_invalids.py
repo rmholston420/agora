@@ -46,7 +46,7 @@ def _worker_db_url() -> str:
     import subprocess
     raw = subprocess.run(
         ["docker", "exec", "agora-app-worker", "sh", "-c", "printenv AGORA_DATABASE_URL"],
-        capture_output=True, text=True,
+        capture_output=True, text=True, check=False,
     ).stdout.strip()
     if not raw:
         sys.exit("could not read the worker's AGORA_DATABASE_URL (stack down?)")
@@ -60,7 +60,7 @@ def _sdx_flag(db_url: str | None) -> bool:
     out = subprocess.run(
         ["docker", "exec", "agora-app-worker", "sh", "-c",
          "printenv AGORA_FEATURE_SOCIAL_DYNAMICS"],
-        capture_output=True, text=True,
+        capture_output=True, text=True, check=False,
     ).stdout.strip().lower()
     return out == "true"
 
@@ -73,7 +73,8 @@ def main() -> int:
     args = ap.parse_args()
 
     import asyncpg
-    from agora.core.forum_actions import parse_forum_batch, _forum_batch_model
+    from agora.core.forum_actions import _forum_batch_model, parse_forum_batch
+    from pydantic import ValidationError
 
     sdx = _sdx_flag(args.db_url) if args.sdx is None else args.sdx.lower() == "true"
     url = args.db_url or _worker_db_url()
@@ -127,9 +128,8 @@ def main() -> int:
                     try:
                         model.model_validate(data)
                         cls, detail = "other", "Pydantic ACCEPTS it — investigate (validator/policy path?)"
-                    except Exception as pe:
-                        _e = getattr(pe, "errors", None)
-                        errs = _e() if callable(_e) else []
+                    except ValidationError as pe:
+                        errs = pe.errors()
                         too_long = [e for e in errs if e["type"] == "string_too_long"]
                         if too_long and len(too_long) == len(errs):
                             fields = []

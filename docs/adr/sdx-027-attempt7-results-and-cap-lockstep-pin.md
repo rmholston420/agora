@@ -46,7 +46,7 @@ Full-arm (n=32) invalid classes under the SDX-true model:
 |---|---|---|---|
 | `string_too_long` (cap discipline) | 21 | no | `declare_stance.rationale` 12, `flag_content.note` 8, `yield.reason` 6 (577–998 chars vs taught 500), `publish_post.body` 1, `publish_post.tags` 1 (≤6 taught at line 741) |
 | mid-string JSON break | 6 | no | `Expecting ','/'value'/':'` mid-document |
-| extra-data tail (stray closers) | 5 | 4 | salvage class |
+| extra-data tail (stray closers) | 5 | 5 | salvage class (all 5 rescuable by the `parse_forum_batch` replay — `classify_invalids.py`, `salvageable=5`) |
 
 Panel (n=13): 3× `structural_rejection` with valid-ish JSON (prefix alone
 still rejected — genuinely malformed, salvage correctly refuses), 6 mid-string
@@ -68,8 +68,9 @@ across all arms — no arm lost calls to 8k-envelope truncation.
   the 27B over-runs. Not a regression in model competence, not a harness
   defect, not a lockstep gap (audited: every taught cap == enforced cap).
 - The salvage (SDX-024 via the SDX-026 lockstep fix) is a **small, correct,
-  second-order gain**: 4/5 of the full arm's trailing-closer class and 2/5 of
-  solo's would skip a repair round-trip at attempt 1. Attempt-8 isolates it.
+  second-order gain**: all 5 of the full arm's trailing-closer class (5/5,
+  per the authoritative `parse_forum_batch` replay) and 2/5 of solo's would
+  skip a repair round-trip at attempt 1. Attempt-8 isolates it.
 
 ## §21.5 lockstep pin (the coverage added this round)
 
@@ -89,6 +90,6 @@ in the same change. 231 tests pass in the forum/contracts suite; ruff clean.
 `ops/benchmarks/section23/boundary_attempt8.sh` + `launch_r8_forum.sh`
 (`6b8b4d0`): PIN `5fdedd7` (ADR-SDX-026), step 4 hard-asserts the image
 carries the SDX-026 marker **and** no longer has the outer `json.loads` gate
-in `_forum_batch_validator`. Expected: the trailing-closer class (4/5 full,
+in `_forum_batch_validator`. Expected: the trailing-closer class (5/5 full,
 2/5 solo) disappears at attempt 1; cap-discipline and mid-string breaks
 unchanged (salvage cannot touch them by construction). Baseline: attempt-7.
