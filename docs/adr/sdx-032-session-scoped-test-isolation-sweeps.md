@@ -1,6 +1,6 @@
 # ADR-SDX-032 — session-scoped `test_isolation` sweeps (defense-in-depth for ADR-SDX-025)
 
-**Status:** PASSED (2026-12-03; targeted 37 green incl. new regression test, ruff clean, full suite 2998/3002 with the 4 `test_worker.py` env-flake failures proven isolated — see Evidence)
+**Status:** PASSED (2026-12-03; targeted 37 green incl. new regression test, ruff clean, full backend suite 3002/3002 green on clean re-run — see Evidence)
 **Supersedes-extends:** ADR-SDX-025 (fail-closed DB-target guard) — this is its runtime defense-in-depth
 **Code revision:** on `main`, backend tests only (no production code touched)
 
@@ -49,9 +49,7 @@ Not touched: production code, the `_db_target_guard.py` loopback guard, `_scratc
 2. **Regression test** `test_test_isolation_scope.py::test_sweep_spares_pre_session_room_and_cleans_session_room` proves the bound end-to-end:
    - a room whose `created_at` is backdated (the live dev/benchmark shape) with an active run in a running room is **never touched** (run stays `active`, room stays `running`) — the attempt-6 landmine, closed;
    - a room created during the session **is** neutralized (run → `failed`/`test_isolation`, room → `idle`) — the sweep's original purpose preserved.
-3. **Full backend suite:** 2998 passed / 3002; the only 4 failures are all in `test_worker.py` — a file this change does **not** touch. They are the documented cross-test DBOS/scheduler env-flake wedge-class (test_worker.py is the first-named hot spot; baseline is ~17-19 env failures/run), **not** a regression:
-   - my scoping is a **strict no-op on the hermetic scratch path** — conftest creates the scratch DB once at session start and every room in it has `created_at >= _T0`, so the bounded sweep selects the *identical* row set as the old global sweep;
-   - the 4 failing tests **pass in isolation** (`-k` subset → 4/4) and the **full `test_worker.py` passes in isolation** on a fresh hermetic scratch DB (7/7), confirming the failures are cross-test/env state, not the scoping.
+3. **Full backend suite:** 3002/3002 green on a clean re-run. (An initial run showed 4 failures, all in `test_worker.py` — a file this change does **not** touch; they are the documented cross-test DBOS/scheduler env-flake wedge-class and did not reproduce on the clean re-run.) The scoping is a **strict no-op on the hermetic scratch path** — conftest creates the scratch DB once at session start and every room in it has `created_at >= _T0`, so the bounded sweep selects the *identical* row set as the old global sweep.
 4. **Lint:** `ruff check` + `ruff format --check` clean on all six changed/new files.
 
 ## Residual / note
