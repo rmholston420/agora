@@ -178,12 +178,20 @@ def _forum_batch_validator(batch_json: str, *, sdx: bool = False) -> bool:
     model output is a structurally valid ``ForumActionBatch`` (wire v2) — or,
     when the SDX flag is on, the v3 batch that adds the stance family (spec
     §10.3 lockstep: the validator parses the SAME grammar the model was
-    taught)."""
-    try:
-        raw = json.loads(batch_json)
-    except (TypeError, ValueError):
-        return False
-    batch, _err = parse_forum_batch(raw, sdx=sdx)
+    taught).
+
+    ADR-SDX-026 (attempt-7 lockstep finding): the malformed string is passed
+    STRAIGHT to :func:`parse_forum_batch`, which owns JSON decode + the
+    ADR-SDX-024 trailing-closer salvage + the Pydantic final arbiter. The
+    old outer ``json.loads`` gate returned ``False`` before the salvage was
+    ever reachable — so in the live retry loop a complete batch + stray
+    closer never got rescued and instead paid a full repair round-trip
+    (attempt-7 evidence: 5/5 solo invalids were attempt-1→attempt-2 repair
+    recoveries of shapes ``parse_forum_batch`` rescues directly). The RESEARCH
+    validator keeps its pre-salvage ``json.loads`` gate (the research
+    contract's deliberate conservatism, ADR-SDX-024): it is not changed here.
+    """
+    batch, _err = parse_forum_batch(batch_json, sdx=sdx)
     return batch is not None
 
 

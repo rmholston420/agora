@@ -301,6 +301,25 @@ def test_research_validator_unchanged() -> None:
     assert _batch_validator(_forum_read_json()) is False
 
 
+def test_forum_validator_rescues_complete_batch_plus_stray_closer() -> None:
+    # ADR-SDX-026 (attempt-7 lockstep finding): a complete valid batch + one
+    # stray trailing `}` is MALFORMED JSON (json.loads fails) — the old outer
+    # json.loads gate returned False before the ADR-SDX-024 salvage was ever
+    # reachable, so the live loop paid a repair round-trip for a shape that
+    # parse_forum_batch rescues directly. The forum validator now passes the
+    # string straight through, so the salvage fires at attempt 1.
+    assert _forum_batch_validator(_forum_read_json() + "}") is True
+
+
+def test_forum_validator_still_rejects_genuinely_malformed() -> None:
+    # ADR-SDX-026: the salvage is conservative — a payload whose trailing data
+    # is NOT a pure bracket-closer run (a second document, or a mid-string
+    # truncation) must still be rejected, never "fixed" by guessing.
+    assert _forum_batch_validator(_forum_read_json() + '{"type":"yield"}') is False
+    truncated = _forum_read_json()[: len(_forum_read_json()) // 2]
+    assert _forum_batch_validator(truncated) is False
+
+
 # ---------------------------------------------------------------------------
 # (f) format_batch_error forum grammar
 # ---------------------------------------------------------------------------
