@@ -100,6 +100,18 @@ class RunSnapshot:
     assess_supported: int = 0
     assess_partially_supported: int = 0
     assess_not_supported: int = 0
+    #: forum quality (§SDX) — forum_session runs only. None (not observed for
+    #: this run kind) for research runs; a forum run with an empty forum
+    #: (e.g. solo: no stances/edges) reports 0 for the counts and None for the
+    #: rate-style derived metrics (never fabricated).
+    forum_post_count: int | None = None
+    forum_author_count: int | None = None
+    forum_stance_count: int | None = None
+    forum_stance_positions: int | None = None  # distinct position labels
+    forum_stance_oppose: int | None = None  # stances with position='oppose'
+    forum_interaction_edges: int | None = None
+    #: latest room-scoped S3 dynamics scalars (attention_hhi, modularity, ...)
+    forum_dynamics: dict[str, float] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -184,6 +196,28 @@ def compute_metrics(s: RunSnapshot) -> dict[str, Any]:
     ass_total = s.assess_claim_total
     ass_support_rate = _rate(s.assess_supported, ass_total)
 
+    # --- forum quality (§SDX) — forum_session runs only ---
+    # Derived rates degrade to None (not observed) on zero denominators, and to
+    # None for a research run (the forum_* counts are None) — never fabricated.
+    # forum_stance_position_diversity = distinct position labels / stances
+    #   (how spread the declared positions are; 0.0 = everyone in one camp).
+    # forum_disagreement_rate = oppose / stances
+    #   (material disagreement: the share of stances that actively oppose).
+    # forum_interaction_density = interaction edges / posts
+    #   (how much members actually inter-engage vs. post in a vacuum).
+    forum_stance_position_diversity = None
+    if s.forum_stance_count and s.forum_stance_positions is not None:
+        forum_stance_position_diversity = _rate(s.forum_stance_positions, s.forum_stance_count)
+    forum_disagreement_rate = None
+    if s.forum_stance_count and s.forum_stance_oppose is not None:
+        forum_disagreement_rate = _rate(s.forum_stance_oppose, s.forum_stance_count)
+    forum_interaction_density = None
+    if s.forum_post_count and s.forum_interaction_edges is not None:
+        forum_interaction_density = _rate(s.forum_interaction_edges, s.forum_post_count)
+    # S3 dynamics scalars (latest room-scoped snapshot per key). Absent (e.g.
+    # the composition metric lineage_composition) stay None -> "n/a".
+    dyn = s.forum_dynamics or {}
+
     return {
         # --- quote verification (§23.2, with denominators) ---
         "citations_total": cit_total,
@@ -249,6 +283,24 @@ def compute_metrics(s: RunSnapshot) -> dict[str, Any]:
         "kind": s.kind,
         "state": s.state,
         "stop_reason": s.stop_reason,
+        # --- forum quality (§SDX) — forum_session runs only; None = not observed ---
+        "forum_post_count": s.forum_post_count,
+        "forum_author_count": s.forum_author_count,
+        "forum_stance_count": s.forum_stance_count,
+        "forum_stance_positions": s.forum_stance_positions,
+        "forum_stance_oppose": s.forum_stance_oppose,
+        "forum_interaction_edges": s.forum_interaction_edges,
+        "forum_stance_position_diversity": forum_stance_position_diversity,
+        "forum_disagreement_rate": forum_disagreement_rate,
+        "forum_interaction_density": forum_interaction_density,
+        # S3 dynamics scalars (latest room-scoped snapshot per key)
+        "forum_attention_hhi": dyn.get("attention_hhi"),
+        "forum_author_activity_gini": dyn.get("author_activity_gini"),
+        "forum_modularity": dyn.get("modularity"),
+        "forum_cross_cluster_exposure": dyn.get("cross_cluster_exposure"),
+        "forum_lineage_homophily": dyn.get("lineage_homophily"),
+        "forum_burst_score": dyn.get("burst_score"),
+        "forum_neglected_questions": dyn.get("neglected_questions"),
     }
 
 
@@ -265,6 +317,9 @@ RATE_KEYS = frozenset(
         "gpu_sample_coverage",
         "unknown_usage_rate",
         "assess_supported_rate",
+        "forum_stance_position_diversity",
+        "forum_disagreement_rate",
+        "forum_interaction_density",
     }
 )
 
@@ -304,10 +359,29 @@ INT_KEYS = frozenset(
         "gpu_thermal_holds",
         "unknown_usage_calls",
         "uncertain_dimensions",
+        "forum_post_count",
+        "forum_author_count",
+        "forum_stance_count",
+        "forum_stance_positions",
+        "forum_stance_oppose",
+        "forum_interaction_edges",
     }
 )
 
 #: Metric keys shown as floats.
 FLOAT_KEYS = frozenset(
-    {"tokens_per_supported_finding", "wall_s", "paused_s", "active_s", "uncertain_max_tokens"}
+    {
+        "tokens_per_supported_finding",
+        "wall_s",
+        "paused_s",
+        "active_s",
+        "uncertain_max_tokens",
+        "forum_attention_hhi",
+        "forum_author_activity_gini",
+        "forum_modularity",
+        "forum_cross_cluster_exposure",
+        "forum_lineage_homophily",
+        "forum_burst_score",
+        "forum_neglected_questions",
+    }
 )

@@ -199,6 +199,80 @@ async def collect_run(
         ).fetchall()
         max_cit_per_source = max((r[1] for r in per_src), default=0)
 
+        # --- forum quality (§SDX) — forum_session runs only ---
+        # The §23.2 research metrics above are all-zero BY DESIGN for a
+        # forum_session (it produces posts/stances/edges, not citations or
+        # synthesis findings). A forum round's quality lives in the SDX forum
+        # structure (posts/stances/interaction edges) and the S3 dynamics
+        # snapshots (attention_hhi, modularity, ...). Surface both so a forum
+        # eval report is not blank. Gated on kind: a research run gets None
+        # (not observed for this run kind) rather than a misleading 0 — posts
+        # exist for research runs too, so an unconditional count would read as
+        # "forum activity." Everything degrades to None on zero denominators
+        # and is never fabricated (§23.2 contract).
+        is_forum = str(run[11] or "") == "forum_session"
+        forum_post_count: int | None = None
+        forum_author_count: int | None = None
+        forum_stance_count: int | None = None
+        forum_stance_positions: int | None = None
+        forum_stance_oppose: int | None = None
+        forum_interaction_edges: int | None = None
+        forum_dynamics: dict[str, float] = {}
+        if is_forum:
+            f_posts = (
+                await c.execute(
+                    text("SELECT count(*), count(DISTINCT author) FROM posts WHERE room_id=:r"),
+                    {"r": room_id},
+                )
+            ).fetchone()
+            if f_posts is not None:
+                forum_post_count = int(f_posts[0])
+                forum_author_count = int(f_posts[1])
+            f_st = (
+                await c.execute(
+                    text(
+                        "SELECT count(*), count(DISTINCT position), "
+                        "count(*) FILTER (WHERE position = 'oppose') "
+                        "FROM sdx_stances WHERE room_id=:r"
+                    ),
+                    {"r": room_id},
+                )
+            ).fetchone()
+            if f_st is not None:
+                forum_stance_count = int(f_st[0])
+                forum_stance_positions = int(f_st[1])
+                forum_stance_oppose = int(f_st[2])
+            forum_interaction_edges = int(
+                (
+                    await c.execute(
+                        text("SELECT count(*) FROM sdx_interaction_edges WHERE room_id=:r"),
+                        {"r": room_id},
+                    )
+                ).scalar()
+                or 0
+            )
+            # S3 dynamics: the LATEST room-scoped snapshot per metric_key.
+            # value is JSONB: scalar metrics are {"value": <number>},
+            # composition metrics (lineage_composition) carry structure —
+            # take their scalar when present, else skip (stays unreported).
+            dyn_rows = (
+                await c.execute(
+                    text(
+                        "SELECT metric_key, value FROM sdx_dynamics_metrics m "
+                        "WHERE room_id=:r AND scope_kind='room' AND scope_id='' "
+                        "AND computed_at = ("
+                        "  SELECT max(computed_at) FROM sdx_dynamics_metrics d "
+                        "  WHERE d.room_id=:r AND d.metric_key=m.metric_key "
+                        "    AND d.scope_kind='room' AND d.scope_id='')"
+                    ),
+                    {"r": room_id},
+                )
+            ).fetchall()
+            for key, raw in dyn_rows:
+                v = _jv(raw)
+                if isinstance(v, dict) and isinstance(v.get("value"), (int, float)):
+                    forum_dynamics[str(key)] = float(v["value"])
+
         # GPU window (bounded to run lifetime; coverage = samples with readings,
         # i.e. ``available`` — the sampler marks a reading unavailable when the
         # device dropped, in which case every metric column is NULL).
@@ -301,4 +375,11 @@ async def collect_run(
             assess_supported=assess["assess_supported"],
             assess_partially_supported=assess["assess_partially_supported"],
             assess_not_supported=assess["assess_not_supported"],
+            forum_post_count=forum_post_count,
+            forum_author_count=forum_author_count,
+            forum_stance_count=forum_stance_count,
+            forum_stance_positions=forum_stance_positions,
+            forum_stance_oppose=forum_stance_oppose,
+            forum_interaction_edges=forum_interaction_edges,
+            forum_dynamics=forum_dynamics,
         )
