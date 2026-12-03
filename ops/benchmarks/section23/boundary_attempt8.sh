@@ -79,7 +79,13 @@ DRAIN_PTR=$($PG "update rooms set active_run_id=null where title !~ 'S23-r7' and
 note "1.5b. cleared $DRAIN_PTR dangling active_run_id on test rooms"
 DROOMS=$($PG "update rooms set archived_at=now() where mode in ('open_forum','hybrid') and archived_at is null and title !~ 'S23-r7' returning 1" | grep -c . || echo 0)
 note "1.5c. archived $DROOMS test-residue dynamics rooms (84 -> ~9)"
-ARM_TOUCHED=$($PG "select count(*) from rooms where title ~ 'S23-r7' and archived_at is not null and archived_at::date = now()::date" 2>/dev/null || echo "?")
+# The drain's UPDATE carries `title !~ 'S23-r7'`, so it CANNOT touch arm
+# rooms; this guard is defense-in-depth against a typo in that exemption.
+# It only looks at archives made in the last 5 minutes (i.e. by THIS
+# runbook) — a same-day archive from an earlier attempt/teardown is not a
+# drain touch (false positive caught 2026-12-03: the killed attempt-7
+# first launch archived its 002814 rooms hours before this boundary).
+ARM_TOUCHED=$($PG "select count(*) from rooms where title ~ 'S23-r7' and archived_at is not null and archived_at > now() - interval '5 minutes'" 2>/dev/null || echo "?")
 [ "${ARM_TOUCHED:-0}" -eq 0 ] 2>/dev/null || bad "drain touched $ARM_TOUCHED arm rooms (S23-r7) — STOP"
 LEFT_RUNS=$($PG "select count(*) from runs r where r.state in ('active','awaiting_operator') and r.room_id in (select id from rooms where title !~ 'S23-r7')" 2>/dev/null || echo "?")
 [ "${LEFT_RUNS:-9}" -eq 0 ] 2>/dev/null || bad "$LEFT_RUNS nonterminal test runs remain after drain"
@@ -119,7 +125,8 @@ NOTE=$(docker exec agora-app-worker sh -c "grep -c 'gpu_coverage_note' /app/src/
 RAWCAP=$(docker exec agora-app-worker sh -c "grep -c '_success_raw_cap' /app/src/agora/llm/gateway.py" 2>/dev/null || echo "0")
 SALV=$(docker exec agora-app-worker sh -c "grep -c 'allow_trailing_closers=True' /app/src/agora/core/forum_actions.py" 2>/dev/null || echo "0")
 LO26=$(docker exec agora-app-worker sh -c "grep -c 'ADR-SDX-026' /app/src/agora/runtime/workflow.py" 2>/dev/null || echo "0")
-GATE26=$(docker exec agora-app-worker sh -c "sed -n '/def _forum_batch_validator/,/^def /p' /app/src/agora/runtime/workflow.py | grep -c 'raw = json.loads'" 2>/dev/null || echo "0")
+GATE26=$(docker exec agora-app-worker sh -c "sed -n '/def _forum_batch_validator/,/^def /p' /app/src/agora/runtime/workflow.py | grep -c 'raw = json.loads'" 2>/dev/null || true)
+GATE26=${GATE26:-0}
 note "4. worker ADR-SDX-022/023/024/026: HARD LENGTH CAPS=$CAPS gpu_coverage_note=$NOTE _success_raw_cap=$RAWCAP salvage_optin=$SALV sdx026_marker=$LO26 old_gate_in_forum_validator=$GATE26"
 [ "${CAPS:-0}" -ge 1 ] || bad "worker image lacks the grammar caps line (wrong image?)"
 [ "${NOTE:-0}" -ge 1 ] || bad "worker image lacks the §19.2 coverage note (wrong image?)"
