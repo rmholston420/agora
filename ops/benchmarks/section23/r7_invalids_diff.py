@@ -36,6 +36,15 @@ def _f(row: dict[str, str], key: str) -> float:
         return float("nan")
 
 
+def _i(row: dict[str, str], key: str) -> int:
+    """NaN-safe int: a mid-flight/empty cell ('', 'NaN') is 0, not a crash."""
+    v = (row.get(key) or "").strip()
+    try:
+        return int(float(v))
+    except ValueError:
+        return 0
+
+
 def main(before_csv: str, after_csv: str) -> int:
     before_path, after_path = Path(before_csv), Path(after_csv)
     if not before_path.exists() or not after_path.exists():
@@ -54,10 +63,10 @@ def main(before_csv: str, after_csv: str) -> int:
     for arm in arms:
         b, a = before.get(arm), after.get(arm)
         rb, ra = _f(b or {}, "invalid_output_rate"), _f(a or {}, "invalid_output_rate")
-        cb = int(_f(b or {}, "model_calls_total") or 0)
-        ca = int(_f(a or {}, "model_calls_total") or 0)
-        ib = int(_f(b or {}, "model_calls_invalid_output") or 0)
-        ia = int(_f(a or {}, "model_calls_invalid_output") or 0)
+        cb = _i(b or {}, "model_calls_total")
+        ca = _i(a or {}, "model_calls_total")
+        ib = _i(b or {}, "model_calls_invalid_output")
+        ia = _i(a or {}, "model_calls_invalid_output")
         if b is None:
             print(f"{arm:<8} {'<absent>':>8} {ra * 100:7.1f}%  {'n/a':>9} {'0':>8} {ca:>8} {'0':>6} {ia:>6}")
             continue
