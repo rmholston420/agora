@@ -1,28 +1,28 @@
 {
   "topic_id": "forum-debate-value",
   "topic_version": 1,
-  "code_revision": "5fdedd7",
+  "code_revision": "4d8c8ed",
   "arms": [
     {
       "arm": "solo",
-      "room_id": "01a23a88-6ded-7d67-8799-b4d0e95f60cb",
-      "run_id": "01a23a88-6fc4-7302-853e-f979ab8c34b8",
+      "room_id": "01a23d44-9a2f-71e3-8602-9e8ad8ca6c17",
+      "run_id": "01a23d44-9c1f-74e5-85a3-8f257bd09a06",
       "nudges": 1,
-      "t_launch": 1796278349.7899668
+      "t_launch": 1796324236.3439555
     },
     {
       "arm": "panel",
-      "room_id": "01a23a96-de14-744b-87da-1f39a1425268",
-      "run_id": "01a23a96-de88-775e-8650-2f3b07f18f37",
+      "room_id": "01a23d6d-e87a-75e8-8357-52111cf3930d",
+      "run_id": "01a23d6d-e8f8-7dd3-8185-3503867e4ed2",
       "nudges": 2,
-      "t_launch": 1796279295.6478033
+      "t_launch": 1796326942.990058
     },
     {
       "arm": "full",
-      "room_id": "01a23aea-9b9e-7629-8026-bf25d5cd7d72",
-      "run_id": "01a23aea-9c06-7dc7-81cc-545d198a02a6",
+      "room_id": "01a23d80-ff7e-7b0b-80dd-cf5b39e93ad7",
+      "run_id": "01a23d80-ffe7-7d9c-8047-2264972ab66e",
       "nudges": 3,
-      "t_launch": 1796284783.6455402
+      "t_launch": 1796328194.0468266
     }
   ]
 }
