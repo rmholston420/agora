@@ -30,6 +30,7 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime, timedelta
 
+import _test_isolation as _tis
 import pytest
 from sqlalchemy import func, select, text
 
@@ -91,15 +92,27 @@ async def _isolate(session_factory):
             text(
                 "UPDATE runs SET state = 'failed', stop_reason = 'test_isolation' WHERE id IN ("
                 "  SELECT r.id FROM runs r JOIN rooms rm ON rm.id = r.room_id"
-                "  WHERE rm.status IN ('running', 'stepping') AND r.state = 'active')"
-            )
+                "  WHERE rm.id IN (" + _tis.TEST_ROOM_IDS_SUBQUERY + ")"
+                "  AND rm.status IN ('running', 'stepping') AND r.state = 'active')"
+            ),
+            _tis.t0_param(),
         )
         await session.execute(
-            text("UPDATE rooms SET status = 'idle' WHERE status IN ('running', 'stepping')")
+            text(
+                "UPDATE rooms SET status = 'idle' WHERE id IN (" + _tis.TEST_ROOM_IDS_SUBQUERY + ")"
+                " AND status IN ('running', 'stepping')"
+            ),
+            _tis.t0_param(),
         )
         # The scheduler scans ALL rooms with pending wakes; consume strays so
         # it sees only this test's rooms (fresh per test).
-        await session.execute(text("UPDATE wake_items SET state = 'consumed' WHERE state = 'pending'"))
+        await session.execute(
+            text(
+                "UPDATE wake_items SET state = 'consumed' WHERE state = 'pending' "
+                "AND room_id IN (" + _tis.TEST_ROOM_IDS_SUBQUERY + ")"
+            ),
+            _tis.t0_param(),
+        )
         await session.commit()
     yield
 

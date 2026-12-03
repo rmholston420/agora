@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import uuid
 
+import _test_isolation as _tis
 import pytest
 from sqlalchemy import select, text, update
 
@@ -92,17 +93,28 @@ async def _isolate_driver_scan(session_factory):
     scan surface before each test: park any leftover active run and idle its
     room. Each test then seeds its own fresh room, so this only affects
     pre-existing pollution.
+
+    Scoped to this session's rooms (``_test_isolation``): a room created
+    before the session (live dev/benchmark run) is never swept, so the
+    dev-DB fallback path cannot touch a live stack (ADR-SDX-025 incident
+    defense-in-depth).
     """
     async with session_factory() as session:
         await session.execute(
             text(
                 "UPDATE runs SET state = 'failed', stop_reason = 'test_isolation' WHERE id IN ("
                 "  SELECT r.id FROM runs r JOIN rooms rm ON rm.id = r.room_id"
-                "  WHERE rm.status IN ('running', 'stepping') AND r.state = 'active')"
-            )
+                "  WHERE rm.id IN (" + _tis.TEST_ROOM_IDS_SUBQUERY + ")"
+                "  AND rm.status IN ('running', 'stepping') AND r.state = 'active')"
+            ),
+            _tis.t0_param(),
         )
         await session.execute(
-            text("UPDATE rooms SET status = 'idle' WHERE status IN ('running', 'stepping')")
+            text(
+                "UPDATE rooms SET status = 'idle' WHERE id IN (" + _tis.TEST_ROOM_IDS_SUBQUERY + ")"
+                " AND status IN ('running', 'stepping')"
+            ),
+            _tis.t0_param(),
         )
         await session.commit()
     yield

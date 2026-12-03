@@ -33,6 +33,7 @@ import json
 import uuid
 from datetime import UTC, datetime, timedelta
 
+import _test_isolation as _tis
 import pytest
 from sqlalchemy import select, text
 
@@ -97,18 +98,21 @@ async def _isolate(session_factory):
             text(
                 "UPDATE activations SET state = 'cancelled', ended_at = now() "
                 "WHERE state = 'queued' AND room_id IN ("
-                "  SELECT id FROM rooms WHERE status NOT IN ('running','stepping') "
-                "  OR archived_at IS NOT NULL)"
-            )
+                "  SELECT id FROM rooms WHERE created_at >= :t0"
+                "  AND (status NOT IN ('running','stepping') OR archived_at IS NOT NULL))"
+            ),
+            _tis.t0_param(),
         )
         await session.execute(
             text(
                 "UPDATE runs SET state = 'failed', stop_reason = 'test_isolation', ended_at = now() "
                 "WHERE state IN ('active','awaiting_operator') AND id IN ("
                 "  SELECT r.id FROM runs r JOIN rooms rm ON rm.id = r.room_id "
-                "  WHERE rm.status IN ('idle','paused') "
+                "  WHERE rm.id IN (SELECT id FROM rooms WHERE created_at >= :t0)"
+                "  AND rm.status IN ('idle','paused') "
                 "AND (rm.active_run_id IS NULL OR rm.active_run_id <> r.id))"
-            )
+            ),
+            _tis.t0_param(),
         )
         # Archived rooms with an attached nonterminal run (the archive bypassed
         # the run-closure path) are also in the candidate set now.
@@ -117,8 +121,10 @@ async def _isolate(session_factory):
                 "UPDATE runs SET state = 'failed', stop_reason = 'test_isolation', ended_at = now() "
                 "WHERE state IN ('active','awaiting_operator') AND id IN ("
                 "  SELECT r.id FROM runs r JOIN rooms rm ON rm.id = r.room_id "
-                "  WHERE rm.archived_at IS NOT NULL)"
-            )
+                "  WHERE rm.id IN (SELECT id FROM rooms WHERE created_at >= :t0)"
+                "  AND rm.archived_at IS NOT NULL)"
+            ),
+            _tis.t0_param(),
         )
         await session.commit()
     yield

@@ -28,6 +28,7 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime, timedelta
 
+import _test_isolation as _tis
 import pytest
 from sqlalchemy import select, text
 
@@ -95,11 +96,26 @@ async def _isolate(session_factory):
             text(
                 "UPDATE runs SET state = 'failed', stop_reason = 'test_isolation' WHERE id IN ("
                 "  SELECT r.id FROM runs r JOIN rooms rm ON rm.id = r.room_id"
-                "  WHERE rm.status IN ('running','stepping') AND r.state = 'active')"
-            )
+                "  WHERE rm.id IN (" + _tis.TEST_ROOM_IDS_SUBQUERY + ")"
+                "  AND rm.status IN ('running','stepping') AND r.state = 'active')"
+            ),
+            _tis.t0_param(),
         )
-        await session.execute(text("UPDATE rooms SET status = 'idle' WHERE status IN ('running','stepping')"))
-        await session.execute(text("UPDATE activations SET state = 'cancelled' WHERE state = 'running'"))
+        await session.execute(
+            text(
+                "UPDATE rooms SET status = 'idle' WHERE id IN ("
+                + _tis.TEST_ROOM_IDS_SUBQUERY
+                + ") AND status IN ('running','stepping')"
+            ),
+            _tis.t0_param(),
+        )
+        await session.execute(
+            text(
+                "UPDATE activations SET state = 'cancelled' WHERE state = 'running' "
+                "AND room_id IN (" + _tis.TEST_ROOM_IDS_SUBQUERY + ")"
+            ),
+            _tis.t0_param(),
+        )
         await session.commit()
     yield
     # Teardown: cancel this test's room activations (test-room titles are
