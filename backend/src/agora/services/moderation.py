@@ -91,9 +91,11 @@ from agora.settings import AgoraSettings
 #: spec §8.2: the deterministic screen's advisory lock (distinct from the
 #: S3 dynamics key — the two passes never block each other).
 SCREEN_ADVISORY_KEY = 0xAC71
-#: spec §8.6: flag limits.
+#: spec §8.6: flag limits (ADR-SDX-029: note re-capped 300→600 — the 27B's
+#: measured median for this field is 413; one cap per note field name,
+#: taught+enforced in lockstep with the forum schema).
 FLAGS_PER_AGENT_PER_SESSION = 3
-FLAG_NOTE_MAX = 300
+FLAG_NOTE_MAX = 600
 #: spec §8.1: default duplicate threshold.
 DUP_THRESHOLD = 0.6
 #: spec §8.1: default rate norm (posts / 10 min window per author).

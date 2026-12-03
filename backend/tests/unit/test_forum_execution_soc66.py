@@ -487,7 +487,7 @@ def test_sdx_mixed_batch_reports_single_precise_error_sdx021() -> None:
                 "target_id": str(uuid.uuid4()),
                 "position": "support",
                 "confidence": 0.72,
-                "rationale": "x" * 900,  # > 600 cap
+                "rationale": "x" * 1500,  # > 1200 cap (ADR-SDX-029 re-cap)
                 "evidence_refs": [],
             },
         ],
@@ -505,11 +505,11 @@ def test_repair_feedback_reports_actual_string_length_sdx021() -> None:
     # repair can trim by a known amount instead of guessing (r7: 34/46 schema
     # rejections were over-length rationale).
     bad = json.loads(_stance_v4_json())
-    bad["actions"][0]["rationale"] = "x" * 900
+    bad["actions"][0]["rationale"] = "x" * 1500  # > 1200 cap (ADR-SDX-029 re-cap)
     err = format_batch_error(json.dumps(bad), forum=True, sdx=True)
     assert err is not None
-    assert "your value was 900 chars" in err
-    assert "cap is 600" in err
+    assert "your value was 1500 chars" in err
+    assert "cap is 1200" in err
 
 
 def test_repair_feedback_anchors_json_parse_error_position_sdx021() -> None:
@@ -521,7 +521,7 @@ def test_repair_feedback_anchors_json_parse_error_position_sdx021() -> None:
     err = format_batch_error(broken, forum=True, sdx=True)
     assert err is not None
     assert "char " in err  # the decoder offset is named
-    assert "unescaped \" quote" in err  # the context window is AROUND the spot
+    assert 'unescaped " quote' in err  # the context window is AROUND the spot
     assert "UNESCAPED double quote" in err  # the 27B's dominant root cause named
 
 

@@ -752,11 +752,18 @@ def _taught_caps(sdx: bool) -> dict[tuple[str, str], int]:
 
     text = fa.forum_action_schema_text(sdx=sdx)
     caps: dict[tuple[str, str], int] = {}
-    for m in _re.finditer(r"'(\w+)'(?:\s*/\s*'(\w+)')?\s+'(\w+)'\s*(?:<=)?(\d+)\s*chars?", text):
-        act, alt, field, val = m.group(1), m.group(2), m.group(3), int(m.group(4))
-        for a in (act, alt):
-            if a:
-                caps[(a, field)] = val
+    # ADR-SDX-029: the original regex required the literal word "chars" after
+    # the number, which only 'publish_post' 'body' <=8000 chars uses — so the
+    # pin silently covered 2 of 10 taught caps (note/rationale were NEVER
+    # protected, exactly the fields ADR-SDX-028 re-caps). This form handles
+    # N-way slash chains ('a' / 'b' / 'c' 'field') and range caps (10-2000).
+    cap_rx = _re.compile(
+        r"((?:'\w+'\s*/\s*)*'\w+')\s+'(\w+)'(?:\s*<=)?\s*(?:(\d+)\s*-\s*)?(\d+)(?:\s*chars?)?"
+    )
+    for m in cap_rx.finditer(text):
+        chain, field, _lo, hi = m.group(1), m.group(2), m.group(3), m.group(4)
+        for a in _re.findall(r"'(\w+)'", chain):
+            caps[(a, field)] = int(hi)
     tm = _re.search(r"at most (\d+) tags", text)
     if tm:
         caps[("publish_post", "tags")] = int(tm.group(1))

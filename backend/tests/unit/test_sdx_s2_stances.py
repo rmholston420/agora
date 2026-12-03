@@ -404,8 +404,8 @@ def test_forum_grammar_teaches_hard_caps_matching_bounds():
         cap = _cap(cls, field)
         assert cap is not None, f"{cls.__name__}.{field} has no rendered maxLength"
         assert str(cap) in text, f"cap {cap} for {cls.__name__}.{field} not taught"
-    # the dominant r7 offender (34×) is named explicitly
-    assert "'declare_stance' " in text and "'rationale' <=600" in text
+    # the dominant r7 offender (34×) is named explicitly (ADR-SDX-029: 600→1200)
+    assert "'declare_stance' " in text and "'rationale' <=1200" in text
     # research publish_post shares the same body cap (taught in BOTH grammars)
     assert _cap(ResearchPublishPost, "body") == POST_BODY_MAX
     from agora.core.actions import action_schema_text

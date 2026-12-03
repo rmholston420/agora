@@ -38,8 +38,11 @@ STANCE_VISIBILITY_VISIBLE = "visible"
 #: spec §15: 0.05 confidence resolution.
 CONFIDENCE_STEP = 0.05
 
-#: spec §6.1: rationale bound.
-RATIONALE_MAX = 600
+#: spec §6.1: rationale bound (ADR-SDX-029: re-capped 600→1200 — the 27B's
+#: measured median for declare_stance.rationale is 720; one cap per
+#: rationale field name in the stance family, taught+enforced in lockstep
+#: with the forum schema).
+RATIONALE_MAX = 1200
 
 
 class StanceError(enum.StrEnum):

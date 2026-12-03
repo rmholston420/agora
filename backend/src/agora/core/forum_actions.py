@@ -291,7 +291,7 @@ class DeclareStance(_FAction):
     target_id: VersionRef
     position: Literal["support", "oppose", "uncertain", "needs_more_evidence"]
     confidence: float = Field(ge=0.0, le=1.0)
-    rationale: str = Field(min_length=1, max_length=600)
+    rationale: str = Field(min_length=1, max_length=1200)
     evidence_refs: list[VersionRef] = Field(default_factory=list, max_length=12)
     role_context: Literal["organic", "dissent"] = "organic"
 
@@ -306,7 +306,7 @@ class ReviseStance(_FAction):
     target_id: VersionRef
     position: Literal["support", "oppose", "uncertain", "needs_more_evidence"]
     confidence: float = Field(ge=0.0, le=1.0)
-    rationale: str = Field(min_length=1, max_length=600)
+    rationale: str = Field(min_length=1, max_length=1200)
     change_basis: Literal["new_evidence", "new_argument", "error_correction", "reconsidered"]
     evidence_refs: list[VersionRef] = Field(default_factory=list, max_length=12)
     argument_refs: list[UUID_ID] = Field(default_factory=list, max_length=12)
@@ -332,7 +332,7 @@ class FlagContent(_FAction):
     type: Literal["flag_content"] = "flag_content"
     target_id: VersionRef
     norm_key: NormKey
-    note: str = Field(default="", max_length=300)
+    note: str = Field(default="", max_length=600)
     related_refs: list[str] = Field(default_factory=list, max_length=8)
 
 
@@ -344,7 +344,7 @@ class OpenModerationCase(_FAction):
     type: Literal["open_moderation_case"] = "open_moderation_case"
     target_id: VersionRef
     norm_key: NormKey
-    note: str = Field(default="", max_length=300)
+    note: str = Field(default="", max_length=600)
 
 
 class StewardLabel(_FAction):
@@ -382,7 +382,7 @@ class StewardLinkDuplicate(_FAction):
     type: Literal["steward_link_duplicate"] = "steward_link_duplicate"
     target_id: VersionRef
     canonical_id: VersionRef
-    note: str = Field(default="", max_length=300)
+    note: str = Field(default="", max_length=600)
 
 
 class AppealModeration(_FAction):
@@ -683,7 +683,7 @@ def forum_action_schema_text(sdx: bool = False) -> str:
     stance_rules = (
         " 'declare_stance' target_kind is proposal_version | thread | hypothesis_post; "
         "'position' is support | oppose | uncertain | needs_more_evidence; 'confidence' "
-        "is a number 0.0-1.0; rationale <=600 chars; 'role_context' is organic (default) "
+        "is a number 0.0-1.0; rationale <=1200 chars; 'role_context' is organic (default) "
         "or dissent (dissenter role only). One stance per target: to CHANGE it use "
         "'revise_stance', which requires 'change_basis' = new_evidence | new_argument | "
         "error_correction | reconsidered (new_evidence needs evidence_refs; new_argument "
@@ -715,8 +715,9 @@ def forum_action_schema_text(sdx: bool = False) -> str:
         "<=8000 chars; 'yield' 'reason' <=500; 'revise_proposal' 'rationale' <=2000; "
         "'cast_ballot' 'rationale' 10-2000; 'write_note' 'content' <=4000."
         + (
-            " 'declare_stance' 'rationale' <=600; 'flag_content' / 'open_moderation_case' "
-            "'note' <=300; 'appeal_moderation' 'rationale' 10-600."
+            " 'declare_stance' / 'revise_stance' 'rationale' <=1200; "
+            "'flag_content' / 'open_moderation_case' / 'steward_link_duplicate' "
+            "'note' <=600; 'appeal_moderation' 'rationale' 10-600."
             if sdx
             else ""
         )
