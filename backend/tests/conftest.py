@@ -176,6 +176,20 @@ def pytest_sessionstart(session: pytest.Session) -> None:
     _tests_dir = str(_Path(__file__).resolve().parent)
     if _tests_dir not in _sys.path:
         _sys.path.insert(0, _tests_dir)
+
+    # Fail-closed DB-target guard (INCIDENT 2026-12-02): the session's DB URLs
+    # must name a loopback instance BEFORE anything connects anywhere. A
+    # leaked .env.local (packaged/benchmark DB) must abort the session with a
+    # hard error — never silently fall through to the target, never let the
+    # global test_isolation sweep reach a live stack.
+    import _db_target_guard
+
+    try:
+        _db_target_guard.enforce_db_targets()
+    except ValueError as exc:
+        print(f"\n[test db-guard] SESSION ABORTED (fail-closed): {exc}")
+        raise
+
     import _scratch_db
 
     _scratch_active = _scratch_db.setup_scratch_databases()
