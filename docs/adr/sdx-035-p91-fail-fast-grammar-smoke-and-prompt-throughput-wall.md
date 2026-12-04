@@ -278,9 +278,64 @@ The worker's `capability_reports` row (family=`research`, per-sub-test metrics
 + `usable` verdict) is the authoritative (b) record and is appended below once
 the job completes.
 
-**Net (a)+(b):** the CPU fallback lane (`:8092`) was silently running a
-baseline-SSE2 build on an AVX2/AVX512 CPU — a ~6.9× prefill tax with no
-contention to remove it. Repointing to the AVX build (durable, `:8090`-parity)
-removes the P9-1 forum throughput wall *and* makes the research family's
-§21.5 suite passable within budget. Bolt is now a genuinely usable research
-family on the CPU fallback, not merely a slower copy of a GPU lane.
+**5. Worker report outcome (job `2e5b2690`, 45 min, completed 15:42 UTC):
+`usable=False`, 8/10 sub-tests passed, `selected_mode=json_object`.**
+
+The eight passes (structural round, argument_validity, repair_recovery,
+discriminators, injection_policy, timeout, truncation, cancellation) are the
+core research-family proof — Bolt parses, repairs, selects, and guardrails on
+this lane. The two failures, both root-caused (S70h: reproduced with the exact
+400 body / per-scenario replay before any conclusion):
+
+- **`long_context`: `transport:http_error` — a lane + sizing defect, NOT a
+  model defect.** The exact 400: `request (23004 tokens) exceeds the available
+  context size (22016 tokens)`. Two compounding facts: (a) the unit's
+  `--parallel 3` split the 65,536 ctx into ~22,016 **per slot**; (b) the
+  renderer's estimator **undercounts 21.6%** (bundle est 18,916 → real 23,004
+  tokenizer tokens), and the whole §4 sizing sweep ran on the estimate. Lane
+  fix applied: `--parallel 3 → 1` (full 65,536 slot; unit backed up
+  `.bak_parallel3_20261204`; this lane is a serial fallback — matches the
+  :8090 single-slot topology). Even with the full slot, the true-ratio sweep
+  shows **no reachable cap passes the hardcoded 300s budget**: all caps ≤
+  20,480 are `budget_denied` before reaching 0.8× (the renderer's discrete
+  step overshoots the target), and the one reachable point (22,528 → 23,004
+  real) needs ~310s prefill at the measured 74.3 tok/s + decode = ~329s wall.
+  **Characterization: `long_context` on this lane is a suite-topology
+  boundary** — the 300s per-call budget at 80% fill assumes GPU-lane prefill;
+  at 74.3 tok/s the 80%-of-22.5k depth is simply >300s. Not fixable by
+  profile sizing without lowering the tested depth below the suite's own
+  0.8× contract.
+- **`tool_selection`: 7/10 (needs ≥9)** — notes: `tool-fetch-2:wrong(['web_search'])`
+  + `tool-read-1/2:invalid(empty_response)`. `empty_response` = completion
+  with empty `content` (L793). **Per-scenario replay verdict (6 calls, exact
+  suite construction, `reasoning_content` captured, post `--parallel 1` fix):**
+  `tool-read-1` failed 2/2 **byte-identically** — `finish=length`,
+  `completion_tokens=1024` (=max), `reasoning_content` 4,499 chars,
+  `content` empty → **deterministic budget exhaustion**: the model's
+  tool-selection reasoning needs ~1.2–1.5k tokens, but the profile v2
+  `output_limit=1024` (a sizing choice made to protect the long_context
+  decode budget) caps it mid-reasoning → empty `content`. This is a
+  **probe-budget artifact introduced by the v2 sizing**, not an inability to
+  select tools. `tool-read-2` passed 2/2 (784 tok, valid `read_passages`
+  batch) and `tool-fetch-2` passed 2/2 (992 tok, valid `tool_request` batch) —
+  both had failed in the worker run, i.e. the model's reasoning length varies
+  run-to-run around the 1024 budget line. `tool-fetch-2`'s worker-run
+  `wrong(['web_search'])` is **genuine tool-selection variance** (a real
+  capability read). **Net: `tool_selection` 7/10 = 1× stable
+  budget-exhaustion artifact (fixable by raising `output_limit` for the tool
+  tests, e.g. 2,000) + 1× boundary variance + 1× real wrong-tool. It does not
+  change the overall `usable=False` verdict, which is carried by the
+  `long_context` suite-topology boundary.**
+
+**Net (a)+(b) — corrected:** the CPU fallback lane was silently running a
+baseline-SSE2 build on an AVX2/AVX512 CPU (a ~6.9× prefill tax with no
+contention to remove it). Repointing to the AVX build (durable) removed the
+P9-1 forum throughput wall (901.7s no-token → 131.8s). (b) proves the
+research family is **servable** on this lane (8/10) but does **not** clear the
+full `usable` bar as run: `long_context` is a suite-topology boundary (300s
+budget vs 74.3 tok/s CPU prefill) and `tool_selection` is a genuine
+capability read pending its replay verdict. The durable `capability_reports`
+row (`01a241b8`, `usable=False`) is the honest §21.5 state: research
+capability on the CPU fallback is **dispatch-blocked until a future lane/
+suite change** (e.g. a longer long_context budget for CPU lanes, or a
+GPU-shared lane for the capability suite) — NOT an operator misconfiguration.
