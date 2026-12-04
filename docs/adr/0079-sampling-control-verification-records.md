@@ -1,6 +1,13 @@
 # ADR-0079 — Sampling-control verification records (evidence-write surface)
 
-Status: DRAFT (proposed, not implemented). Companion to ADR-0078.
+Status: IMPLEMENTED (companion to ADR-0078; migration `sdx_0013`).
+
+Implementation: `model_control_verifications` table (sdx_0013);
+`ModelControlVerification` model; `sampling.lane_matches` / `model_matches` /
+`record_opens_gate` / `verified_controls_from_records` (the single tested
+source of the transfer rule); `_profile_sampling_gate` in `workflow.py` now
+consults the stored records; `POST /{profile_id}/verify-control` +
+`GET /{profile_id}/verifications` on the profile router.
 
 ## Context
 
@@ -77,15 +84,21 @@ Add a **verification-record** surface, additive and fail-closed, in
 - The harness payload is the single source of truth for `evidence`, so the
   endpoint and the probe can't drift.
 
-## Open questions (resolve at implementation)
+## Open questions (resolved at implementation)
 
-- Does the verified-set need a TTL / re-verification on profile fingerprint
-  change? (A fingerprint change means the request bundle changed; a
-  previously-verified control may need re-measuring. Leaning: re-verify on
-  fingerprint drift, do not silently invalidate.)
-- Does `GET .../verifications` belong on the profile router or a standalone
-  router (mirroring `capability_reports_router`)? Leaning: standalone, for
-  symmetry.
+- **TTL / re-verification on fingerprint change?** No TTL or explicit
+  invalidation is needed. `ModelProfileVersion` rows are immutable — a
+  profile PATCH mints a NEW version row (new fingerprint). A new version has
+  no `model_control_verifications` rows (they key on `profile_version_id` and
+  cascade from it), so the gate re-blocks any required control until that
+  version is re-verified. Fingerprint drift is handled by construction, not
+  by a TTL sweep or a stored "verified fingerprint."
+- **Router location for `GET .../verifications`?** Placed on the existing
+  `model_profiles` router (not a standalone `capability_reports`-style
+  sub-router). Rationale: it is scoped to a single profile (`/{profile_id}/...`),
+  exactly like `capability-test` and `lineage` already are on that router; a
+  profile-scoped resource does not need its own namespace, and it keeps the
+  `model-profiles` tag as the single home for all profile-scoped reads/writes.
 
 ## Self-verification plan
 
