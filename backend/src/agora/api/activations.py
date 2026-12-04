@@ -297,6 +297,7 @@ async def get_activation(activation_id: str, request: Request) -> Any:
                 "outcome": c.outcome.value if hasattr(c.outcome, "value") else str(c.outcome),
                 "usage": c.usage,
                 "finish_reason": c.finish_reason,
+                "effective_settings": getattr(c, "effective_settings", None),
                 "raw_response": c.raw_response,
                 "started_at": _ts(c.started_at),
                 "ended_at": _ts(c.ended_at),

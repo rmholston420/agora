@@ -626,6 +626,7 @@ export interface InspectorModelCall {
   outcome: string;
   usage: unknown;
   finish_reason: string | null;
+  effective_settings: unknown;
   raw_response: string | null;
   started_at: string | null;
   ended_at: string | null;

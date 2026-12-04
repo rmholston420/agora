@@ -122,6 +122,12 @@ export function ActivationDetail() {
               {c.finish_reason ? <span className="muted">{c.finish_reason}</span> : null}
               {c.usage ? <span className="muted">{JSON.stringify(c.usage)}</span> : null}
             </div>
+            {c.effective_settings != null && Object.keys(c.effective_settings).length > 0 && (
+              <div>
+                <span className="muted">effective settings (CFG-001)</span>
+                <pre data-testid={`call-${c.attempt}-settings`}>{JSON.stringify(c.effective_settings, null, 2)}</pre>
+              </div>
+            )}
             {c.raw_response != null && (
               <div>
                 <span className="muted">raw output (escaped)</span>
