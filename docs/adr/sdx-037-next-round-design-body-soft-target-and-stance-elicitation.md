@@ -1,9 +1,16 @@
-# ADR-SDX-037 — next-round design (DRAFT): body soft-target for the full arm + stance-elicitation on proposal review
+# ADR-SDX-037 — next-round design: body soft-target for the full arm + stance-elicitation on proposal review
 
-**Status:** DRAFT — proposed, pre-registered. No production code change in this
-ADR. Execution = one rebuild + one round (attempt-11), both levers together.
+**Status:** IMPLEMENTED (code) — ROUND QUEUED. Both levers are in
+`backend/src/agora/core/forum_actions.py` (sdx-conditional taught grammar) at
+commit `d26050a`, with 4 lockstep pin tests; the attempt-11 launch machinery
+(fail-closed `boundary_attempt11.sh`, per-arm-repeat driver, `launch_r11_forum.sh`)
+is committed at `8b46ce3`. Execution = one worker rebuild + one round
+(attempt-11, full×3 + panel×1 + solo×1 ≈ 3h on :8090), both levers together.
+The round is gated behind the in-flight P9-1 capability re-test (job
+`0b93a21a`) because that job and the rebuild share the one packaged worker.
 **Predecessors:** ADR-SDX-031 (body soft-target, deferred), ADR-SDX-036
 (tail decomposition + dead-dissent reclassification), ADR-SDX-034 (r10 bands).
+**Round:** attempt-11 (PIN `d26050a`, spec `full:3,panel:1,solo:1`).
 
 ## Problem
 
