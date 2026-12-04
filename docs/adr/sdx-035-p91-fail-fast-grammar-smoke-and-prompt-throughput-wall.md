@@ -78,7 +78,10 @@ Isolating the mode from the prompt on `:8092`:
   (5 llama-servers on 16 cores, `:8092` at 8 threads): **`tokens_predicted_total`
   stayed `0` for 600+ seconds** (`requests_processing=1`, 3–4 cores busy,
   `prompt_seconds_total` climbing) — no first token within the run's budget,
-  **3.3×+ over the suite's 180s per-call bound.**
+  **3.3×+ over the suite's 180s per-call bound.** The probe finalized at
+  **901.7s wall with `ttft_s=null` — the stream ended with zero content
+  tokens** (client-side timeout), i.e. the production prompt never reached a
+  first token in 15+ minutes on this lane.
 
 So the P9-1 forum lane is blocked by **prefill throughput of an 8k-token
 production prompt on a contended 8-thread CPU lane**, not by the grammar and
@@ -148,8 +151,9 @@ this (and would not, per §1).
   SDX 31,850 (~7,962) chars.
 - `:8092` live probes (all true-cold, post-restart so `--cache-prompt` empty):
   tiny `json_object` (110-char prompt) → valid batch 17.2s; production forum
-  `json_object` (8k-token prompt, `stream`, `max_tokens=1`) → no first token in
-  600+s (`tokens_predicted_total=0`, `requests_processing=1`). Diagnostics via
+  `json_object` (8k-token prompt, `stream`, `max_tokens=1`) → **no first token;
+  stream ended at 901.7s wall with `ttft_s=null`** (`tokens_predicted_total=0`
+  through T+596, `requests_processing=1`). Diagnostics via
   `/metrics` (the authoritative live-state source — `requests_processing`,
   `tokens_predicted_total`, `prompt_seconds_total`).
 - GATE: `ruff check` + `ruff format --check` clean on both files;
