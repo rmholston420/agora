@@ -68,11 +68,14 @@ QUEUED=$(PG agora "select count(*) from activations where state in ('queued','ru
 SPENT=$(PG agora "select coalesce((spent->>'tokens')::numeric,0)::bigint from resource_budget_scopes where scope_type='global_social' and window_start::date=CURRENT_DATE limit 1")
 ok "8. global_social day-scope spent=${SPENT:-?} tokens (boundary resets to 0 before the round)"
 
-# 9. launcher lock free — open the SAME lock file the launcher flocks, then
+# 9. launcher lock free — the lock file does not exist until the launcher
+#    creates out/r10-forum/, so its absence IS "free". Only if it exists do we
 #    try a non-blocking flock in a subshell (a bare `flock -n 9` on an unopened
 #    fd always fails and reads "HELD" — false positive).
 LOCKFILE="$AGORA/ops/benchmarks/section23/out/r10-forum/.launch.lock"
-if ( flock -n 9 ) 9>"$LOCKFILE" 2>/dev/null; then
+if [ ! -e "$LOCKFILE" ]; then
+  ok "9. .launch.lock absent (no round has ever started) — free"
+elif ( flock -n 9 ) 9>"$LOCKFILE" 2>/dev/null; then
   ok "9. .launch.lock free (no round currently running)"
 else
   red "9. .launch.lock HELD — a round may already be running"
