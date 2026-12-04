@@ -1,0 +1,80 @@
+{
+  "topic_id": "forum-debate-value",
+  "topic_version": 1,
+  "code_revision": "b5eadd0",
+  "repetitions": 3,
+  "arms": [
+    {
+      "arm": "solo",
+      "room_id": "01a23e5e-e66e-7712-81b2-83b582aa3766",
+      "run_id": "01a23e5e-e856-7dd2-81a1-4efa40e44b56",
+      "nudges": 1,
+      "repeat_index": 0,
+      "t_launch": 1796342737.0058427
+    },
+    {
+      "arm": "panel",
+      "room_id": "01a23e88-3488-762c-8196-3e1ef5a867fc",
+      "run_id": "01a23e88-34f3-71e2-8040-74fe4eb83b4f",
+      "nudges": 2,
+      "repeat_index": 0,
+      "t_launch": 1796345443.5938864
+    },
+    {
+      "arm": "full",
+      "room_id": "01a23ede-0240-739b-86d8-a5f1fd26cdb5",
+      "run_id": "01a23ede-02b6-75ab-83c7-1952ee09a158",
+      "nudges": 3,
+      "repeat_index": 0,
+      "t_launch": 1796351066.830477
+    },
+    {
+      "arm": "solo",
+      "room_id": "01a23f27-8883-7b57-8490-df4298583a4d",
+      "run_id": "01a23f27-88f3-78a1-80b9-e6cb92df98b4",
+      "nudges": 1,
+      "repeat_index": 1,
+      "t_launch": 1796355885.3222969
+    },
+    {
+      "arm": "panel",
+      "room_id": "01a23f40-0ab0-7867-874d-478950a6f086",
+      "run_id": "01a23f40-0b1a-7f5d-87e8-12c9dcf77673",
+      "nudges": 2,
+      "repeat_index": 1,
+      "t_launch": 1796357491.5050566
+    },
+    {
+      "arm": "full",
+      "room_id": "01a23f87-57ba-764e-87d8-a28d66422843",
+      "run_id": "01a23f87-5826-760e-819f-a341adc6576a",
+      "nudges": 3,
+      "repeat_index": 1,
+      "t_launch": 1796362164.2828443
+    },
+    {
+      "arm": "solo",
+      "room_id": "01a23fc3-bb21-7a8f-81a9-770ddaa2c177",
+      "run_id": "01a23fc3-bbe9-7ff7-80f7-5e89ecb004f4",
+      "nudges": 1,
+      "repeat_index": 2,
+      "t_launch": 1796366121.985453
+    },
+    {
+      "arm": "panel",
+      "room_id": "01a23fda-1a7b-7455-848f-66ca183a2070",
+      "run_id": "01a23fda-1ae3-75b7-874d-c7a484111c42",
+      "nudges": 2,
+      "repeat_index": 2,
+      "t_launch": 1796367588.0887969
+    },
+    {
+      "arm": "full",
+      "room_id": "01a24027-8534-78e5-805f-ab177e9b1483",
+      "run_id": "01a24027-85a0-75b6-84c3-695af1d146dc",
+      "nudges": 3,
+      "repeat_index": 2,
+      "t_launch": 1796372661.6880815
+    }
+  ]
+}

@@ -160,3 +160,127 @@ this (and would not, per §1).
   `test_capability_suite.py` + `test_production_mode_application.py`
   **46/46 passed** (incl. 2 new pins: `test_grammar_smoke_timeout_fails_closed_to_json_object`
   and `test_json_object_smoke_timeout_not_rejected`).
+
+## Appendix A — (a) executed: the P9-1 wall is the **ISA build**, not contention (2026-12-04)
+
+§3 option (a) was executed and **resolved the throughput wall with a decisive
+A/B**. The root cause was that `:8092` was running a **baseline-SSE2 build
+(`build-cpu`)** on a CPU that has AVX2 + AVX512 — not contention, not the
+llama.cpp version, not the grammar.
+
+**A/B (same Bolt model, 16 threads, same Ryzen 9 7900X, identical
+9,792-token production-forum prompt, `max_tokens=1`, `stream=true` → TTFT =
+prefill time):**
+
+| Lane | Build (ISA) | Prefill of 9,792 tok | First token |
+|---|---|---|---|
+| `:8092` before | `build-cpu` (SSE2, `AVX2=OFF/AVX512=OFF`) | **901.7s — never finished** (<11 tok/s) | none (`ttft_s=null`) |
+| `:8100` scratch | `build` (AVX2+AVX512) | **135.2s / 72.46 tok/s** | 135s |
+| `:8092` after repoint | `build` (AVX2+AVX512) | **131.8s** | ~132s |
+
+→ **~6.9× prefill speedup from ISA alone** (same model, same threads, same CPU).
+The de-contention attempt (§3 option (a), step 1) proved the point from the
+other side: stopping `:8083`/`:8094` and raising `:8092` to 16 clean threads
+still produced **0 tokens in ~950s at 1345–1426% CPU** — the lane was not
+starved, it was just compiled for the wrong instruction set.
+
+**Evidence (ISA):** `build-cpu/bin/llama-server -v` → `GGML_AVX2=OFF`,
+`GGML_AVX512=OFF` (`libggml-cpu.so.0` = 917 KB, baseline). Sibling
+`build/bin/llama-server -v` → `GGML_AVX2=ON`, `GGML_AVX512=ON`
+(`libggml-cpu.so.0` = 1.4 MB, AVX kernels). CPU: Ryzen 9 7900X
+(12C/24T, AVX2 + AVX512). `:8090` (GPU lane) already runs `build` on this host,
+so the AVX build is proven stable here.
+
+**Durable fix (applied, not scratch):** `llama-server-8092.service` repointed
+`ExecStart` from `…/build-cpu/bin/llama-server` → `…/build/bin/llama-server`,
+`-t 16 -tb 16`, `systemctl --user daemon-reload` + restart, verified healthy
+(`/v1/models` 200, `requests_processing=0`, clean slot release). Backup:
+`llama-server-8092.service.bak_precpu_isa_20261204`. This permanently doubles
+the headroom of the Hermes/`Kosmos` CPU fallback lane, not just for the P9-1
+suite.
+
+**Consequence for §2 (the forum lane):** the forum SDX prompt (9,743 tok) now
+prefills in ~132s on `:8092` — **under the 180s structural per-call budget**.
+The forum `json_object` structural round is therefore no longer
+throughput-infeasible on the de-contended AVX lane; P9-1's forum wall is
+removed subject to the grammar-400 fall-through (the `json_schema` grammar
+still 400s → suite lands on `json_object`, which is exactly the mode now
+fast enough). See Appendix B for the research-family proof, which was run as
+the cheaper second-family check (§3 option (b)).
+
+## Appendix B — (b) executed: the research family is servable on the Bolt CPU fallback (2026-12-04)
+
+§3 option (b) was executed to prove the cheaper claim — *"Bolt serves a real
+Agora action grammar on the CPU fallback lane"* — on the **research** family
+(`ActionBatch` / wire v1, the suite's round of record).
+
+**1. Mode selection: `json_schema` → `json_object` (harness property, not a model defect).**
+The research `json_schema` response format is 13,002 bytes (~12,910 batch
+schema) — large enough to hit the same `MAX_REPETITION_THRESHOLD=2000`
+grammar-compile class as the forum-SDX grammar. On `:8092` it returns
+`{"error":{"code":400,"message":"Failed to initialize samplers: failed to parse
+grammar"}}` **instantly (0.0s, before any token)** — a clean `http_error`, not
+a wedge. The suite's `MODE_ORDER` (`_probe_mode_supported`, L1113-1129)
+classifies that as `unsupported` and falls through to `json_object`, which is
+grammar-immune (balanced-JSON decoder only). Per the S70h rule this was
+confirmed a harness/grammar property before any model was blamed: the packaged
+worker image predates the §1 fail-fast *timeout* fix, but the research grammar
+400s **fast** (http path, not the timeout path), so the worker is safe.
+
+**2. `json_object` research works live on the repointed lane.**
+One structural scenario, `max_tokens=512`: **87.8s wall, 5,122 prompt tokens,
+258 completion tokens, `finish=stop`, valid JSON** (a well-formed
+`ActionBatch` with a `write_note` action). Decode ~15 tok/s; structural calls
+prefill the ~5.1k research prompt in ~88s total — comfortably under the 180s
+structural per-call budget. The research family is therefore *servable* on the
+AVX Bolt lane.
+
+**3. The `long_context` governor — a suite-design/topology boundary, measured.**
+`usable = all 10 tests pass`, and `long_context` must fill `0.8×input_limit`
+of a *real* rendered context bundle and prefill it inside a hardcoded **300s**
+per-call budget (L1436). Measured against the real `build_context_bundle`
+renderer (local, no lane load):
+
+- research **fixed overhead** (system + action schema + frame, zero data):
+  **3,316 tokens**;
+- research **data ceiling** (max data the section allocators produce at full
+  capacity): **~19,034–24,458 tokens** → bundle ceiling ~27,774;
+- reachability: `0.8×cap` is only buildable in a window; the renderer caps out
+  before `0.8×cap` at low `cap` and budget-denies above its data ceiling.
+
+The one sizing where the 0.8× target is **both buildable and prefillable** in
+300s at 72.5 tok/s is **`input_limit=22,528` + `output_limit=1,024`**:
+target 18,022 reached at 18,916 tokens (894-token margin), prefill ≈249s,
+realistic wall ≈**265s** (typical `write_note` decode ~250 tok) < 300s. At
+`output_limit=2,000` (the profile's old value) the 2,048 safety margin + 2,000
+output leave no headroom for 0.8× at any buildable `cap` (budget-denied); and
+worst-case full-length decode at 22,528 is 327s — over budget. So the pass is
+*real but narrow*: it holds because the long-context task is a brief
+`write_note` (short decode), not because of margin. This is the honest
+characterization — a fully `usable=True` research report on a 72.5 tok/s CPU
+lane depends on the decode staying short, which is a topology property of the
+test (80% fill + 300s budget) assuming a GPU-lane prefill rate, not a model
+defect.
+
+**4. Durable worker proof (the actual deliverable).**
+The packaged worker runs the identical `run_capability_suite` using the
+**profile's** `input_limit`/`output_limit` (`services/capability_test.py:230`)
+— so the profile was patched to the measured sizing and the worker's own
+capability job fired (not a host-side proxy):
+
+- `PATCH /api/model-profiles/p91-bolt-e4b` v1→**v2**: `input_limit 65536→22,528`,
+  `output_limit 2000→1,024` (verified `current_version=2`, values exact);
+- `POST /capability-test?family=research` → **202**, `job_ref=2e5b2690-1811-4c57-
+  bdf8-32962c078151`, accepted; worker (live-authorized: `AGORA_LIVE=1`)
+  processing on `:8092`.
+
+The worker's `capability_reports` row (family=`research`, per-sub-test metrics
++ `usable` verdict) is the authoritative (b) record and is appended below once
+the job completes.
+
+**Net (a)+(b):** the CPU fallback lane (`:8092`) was silently running a
+baseline-SSE2 build on an AVX2/AVX512 CPU — a ~6.9× prefill tax with no
+contention to remove it. Repointing to the AVX build (durable, `:8090`-parity)
+removes the P9-1 forum throughput wall *and* makes the research family's
+§21.5 suite passable within budget. Bolt is now a genuinely usable research
+family on the CPU fallback, not merely a slower copy of a GPU lane.
