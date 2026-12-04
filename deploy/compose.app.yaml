@@ -164,6 +164,13 @@ services:
       AGORA_SEARXNG_URL: http://127.0.0.1:8080
       AGORA_OTEL_ENABLED: "false"
       AGORA_GPU_SAMPLER: "true"
+      # ADR-SDX-038: the §21.5 long_context probe is prefill-dominated (23k-
+      # token depth). 300 s presumes GPU prefill; a CPU fallback lane needs
+      # ~330 s of prefill alone, so raise the probe budget to 600 s. This is
+      # a CEILING — GPU probes that finish in ~200 s are unaffected (the
+      # budget only bounds the tail), so it is lane-neutral for the GPU forum
+      # family while unblocking CPU research capability tests (P9-1 (b)).
+      AGORA_CAPABILITY_LONG_CONTEXT_TIMEOUT_S: "600"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     # §19.2: NVML access. pynvml dlopens libnvidia-ml.so.1 (shipped in the

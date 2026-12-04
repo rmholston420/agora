@@ -573,6 +573,41 @@ async def test_long_context_task_is_unambiguous_single_note():
 
 
 @pytest.mark.asyncio
+async def test_long_context_budget_knob_threads_through_suite_and_default():
+    """ADR-SDX-038: the long_context probe's per-call budget is a
+    settings-threaded knob (AGORA_CAPABILITY_LONG_CONTEXT_TIMEOUT_S, default
+    300 s = the historical GPU-prefill assumption). A CPU fallback lane
+    raising it (e.g. 600 s) must flow through run_capability_suite into the
+    probe request WITHOUT changing the default for GPU lanes."""
+    # Default: GPU-lane 300 s budget preserved (regression pin).
+    probe = ForumFakeCapabilityProbe(mode_supported={"json_schema": False, "tool_call": False})
+    await ct._long_context(
+        probe, "json_object", input_limit=32000, max_output_tokens=2048, family="forum", sdx=True
+    )
+    default_req = [r for r in probe.requests if "write_note action" in r.messages[-1]["content"]][0]
+    assert default_req.timeout_s == 300.0
+
+    # Raised: the CPU-lane budget must reach the probe request verbatim.
+    probe2 = ForumFakeCapabilityProbe(mode_supported={"json_schema": False, "tool_call": False})
+    await ct._long_context(
+        probe2,
+        "json_object",
+        input_limit=32000,
+        max_output_tokens=2048,
+        family="forum",
+        sdx=True,
+        timeout_s=600.0,
+    )
+    raised_req = [r for r in probe2.requests if "write_note action" in r.messages[-1]["content"]][0]
+    assert raised_req.timeout_s == 600.0
+
+    # Settings default is the 300 s GPU assumption (not silently changed).
+    from agora.settings import AgoraSettings
+
+    assert AgoraSettings().AGORA_CAPABILITY_LONG_CONTEXT_TIMEOUT_S == 300.0
+
+
+@pytest.mark.asyncio
 async def test_long_context_passes_with_compliant_forum_probe():
     """The compliant forum probe satisfies the new unambiguous long_context
     task (a single write_note), so a model that emits a clean note batch at

@@ -234,6 +234,10 @@ class CapabilityTestProcessor:
                 profile_fingerprint=profile.fingerprint,
                 family=job.family,
                 sdx=bool(self._settings.AGORA_FEATURE_SOCIAL_DYNAMICS) and job.family == "forum",
+                # ADR-SDX-038: the long_context probe is prefill-dominated; a
+                # CPU fallback lane needs a bigger per-call budget than the
+                # GPU-prefill 300 s default (P9-1 (b), report 01a241b8).
+                long_context_timeout_s=float(self._settings.AGORA_CAPABILITY_LONG_CONTEXT_TIMEOUT_S),
             )
             report_row = await self._store_report(job, report)
             await self._finish(

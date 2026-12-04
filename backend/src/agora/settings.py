@@ -102,6 +102,16 @@ class AgoraSettings(BaseSettings):
     #: the hardcoded 600 s killed activations that would otherwise have
     #: completed. Operators on faster endpoints can lower it.
     AGORA_GATE_ACQUIRE_TIMEOUT_S: float = Field(default=3600.0, gt=0)
+    #: ADR-SDX-038: per-call budget for the §21.5 capability suite's
+    #: `long_context` probe (builds a REAL bundle at 80% of the profile's
+    #: input_limit, so the call is dominated by PREFILL). The 300 s default
+    #: presumes GPU-lane prefill (~122k tok in 172 s, ADR-SDX-019). A CPU
+    #: fallback lane prefilling the same 23k-token depth at ~74 tok/s needs
+    #: ~330 s of prefill alone — the probe would time out through no fault of
+    #: the model (P9-1 (b), report 01a241b8). Operators running the
+    #: capability suite against a CPU lane raise this (e.g. 600 s) so
+    #: `long_context` measures depth competence, not prefill speed.
+    AGORA_CAPABILITY_LONG_CONTEXT_TIMEOUT_S: float = Field(default=300.0, gt=0)
 
     # --- embeddings / hybrid library search (P9.1 / ADR-0036) ---
     #: Local-only embedding endpoint (OpenAI `/v1/embeddings` shape). Empty

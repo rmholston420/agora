@@ -1161,6 +1161,7 @@ async def run_capability_suite(
     profile_fingerprint: str = "unknown",
     family: str | None = None,
     sdx: bool = False,
+    long_context_timeout_s: float = 300.0,
 ) -> SuiteReport:
     """Run mode selection then the full §21.5 suite in the selected mode.
 
@@ -1273,7 +1274,13 @@ async def run_capability_suite(
 
     # 6. long context (valid complete output at 80% tested input capacity)
     tests["long_context"] = await _long_context(
-        probe, selected_mode, input_limit, max_output_tokens, family=fam, sdx=sdx
+        probe,
+        selected_mode,
+        input_limit,
+        max_output_tokens,
+        family=fam,
+        sdx=sdx,
+        timeout_s=long_context_timeout_s,
     )
 
     # 7. truncation (never accepted as a complete decision)
@@ -1309,6 +1316,7 @@ async def _long_context(
     *,
     family: Family = "research",
     sdx: bool = False,
+    timeout_s: float = 300.0,
 ) -> TestResult:
     """Build a REAL context bundle at ≥80% of tested capacity, send in the
     selected mode, and require a valid complete batch. Uses the production
@@ -1433,7 +1441,7 @@ async def _long_context(
         response_format=req.response_format,
         tools=req.tools,
         max_tokens=max_output_tokens,
-        timeout_s=300.0,
+        timeout_s=timeout_s,
     )
     res = await probe.complete(req)
     batch, err = extract_batch(res, mode, family, sdx=sdx)
