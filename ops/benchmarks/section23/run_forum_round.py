@@ -210,9 +210,7 @@ def _run_state(api: _Api, run_id: str) -> tuple[str, str | None]:
 async def _pending_activations(run_id: str) -> int:
     """running + queued activations for a run (0 = quiescent)."""
     v = await _sql_scalar(
-        "select count(*) from activations where run_id='"
-        + run_id
-        + "' and state in ('running','queued');"
+        "select count(*) from activations where run_id='" + run_id + "' and state in ('running','queued');"
     )
     return -1 if v is None else int(v)
 
@@ -268,12 +266,15 @@ def _create_agent(api: _Api, handle: str, role: str, pvid: str) -> str:
     return body["id"]
 
 
-def _create_room(api: _Api, arm: str, topic_id: str, members: list[dict], stamp: str) -> str:
+def _create_room(api: _Api, arm: str, topic_id: str, members: list[dict], stamp: str, rep: int) -> str:
     st, body = api._req(
         "POST",
         "/api/rooms",
         {
-            "title": f"S23-r7 {topic_id[:8]} {arm} {stamp}",
+            # r{rep} keeps each repeat's room distinct (the boundary archives
+            # every unarchived S23-r7% room at the NEXT round's start, and the
+            # repeat makes the round's provenance legible in the DB).
+            "title": f"S23-r7 {topic_id[:8]} {arm} {stamp} r{rep}",
             "topic": OBJECTIVE + "\n\n" + TOPIC,
             "mode": "open_forum",
             "members": members,
@@ -323,12 +324,13 @@ async def _open_session(room_id: str) -> str:
     service is the source of truth for the session (frozen policy + sdx
     snapshot, RunMember rows, room wiring); the room's current policy must
     already be the elevated ceiling (set via /policy-versions above)."""
+    from sqlalchemy import select
+
     from agora.core.errors import DomainError
     from agora.db.models import Run
     from agora.db.session import make_engine, make_session_factory
-    from agora.settings import AgoraSettings
     from agora.services.forum_sessions import ForumSessionService
-    from sqlalchemy import select
+    from agora.settings import AgoraSettings
 
     settings = AgoraSettings()
     engine = make_engine(settings)
@@ -370,44 +372,60 @@ def _stop(api: _Api, room_id: str) -> None:
         raise SystemExit(f"stop failed (room={room_id}): {st} {body}")
 
 
-async def main() -> int:
-    api_base = os.environ.get("AGORA_EVAL_API", "http://127.0.0.1:8400")
-    token = os.environ["AGORA_OPERATOR_TOKEN"]
-    pvid = os.environ["AGORA_EVAL_PROFILE_VERSION_ID"]
-    api = _Api(api_base, token)
-
-    _log(f"round start api={api_base} profile_version={pvid}")
-    _log("arms: " + ", ".join(f"{k}({len(m)}m,{n}rounds)" for k, m, n in ARMS))
-
-    launched: list[dict] = []
-    stamp = time.strftime("%H%M%S")
-    for arm, members_roles, n_nudges in ARMS:
-        # §23.1 identical ceilings + per-arm isolation: ``global_social`` is ONE
-        # shared per-UTC-day scope row (scope_key='global') — the arms share it
-        # serially. r7 attempt 2 proved the failure mode: a once-at-round-start
-        # reset let solo+panel consume the whole 2M ceiling, so the 3rd arm's
-        # reservations all hit budget_exhausted at 0s (11/11 activations
-        # dispatch-denied). Reset the shared scope's spend to zero BEFORE each
-        # arm so every arm starts from an identical, full ceiling.
+async def _run_arm(
+    api: _Api,
+    arm: str,
+    members_roles: list[str],
+    n_nudges: int,
+    rep: int,
+    stamp: str,
+    pvid: str,
+) -> dict | None:
+    """One (arm, repeat) run: fresh agents + a distinct room, frozen identical
+    ceilings, a bounded session driven by the fixed nudge schedule, stopped to
+    a clean terminal. Returns the launched record (with ``repeat_index=rep``)
+    or None if the arm failed transiently — one arm's blip must not sink a
+    ~15h round, so a failed arm is logged and the loop continues to the next
+    arm/repeat (the §23.3 integrity section then lists it as non-clean)."""
+    try:
+        # §23.1 identical ceilings + per-arm isolation: ``global_social`` is
+        # ONE shared per-UTC-day scope row (scope_key='global') — the arms
+        # share it serially. r7 attempt 2 proved the failure mode: a
+        # once-at-round-start reset let solo+panel consume the whole 2M
+        # ceiling, so the 3rd arm's reservations all hit budget_exhausted at
+        # 0s (11/11 activations dispatch-denied). Reset the shared scope's
+        # spend to zero BEFORE each arm so every arm starts from an identical,
+        # full ceiling (per-arm, per-repeat — the repeats are serial too).
         await _sql_exec(
             "update resource_budget_scopes set spent='{}', reserved='{}' "
             "where scope_type='global_social' and window_start::date=current_date;"
         )
-        _log(f"  global_social day scope reset (per-arm)")
-        _log(f"=== arm {arm} ({len(members_roles)} members, {n_nudges} rounds) ===")
+        _log("  global_social day scope reset (per-arm)")
+        _log(f"=== repeat {rep + 1} | arm {arm} ({len(members_roles)} members, {n_nudges} rounds) ===")
         members = []
         for i, role in enumerate(members_roles):
-            handle = f"s23r7-{arm}-{role}-{i}-{stamp}"
+            # -r{rep}: the stamp is round-level (one for the whole n=3), so the
+            # repeat suffix is what makes each repeat's agents UNIQUE — reusing
+            # repeat 0's handles would 409 and silently skip the repeat.
+            handle = f"s23r7-{arm}-{role}-{i}-{stamp}-r{rep}"
             aid = _create_agent(api, handle, role, pvid)
             members.append({"agent_id": aid, "role": role})
-        room_id = _create_room(api, arm, "forum-debate-value", members, stamp)
+        room_id = _create_room(api, arm, "forum-debate-value", members, stamp, rep)
         _log(f"  room={room_id} members={len(members)}")
         _freeze_ceilings(api, room_id)
-        _log(f"  ceilings frozen (session 3600s/{SESSION_TOKENS//1_000_000}M tok/100 act; social {GLOBAL_SOCIAL_TOKENS//1_000_000}M global)")
-        run_id = await _open_session(room_id)
-        launched.append(
-            {"arm": arm, "room_id": room_id, "run_id": run_id, "nudges": n_nudges, "t_launch": time.time()}
+        _log(
+            f"  ceilings frozen (session {SESSION_WALL_S}s/{SESSION_TOKENS // 1_000_000}M tok/"
+            f"100 act; social {GLOBAL_SOCIAL_TOKENS // 1_000_000}M global)"
         )
+        run_id = await _open_session(room_id)
+        launched = {
+            "arm": arm,
+            "room_id": room_id,
+            "run_id": run_id,
+            "nudges": n_nudges,
+            "repeat_index": rep,
+            "t_launch": time.time(),
+        }
         for r in range(n_nudges):
             _log(f"  round {r + 1}/{n_nudges} nudge")
             baseline = await _activation_count(run_id)
@@ -434,6 +452,36 @@ async def main() -> int:
         else:
             state, stop = _run_state(api, run_id)
             _log(f"  arm {arm} terminal wait cap: {state} ({stop})")
+        return launched
+    except Exception as e:  # noqa: BLE001 — one arm's blip must not sink the round
+        _log(f"  ARM {arm} rep {rep} FAILED ({type(e).__name__}: {e}); continuing to next arm")
+        return None
+
+
+async def main() -> int:
+    api_base = os.environ.get("AGORA_EVAL_API", "http://127.0.0.1:8400")
+    token = os.environ["AGORA_OPERATOR_TOKEN"]
+    pvid = os.environ["AGORA_EVAL_PROFILE_VERSION_ID"]
+    api = _Api(api_base, token)
+
+    _log(f"round start api={api_base} profile_version={pvid}")
+    _log("arms: " + ", ".join(f"{k}({len(m)}m,{n}rounds)" for k, m, n in ARMS))
+
+    launched: list[dict] = []
+    stamp = time.strftime("%H%M%S")
+    # n repeats per arm (default 1 = the exact r7/r9 behaviour; N>=2 makes the
+    # §23.3 claim statistical — the analyzer reports per-arm mean + min–max
+    # spread and only calls a cross-arm delta "separable" when the repeat
+    # ranges do not overlap). Repeats are SERIAL: fresh agents + a distinct
+    # room per (arm, repeat), the shared global_social scope reset before
+    # every run, all on the single :8090 slot.
+    repeats = max(1, int(os.environ.get("AGORA_EVAL_REPETITIONS", "1") or 1))
+    _log(f"repeats: {repeats} per arm")
+    for rep in range(repeats):
+        for arm, members_roles, n_nudges in ARMS:
+            rec = await _run_arm(api, arm, members_roles, n_nudges, rep, stamp, pvid)
+            if rec is not None:
+                launched.append(rec)
 
     with open(STATE_PATH, "w") as f:
         json.dump(
@@ -441,6 +489,7 @@ async def main() -> int:
                 "topic_id": "forum-debate-value",
                 "topic_version": 1,
                 "code_revision": os.environ.get("AGORA_EVAL_CODE_REVISION", ""),
+                "repetitions": repeats,
                 "arms": launched,
             },
             f,

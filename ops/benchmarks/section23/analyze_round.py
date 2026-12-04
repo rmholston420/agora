@@ -28,7 +28,7 @@ import csv
 from pathlib import Path
 from typing import Any
 
-ARM_ORDER = ("solo", "panel_no_discussion", "full")
+ARM_ORDER = ("solo", "panel_no_discussion", "panel", "full")
 
 #: (column, label, higher_is_better: True accuracy / False cost / None neutral)
 ACCURACY = (
@@ -50,7 +50,31 @@ ROBUSTNESS = (
     ("model_calls_total", "model calls (physical)", None),
     ("repairs", "repairs", None),
 )
-SECTIONS = (("accuracy", ACCURACY), ("cost", COST), ("robustness", ROBUSTNESS))
+#: §SDX forum quality (ADR-SDX-033) — populated only for forum_session runs
+#: (research rows show "not observed"). The forum analogue of the accuracy
+#: section: does the discussion produce DIVERSE, DISAGREEING, well-ATTENDED
+#: debate rather than sycophantic consensus? Higher-is-better encodes the
+#: spec's direction (diversity/disagreement/cross-exposure are good;
+#: concentration/inequality HHI+Gini are bad — lower is better).
+FORUM_QUALITY = (
+    ("forum_stance_position_diversity", "stance position diversity (positions/stances)", True),
+    ("forum_disagreement_rate", "disagreement rate (oppose/stances)", True),
+    ("forum_interaction_density", "interaction density (edges/posts)", True),
+    ("forum_cross_cluster_exposure", "cross-cluster exposure", True),
+    ("forum_attention_hhi", "attention HHI (concentration — lower is better)", False),
+    ("forum_author_activity_gini", "author-activity Gini (inequality — lower is better)", False),
+    ("forum_modularity", "modularity (community structure)", None),
+    ("forum_burst_score", "burst score", None),
+    ("forum_post_count", "posts (total)", None),
+    ("forum_stance_count", "stances (declared)", None),
+    ("forum_interaction_edges", "interaction edges", None),
+)
+SECTIONS = (
+    ("accuracy", ACCURACY),
+    ("cost", COST),
+    ("robustness", ROBUSTNESS),
+    ("forum_quality", FORUM_QUALITY),
+)
 
 
 def load_rows(path: str) -> list[dict[str, Any]]:
@@ -102,11 +126,7 @@ def _fmt_rate(v: float | None) -> str:
 
 def _nonclean(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     bad_stops = {"budget_exhausted", "wall_exhausted", "research_exhaustion", "error", "failed"}
-    return [
-        r
-        for r in rows
-        if r.get("state") != "completed" or r.get("stop_reason") in bad_stops
-    ]
+    return [r for r in rows if r.get("state") != "completed" or r.get("stop_reason") in bad_stops]
 
 
 def arm_table(group: dict[str, list[dict[str, Any]]]) -> list[str]:
@@ -133,18 +153,32 @@ def delta_section(group: dict[str, list[dict[str, Any]]]) -> list[str]:
     if "solo" not in group:
         lines.append("_no solo arm in this round; cross-arm delta not computable._")
         return lines
-    for other in ("panel_no_discussion", "full"):
-        if other not in group:
-            continue
+    # The discussed arms are whichever non-solo arms are present (research:
+    # panel_no_discussion/full; forum: panel/full) — data-driven so both
+    # round shapes work off the same code.
+    # The delta compares every shape-relevant column (accuracy/cost for
+    # research rounds; forum_quality for forum rounds). A row where BOTH arms
+    # are unobserved is suppressed — a forum round's research-accuracy columns
+    # (and a research round's forum columns) are structurally empty, and a
+    # wall of "not observed both" would drown the metrics that ARE observed.
+    # COST is always kept (tokens/wall are observed for every round shape).
+    delta_cols = ACCURACY + COST + FORUM_QUALITY
+    for other in (a for a in ARM_ORDER if a != "solo" and a in group):
         lines.append(f"### {other} vs solo")
         lines.append("")
         lines.append("| metric | solo | " + other + " | read |")
         lines.append("|---|---|---|---|")
-        for col, label, hb in ACCURACY + COST:
+        for col, label, hb in delta_cols:
             ma, da = mean_spread(group["solo"], col)
             mb, db = mean_spread(group[other], col)
             if ma is None and mb is None:
-                read = "not observed both"
+                # A cost metric observed for at least one arm is still worth
+                # showing (the other side may have failed); but a metric that
+                # is unobserved on BOTH arms is structural noise — suppress it.
+                if col in dict((c, c) for c, _l, _h in COST):
+                    read = "not observed (one side)" if (ma is None) != (mb is None) else "not observed both"
+                else:
+                    continue
             elif ma is None or mb is None:
                 read = "not observed (one side)"
             elif hb is None:
@@ -154,10 +188,18 @@ def delta_section(group: dict[str, list[dict[str, Any]]]) -> list[str]:
                 worse = (mb < ma) if hb else (mb > ma)
                 if better:
                     word = "higher" if hb else "lower"
-                    read = f"discussed arm {word}" + ("" if not _overlap_note(group, col, ma, mb) else " — **within run-to-run variability**")
+                    read = f"discussed arm {word}" + (
+                        ""
+                        if not _overlap_note(group, col, ma, mb)
+                        else " — **within run-to-run variability**"
+                    )
                 elif worse:
                     word = "lower" if hb else "higher"
-                    read = f"discussed arm {word} (worse)" + ("" if not _overlap_note(group, col, ma, mb) else " — **within run-to-run variability**")
+                    read = f"discussed arm {word} (worse)" + (
+                        ""
+                        if not _overlap_note(group, col, ma, mb)
+                        else " — **within run-to-run variability**"
+                    )
                 else:
                     read = "flat"
             lines.append(f"| {label} | {da} | {db} | {read} |")
@@ -171,8 +213,8 @@ def delta_section(group: dict[str, list[dict[str, Any]]]) -> list[str]:
 
 
 def _overlap_note(group: dict[str, list[dict[str, Any]]], col: str, ma: float, mb: float) -> bool:
-    arms = [a for a in ("solo", "panel_no_discussion", "full") if a in group]
-    return any(ranges_overlap(group[a], group[b], col) for i, a in enumerate(arms) for b in arms[i + 1:])
+    arms = [a for a in ARM_ORDER if a in group]
+    return any(ranges_overlap(group[a], group[b], col) for i, a in enumerate(arms) for b in arms[i + 1 :])
 
 
 def baseline_section(base: list[dict[str, Any]], cur: list[dict[str, Any]]) -> list[str]:
@@ -192,7 +234,11 @@ def baseline_section(base: list[dict[str, Any]], cur: list[dict[str, Any]]) -> l
             elif ma is None or mb is None:
                 read = "not observed (one side)"
             else:
-                read = "up" if (hb and mb > ma) or (not hb and mb < ma) else ("down" if ((hb and mb < ma) or (not hb and mb > ma)) else "flat")
+                read = (
+                    "up"
+                    if (hb and mb > ma) or (not hb and mb < ma)
+                    else ("down" if ((hb and mb < ma) or (not hb and mb > ma)) else "flat")
+                )
             lines.append(f"| {label} | {arm} | {da} | {db} | {read} |")
     lines.append("")
     lines.append(
@@ -209,13 +255,16 @@ def integrity_section(rows: list[dict[str, Any]]) -> list[str]:
     lines: list[str] = ["## Run integrity (§23.3: unsuccessful runs never omitted)", ""]
     for r in rows:
         mark = "CLEAN" if r not in bad else "NON-CLEAN"
+        invalid_rate = _fmt_rate(_num(r.get("invalid_output_rate")))
         lines.append(
             f"- `{(r.get('run_id') or '?')[:13]}` {r.get('arm')}/rep{int(r.get('repeat_index') or 0)}: "
-            f"state={r.get('state')} stop={r.get('stop_reason') or '-'} invalid_rate={_fmt_rate(_num(r.get('invalid_output_rate')))} [{mark}]"
+            f"state={r.get('state')} stop={r.get('stop_reason') or '-'} invalid_rate={invalid_rate} [{mark}]"
         )
     lines.append("")
     if bad:
-        lines.append(f"**{len(bad)} of {len(rows)} runs are non-clean** — interpret their metrics accordingly.")
+        lines.append(
+            f"**{len(bad)} of {len(rows)} runs are non-clean** — interpret their metrics accordingly."
+        )
     else:
         lines.append("All runs clean.")
     lines.append("")
@@ -332,24 +381,46 @@ def _selftest() -> int:
 
     # --- render(): end-to-end honesty on a synthetic round ---
     cols = [
-        "run_id", "arm", "repeat_index", "state", "stop_reason",
-        "findings_supported_with_refs", "quote_verified_rate", "tokens_total",
-        "wall_s", "tokens_per_supported_finding", "invalid_output_rate",
-        "tool_failure_rate", "model_calls_total", "repairs",
-        "finding_unsupported_rate", "assess_supported_rate",
-        "disagreement_preservation_rate", "findings_total",
+        "run_id",
+        "arm",
+        "repeat_index",
+        "state",
+        "stop_reason",
+        "findings_supported_with_refs",
+        "quote_verified_rate",
+        "tokens_total",
+        "wall_s",
+        "tokens_per_supported_finding",
+        "invalid_output_rate",
+        "tool_failure_rate",
+        "model_calls_total",
+        "repairs",
+        "finding_unsupported_rate",
+        "assess_supported_rate",
+        "disagreement_preservation_rate",
+        "findings_total",
     ]
 
     def mk(arm, rep, sup, qv, tok, wall, tpf, state="completed", stop=""):
         return {
-            "run_id": f"{arm}-rep{rep}", "arm": arm, "repeat_index": str(rep),
-            "state": state, "stop_reason": stop,
-            "findings_supported_with_refs": sup, "quote_verified_rate": qv,
-            "tokens_total": tok, "wall_s": wall, "tokens_per_supported_finding": tpf,
-            "invalid_output_rate": "0.1", "tool_failure_rate": "0.0",
-            "model_calls_total": "50", "repairs": "2",
-            "finding_unsupported_rate": "0.0", "assess_supported_rate": "0.8",
-            "disagreement_preservation_rate": "0.3", "findings_total": "4",
+            "run_id": f"{arm}-rep{rep}",
+            "arm": arm,
+            "repeat_index": str(rep),
+            "state": state,
+            "stop_reason": stop,
+            "findings_supported_with_refs": sup,
+            "quote_verified_rate": qv,
+            "tokens_total": tok,
+            "wall_s": wall,
+            "tokens_per_supported_finding": tpf,
+            "invalid_output_rate": "0.1",
+            "tool_failure_rate": "0.0",
+            "model_calls_total": "50",
+            "repairs": "2",
+            "finding_unsupported_rate": "0.0",
+            "assess_supported_rate": "0.8",
+            "disagreement_preservation_rate": "0.3",
+            "findings_total": "4",
         }
 
     data = [
@@ -390,7 +461,9 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="§23.4 round analysis (pure, no LLM/slot)")
     ap.add_argument("--round-csv", help="harness output CSV (one row per run)")
     ap.add_argument("--baseline-csv", default=None, help="optional prior-round CSV for delta")
-    ap.add_argument("--out", default=None, help="output Markdown path (default: <round-csv dir>/<name>-analysis.md)")
+    ap.add_argument(
+        "--out", default=None, help="output Markdown path (default: <round-csv dir>/<name>-analysis.md)"
+    )
     ap.add_argument("--title", default=None, help="report title (default derived)")
     ap.add_argument("--code-rev", default="")
     ap.add_argument("--selftest", action="store_true")
@@ -399,7 +472,9 @@ def main(argv: list[str] | None = None) -> int:
         return _selftest()
     if not args.round_csv:
         ap.error("--round-csv required (or --selftest)")
-    out = args.out or str(Path(args.round_csv).with_suffix("").parent / (Path(args.round_csv).stem + "-analysis.md"))
+    out = args.out or str(
+        Path(args.round_csv).with_suffix("").parent / (Path(args.round_csv).stem + "-analysis.md")
+    )
     title = args.title or f"§23.4 round analysis — {Path(args.round_csv).stem}"
     md = render(args.round_csv, title=title, baseline_csv=args.baseline_csv, code_rev=args.code_rev)
     Path(out).write_text(md, encoding="utf-8")
