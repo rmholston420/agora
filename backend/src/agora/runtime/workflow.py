@@ -239,6 +239,12 @@ class ModelStepOut:
     #: before it is stored). NO inference is dispatched; the activation
     #: stops with the machine reason and stays visible.
     rejected_endpoint: bool = False
+    #: ADR-0078 / spec §30: True when the frozen profile version REQUIRES a
+    #: sampling control to be behaviorally verified and no recorded
+    #: verification exists (a declared requirement is never a silent pass).
+    #: NO inference is dispatched; the activation stops with the machine
+    #: reason and stays visible (operator records the verification evidence).
+    rejected_sampling: bool = False
 
 
 @dataclass
@@ -515,6 +521,42 @@ def _family_for_run(run: Run) -> str:
     return "forum" if run.kind == RunKind.FORUM_SESSION.value else "research"
 
 
+async def _profile_sampling_gate(
+    session: AsyncSession,
+    profile_version_id: str,
+    settings: dict[str, Any],
+) -> Any:
+    """ADR-0078 / spec §30: the fail-closed sampling-control gate.
+
+    Loads the frozen profile version's ``required_verified_controls`` and runs
+    the pure ``resolve_dispatch`` classifier against the REQUESTED settings.
+    A profile with an empty/NULL requirement (every existing profile) passes
+    — the gate is a no-op for them (CFG-004). A profile that REQUIRES a
+    control to be behaviorally verified is blocked unless a recorded
+    verification exists; the default verified set is EMPTY, so a declared
+    requirement is never a silent pass (spec §30, CFG-005). Returns the
+    ``DispatchDecision`` (its ``allowed``/``machine_reason`` drive dispatch).
+    """
+    from agora.db.models import ModelProfileVersion
+    from agora.llm.sampling import DispatchDecision, resolve_dispatch
+
+    row = (
+        (
+            await session.execute(
+                select(ModelProfileVersion).where(ModelProfileVersion.id == profile_version_id)
+            )
+        )
+        .scalars()
+        .first()
+    )
+    required: list[str] = []
+    if row is not None and row.required_verified_controls:
+        required = list(row.required_verified_controls)
+    if not required:
+        return DispatchDecision(allowed=True, blocking=(), status={})
+    return resolve_dispatch(settings, required)
+
+
 def dispatch_target(
     profile_endpoint: str,
     settings: AgoraSettings,
@@ -636,6 +678,17 @@ async def run_model_step(
         # session after the gate passed (a report landing between gate-check
         # and this read is still the latest-usable for the frozen version).
         selected_mode = await _profile_selected_mode(session, context.profile_version_id, family=family)
+        # ADR-0078 / spec §30: the fail-closed sampling-control gate — a
+        # profile version that REQUIRES a control to be behaviorally verified
+        # (``required_verified_controls``) blocks dispatch when that
+        # verification is absent. Every existing profile has an empty/NULL
+        # requirement, so this is a no-op for them (CFG-004).
+        sampling_gate = await _profile_sampling_gate(session, context.profile_version_id, context.settings)
+        if not sampling_gate.allowed:
+            # NO inference: the required control has no recorded verification.
+            # Clean, VISIBLE stop (machine reason recorded by the loop) so the
+            # operator knows to record the verification evidence (spec §30).
+            return ModelStepOut(request_id="", batch_json="", reused=False, rejected_sampling=True)
         # P9.6/ADR-0041: defense in depth at dispatch — the frozen profile
         # endpoint is re-validated against the trust domain (profile
         # create/PATCH reject it too; a pre-gate or mis-edited row cannot
@@ -1294,6 +1347,7 @@ async def run_activation(activation_id: str) -> dict[str, Any]:
         budget_denied = False
         capability_blocked = False
         endpoint_rejected = False
+        sampling_blocked = False
         for decision in range(1, max_decisions + 1):
             ctx = await build_context_step(activation_id, decision, 0)
             model = await run_model_step(activation_id, decision, 0, ctx)
@@ -1322,6 +1376,12 @@ async def run_activation(activation_id: str) -> dict[str, Any]:
                 # trust domain — NO inference. The activation stops with the
                 # machine reason (visible; the operator fixes the profile).
                 endpoint_rejected = True
+                break
+            if model.rejected_sampling:
+                # ADR-0078/spec §30: a required sampling control has no
+                # recorded verification — NO inference. Clean, VISIBLE stop;
+                # the operator records the verification evidence (spec §30).
+                sampling_blocked = True
                 break
             out = await commit_batch_step(activation_id, decision, model.batch_json, "domain_committed")
             final["decisions"].append(
@@ -1413,6 +1473,18 @@ async def run_activation(activation_id: str) -> dict[str, Any]:
                 activation_id,
                 ActivationState.completed.value,
                 "endpoint_rejected",
+                len(final["decisions"]),
+            )
+        elif sampling_blocked:
+            # ADR-0078/spec §30: a required sampling control has no recorded
+            # behavioral verification — clean, VISIBLE stop. The operator
+            # records the verification evidence (or drops the requirement);
+            # the run stays visible with the machine reason so the WHY is
+            # auditable (never a silent pass, spec §30).
+            result = await finalize_activation_step(
+                activation_id,
+                ActivationState.completed.value,
+                "sampling_control_unverified",
                 len(final["decisions"]),
             )
         else:

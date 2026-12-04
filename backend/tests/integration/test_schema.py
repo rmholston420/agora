@@ -280,7 +280,7 @@ def test_make_migrate_idempotent() -> None:
     """`make migrate` (alembic upgrade head) succeeds when already at head."""
     _alembic("upgrade", "head")
     cur = _alembic("current")
-    assert "sdx_0011" in cur  # SDX head (S5: standing + calibration + ratings)
+    assert "sdx_0012" in cur  # SDX head (ADR-0078: sampling lattice + effective-settings)
     assert "head" in cur
 
 

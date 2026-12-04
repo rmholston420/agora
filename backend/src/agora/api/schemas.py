@@ -44,6 +44,18 @@ class ModelProfileCreate(BaseModel):
     model_id: str = Field(min_length=1, max_length=512)
     temperature: float = Field(default=1.0, ge=0.0, le=2.0)
     top_p: float = Field(default=1.0, ge=0.0, le=1.0)
+    # --- Behavioral-diversity spec v2 §7: sampling lattice. All optional /
+    # None = not set (omitted from the wire + the fingerprint, ADR-0078).
+    top_k: int | None = Field(default=None, ge=1, le=100_000)
+    min_p: float | None = Field(default=None, ge=0.0, le=1.0)
+    repeat_penalty: float | None = Field(default=None, ge=0.0, le=2.0)
+    presence_penalty: float | None = Field(default=None, ge=-2.0, le=2.0)
+    frequency_penalty: float | None = Field(default=None, ge=-2.0, le=2.0)
+    seed: int | None = Field(default=None, ge=0, le=2**32 - 1)
+    chat_template_kwargs: dict[str, Any] | None = Field(default=None)
+    # ADR-0078 fail-closed gate: controls required to be behaviorally verified
+    # before dispatch (empty = no requirement; existing profiles never block).
+    required_verified_controls: list[str] | None = Field(default=None, max_length=32)
     input_limit: int = Field(gt=0, le=2_000_000)
     output_limit: int = Field(gt=0, le=200_000)
     output_mode: OutputMode = OutputMode.chat
@@ -81,6 +93,15 @@ class ModelProfilePatch(BaseModel):
     model_id: str | None = Field(default=None, min_length=1, max_length=512)
     temperature: float | None = Field(default=None, ge=0.0, le=2.0)
     top_p: float | None = Field(default=None, ge=0.0, le=1.0)
+    # ADR-0078: the §7 lattice (PATCH sets a field; null leaves it unchanged).
+    top_k: int | None = Field(default=None, ge=1, le=100_000)
+    min_p: float | None = Field(default=None, ge=0.0, le=1.0)
+    repeat_penalty: float | None = Field(default=None, ge=0.0, le=2.0)
+    presence_penalty: float | None = Field(default=None, ge=-2.0, le=2.0)
+    frequency_penalty: float | None = Field(default=None, ge=-2.0, le=2.0)
+    seed: int | None = Field(default=None, ge=0, le=2**32 - 1)
+    chat_template_kwargs: dict[str, Any] | None = Field(default=None)
+    required_verified_controls: list[str] | None = Field(default=None, max_length=32)
     input_limit: int | None = Field(default=None, gt=0, le=2_000_000)
     output_limit: int | None = Field(default=None, gt=0, le=200_000)
     output_mode: OutputMode | None = None

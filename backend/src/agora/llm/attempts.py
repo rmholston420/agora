@@ -51,6 +51,7 @@ def make_db_recorder(
         elapsed_ms: int = 0,
         gpu_started: dict[str, Any] | None = None,
         gpu_ended: dict[str, Any] | None = None,
+        effective_settings: dict[str, Any] | None = None,
     ) -> None:
         async with session_factory() as session:
             existing = (
@@ -70,6 +71,8 @@ def make_db_recorder(
                 # re-dispatches the attempt, so its snapshots are new reads).
                 existing.gpu_started = gpu_started
                 existing.gpu_ended = gpu_ended
+                if effective_settings is not None:
+                    existing.effective_settings = effective_settings
                 if existing.ended_at is None:
                     existing.ended_at = datetime.now(UTC)
             else:
@@ -86,6 +89,7 @@ def make_db_recorder(
                         raw_response=raw_response,
                         gpu_started=gpu_started,
                         gpu_ended=gpu_ended,
+                        effective_settings=effective_settings,
                     )
                 )
             await session.commit()

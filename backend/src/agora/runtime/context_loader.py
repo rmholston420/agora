@@ -1149,10 +1149,32 @@ async def _forum_structure(session: AsyncSession, *, room_id: str) -> dict[str, 
 
 
 def model_settings_for(profile: ModelProfileVersion) -> dict[str, Any]:
-    """Sampling knobs from the frozen profile — never secrets (§10.2)."""
-    return {
+    """Sampling knobs from the frozen profile — never secrets (§10.2).
+
+    ADR-0078: the §7 lattice (top_k, min_p, penalties, seed, template kwargs)
+    is emitted ONLY when set (not NULL). Existing profiles leave those columns
+    NULL, so their outbound payload is byte-identical to pre-lattice —
+    spec §3.9 ("never assert a setting you did not request") and CFG-002/003
+    (a profile maps to exactly its declared sampling).
+    """
+    settings: dict[str, Any] = {
         "temperature": profile.temperature,
         "top_p": profile.top_p,
         "max_tokens": profile.output_limit,
         "output_mode": profile.output_mode.value,
     }
+    if profile.top_k is not None:
+        settings["top_k"] = profile.top_k
+    if profile.min_p is not None:
+        settings["min_p"] = profile.min_p
+    if profile.repeat_penalty is not None:
+        settings["repeat_penalty"] = profile.repeat_penalty
+    if profile.presence_penalty is not None:
+        settings["presence_penalty"] = profile.presence_penalty
+    if profile.frequency_penalty is not None:
+        settings["frequency_penalty"] = profile.frequency_penalty
+    if profile.seed is not None:
+        settings["seed"] = profile.seed
+    if profile.chat_template_kwargs is not None:
+        settings["chat_template_kwargs"] = dict(profile.chat_template_kwargs)
+    return settings

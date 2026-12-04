@@ -18,6 +18,7 @@ receipt can never commit without its domain row.
 from __future__ import annotations
 
 import hashlib
+import json
 import uuid
 from typing import Any, cast
 
@@ -63,6 +64,16 @@ _PROFILE_FIELDS = (
     "input_limit",
     "output_limit",
     "output_mode",
+    # ADR-0078: the §7 lattice (None = not set = excluded from the
+    # fingerprint, so existing profiles keep a byte-identical fingerprint).
+    "top_k",
+    "min_p",
+    "repeat_penalty",
+    "presence_penalty",
+    "frequency_penalty",
+    "seed",
+    "chat_template_kwargs",
+    "required_verified_controls",
 )
 
 
@@ -71,7 +82,7 @@ def _mutation_service(request: Request) -> MutationService:
 
 
 def _version_config(v: ModelProfileVersion) -> dict[str, Any]:
-    return {
+    cfg: dict[str, Any] = {
         "version": v.version,
         "endpoint": v.endpoint,
         "model_id": v.model_id,
@@ -82,10 +93,43 @@ def _version_config(v: ModelProfileVersion) -> dict[str, Any]:
         "output_mode": v.output_mode.value,
         "fingerprint": v.fingerprint,
     }
+    # ADR-0078: the §7 lattice — emitted only when set (None stays absent so
+    # existing profiles keep the pre-lattice wire shape).
+    if v.top_k is not None:
+        cfg["top_k"] = v.top_k
+    if v.min_p is not None:
+        cfg["min_p"] = v.min_p
+    if v.repeat_penalty is not None:
+        cfg["repeat_penalty"] = v.repeat_penalty
+    if v.presence_penalty is not None:
+        cfg["presence_penalty"] = v.presence_penalty
+    if v.frequency_penalty is not None:
+        cfg["frequency_penalty"] = v.frequency_penalty
+    if v.seed is not None:
+        cfg["seed"] = v.seed
+    if v.chat_template_kwargs is not None:
+        cfg["chat_template_kwargs"] = dict(v.chat_template_kwargs)
+    if v.required_verified_controls is not None:
+        cfg["required_verified_controls"] = list(v.required_verified_controls)
+    return cfg
 
 
 def _fingerprint(fields: dict[str, Any]) -> str:
-    raw = ":".join(f"{k}={fields[k]}" for k in sorted(fields))
+    # ADR-0078: skip None (not-set lattice) and canonicalize dicts/lists so
+    # the fingerprint is a stable function of the SET configuration. Existing
+    # profiles (all lattice NULL) hash exactly the 7 legacy fields -> a
+    # byte-identical fingerprint, so their §21.5 capability reports keep
+    # matching (CFG-006: a new profile version must not mutate old records;
+    # and a NULL-lattice PATCH of an existing profile is a no-op here).
+    items = []
+    for k in sorted(fields):
+        val = fields[k]
+        if val is None:
+            continue
+        if isinstance(val, (dict, list)):
+            val = json.dumps(val, sort_keys=True, separators=(",", ":"))
+        items.append(f"{k}={val}")
+    raw = ":".join(items)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:32]
 
 
@@ -310,6 +354,15 @@ async def create_profile(body: ModelProfileCreate, request: Request) -> Any:
             input_limit=body.input_limit,
             output_limit=body.output_limit,
             output_mode=body.output_mode,
+            # ADR-0078: the §7 lattice (None = not set).
+            top_k=fields["top_k"],
+            min_p=fields["min_p"],
+            repeat_penalty=fields["repeat_penalty"],
+            presence_penalty=fields["presence_penalty"],
+            frequency_penalty=fields["frequency_penalty"],
+            seed=fields["seed"],
+            chat_template_kwargs=fields["chat_template_kwargs"],
+            required_verified_controls=fields["required_verified_controls"],
             fingerprint=_fingerprint(fields),
         )
         session.add(version)
@@ -557,6 +610,16 @@ async def patch_profile(profile_id: str, body: ModelProfilePatch, request: Reque
             "input_limit": cur.input_limit,
             "output_limit": cur.output_limit,
             "output_mode": cur.output_mode,
+            # ADR-0078: carry the §7 lattice forward (a NULL-lattice body
+            # field leaves it unchanged; a set one overrides).
+            "top_k": cur.top_k,
+            "min_p": cur.min_p,
+            "repeat_penalty": cur.repeat_penalty,
+            "presence_penalty": cur.presence_penalty,
+            "frequency_penalty": cur.frequency_penalty,
+            "seed": cur.seed,
+            "chat_template_kwargs": cur.chat_template_kwargs,
+            "required_verified_controls": cur.required_verified_controls,
         }
         changed = False
         for f in _PROFILE_FIELDS:
@@ -580,6 +643,15 @@ async def patch_profile(profile_id: str, body: ModelProfilePatch, request: Reque
             input_limit=new_fields["input_limit"],
             output_limit=new_fields["output_limit"],
             output_mode=new_fields["output_mode"],
+            # ADR-0078: the §7 lattice, carried forward / overridden above.
+            top_k=new_fields["top_k"],
+            min_p=new_fields["min_p"],
+            repeat_penalty=new_fields["repeat_penalty"],
+            presence_penalty=new_fields["presence_penalty"],
+            frequency_penalty=new_fields["frequency_penalty"],
+            seed=new_fields["seed"],
+            chat_template_kwargs=new_fields["chat_template_kwargs"],
+            required_verified_controls=new_fields["required_verified_controls"],
             fingerprint=_fingerprint(fp_fields),
         )
         session.add(nv)

@@ -345,6 +345,12 @@ class AttemptRunner:
                 elapsed_ms=result.elapsed_ms,
                 gpu_started=gpu_started,
                 gpu_ended=gpu_ended,
+                # ADR-0078 / CFG-001: the EFFECTIVE (outbound) settings are
+                # exactly ``current.settings`` — the dict the gateway expands
+                # verbatim into the wire payload (``**dict(req.settings)``).
+                # Recording them per attempt makes "recorded effective ==
+                # outbound request" auditable.
+                effective_settings=dict(current.settings),
             )
             if outcome == ModelOutcome.ok:
                 return result

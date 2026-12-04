@@ -272,6 +272,25 @@ class ModelProfileVersion(Base):
     model_id: Mapped[str] = mapped_column(Text, nullable=False)
     temperature: Mapped[float] = mapped_column(nullable=False, default=1.0)
     top_p: Mapped[float] = mapped_column(nullable=False, default=1.0)
+    # --- Behavioral-diversity spec v2 §7: inference-profile sampling lattice.
+    # All nullable: None = "not set" -> model_settings_for omits the field from
+    # the outbound request (spec §3.9: never assert a setting you did not
+    # request; existing profiles keep a byte-identical wire payload, ADR-0078).
+    top_k: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    min_p: Mapped[float | None] = mapped_column(Float, nullable=True)
+    repeat_penalty: Mapped[float | None] = mapped_column(Float, nullable=True)
+    presence_penalty: Mapped[float | None] = mapped_column(Float, nullable=True)
+    frequency_penalty: Mapped[float | None] = mapped_column(Float, nullable=True)
+    seed: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Jinja template switches (enable_thinking / reasoning_effort /
+    # preserve_thinking) — a separate, template-dependent control class the
+    # spec treats distinct from the native samplers.
+    chat_template_kwargs: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    # ADR-0078 fail-closed gate: controls this profile REQUIRES to be
+    # behaviorally verified before dispatch. Empty/None = no requirement
+    # (existing profiles never block). A name here absent from the runtime's
+    # verified set -> BLOCKED_RUNTIME_CAPABILITY, never a silent pass.
+    required_verified_controls: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
     input_limit: Mapped[int] = mapped_column(BigInteger, nullable=False)
     output_limit: Mapped[int] = mapped_column(BigInteger, nullable=False)
     output_mode: Mapped[OutputMode] = mapped_column(SAEnum(OutputMode, name="output_mode"), nullable=False)
@@ -1010,6 +1029,12 @@ class ModelCall(Base):
     uncertainty: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     raw_response: Mapped[str | None] = mapped_column(Text, nullable=True)
     finish_reason: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # ADR-0078 / spec §3.9 + CFG-001: the EFFECTIVE (outbound) settings actually
+    # sent to the wire for this attempt. The REQUESTED settings are already
+    # persisted on context_bundles.request_settings; effective = requested
+    # after mode-envelope + any adjustment. Recording them per attempt makes
+    # "recorded effective == outbound request" auditable and a drift detector.
+    effective_settings: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     # GPU snapshot fields (§6.2/§19.2): from the start, T1.1.
     gpu_started: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     gpu_ended: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
