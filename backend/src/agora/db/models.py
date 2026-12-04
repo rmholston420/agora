@@ -2749,3 +2749,50 @@ class SdxOperatorRating(Base):
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class ModelControlVerification(Base):
+    """ADR-0079: a behavioral verification record for one sampling control.
+
+    The evidence-write surface for the ADR-0078 fail-closed gate. One row per
+    (profile_version, control, run): the A/B verdict + reason + full evidence
+    payload (JSONB — exactly what ``ops/capability/verify_sampling_controls.py``
+    emits) + the lane/model the evidence was measured on.
+
+    Only a ``verified`` record contributes to a profile version's verified-set
+    (and only when ``lane``/``model`` match the version's endpoint/model — see
+    ``llm.sampling.verified_controls_from_records``). A ``not_verified`` record is
+    stored as the audit trail of what does NOT work but never opens the gate.
+    ``profile_version_id`` cascades from the immutable version row, so a
+    re-measured (patched) profile — a NEW version row — starts with no records
+    and re-blocks until re-verified (ADR-0079, no TTL needed).
+    """
+
+    __tablename__ = "model_control_verifications"
+    __table_args__ = (
+        Index("ix_mcv_profile_control", "profile_version_id", "control"),
+        CheckConstraint(
+            "verdict IN ('verified','not_verified')", name="ck_mcv_verdict"
+        ),
+    )
+    id: Mapped[str] = _uuid()
+    profile_version_id: Mapped[str] = mapped_column(
+        ForeignKey("model_profile_versions.id", ondelete="CASCADE"), nullable=False
+    )
+    # The control name as the gate knows it: a top-level native sampler key
+    # (e.g. ``top_k``) or a template-kwargs control (e.g.
+    # ``chat_template_kwargs.enable_thinking``) — the same names that appear in
+    # ``required_verified_controls`` and in ``classify_sampling_support``.
+    control: Mapped[str] = mapped_column(String(128), nullable=False)
+    verdict: Mapped[str] = mapped_column(String(16), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    evidence: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    # The lane (base URL) + model the A/B was measured on. The verified-set
+    # only transfers to a profile version whose endpoint/model match these
+    # (effect is a property of the served endpoint + model, not the field name).
+    lane: Mapped[str] = mapped_column(String(512), nullable=False)
+    model: Mapped[str] = mapped_column(String(255), nullable=False)
+    run_utc: Mapped[str] = mapped_column(String(32), nullable=False)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

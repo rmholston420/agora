@@ -56,6 +56,9 @@ SPEC_TABLE: set[tuple[str, str]] = {
     ("PATCH", "/api/model-profiles/{id}"),
     ("POST", "/api/model-profiles/{id}/capability-test"),
     ("GET", "/api/capability-reports/{id}"),
+    # ADR-0079: sampling-control verification records (gate open path).
+    ("POST", "/api/model-profiles/{id}/verify-control"),
+    ("GET", "/api/model-profiles/{id}/verifications"),
     ("GET", "/api/agents"),
     ("POST", "/api/agents"),
     ("GET", "/api/agents/{id}"),
@@ -163,6 +166,9 @@ P2_SCOPE: set[tuple[str, str]] = {
     ("PATCH", "/api/model-profiles/{id}"),
     ("POST", "/api/model-profiles/{id}/capability-test"),
     ("GET", "/api/capability-reports/{id}"),
+    # ADR-0079: sampling-control verification records (gate open path).
+    ("POST", "/api/model-profiles/{id}/verify-control"),
+    ("GET", "/api/model-profiles/{id}/verifications"),
     ("GET", "/api/agents"),
     ("POST", "/api/agents"),
     ("GET", "/api/agents/{id}"),

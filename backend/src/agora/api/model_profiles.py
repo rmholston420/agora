@@ -28,6 +28,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from agora.api import common
 from agora.api.schemas import (
+    ModelControlVerificationOut,
+    ModelControlVerifyIn,
     ModelProfileCreate,
     ModelProfileOut,
     ModelProfilePatch,
@@ -39,12 +41,14 @@ from agora.db.models import (
     CapabilityTestJob,
     CommandReceipt,
     CommandState,
+    ModelControlVerification,
     ModelProfile,
     ModelProfileVersion,
     SdxModelLineage,
 )
 from agora.db.session import session_scope
 from agora.llm import capability_tests as ct
+from agora.llm import sampling as _sampling_api
 from agora.services.mutations import MutationRequest, MutationService
 from agora.settings import AgoraSettings, endpoint_in_trust_domain
 from agora.social.lineage import compute_fingerprint, sampling_class_for
@@ -836,3 +840,167 @@ async def get_capability_report(report_id: str, request: Request) -> Any:
             # authorize forum runs, or vice versa).
             "family": row.family,
         }
+
+
+# --- ADR-0079: sampling-control verification records ----------------------------
+
+
+def _verification_out(row: ModelControlVerification, version: ModelProfileVersion) -> dict[str, Any]:
+    """Wire shape for one verification record, with the live transfer check.
+
+    ``lane_match`` is a RELEVANCE flag, not an effect flag: it is True only
+    when the record was measured on the version's CURRENT dispatch target
+    (endpoint + model_id, lane/model transfer rule). A record measured on
+    another lane/model is returned with ``lane_match: false`` so its evidence
+    is never read as applying here.
+
+    Note the split from "opens the gate": the ADR-0078 gate opens a control
+    only when ``lane_match`` AND ``verdict == "verified"`` (``sampling.
+    record_opens_gate``). So a ``not_verified`` record on the correct lane
+    still shows ``lane_match: true`` — it is relevant evidence, it simply
+    concludes the control does not work. The read surface reports the
+    relevance; the verdict field carries the conclusion."""
+    out = {
+        "id": row.id,
+        "profile_version_id": row.profile_version_id,
+        "control": row.control,
+        "verdict": row.verdict,
+        "reason": row.reason,
+        "evidence": row.evidence,
+        "lane": row.lane,
+        "model": row.model,
+        "run_utc": row.run_utc,
+        "created_at": _ts(row.created_at),
+    }
+    out["lane_match"] = (
+        _sampling_api.lane_matches(row.lane, version.endpoint)
+        and _sampling_api.model_matches(row.model, version.model_id)
+    )
+    return out
+
+
+@router.get("/{profile_id}/verifications", response_model=list[ModelControlVerificationOut])
+async def list_verifications(profile_id: str, request: Request) -> Any:
+    """ADR-0079: the verification records for a profile's CURRENT version.
+
+    Read-only. Each record carries ``lane_match`` — a RELEVANCE flag, True
+    only when the record's lane/model match the version's dispatch target
+    (the lane/model transfer rule). A record on a different lane/model is
+    returned (audit trail) with ``lane_match: false`` so its evidence is never
+    read as applying here. The gate opens a control only when
+    ``lane_match`` AND ``verdict == "verified"``; a ``not_verified`` record on
+    the correct lane shows ``lane_match: true`` (relevant) but opens nothing
+    (the verdict concludes the control does not work)."""
+    async with session_scope(request.app.state.session_factory) as session:
+        profile_id = await _resolve_profile_ref(session, profile_id)
+        p = (
+            await session.execute(select(ModelProfile).where(ModelProfile.id == profile_id))
+        ).scalar_one_or_none()
+        if p is None or p.current_version is None:
+            raise common.not_found_http("model profile with a configuration version")
+        version = (
+            await session.execute(
+                select(ModelProfileVersion).where(ModelProfileVersion.id == p.current_version)
+            )
+        ).scalar_one_or_none()
+        if version is None:
+            raise common.not_found_http("model profile configuration version")
+        rows = (
+            await session.execute(
+                select(ModelControlVerification)
+                .where(ModelControlVerification.profile_version_id == version.id)
+                .order_by(ModelControlVerification.created_at.asc(), ModelControlVerification.id.asc())
+            )
+        ).scalars().all()
+        return [_verification_out(r, version) for r in rows]
+
+
+@router.post("/{profile_id}/verify-control", status_code=201, response_model=ModelControlVerificationOut)
+async def verify_control(profile_id: str, body: ModelControlVerifyIn, request: Request) -> Any:
+    """ADR-0079: record one behavioral A/B verdict for a sampling control.
+
+    Persists the evidence the ADR-0078 gate's verified-set reads. Idempotent
+    (house rule — Idempotency-Key required; replay returns the original
+    record byte-identical). The verdict is stored VERBATIM — including
+    ``not_verified`` (the audit trail of what does NOT work) — but only a
+    ``verified`` verdict whose lane/model match the version's dispatch target
+    opens the gate (lane/model transfer rule, ``sampling.record_opens_gate``).
+    A re-measured profile is a NEW immutable version row (ADR-0078 PATCH
+    semantics) that starts with no records, so a required control re-blocks
+    until re-verified — no TTL or invalidation needed.
+    """
+    key = common.require_idempotency_key(request)
+    req_hash = common.canonical_json_hash(body.model_dump(mode="json"))
+    existing = await common.guard_idempotent(
+        request.app.state.session_factory,
+        command_kind="model_profile.verify-control",
+        idempotency_key=key,
+        request_hash=req_hash,
+    )
+    replay = common.resolve_idempotency(existing, req_hash)
+    if replay is not None:
+        return replay
+
+    captured: list[dict[str, Any]] = []
+
+    async def apply(session: AsyncSession) -> None:
+        p = (
+            await session.execute(select(ModelProfile).where(ModelProfile.id == profile_id).with_for_update())
+        ).scalar_one_or_none()
+        if p is None or p.current_version is None:
+            raise common.validation_http("model profile has no configuration version to verify against")
+        version = (
+            await session.execute(
+                select(ModelProfileVersion).where(ModelProfileVersion.id == p.current_version)
+            )
+        ).scalar_one_or_none()
+        if version is None:
+            raise common.validation_http("model profile configuration version is missing")
+        record = ModelControlVerification(
+            profile_version_id=version.id,
+            control=body.control,
+            verdict=body.verdict,
+            reason=body.reason,
+            evidence=body.evidence,
+            lane=body.lane,
+            model=body.model,
+            run_utc=body.run_utc,
+        )
+        session.add(record)
+        await session.flush()
+        body_out = _verification_out(record, version)
+        captured.append(body_out)
+        await common.store_command_receipt(
+            session,
+            effect_key=common.command_effect_key("model_profile.verify-control", key),
+            idempotency_key=key,
+            request_hash=req_hash,
+            command_kind="model_profile.verify-control",
+            original_response={"status_code": 201, "body": body_out},
+        )
+
+    async with session_scope(request.app.state.session_factory) as session:
+        profile_id = await _resolve_profile_ref(session, profile_id)
+
+    result = await _mutation_service(request).execute(
+        MutationRequest(
+            room_id="",  # config-scoped: no room involved
+            effect_key=common.command_effect_key("model_profile.verify-control", key),
+            input={
+                "model_profile.verify-control": {
+                    "profile_id": profile_id,
+                    **body.model_dump(mode="json"),
+                }
+            },
+            actor_type="operator",
+            actor_id="operator",
+            event_type="config.model_control_verified",
+            payload={"profile_id": profile_id, "control": body.control, "verdict": body.verdict},
+            apply=apply,
+            config_scope=True,
+        )
+    )
+    if isinstance(result, DomainError):
+        raise result
+    assert captured, "apply committed but did not capture the 201 body"
+    return captured[0]

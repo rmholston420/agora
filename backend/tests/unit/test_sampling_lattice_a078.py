@@ -29,7 +29,12 @@ from agora.db.models import ModelProfileVersion, OutputMode
 from agora.llm.sampling import (
     FORWARDED_NATIVE_CONTROLS,
     classify_sampling_support,
+    lane_matches,
+    model_matches,
+    normalize_lane,
+    record_opens_gate,
     resolve_dispatch,
+    verified_controls_from_records,
 )
 from agora.runtime.context_loader import model_settings_for
 
@@ -265,3 +270,128 @@ def test_partial_verification_blocks_the_unverified_remainder():
     )
     assert d.allowed is False
     assert d.blocking == ("min_p",)
+
+
+# --- ADR-0079: verification-record → verified-set (lane/model transfer) -------
+#
+# The single tested source of the rule "a record opens a control for a profile
+# version only if verdict is `verified` AND it was measured on the SAME lane +
+# model the version dispatches to." The API (lane_match display) and the
+# workflow gate (verified-set construction) both call these.
+
+
+def _rec(**over: object) -> dict:
+    base: dict = {
+        "verdict": "verified",
+        "profile_version_id": "pv-1",
+        "control": "top_k",
+        "lane": "http://127.0.0.1:8090/v1",
+        "model": "Qwen3.8-27B",
+    }
+    base.update(over)
+    return base
+
+
+def test_normalize_lane_strips_path_and_is_case_insensitive():
+    # The path (the operator's OpenAI-compat mount) is NOT a different lane.
+    assert normalize_lane("http://H:8090/v1") == normalize_lane("http://h:8090")
+    assert normalize_lane("https://user:pw@H:1") == "https://h:1"
+    # Whitespace/empty input collapses to the default-scheme form (both the
+    # SAME, so it can never accidentally match a real lane) — the guard is the
+    # bool() check in lane_matches/model_matches, not the empty string here.
+    assert normalize_lane("  ") == normalize_lane("") == "http://"
+
+
+def test_lane_matches_path_and_case_insensitive():
+    assert lane_matches("http://127.0.0.1:8090/v1", "http://127.0.0.1:8090") is True
+    assert lane_matches("http://H:8090", "http://h:8090/v1") is True
+    assert lane_matches("http://127.0.0.1:8090", "http://127.0.0.1:8092") is False
+    assert lane_matches("", "http://127.0.0.1:8090") is False  # empty -> no match
+
+
+def test_model_matches_case_insensitive_and_strips():
+    assert model_matches("Qwen3.8-27B", "qwen3.8-27b") is True
+    assert model_matches("  Qwen  ", "qwen") is True
+    assert model_matches("A", "B") is False
+    assert model_matches("", "A") is False
+
+
+def test_record_opens_gate_only_when_verified_version_and_lane_model_match():
+    # The happy path: verified + same version + matching lane/model.
+    rec = _rec()
+    assert (
+        record_opens_gate(
+            rec, profile_version_id="pv-1", target_endpoint="http://127.0.0.1:8090/v1",
+            target_model="Qwen3.8-27B",
+        )
+        is True
+    )
+    # not_verified never opens, even on an exact lane/model match.
+    assert record_opens_gate(
+        _rec(verdict="not_verified"),
+        profile_version_id="pv-1", target_endpoint="http://127.0.0.1:8090",
+        target_model="Qwen3.8-27B",
+    ) is False
+    # A record keyed to ANOTHER version never transfers.
+    assert record_opens_gate(
+        _rec(profile_version_id="pv-OTHER"),
+        profile_version_id="pv-1", target_endpoint="http://127.0.0.1:8090",
+        target_model="Qwen3.8-27B",
+    ) is False
+    # A record measured on a DIFFERENT LANE never transfers (effect is a
+    # property of the served endpoint, not the field name).
+    assert record_opens_gate(
+        _rec(lane="http://127.0.0.1:8092"),
+        profile_version_id="pv-1", target_endpoint="http://127.0.0.1:8090",
+        target_model="Qwen3.8-27B",
+    ) is False
+    # A record measured on a DIFFERENT MODEL never transfers.
+    assert record_opens_gate(
+        _rec(model="OTHER-model"),
+        profile_version_id="pv-1", target_endpoint="http://127.0.0.1:8090",
+        target_model="Qwen3.8-27B",
+    ) is False
+
+
+def test_verified_controls_from_records_collects_only_qualifying_controls():
+    records = [
+        _rec(control="top_k"),  # qualifies
+        _rec(control="min_p", verdict="not_verified"),  # not verified
+        _rec(control="presence_penalty", lane="http://127.0.0.1:8092"),  # wrong lane
+        _rec(control="frequency_penalty", model="OTHER"),  # wrong model
+    ]
+    verified = verified_controls_from_records(
+        records,
+        profile_version_id="pv-1", target_endpoint="http://127.0.0.1:8090",
+        target_model="Qwen3.8-27B",
+    )
+    assert verified == frozenset({"top_k"})
+    # The fail-closed default: no records -> empty set.
+    assert verified_controls_from_records(
+        [], profile_version_id="pv-1", target_endpoint="http://127.0.0.1:8090",
+        target_model="Qwen3.8-27B",
+    ) == frozenset()
+
+
+def test_gate_end_to_end_record_opens_a_blocked_control():
+    # The composition the workflow gate performs: a record that matches the
+    # version's lane/model upgrades a blocked required control to allowed.
+    settings = {"top_k": 40}
+    records = [_rec(control="top_k")]
+    verified = verified_controls_from_records(
+        records,
+        profile_version_id="pv-1", target_endpoint="http://127.0.0.1:8090",
+        target_model="Qwen3.8-27B",
+    )
+    d = resolve_dispatch(settings, required=["top_k"], verified=verified)
+    assert d.allowed is True
+    # A record on the wrong lane leaves the required control blocked.
+    records2 = [_rec(control="top_k", lane="http://127.0.0.1:8092")]
+    verified2 = verified_controls_from_records(
+        records2,
+        profile_version_id="pv-1", target_endpoint="http://127.0.0.1:8090",
+        target_model="Qwen3.8-27B",
+    )
+    d2 = resolve_dispatch(settings, required=["top_k"], verified=verified2)
+    assert d2.allowed is False
+    assert d2.blocking == ("top_k",)

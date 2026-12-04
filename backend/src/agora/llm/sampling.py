@@ -173,3 +173,80 @@ def resolve_dispatch(
     )
     blocking = tuple(r for r in required_list if status.get(r) != SUPPORTED)
     return DispatchDecision(allowed=not blocking, blocking=blocking, status=status)
+
+
+# ---------------------------------------------------------------------------
+# ADR-0079: verification-record → verified-set resolution (lane/model transfer).
+#
+# A control is only "verified" for a profile version when a stored record
+# (1) has verdict `verified`, (2) is keyed to that version, and (3) was
+# measured on the SAME lane + model the version dispatches to. Effect is a
+# property of the served endpoint + model, not of the field name — a top_k
+# A/B on :8092 proves nothing about :8090. These helpers are the single
+# tested source of that rule, shared by the API (lane_match display) and the
+# workflow gate (verified-set construction).
+# ---------------------------------------------------------------------------
+
+
+def normalize_lane(url: str) -> str:
+    """Canonical lane form for transfer comparison: scheme+host+port, no
+    credentials, no path, no trailing slash, lowercase. ``http://H:1/v1`` and
+    ``http://H:1`` are the SAME lane (the path is the operator's choice of
+    OpenAI-compat mount, not a different endpoint)."""
+    url = (url or "").strip()
+    if "://" in url:
+        scheme, _, rest = url.partition("://")
+    else:
+        scheme, _, rest = "http", "://", url
+    rest = rest.split("@")[-1]  # strip credentials
+    hostport = rest.split("/", 1)[0].lower().rstrip("/")
+    return f"{scheme.lower()}://{hostport}"
+
+
+def lane_matches(record_lane: str, target_endpoint: str) -> bool:
+    return bool(target_endpoint) and normalize_lane(record_lane) == normalize_lane(target_endpoint)
+
+
+def model_matches(record_model: str, target_model: str) -> bool:
+    return bool(target_model) and (record_model or "").strip().lower() == (target_model or "").strip().lower()
+
+
+def record_opens_gate(
+    record: dict[str, Any],
+    *,
+    profile_version_id: str,
+    target_endpoint: str,
+    target_model: str,
+) -> bool:
+    """True iff this stored verification record contributes to the given
+    version's verified-set: verdict is `verified`, keyed to the version, and
+    measured on a lane/model matching the version's dispatch target."""
+    if record.get("verdict") != "verified":
+        return False
+    if record.get("profile_version_id") != profile_version_id:
+        return False
+    if not lane_matches(record.get("lane", ""), target_endpoint):
+        return False
+    return model_matches(record.get("model", ""), target_model)
+
+
+def verified_controls_from_records(
+    records: Iterable[dict[str, Any]],
+    *,
+    profile_version_id: str,
+    target_endpoint: str,
+    target_model: str,
+) -> frozenset[str]:
+    """The set of control names verified FOR this version on this lane/model
+    (the ``verified`` input for :func:`resolve_dispatch`). Empty when no
+    record qualifies — the ADR-0078 fail-closed default, preserved."""
+    return frozenset(
+        r["control"]
+        for r in records
+        if record_opens_gate(
+            r,
+            profile_version_id=profile_version_id,
+            target_endpoint=target_endpoint,
+            target_model=target_model,
+        )
+    )

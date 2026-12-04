@@ -536,8 +536,16 @@ async def _profile_sampling_gate(
     verification exists; the default verified set is EMPTY, so a declared
     requirement is never a silent pass (spec §30, CFG-005). Returns the
     ``DispatchDecision`` (its ``allowed``/``machine_reason`` drive dispatch).
+
+    ADR-0079: the verified-set is now computed from stored
+    ``model_control_verifications`` records (not a static in-memory set). A
+    record only counts if it is verdict ``verified`` AND was measured on a
+    lane/model matching this version's dispatch target (lane/model transfer
+    rule, ``sampling.verified_controls_from_records``). No records -> empty
+    set -> a required control still blocks (ADR-0078 CFG-005 preserved).
     """
-    from agora.db.models import ModelProfileVersion
+    from agora.db.models import ModelControlVerification, ModelProfileVersion
+    from agora.llm import sampling as _sampling
     from agora.llm.sampling import DispatchDecision, resolve_dispatch
 
     row = (
@@ -552,9 +560,34 @@ async def _profile_sampling_gate(
     required: list[str] = []
     if row is not None and row.required_verified_controls:
         required = list(row.required_verified_controls)
-    if not required:
+    if not required or row is None:
         return DispatchDecision(allowed=True, blocking=(), status={})
-    return resolve_dispatch(settings, required)
+    # ADR-0079: build the verified-set from stored records, honoring the
+    # lane/model transfer rule (a record measured elsewhere never transfers).
+    records = (
+        await session.execute(
+            select(ModelControlVerification).where(
+                ModelControlVerification.profile_version_id == profile_version_id
+            )
+        )
+    ).scalars().all()
+    record_dicts = [
+        {
+            "verdict": r.verdict,
+            "profile_version_id": r.profile_version_id,
+            "control": r.control,
+            "lane": r.lane,
+            "model": r.model,
+        }
+        for r in records
+    ]
+    verified = _sampling.verified_controls_from_records(
+        record_dicts,
+        profile_version_id=profile_version_id,
+        target_endpoint=row.endpoint,
+        target_model=row.model_id,
+    )
+    return resolve_dispatch(settings, required, verified=verified)
 
 
 def dispatch_target(

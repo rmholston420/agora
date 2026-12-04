@@ -123,6 +123,55 @@ class ModelProfileOut(BaseModel):
     latest_capability_report: dict[str, Any] | None = None
 
 
+# --- ADR-0079: sampling-control verification records ------------------------------
+
+
+class ModelControlVerifyIn(BaseModel):
+    """One behavioral A/B verdict for a sampling control (ADR-0079).
+
+    The body is exactly the shape
+    ``ops/capability/verify_sampling_controls.py`` emits per control (plus the
+    lane/model it measured on). Only a ``verified`` verdict can open the
+    ADR-0078 gate; ``not_verified`` is stored as the audit trail of what does
+    NOT work and never contributes to the verified-set.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    control: str = Field(min_length=1, max_length=128)
+    verdict: str = Field(pattern=r"^(verified|not_verified)$")
+    reason: str = Field(min_length=1)
+    evidence: dict[str, Any] = Field(default_factory=dict)
+    # The lane (base URL) + model the A/B was measured on. The record only
+    # opens a control for a profile version whose endpoint/model match these.
+    lane: str = Field(min_length=1, max_length=512)
+    model: str = Field(min_length=1, max_length=255)
+    run_utc: str = Field(min_length=1, max_length=32)
+
+
+class ModelControlVerificationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    profile_version_id: str
+    control: str
+    verdict: str
+    reason: str
+    evidence: dict[str, Any]
+    lane: str
+    model: str
+    run_utc: str
+    created_at: str
+
+    # The lane/model this record was measured on vs the profile version's
+    # dispatch target — a RELEVANCE flag: `True` only when the record's
+    # lane/model match the version (the lane/model transfer rule). It is NOT
+    # an effect flag — the gate opens a control only when `lane_match` AND
+    # `verdict == "verified"`; a `not_verified` record on the correct lane is
+    # still `lane_match: true` (relevant evidence concluding "does not work").
+    lane_match: bool = True
+
+
 # --- agents ------------------------------------------------------------------------
 
 

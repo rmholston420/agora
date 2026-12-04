@@ -53,6 +53,10 @@ NON_ROOM_EVENT_ALLOWLIST: frozenset[str] = frozenset(
         "config.model_profile_created",
         "config.model_profile_updated",
         "config.capability_test_accepted",
+        # ADR-0079: a sampling-control verification record written for a model
+        # profile version — config-plane (room_id="" + config_scope), the
+        # evidence-write surface that opens the ADR-0078 fail-closed gate.
+        "config.model_control_verified",
         # SDX S1 (AGORA-EXT-SDX-1.0 §4.1): operator-declared lineage
         # fingerprint for a model profile version — config-plane (room_id=""
         # + config_scope), not a room-stream event.

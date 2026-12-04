@@ -26,7 +26,12 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import delete
 
-from agora.db.models import CapabilityTestJob, ModelProfile, ModelProfileVersion
+from agora.db.models import (
+    CapabilityTestJob,
+    ModelControlVerification,
+    ModelProfile,
+    ModelProfileVersion,
+)
 from agora.db.session import make_engine, make_session_factory
 from agora.main import create_app
 from agora.settings import AgoraSettings
@@ -163,5 +168,142 @@ def test_capability_test_name_and_id_share_idempotency_key(client, profile, sess
         async with session_factory() as s:
             await s.execute(delete(CapabilityTestJob).where(CapabilityTestJob.id == job_ref))
             await s.commit()
+
+    asyncio.run(_cleanup())
+
+
+# --- ADR-0079: sampling-control verification records (gate open path) ---------
+
+
+def _verify_body(**over: Any) -> dict[str, Any]:
+    base: dict[str, Any] = {
+        "control": "top_k",
+        "verdict": "verified",
+        "reason": "A/B: top_k=40 changed the completion vs top_k=0 (clear divergence)",
+        "evidence": {"draw_a": "…", "draw_b": "…", "divergence": 0.42},
+        "lane": "http://127.0.0.1:8090/v1",  # matches the fixture profile's endpoint
+        "model": "qwen3.8-27b-code",  # matches the fixture profile's model_id
+        "run_utc": "2026-12-04T00:00:00Z",
+    }
+    base.update(over)
+    return base
+
+
+def test_verify_control_post_then_list_lane_match(client, profile, session_factory):
+    """A `verified` record measured on the profile's own lane/model is stored
+    and shows ``lane_match: true`` (the gate would honor it)."""
+    key = f"t86-verify-{uuid.uuid4().hex}"
+    r = client.post(
+        f"/api/model-profiles/{profile['id']}/verify-control",
+        headers={"Idempotency-Key": key},
+        json=_verify_body(),
+    )
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["control"] == "top_k"
+    assert body["verdict"] == "verified"
+    assert body["lane_match"] is True, "record on the profile's own lane/model must match"
+    rec_id = body["id"]
+
+    # GET .../verifications lists it (same lane_match).
+    g = client.get(f"/api/model-profiles/{profile['id']}/verifications")
+    assert g.status_code == 200, g.text
+    rows = [row for row in g.json() if row["id"] == rec_id]
+    assert len(rows) == 1
+    assert rows[0]["lane_match"] is True
+
+    async def _cleanup() -> None:
+        async with session_factory() as s:
+            await s.execute(delete(ModelControlVerification).where(ModelControlVerification.id == rec_id))
+            await s.commit()
+
+    import asyncio
+
+    asyncio.run(_cleanup())
+
+
+def test_not_verified_and_wrong_lane_are_stored_but_do_not_open(client, profile, session_factory):
+    """The audit trail, precisely: ``lane_match`` is a RELEVANCE flag.
+    - a `not_verified` verdict measured on the CORRECT lane/model is still
+      relevant (``lane_match: true``) — it concludes the control does NOT work,
+      but it opens nothing (the gate needs verdict == verified too).
+    - a `verified` verdict measured on a DIFFERENT lane/model is NOT relevant
+      (``lane_match: false``) — its evidence does not apply to this target.
+    Both are stored and listed; neither opens the gate."""
+    correct_lane_not_verified: str | None = None
+    wrong_lane_verified: str | None = None
+    for body in (
+        _verify_body(control="min_p", verdict="not_verified", reason="A/B ambiguous: no divergence"),
+        _verify_body(control="presence_penalty", lane="http://127.0.0.1:8092/v1", model="other-model"),
+    ):
+        r = client.post(
+            f"/api/model-profiles/{profile['id']}/verify-control",
+            headers={"Idempotency-Key": f"t86-verify-{uuid.uuid4().hex}"},
+            json=body,
+        )
+        assert r.status_code == 201, r.text
+        b = r.json()
+        if body["verdict"] == "not_verified":
+            # Correct lane/model + a not-verified verdict: relevant, but opens nothing.
+            assert b["lane_match"] is True, "correct lane/model = relevant regardless of verdict"
+            correct_lane_not_verified = b["id"]
+        else:
+            # Different lane/model: not relevant, even though the verdict is verified.
+            assert b["lane_match"] is False, "evidence from another lane/model must not transfer"
+            wrong_lane_verified = b["id"]
+
+    # Both are visible on the read surface (audit) with the right relevance flag.
+    g = client.get(f"/api/model-profiles/{profile['id']}/verifications")
+    assert g.status_code == 200, g.text
+    listed = {row["id"]: row for row in g.json()}
+    assert listed[correct_lane_not_verified]["lane_match"] is True
+    assert listed[correct_lane_not_verified]["verdict"] == "not_verified"
+    assert listed[wrong_lane_verified]["lane_match"] is False
+    assert listed[wrong_lane_verified]["verdict"] == "verified"
+
+    ids = [correct_lane_not_verified, wrong_lane_verified]
+
+    async def _cleanup() -> None:
+        async with session_factory() as s:
+            await s.execute(delete(ModelControlVerification).where(ModelControlVerification.id.in_(ids)))
+            await s.commit()
+
+    import asyncio
+
+    asyncio.run(_cleanup())
+
+
+def test_verify_control_is_idempotent_replay_byte_identical(client, profile, session_factory):
+    """House idempotency rule: a replay of the same Idempotency-Key + body
+    returns the ORIGINAL record byte-identical (201) and stores exactly one
+    row."""
+    key = f"t86-verify-{uuid.uuid4().hex}"
+    body = _verify_body(control="min_p")
+    r1 = client.post(
+        f"/api/model-profiles/{profile['id']}/verify-control",
+        headers={"Idempotency-Key": key},
+        json=body,
+    )
+    assert r1.status_code == 201, r1.text
+    r2 = client.post(
+        f"/api/model-profiles/{profile['id']}/verify-control",
+        headers={"Idempotency-Key": key},
+        json=body,
+    )
+    assert r2.status_code == 201, r2.text
+    assert r2.json() == r1.json(), "replay must return the original 201 body byte-identical"
+
+    # Exactly one row stored.
+    g = client.get(f"/api/model-profiles/{profile['id']}/verifications")
+    rows = [row for row in g.json() if row["id"] == r1.json()["id"]]
+    assert len(rows) == 1, "replay must not store a second row"
+    rec_id = r1.json()["id"]
+
+    async def _cleanup() -> None:
+        async with session_factory() as s:
+            await s.execute(delete(ModelControlVerification).where(ModelControlVerification.id == rec_id))
+            await s.commit()
+
+    import asyncio
 
     asyncio.run(_cleanup())
