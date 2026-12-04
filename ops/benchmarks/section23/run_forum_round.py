@@ -372,6 +372,39 @@ def _stop(api: _Api, room_id: str) -> None:
         raise SystemExit(f"stop failed (room={room_id}): {st} {body}")
 
 
+def _reps_per_arm(default: int, spec: str) -> dict[str, int]:
+    """Per-arm repeat counts. ``spec`` is an optional comma-separated
+    ``arm:N`` list (e.g. ``full:3,panel:1,solo:1`` — ADR-SDX-037's asymmetric
+    design, where the n=3 lives on the full decision arm and panel+solo are
+    single no-regression checks). Any arm NOT named in the spec falls back to
+    the uniform ``default`` (so ``spec=""`` is byte-identical to r10's
+    uniform N). A malformed token (no ``arm:N`` or a non-positive N) raises
+    SystemExit — a launch that silently mis-counts repeats would measure the
+    wrong thing."""
+    out = {arm: default for arm, _, _ in ARMS}
+    if not spec:
+        return out
+    known = {arm for arm, _, _ in ARMS}
+    for tok in spec.split(","):
+        tok = tok.strip()
+        if not tok:
+            continue
+        if ":" not in tok:
+            raise SystemExit(f"reps-per-arm token {tok!r} is not arm:N")
+        arm, _, n = tok.partition(":")
+        arm = arm.strip()
+        if arm not in known:
+            raise SystemExit(f"reps-per-arm names unknown arm {arm!r} (known: {sorted(known)})")
+        try:
+            count = int(n.strip())
+        except ValueError:
+            raise SystemExit(f"reps-per-arm count for {arm!r} is not an int: {n!r}") from None
+        if count < 1:
+            raise SystemExit(f"reps-per-arm count for {arm!r} must be >= 1, got {count}")
+        out[arm] = count
+    return out
+
+
 async def _run_arm(
     api: _Api,
     arm: str,
@@ -476,9 +509,20 @@ async def main() -> int:
     # room per (arm, repeat), the shared global_social scope reset before
     # every run, all on the single :8090 slot.
     repeats = max(1, int(os.environ.get("AGORA_EVAL_REPETITIONS", "1") or 1))
-    _log(f"repeats: {repeats} per arm")
-    for rep in range(repeats):
-        for arm, members_roles, n_nudges in ARMS:
+    per_arm_spec = os.environ.get("AGORA_EVAL_REPS_PER_ARM", "").strip()
+    reps_map = _reps_per_arm(repeats, per_arm_spec)
+    _log(
+        f"repeats per arm: {reps_map}"
+        + (f" (spec: {per_arm_spec})" if per_arm_spec else " (uniform default)")
+    )
+    # Arm-major: each arm runs its OWN repeat count, in ARMS order. The shared
+    # global_social scope is reset inside _run_arm before every run, and the
+    # runs are serial on the single :8090 slot, so arm-major vs rep-major order
+    # does not change per-run correctness — only the wall-clock sequence.
+    # (ADR-SDX-037 / attempt-11: full:3, panel:1, solo:1 — the n=3 lives on the
+    # full decision arm; panel+solo are single no-regression checks.)
+    for arm, members_roles, n_nudges in ARMS:
+        for rep in range(reps_map[arm]):
             rec = await _run_arm(api, arm, members_roles, n_nudges, rep, stamp, pvid)
             if rec is not None:
                 launched.append(rec)
@@ -490,6 +534,7 @@ async def main() -> int:
                 "topic_version": 1,
                 "code_revision": os.environ.get("AGORA_EVAL_CODE_REVISION", ""),
                 "repetitions": repeats,
+                "reps_per_arm": reps_map,
                 "arms": launched,
             },
             f,
