@@ -790,3 +790,38 @@ def test_teach_caps_match_schema_caps_sdx027(sdx: bool) -> None:
         f"§21.5 lockstep violated (sdx={sdx}): taught != enforced for {mismatch!r} — "
         "the model is taught one number and the schema rejects at another"
     )
+
+
+@pytest.mark.parametrize("sdx", [False, True], ids=["v2-flag-off", "v3-sdx"])
+def test_body_soft_target_teaching_sdx037(sdx: bool) -> None:
+    """ADR-SDX-037 lever 1: the body soft-target is TEACH-ONLY (the enforced cap
+    stays 8,000). It must be present in the sdx=True forum grammar and absent
+    flag-off (byte-identical to the pre-ADR-SDX-037 flag-off prompt)."""
+    text = fa.forum_action_schema_text(sdx=sdx)
+    if sdx:
+        assert "publish_post.body: aim for 3,000" in text
+        assert "8,000 is a hard rejection limit, never aim near it" in text
+    else:
+        assert "aim for 3,000" not in text
+        assert "LENGTH TARGET" not in text
+
+
+@pytest.mark.parametrize("sdx", [False, True], ids=["v2-flag-off", "v3-sdx"])
+def test_body_soft_target_not_parsed_as_enforced_cap_sdx037(sdx: bool) -> None:
+    """ADR-SDX-037 lever 1 (pin risk, explicit in the ADR): the soft-target
+    phrase is worded WITHOUT the "'action' 'field' <=N chars" form the
+    `_taught_caps` regex parses, so it must NOT register as an enforced cap.
+    The parser must still return EXACTLY the enforced caps set — and the
+    `publish_post.body` taught value must remain the 8,000 enforced cap, not
+    the 6,000 soft target. If a future edit re-words the target into the
+    parsed form, this fails and forces the taught/enforced split back in line."""
+    schema = _schema_string_caps(fa._forum_batch_model(sdx))
+    taught = _taught_caps(sdx)
+    # The soft target added NO new (action, field) taught-cap entries.
+    extra = {k: v for k, v in taught.items() if k not in schema}
+    assert not extra, f"soft target parsed as an enforced cap (sdx={sdx}): {extra!r}"
+    # The enforced body cap is still taught at 8000, not drifted to the soft target.
+    assert taught.get(("publish_post", "body")) == 8000, (
+        "publish_post.body taught cap drifted off the 8,000 enforced cap — "
+        f"got {taught.get(('publish_post', 'body'))!r}"
+    )

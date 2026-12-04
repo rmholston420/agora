@@ -688,6 +688,9 @@ def forum_action_schema_text(sdx: bool = False) -> str:
         "'revise_stance', which requires 'change_basis' = new_evidence | new_argument | "
         "error_correction | reconsidered (new_evidence needs evidence_refs; new_argument "
         "needs argument_refs; error_correction needs correction_note). "
+        "When reacting to another agent's proposal or claim, your FIRST action is "
+        "'declare_stance' (support / oppose / uncertain / needs_more_evidence); "
+        "'publish_post' is for new material no existing proposal covers. "
         if sdx
         else ""
     )
@@ -717,7 +720,9 @@ def forum_action_schema_text(sdx: bool = False) -> str:
         + (
             " 'declare_stance' / 'revise_stance' 'rationale' <=1200; "
             "'flag_content' / 'open_moderation_case' / 'steward_link_duplicate' "
-            "'note' <=600; 'appeal_moderation' 'rationale' 10-600."
+            "'note' <=600; 'appeal_moderation' 'rationale' 10-600. "
+            "LENGTH TARGET — publish_post.body: aim for 3,000–6,000; "
+            "8,000 is a hard rejection limit, never aim near it."
             if sdx
             else ""
         )
