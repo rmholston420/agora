@@ -51,7 +51,7 @@ const blockedProfile = {
   enabled: true,
   current_version: "1",
   current_version_id: "pv-1",
-  current_config: { model_id: "small" },
+  current_config: { model_id: "small", endpoint: "http://127.0.0.1:8090" },
   latest_capability_report: null,
 } as never;
 
@@ -150,5 +150,90 @@ describe("Models", () => {
     fireEvent.click(screen.getByTestId("models-load-more"));
     expect(await screen.findByTestId("profile-p29")).toBeTruthy();
     expect(screen.queryByTestId("models-load-more")).toBeNull();
+  });
+
+  // --- ADR-0079: sampling-control verification records ---
+  it("shows the empty verifications state (gate stays fail-closed)", async () => {
+    vi.spyOn(api, "listVerifications").mockResolvedValue([] as never);
+    wrap([blockedProfile]);
+    await screen.findByTestId("profile-p1");
+    expect(await screen.findByTestId("verifications-empty-p1")).toHaveTextContent("No verification records");
+  });
+
+  it("lists verification records with verdict, lane relevance, and the gate-open badge", async () => {
+    vi.spyOn(api, "listVerifications").mockResolvedValue([
+      {
+        id: "v1",
+        profile_version_id: "pv-1",
+        control: "temp",
+        verdict: "verified",
+        reason: "A/B delta 4.2 vs 3.9",
+        evidence: {},
+        lane: "http://127.0.0.1:8090",
+        model: "small",
+        run_utc: "20261201",
+        created_at: "2026-12-01T12:00:00Z",
+        lane_match: true,
+      },
+      {
+        id: "v2",
+        profile_version_id: "pv-1",
+        control: "top_p",
+        verdict: "verified",
+        reason: "measured on the wrong lane",
+        evidence: {},
+        lane: "http://127.0.0.1:9999",
+        model: "small",
+        run_utc: "20261201",
+        created_at: "2026-12-01T12:05:00Z",
+        lane_match: false,
+      },
+    ] as never);
+    wrap([blockedProfile]);
+    await screen.findByTestId("profile-p1");
+    const rows = await screen.findByTestId("verification-rows-p1");
+    expect(rows).toBeTruthy();
+    // verified on the matching lane → gate-open badge in the summary.
+    expect(screen.getByTestId("verifications-p1")).toHaveTextContent("gate open");
+    // Row 1: verified + lane ✓. Row 2: relevant-lane ✗ (audit only).
+    expect(screen.getByTestId("verification-v1")).toHaveTextContent("temp");
+    expect(screen.getByTestId("verification-v1")).toHaveTextContent("✓");
+    expect(screen.getByTestId("verification-v2")).toHaveTextContent("✗ http://127.0.0.1:9999");
+  });
+
+  it("records a verification from the form and surfaces the receipt", async () => {
+    vi.spyOn(api, "listVerifications").mockResolvedValue([] as never);
+    vi.spyOn(api, "recordVerification").mockResolvedValue({
+      id: "v9",
+      profile_version_id: "pv-1",
+      control: "temp",
+      verdict: "verified",
+      reason: "A/B evidence",
+      evidence: {},
+      lane: "http://127.0.0.1:8090",
+      model: "small",
+      run_utc: "20261204",
+      created_at: "2026-12-04T12:00:00Z",
+      lane_match: true,
+    });
+    wrap([blockedProfile]);
+    await screen.findByTestId("profile-p1");
+    // lane/model are pre-filled from the version config; control + reason are not.
+    expect(screen.getByTestId("verification-lane-p1")).toHaveValue("http://127.0.0.1:8090");
+    expect(screen.getByTestId("verification-model-p1")).toHaveValue("small");
+    // The button is disabled until the operator fills control + reason.
+    expect(screen.getByTestId("verification-record-p1")).toBeDisabled();
+    fireEvent.change(screen.getByTestId("verification-control-p1"), { target: { value: "temp" } });
+    fireEvent.change(screen.getByTestId("verification-reason-p1"), { target: { value: "A/B evidence" } });
+    const btn = screen.getByTestId("verification-record-p1");
+    expect(btn).toBeEnabled();
+    fireEvent.click(btn);
+    expect(await screen.findByTestId("verification-done-p1")).toHaveTextContent("v9");
+    await waitFor(() =>
+      expect(api.recordVerification).toHaveBeenCalledWith(
+        "p1",
+        expect.objectContaining({ control: "temp", verdict: "verified", lane: "http://127.0.0.1:8090", model: "small" }),
+      ),
+    );
   });
 });

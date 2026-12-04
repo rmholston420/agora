@@ -201,6 +201,7 @@ function ProfileRow({ profile }: { profile: ProfileOut }) {
         </p>
       )}
       {report && "id" in report && <ReportView report={report as CapabilityReport} />}
+      <Verifications profile={profile} />
     </div>
   );
 }
@@ -254,6 +255,174 @@ function ReportLookup() {
       </div>
       {viewing !== null && <ReportById reportId={viewing} />}
     </div>
+  );
+}
+
+/** ADR-0079: sampling-control verification records for one profile — the
+ *  operator surface that opens (or documents the absence of) the ADR-0078
+ *  fail-closed sampling gate. A record OPENS a control only when verdict is
+ *  `verified` AND it was measured on this version's dispatch lane (`lane_match`
+ *  is a relevance flag the backend recomputes on every read). */
+function Verifications({ profile }: { profile: ProfileOut }) {
+  const qc = useQueryClient();
+  const cfg = profile.current_config ?? {};
+  const records = useQuery({
+    queryKey: ["verifications", profile.id],
+    queryFn: ({ signal }) => api.listVerifications(profile.id, signal),
+    staleTime: 30_000,
+  });
+
+  const [control, setControl] = useState("");
+  const [verdict, setVerdict] = useState<"verified" | "not_verified">("verified");
+  const [lane, setLane] = useState(String(cfg.endpoint ?? ""));
+  const [model, setModel] = useState(String(cfg.model_id ?? ""));
+  const [reason, setReason] = useState("");
+  const [runUtc, setRunUtc] = useState("");
+  const [lastId, setLastId] = useState<string | null>(null);
+
+  const recMut = useMutation({
+    mutationFn: () =>
+      api.recordVerification(profile.id, {
+        control: control.trim(),
+        verdict,
+        reason: reason.trim(),
+        evidence: {},
+        lane: lane.trim(),
+        model: model.trim(),
+        run_utc: runUtc || new Date().toISOString().slice(0, 10).replace(/-/g, ""),
+      }),
+    onSuccess: (rec) => {
+      void qc.invalidateQueries({ queryKey: ["verifications", profile.id] });
+      setControl("");
+      setReason("");
+      setLastId(rec.id);
+    },
+  });
+
+  const rows = records.data ?? [];
+  const canSubmit = control.trim() && lane.trim() && model.trim() && reason.trim();
+
+  return (
+    <details className="cap-section" data-testid={`verifications-${profile.id}`}>
+      <summary>
+        Sampling-control verifications ({rows.length})
+        {rows.some((r) => r.lane_match && r.verdict === "verified") && (
+          <span className="cap-badge-ok">gate open</span>
+        )}
+      </summary>
+      <p className="muted">
+        A record opens the ADR-0078 sampling gate only when its verdict is
+        <strong> verified</strong> AND it was measured on this version's dispatch lane
+        (right endpoint + model). Records on other lanes are shown for audit with
+        <strong> lane ✗</strong>.
+      </p>
+      {records.isLoading ? (
+        <p className="muted">loading…</p>
+      ) : (
+        rows.length > 0 && (
+          <table className="list" data-testid={`verification-rows-${profile.id}`}>
+            <thead>
+              <tr>
+                <th>control</th>
+                <th>verdict</th>
+                <th>lane</th>
+                <th>model</th>
+                <th>run</th>
+                <th>reason</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id} data-testid={`verification-${r.id}`}>
+                  <td>{r.control}</td>
+                  <td>
+                    <span className={r.verdict === "verified" ? "cap-badge-ok" : "cap-badge-bad"}>
+                      {r.verdict}
+                    </span>
+                  </td>
+                  <td>{r.lane_match ? "✓" : <span className="cap-badge-none">✗ {r.lane}</span>}</td>
+                  <td>{r.model}</td>
+                  <td>{r.run_utc}</td>
+                  <td className="muted">{r.reason}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )
+      )}
+      {rows.length === 0 && !records.isLoading && (
+        <p className="muted" data-testid={`verifications-empty-${profile.id}`}>
+          No verification records — the ADR-0078 gate stays fail-closed for required
+          controls.
+        </p>
+      )}
+      <div className="cap-lookup-row">
+        <input
+          data-testid={`verification-control-${profile.id}`}
+          placeholder="control name"
+          value={control}
+          onChange={(e) => setControl(e.target.value)}
+          aria-label="control name"
+        />
+        <select
+          data-testid={`verification-verdict-${profile.id}`}
+          value={verdict}
+          onChange={(e) => setVerdict(e.target.value as "verified" | "not_verified")}
+          aria-label="verdict"
+        >
+          <option value="verified">verified</option>
+          <option value="not_verified">not_verified</option>
+        </select>
+        <input
+          data-testid={`verification-lane-${profile.id}`}
+          placeholder="lane (endpoint)"
+          value={lane}
+          onChange={(e) => setLane(e.target.value)}
+          aria-label="lane"
+        />
+        <input
+          data-testid={`verification-model-${profile.id}`}
+          placeholder="model id"
+          value={model}
+          onChange={(e) => setModel(e.target.value)}
+          aria-label="model"
+        />
+        <input
+          data-testid={`verification-reason-${profile.id}`}
+          placeholder="reason (A/B evidence summary)"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          aria-label="reason"
+        />
+        <input
+          data-testid={`verification-run-${profile.id}`}
+          type="date"
+          value={runUtc}
+          onChange={(e) => setRunUtc(e.target.value)}
+          aria-label="run date"
+        />
+        <button
+          type="button"
+          className="btn"
+          data-testid={`verification-record-${profile.id}`}
+          disabled={!canSubmit || recMut.isPending}
+          onClick={() => recMut.mutate()}
+        >
+          {recMut.isPending ? "recording…" : "Record"}
+        </button>
+      </div>
+      {recMut.data && lastId && (
+        <p className="cap-accepted" role="status" data-testid={`verification-done-${profile.id}`}>
+          Recorded <code>{lastId}</code> — {recMut.data.lane_match ? "lane matches" : "lane ✗ (audit only)"} ·{" "}
+          {recMut.data.verdict}.
+        </p>
+      )}
+      {recMut.error && (
+        <p role="alert" className="cap-error">
+          {recMut.error instanceof Error ? recMut.error.message : String(recMut.error)}
+        </p>
+      )}
+    </details>
   );
 }
 

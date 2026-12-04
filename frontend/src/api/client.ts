@@ -182,6 +182,28 @@ export interface CapabilityTestAccepted {
   command_id: string;
 }
 
+// --- sampling-control verification records (ADR-0079) ---
+// Wire shapes (house pattern: the routes return plain dicts). `lane_match` is
+// a RELEVANCE flag recomputed by the backend on every read — it is NOT what
+// opens the gate. The gate opens a control only when lane_match AND
+// verdict === "verified".
+export interface ModelControlVerificationIn {
+  control: string;
+  verdict: "verified" | "not_verified";
+  reason: string;
+  evidence: Record<string, unknown>;
+  lane: string;
+  model: string;
+  run_utc: string;
+}
+
+export interface ModelControlVerification extends ModelControlVerificationIn {
+  id: string;
+  profile_version_id: string;
+  created_at: string;
+  lane_match: boolean;
+}
+
 // --- forum (T4.3) ---
 export interface ForumThread {
   id: string;
@@ -980,6 +1002,28 @@ export const api = {
     }),
   getCapabilityReport: (reportId: string, signal?: AbortSignal) =>
     getJson<CapabilityReport>(`/api/capability-reports/${encodeURIComponent(reportId)}`, signal),
+
+  // --- sampling-control verification records (ADR-0079) ---
+  // Wire shapes live here (house pattern): the routes return plain dicts. A
+  // record opens the ADR-0078 fail-closed gate only when verdict ===
+  // "verified" AND it was measured on the profile version's dispatch lane
+  // (lane_match is a RELEVANCE flag, not an effect flag — the backend
+  // recomputes it against the version's endpoint + model on every read).
+  listVerifications: (profileId: string, signal?: AbortSignal) =>
+    getJson<ModelControlVerification[]>(
+      `/api/model-profiles/${encodeURIComponent(profileId)}/verifications`,
+      signal,
+    ),
+  recordVerification: (
+    profileId: string,
+    body: ModelControlVerificationIn,
+    opts: { signal?: AbortSignal } = {},
+  ) =>
+    postJson<ModelControlVerificationIn, ModelControlVerification>(
+      `/api/model-profiles/${encodeURIComponent(profileId)}/verify-control`,
+      body,
+      { signal: opts.signal, idempotencyKey: newIdempotencyKey() },
+    ),
 
   // --- rooms ---
   listRooms: (q?: string, opts?: { includeArchived?: boolean; cursor?: string; limit?: number; signal?: AbortSignal }) => {
