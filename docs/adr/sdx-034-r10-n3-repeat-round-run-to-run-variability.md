@@ -171,13 +171,28 @@ Seeding the Bolt profile + firing its **forum-family** capability test
 - **Not affected:** `:8092` health after restart (PING 2.95s), Bolt's tool
   battery (6/6, prior session), and the Hermes failsafe chain — none of those
   use the forum grammar.
-- **Bolt prompt-eval measured cold under 5-way CPU contention: ~5.7 tok/s**
-  (1915 tokens / 338s). Profile `input_limit` must be sized to this, not to
-  the server `-c` 65536: the suite's `long_context` test targets
-  `input_limit × 0.8` with a 300s budget → at 5.7 tok/s only ~2,800 tokens
-  fit; `input_limit` ≈ 3000–4000 for a fair capability test (the research
-  family has the same grammar — smaller — but the long_context sizing
-  applies).
+- **Bolt prompt-eval: no valid cold rate obtained under current CPU
+  contention (2026-12-04, three probes, all instrumented via `/metrics`).**
+  Every earlier number is retracted:
+  - "206s / ~5.7 tok/s" — **confounded**: that probe never completed (0 bytes;
+    server wedged behind the grammar compile at the time).
+  - "0.5s / 1915 tokens" — **cache hit, not a rate**: the unit runs
+    `--cache-prompt --ctx-checkpoints`, and `prompt_tokens_cached_total` =
+    1915 = the entire prompt. Re-sending a cached prompt on this server is
+    near-instant and measures nothing.
+  - **Two cold probes with unique filler (~1.5–2k tokens) each exceeded
+    10 minutes without completing** (client timeout 590s, 0 bytes; the server
+    kept computing at ~8 cores and released the slot ~20–40s after client
+    disconnect — verified via `requests_processing` going 1→0). The server was
+    never deadlocked (live CPU delta >0; all four other llama-servers at 0%).
+  - **Consequence for the capability suite:** its `long_context` test targets
+    `input_limit × 0.8` within a 300s budget. Under current 5-way CPU
+    contention (effective cold prefill <~2.5 tok/s), only `input_limit`
+    ≈ **1–2k** can complete in budget. Re-size the profile
+    (`input_limit` 1024–2048) BEFORE any re-fire of the capability test —
+    65536 is the server `-c`, not a testable capacity. If a dedicated-CPU
+    window is available, re-measure cold first (unique prompt +
+    `prompt_tokens_total` delta; never a repeat prompt — cache).
 - The r10 quality baseline (disagreement=0 across all arms) is the 27B
   reference a 2-family round would diff against — so this blocker is on the
   critical path for the P9-1 payoff, not just a profile nuisance.
