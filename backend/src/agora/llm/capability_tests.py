@@ -1130,7 +1130,25 @@ async def _probe_mode_supported(
         return False, f"http_{res.raw.split(':', 1)[0].strip() if res.raw else 0}"
     if res.outcome == "ok":
         return True, "ok"
-    # timeout / transport trouble: unknown — do NOT claim unsupported.
+    # A grammar-bearing mode (json_schema / tool_call) whose SMOKE call times
+    # out is the server-WEDGE signature, not a slow-but-healthy server: the
+    # schema-to-grammar compile hangs the slot instead of failing fast with an
+    # HTTP 400. A healthy server either compiles the grammar (→ ok above) or
+    # rejects it before any token (→ http_error → unsupported above); a timeout
+    # is neither. Running the full 20-scenario structural round against a
+    # wedged slot would hang ~60 min (20 × per-call budget) and leave the lane
+    # wedged, so fail CLOSED: report the mode unsupported and fall through to
+    # the balanced-JSON tier (json_object), which carries no field grammar and
+    # is therefore immune to the grammar-compile path. Fail-closed is the safe
+    # direction (§21.5): we never wrongly ACCEPT a wedged mode — at worst we
+    # fall back to a weaker-but-working one.
+    if res.outcome in ("timeout", "cancelled") and mode in ("json_schema", "tool_call"):
+        return False, f"grammar_smoke_{res.outcome}"
+    # json_object / prompted (no field grammar): a timeout is slow prefill, NOT
+    # a mode-unsupported signal — the mode works given budget. Do NOT claim
+    # unsupported here; let the structural round's own per-call budget be the
+    # measured governor so a slow-but-serving lane is reported on throughput,
+    # not wrongly rejected as unsupported.
     return True, f"unknown({res.outcome})"
 
 

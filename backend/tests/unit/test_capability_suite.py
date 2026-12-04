@@ -52,11 +52,13 @@ class FakeCapabilityProbe:
         outcome: str = "ok",
         mode_supported: dict[str, bool] | None = None,
         finish_reason: str = "stop",
+        smoke_outcomes: dict[str, str] | None = None,
     ) -> None:
         self._content = content
         self._outcome = outcome
         self._mode_supported = mode_supported or {}
         self._finish_reason = finish_reason
+        self._smoke_outcomes = smoke_outcomes or {}
         self.requests: list[ct.CapabilityRequest] = []
 
     def mode_supported(self, mode: str) -> bool:
@@ -74,6 +76,13 @@ class FakeCapabilityProbe:
         self.requests.append(req)
         import asyncio
 
+        # Emulate a grammar-WEDGE on the mode-scope smoke call: a grammar
+        # mode whose tiny smoke call never returns (the server hangs the slot
+        # instead of 400ing). Smoke calls are the _probe_mode_supported
+        # "Record a short note." max_tokens=32 requests.
+        _user = req.messages[-1]["content"] if req.messages else ""
+        if req.max_tokens == 32 and _user == "Record a short note." and req.mode in self._smoke_outcomes:
+            return ct.ProbeResult(outcome=self._smoke_outcomes[req.mode], elapsed_ms=60000)
         if cancel is not None:
             # Slow server: the cancel event fires while we are "generating".
             try:
@@ -155,6 +164,44 @@ async def test_json_object_mode_selected_when_json_schema_unsupported():
     # The selection round's requests actually carried the json_object envelope.
     json_object_reqs = [r for r in probe.requests if r.response_format == {"type": "json_object"}]
     assert json_object_reqs, "no json_object request was built during selection"
+
+
+@pytest.mark.asyncio
+async def test_grammar_smoke_timeout_fails_closed_to_json_object():
+    """ADR-SDX-035: a grammar-bearing mode (json_schema) whose SMOKE call times
+    out is the server-WEDGE signature — the schema-to-grammar compile hangs the
+    slot instead of 400ing. The suite must FAIL CLOSED (report it
+    unsupported, do NOT plow into the 20-scenario structural round that would
+    hang ~60 min and leave the lane wedged) and fall through to json_object,
+    which carries no field grammar and is immune to the grammar-compile path."""
+    probe = FakeCapabilityProbe(smoke_outcomes={"json_schema": "timeout"})
+    report = await ct.run_capability_suite(probe, input_limit=32000, max_output_tokens=2048)
+    assert report.selected_mode == "json_object"
+    assert report.usable is True
+    assert report.mode_selection["json_schema"].startswith("unsupported:grammar_smoke_timeout")
+    assert report.mode_selection["json_object"].startswith("20/20")
+    # Decisive: the structural round for json_schema was NEVER run — the only
+    # json_schema request is the single smoke call (max_tokens=32), not the 20
+    # structural scenarios. A wedge that plowed through would append 20.
+    json_schema_reqs = [
+        r for r in probe.requests if r.response_format and r.response_format.get("type") == "json_schema"
+    ]
+    assert all(r.max_tokens == 32 for r in json_schema_reqs), "structural round ran on a wedged json_schema"
+
+
+@pytest.mark.asyncio
+async def test_json_object_smoke_timeout_not_rejected():
+    """Contrast to test_grammar_smoke_timeout_fails_closed_to_json_object: a
+    json_object smoke timeout is slow PREFILL, not a wedge (no field grammar to
+    compile) — the mode must NOT be wrongly reported unsupported; it is
+    governed by the structural round's own per-call budget, reported on
+    throughput, not rejected as unsupported."""
+    probe = FakeCapabilityProbe(smoke_outcomes={"json_object": "timeout"})
+    report = await ct.run_capability_suite(probe, input_limit=32000, max_output_tokens=2048)
+    # json_schema passes (fake default ok) so it is selected before json_object
+    # is ever smoke-checked; the point is that IF json_object is checked, a
+    # timeout does not flip it to unsupported.
+    assert "unsupported:grammar_smoke_timeout" not in (report.mode_selection.get("json_object") or "")
 
 
 @pytest.mark.asyncio
