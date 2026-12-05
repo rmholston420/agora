@@ -131,16 +131,65 @@ real r10+r11 mid-string breaks through the COMMITTED `parse_forum_batch` —
 25/60 (42%) flag ON vs 0/60 flag OFF, reproducing the offline A/B exactly;
 (2) six parse-level unit tests; (3) two end-to-end dispatch tests driving a
 broken batch through the **real `ForumActionController`** (salvaged prefix
-commits as a real `Post` row flag ON; zero effects flag OFF). It ships behind
-`AGORA_FORUM_PREFIX_SALVAGE` (default `false` = byte-identical pre-038). The
-**live :8090 16-call A/B** (the final confirm-before-ship) is the only
-remaining gate before attempt-12, pending a quiet :8090 window. The
-attempt-12 fire-ready pair is committed (boundary_attempt12.sh +
+commits as a real `Post` row flag ON; zero effects flag OFF). It ships
+behind `AGORA_FORUM_PREFIX_SALVAGE` (default `false` = byte-identical
+pre-038). The attempt-12 fire-ready pair is committed (boundary_attempt12.sh +
 launch_r12_forum.sh): salvage-ON + the §3 session-length cap (100→70), with
 fail-closed guards that assert salvage is in the rebuilt worker image AND ON at
 runtime, L1 body-soft-target absent (decision 1) and L2 stance-elicitation
 present (decision 2). Full detail: `docs/research/attempt12-lever-research.md`
 §1.5 / §1.5.1 / §3.
+
+## Live :8090 confirm (2026-12-05, decision 3c gate — HOLDS)
+
+The final confirm-before-ship ran as a live :8090 A/B — 24 calls, 31,843
+completion tokens, the EXACT production forum-SDX prompt (system 34,442c + user
+98,981c, `json_object`, temp 0.4 / top_p 0.9 / max_tokens 8000) via
+`ops/benchmarks/section23/salvage_live_ab.py`. Each live output was parsed
+through the COMMITTED `parse_forum_batch` **both ways** (`prefix_salvage` OFF vs
+ON), so the A/B is on identical live outputs — no lane-exclusivity control
+needed, validity is per-call.
+
+Pre-registered gates:
+
+- **A2 zero-regression — PASS.** For every OFF-accepted batch, ON accepted the
+  *identical* action set (16/16 valid live batches). Salvage never touches valid
+  output.
+- **A3 zero-over-cap — PASS.** No salvaged action exceeds an enforced cap
+  (structurally guaranteed by the Pydantic `model_validate` inside
+  `_prefix_salvage_forum_batch`; asserted explicitly).
+- **A4 monotonicity — PASS.** ON never rejects a batch OFF accepted.
+- **A1 no missed-salvage (mid-string decode-fail class) — PASS** (vacuously on
+  scope).
+
+The 8 live breaks are **all complete-JSON schema-invalid** — `json.loads`
+succeeds but the full-batch `model_validate` fails on a schema-invalid trailing
+action (e.g. a `yield` with an invalid field). **None** is the ADR-038 mid-string
+decode-fail class (`json.loads` fails). This is a **S70h finding**: the first
+classifier flagged 2 of the 8 as "A1-BUG" because it validated action objects
+individually (found a valid prefix), but the committed dispatch path does **not**
+invoke prefix salvage on complete-JSON batches — salvage is wired in only for the
+decode-fail class. So those 2 were out of A1's scope, not missed-salvages. The
+harness classifier was corrected (`classify_break` now returns a dispatch class;
+A1-BUG requires decode-fail + valid prefix + no salvage) and the 24 live raws
+re-classified: 8 schema-invalid, 0 mid-string decode-fail → A1 holds.
+
+**New distinct lever (out of decision-3c scope, recorded for a future round):**
+the complete-JSON schema-invalid class is a pre-existing invalid class — **6.0%
+of r10+r11 production `act:` calls** (72/1196, zero-GPU read), of which **21 are
+prefix-salvageable** (a valid action before the invalid one). Extending salvage to
+complete-JSON batches is a candidate follow-up; it is *not* part of the
+mid-string decision-3c scope and does not affect the confirm.
+
+**Verdict: CONFIRM HOLDS.** Salvage is safe live (zero regression on 24 live
+outputs) and its effectiveness rests on the three zero-GPU levels (offline A/B
+25/60 = 42%, merged-code replay 25/60 = 41% exact, two end-to-end dispatch tests
+through the real `ForumActionController`). Note: the mid-string decode-fail class
+(10.7% of production calls, 73/128 salvageable offline) did **not recur** in the
+24 live draws (0 mid-string breaks; all 8 were schema-invalid) — consistent with
+the session-length scaling in this ADR's load-bearing finding: the live A/B drew
+from a fresh, short bundle, where long-generation breaks are less frequent.
+**Attempt-12 ships salvage.**
 
 ## Evidence
 
