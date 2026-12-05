@@ -113,3 +113,24 @@ comparable; the boundary guard asserts the lever state in the image.
       unchanged) + 1 e2e dispatch test before the A/B
 - [ ] 16-call :8090 A/B for the chosen lever (confirm-first, per the
       ADR-SDX-038 pattern)
+
+## Round-close procedure (attempt-12, mechanical)
+
+The launcher (`launch_r12_forum.sh`) already automates: driver →
+`forum_r7_state.json` → the kind-agnostic `evaluate` verb (ONE combined
+eval-*.csv/.md named after the first run) → `analyze_round.py` →
+`out/r12-forum/eval-r12/r12-adr-sdx038-analysis.md`. Manual follow-up
+(read-only, zero GPU):
+
+1. `cd backend && uv run python ../ops/benchmarks/section23/r12_compare.py`
+   (drop `--live`) — per-arm r10/r11/r12 table WITH the salvage-attribution
+   column (rate WITH vs WITHOUT salvage).
+2. `python3 ops/benchmarks/section23/classify_invalids.py <each r12 run id>
+   --sdx true --db-url <packaged> ` — class decomposition per run
+   (string_too_long vs json_parse vs schema-invalid) to confirm which class
+   the residual invalids belong to.
+3. Fill the "## r12 gate" section above with the measured class-(c) share +
+   oppose floor; choose the lever by the pre-commitment; flip Status to
+   ACCEPTED.
+4. Archive the r12 arm rooms (`UPDATE rooms SET archived_at=now()`) and reset
+   the global_social day scope before the next live activity.
