@@ -344,6 +344,37 @@ Offline A/B (zero GPU, `model_calls` since 2026-12-01, n=1196 act: calls):
   invalid-rate lever (21/72 of 6.0%) with the same safety profile as the shipped
   salvage (Pydantic final arbiter, feature-flagged, prefix-only).
 
+### §1.7.1 Attempt-13 pre-spike: the extension is skip-invalid-dominated (2026-12-05, zero GPU)
+
+`/tmp/spike_json_ext.py` (read-only, all class-(c) raws since 2026-12-01,
+n=1196 act: calls → **140 class-(c)**; the class grows with rounds, so the
+window matters):
+
+- **Shape: 140/140 are `{"actions":[...]}`** dicts — the parsed-dict extension
+  (filter `actions` to valid, re-`model_validate`) is well-defined; no
+  schema_version variance.
+- **First-invalid index distribution: {0: 115, 1: 18, 2: 4}.** **82% of the
+  class breaks at action #0** — the model emits ONE schema-invalid action as its
+  only (or first) action. Stop-at-first prefix salvage recovers **22/140**
+  (26 actions, max body 7,210 < 8,000 cap, **0 over-cap**) — a **15.7%**
+  recovery rate, vs the mid-string class's 42%.
+- **The semantic inverts for this class.** For mid-string breaks (ADR-038),
+  stop-at-first == all-valid (0 deltas: a valid object never follows a broken
+  one). For class-(c), **skip-invalid is strictly larger: 21/140 recoverable
+  ONLY by skipping the invalid #0 and keeping later valid actions.** The
+  justification for stop-at-first (decode-corruption contamination) does not
+  transfer: each action in a class-(c) batch is individually schema-valid by
+  construction (the batch-level failure is one bad object among good ones).
+- **Design recommendation for attempt-13 (if class-(c) persists in r12):** the
+  extension should be **skip-invalid for the complete-JSON class only** (each
+  surviving action passes the full TypeAdapter + the re-validated batch passes
+  `model.model_validate` — caps, batch constraints, extra="forbid"), while the
+  mid-string path keeps stop-at-first. Upper bound: 22 + 21 = 43/140 (30.7%)
+  of class-(c) → ~1.8 points off a 6% class. The risk delta (dispatching
+  actions that FOLLOW an invalid one) must be explicitly accepted in the ADR —
+  it is measured, bounded (21/140), and individually schema-validated, but it
+  does break the "no action after a broken one" invariant of the shipped path.
+
 ## Sources
 
 - arXiv:2406.11514 — Counterfactual Debating with Preset Stances (CFMAD)
