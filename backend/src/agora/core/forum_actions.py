@@ -720,9 +720,7 @@ def forum_action_schema_text(sdx: bool = False) -> str:
         + (
             " 'declare_stance' / 'revise_stance' 'rationale' <=1200; "
             "'flag_content' / 'open_moderation_case' / 'steward_link_duplicate' "
-            "'note' <=600; 'appeal_moderation' 'rationale' 10-600. "
-            "LENGTH TARGET — publish_post.body: aim for 3,000–6,000; "
-            "8,000 is a hard rejection limit, never aim near it."
+            "'note' <=600; 'appeal_moderation' 'rationale' 10-600."
             if sdx
             else ""
         )

@@ -793,17 +793,21 @@ def test_teach_caps_match_schema_caps_sdx027(sdx: bool) -> None:
 
 
 @pytest.mark.parametrize("sdx", [False, True], ids=["v2-flag-off", "v3-sdx"])
-def test_body_soft_target_teaching_sdx037(sdx: bool) -> None:
-    """ADR-SDX-037 lever 1: the body soft-target is TEACH-ONLY (the enforced cap
-    stays 8,000). It must be present in the sdx=True forum grammar and absent
-    flag-off (byte-identical to the pre-ADR-SDX-037 flag-off prompt)."""
+def test_no_static_body_range_taught_sdx038(sdx: bool) -> None:
+    """ADR-SDX-038 (attempt-11 verdict): the SDX-037 body soft-target is
+    REVERTED — attempt-11 showed a static taught range anchors the 27B to the
+    TOP of the range (cap-as-target on a range; accepted-body register
+    drifted 2784→5811→6056 across reps) and the register is a drifting
+    session property a taught range cannot hold. No static body range may be
+    re-taught in either flag state; the enforced cap stays 8,000 (taught in
+    the main HARD LENGTH CAPS line, unchanged). The correct lever is
+    session/activation length, not a body range."""
     text = fa.forum_action_schema_text(sdx=sdx)
-    if sdx:
-        assert "publish_post.body: aim for 3,000" in text
-        assert "8,000 is a hard rejection limit, never aim near it" in text
-    else:
-        assert "aim for 3,000" not in text
-        assert "LENGTH TARGET" not in text
+    assert "aim for 3,000" not in text
+    assert "LENGTH TARGET" not in text
+    # The enforced body cap is still taught at 8000 (revert touched nothing
+    # but the removed soft-target sentence).
+    assert "publish_post' 'body' " in text and "<=8000" in text
 
 
 @pytest.mark.parametrize("sdx", [False, True], ids=["v2-flag-off", "v3-sdx"])
