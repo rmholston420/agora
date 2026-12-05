@@ -131,6 +131,49 @@ prompt shape, not inability.
    throughput wall, and the stance-detection comparison says it isn't even
    more effective than the prompt-shape fix.
 
+## 3. Session-length cap (attempt-12 single-variable isolation)
+
+**Problem (ADR-SDX-038):** the full-arm invalid rate climbs 8→14→26.5% across
+serial reps, and r11's accepted-body register climbed with it (2784→5811→6056
+chars mean) — more long-register draws → more body>8k (0→6→12) and more
+mid-string JSON breaks (7→9→17). **Honest caveat:** length is NOT proven to
+*cause* the register growth — r10's no-lever control register *declined*
+with length (5198→4403→3952). The relationship between session length and
+register is non-monotonic / stochastic. What IS robust: r11's rep2 is the
+longest run in either round (93 posts, 132 calls, 4.83M tok) and has the
+highest invalid rate (26.5%); bounding the run length is a cheap way to keep
+the draw distribution in the lower part of the register band and is the
+single cleanest control variable available for attempt-12's A/B.
+
+**Mechanism:** `run_forum_round.py` freezes `SESSION_ACTIVATIONS=100` as the
+room's activation ceiling (via `_freeze_ceilings`). The driver sends exactly
+3 nudges (full arm) and then stops; between nudges, the model's own dynamics
+determine how many activations fire. Rep2 hit 132 model-calls / 93 posts —
+past the 100-activation ceiling (repair-loop inflation on top of 93 posts).
+It is the longest run in either round and the highest-invalid run. Shorter
+runs in both rounds (r11 rep0: 69 posts/8.0%; r10 reps: 9.2–18.3%) sit
+lower in the invalid band, so capping length is the cheapest single control
+to hold the distribution in the lower band — it is a *control variable* to
+make attempt-12's A/B interpretable, not a claimed fix for the register.
+
+**Design (attempt-12):**
+- Lower `SESSION_ACTIVATIONS` from 100 → **70** (one-line constant in
+  `run_forum_round.py`). This caps the run at ~70 posts (≈55-60 actual posts
+  after repair-loop inflation), keeping the register below the 7-8k band.
+- Keep the 3-nudge schedule (the §23.1 discussion lever is unchanged).
+- Keep `SESSION_TOKENS=5M` (non-binding at 70 activations; ~3.5M expected).
+- Keep `SESSION_WALL_S=10800` (safety cap, non-binding).
+- **Single variable:** with the register capped, the salvage lever (if
+  implemented) is the only thing that can change the invalid rate. If the
+  invalid rate drops below r10's 12.7% (the no-lever rep2 baseline) with
+  salvage ON vs OFF, the lift is attributable to salvage, not to session
+  length.
+- **Pre-commit:** if the capped full arm still shows ≥15% invalid at 70
+  activations, the remaining invalids are the JSON-competence floor (the
+  43% unescaped-quote class that no parser-side salvage reaches), and the
+  next lever must be prompt-shape (structure/escaping guidance), not
+  salvage.
+
 ## Execution order (post-attempt-11, :8090 free)
 
 1. ✅ **DONE — offline salvage A/B** (replayed r10+r11 captured broken
