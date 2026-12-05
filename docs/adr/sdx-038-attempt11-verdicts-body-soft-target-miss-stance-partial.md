@@ -12,14 +12,22 @@ decomposition), ADR-SDX-034 (r10 bands). **Round report:**
 
 | run | invalids | rate | body>8k | mid-JSON | stances | oppose | pos-div | accepted-body mean |
 |---|---|---|---|---|---|---|---|---|
-| full rep0 | 8/100 | 8.0% | 0 | 6 | 1 | 0 | 1.0 | 2784 (n=66) |
-| full rep1 | 15/107 | 14.0% | 6 | 8 | 5 | 0 | 0.4 | 5811 (n=87) |
-| full rep2 | 35/132 | 26.5% | 12 | 16 | 15 | 2 | 0.2 | 6056 (n=90) |
-| panel rep0 | 9/73 | 12.3% | — | 5 | 11 | 0 | 0.27 | — |
-| solo rep0 | 3/31 | 9.7% | — | 1 | 2 | 1 | 1.0 | — |
+| full rep0 | 8/100 | 8.0% | 0 | 7 | 1 | 0 | 1.0 | 2784 (n=66) |
+| full rep1 | 15/107 | 14.0% | 6 | 9 | 5 | 0 | 0.4 | 5811 (n=87) |
+| full rep2 | 35/132 | 26.5% | 12 | 17 | 15 | 2 | 0.2 | 6056 (n=90) |
+| panel rep0 | 9/73 | 12.3% | — | 6 | 11 | 0 | 0.27 | — |
+| solo rep0 | 3/31 | 9.7% | — | 2 | 2 | 1 | 1.0 | — |
 
 r10 control (no levers, same open_forum mode, same :8090), full arm:
 rep0 18.3% (body register 5198), rep1 9.2% (4403), rep2 12.7% (3952).
+
+Run→arm→rep mapping (authoritative, from the `evaluate`-verb CSV
+`eval-01a2427b-fce3.csv`): full rep0 = `01a242f8-7e40`, full rep1 =
+`01a2434c-62d5`, full rep2 = `01a243a7-3c7c`, panel rep0 = `01a242a5-49af`,
+solo rep0 = `01a2427b-fce3`. "body>8k" / "mid-JSON" columns are the
+`classify_invalids.py --sdx true` `string_too_long actions.N.publish_post.body
+>cap8000` and `json_parse` counts respectively; "invalids" =
+`model_calls_invalid_output/model_calls_total` from the same CSV.
 
 ## Verdict vs ADR-SDX-037 pre-commit
 
