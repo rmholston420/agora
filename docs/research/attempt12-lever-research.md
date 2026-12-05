@@ -251,13 +251,50 @@ fail-closed guards assert salvage-ON at runtime).
   oppose=1 (0.5), panel 0 (0.0), full reps 0/0/2 (0.0/0.0/0.133). This is the
   ADR-SDX-036 dead-dissent reclassification data — oppose is MEASURABLE, not
   absent (the model CAN oppose; the r10 prompt shape suppressed it).
-- 🔄 **Live :8090 16-call A/B** (GPU) — the final confirm-before-ship for
-  attempt-12 (salvage end-to-end + no over-cap dispatch); needs a quiet :8090
-  window. The fire-ready pair is committed (boundary_attempt12.sh +
-  launch_r12_forum.sh, salvage-ON + session-cap-70, fail-closed guards).
+- ✅ **Live :8090 salvage A/B (24 calls, 31,843 tok) — CONFIRM HOLDS**
+  (2026-12-05). `ops/benchmarks/section23/salvage_live_ab.py` replayed the
+  exact production forum-SDX prompt and parsed each live output through the
+  COMMITTED `parse_forum_batch` OFF vs ON (identical live outputs — no
+  lane-exclusivity control needed). Gates: A2 zero-regression PASS (16/16
+  valid identical), A3 zero-over-cap PASS, A4 monotonic PASS, A1 PASS.
+  S70h finding: all 8 live breaks are complete-JSON schema-invalid (see below),
+  none is the mid-string decode-fail class → A1 holds vacuously on scope.
+  Full record: ADR-SDX-038 "Live :8090 confirm" section (commit b5562a4).
 - **Stance-independence prompt A/B** (same 16-call recipe, GPU) — the
   prompt-shape lever for the 58% of json-breaks + the dead-dissent / oppose
   floor that salvage structurally cannot reach.
+
+### §1.7 New class discovered by the live A/B (2026-12-05): complete-JSON schema-invalid
+
+The 24 live draws surfaced a **distinct invalid class** that the ADR-SDX-036/038
+decompositions had not isolated: the model returns **valid, complete JSON** but
+the full-batch `model_validate` fails on a schema-invalid action (e.g. a `yield`
+with an invalid field). The ADR-SDX-038 mid-string salvage does **not** apply to
+it — the dispatch path only attempts salvage on JSON *decode* failure.
+
+Offline A/B (zero GPU, `model_calls` since 2026-12-01, n=1196 act: calls):
+
+| class | n | share | committed prefix-salvage recovers |
+|---|---|---|---|
+| (a) valid batch | 994 | 83.1% | n/a (already valid) |
+| (b) decode-fail (ADR-038 mid-string class) | 130 | 10.9% | 73/130 (offline, r10+r11 raws) |
+| (c) complete-JSON schema-invalid | 72 | 6.0% | **21/72** (25 actions, 0 over-cap) |
+
+- The committed "stop-at-first-invalid" semantic recovers 21/72 (action-count
+  dist {1:17, 2:4}; max recovered body 7,538 < 8,000 cap; zero over-cap).
+- The alternative "skip-invalid, keep later valid" semantic would cover **71/72**
+  (n_skip dist {1:40, 2:18, 3:12, 4:1}) — a bigger but **riskier** design (it
+  would dispatch actions that follow an invalid one, breaking the measured
+  "a valid object never follows a broken one" invariant that justified
+  stop-at-first-invalid on the decode-fail class). Measured as the design-space
+  bound only; NOT the shipped semantic.
+- **Zero regression by construction:** the extension path (post-`model_validate`
+  failure) is unreachable on the 994 valid batches — they parse first.
+- **Candidate next-round lever** (out of attempt-12 scope, recorded): extending
+  salvage to the complete-JSON class. If attempt-12 shows class-(c) persists at
+  ~6% of the full arm, the stop-at-first-invalid extension is a ~3.4-point
+  invalid-rate lever (21/72 of 6.0%) with the same safety profile as the shipped
+  salvage (Pydantic final arbiter, feature-flagged, prefix-only).
 
 ## Sources
 
