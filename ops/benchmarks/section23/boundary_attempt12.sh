@@ -61,14 +61,26 @@ note "1. live forum runs=$LIVE queued/running activations=$QUEUED"
 [ "${QUEUED:-9}" -eq 0 ] 2>/dev/null || bad "queued/running activations remain — wait or reconcile"
 
 # --- 1.5. residue drain (S23-r7 arm rooms EXEMPT from the test-room drain) ---
+# Snapshot arm-room state BEFORE the drain so the guard below can attribute
+# any change to THIS run's drain (1.5a-c) — not to a prior boundary run's
+# 1.5d archive (the old fixed 5-minute window false-positived when the
+# launcher re-ran this runbook within 5 minutes of a manual boundary run).
+ARMSNAP_A=$(mktemp)
+ARMSNAP_B=$(mktemp)
+$PG "select title || '|' || coalesce(archived_at::text, 'NULL') from rooms where title ~ 'S23-r7' order by title" > "$ARMSNAP_A"
 DRAIN_RUNS=$($PG "update runs set state='failed', stop_reason='test_residual_drain_attempt12' where state in ('active','awaiting_operator') and room_id in (select id from rooms where title !~ 'S23-r7') returning 1" | grep -c . || echo 0)
 note "1.5a. failed $DRAIN_RUNS stale nonterminal test runs (S23-r7 arms exempt)"
 DRAIN_PTR=$($PG "update rooms set active_run_id=null where title !~ 'S23-r7' and active_run_id is not null returning 1" | grep -c . || echo 0)
 note "1.5b. cleared $DRAIN_PTR dangling active_run_id on test rooms"
 DROOMS=$($PG "update rooms set archived_at=now() where mode in ('open_forum','hybrid') and archived_at is null and title !~ 'S23-r7' returning 1" | grep -c . || echo 0)
 note "1.5c. archived $DROOMS test-residue dynamics rooms"
-ARM_TOUCHED=$($PG "select count(*) from rooms where title ~ 'S23-r7' and archived_at is not null and archived_at > now() - interval '5 minutes'" 2>/dev/null || echo "?")
-[ "${ARM_TOUCHED:-0}" -eq 0 ] 2>/dev/null || bad "drain touched $ARM_TOUCHED arm rooms (S23-r7) — STOP"
+# Guard (placed BEFORE 1.5d's intentional arm archive): the GENERAL drain must
+# not have touched any arm room — a change here means the exemption regex broke.
+$PG "select title || '|' || coalesce(archived_at::text, 'NULL') from rooms where title ~ 'S23-r7' order by title" > "$ARMSNAP_B"
+if ! diff -q "$ARMSNAP_A" "$ARMSNAP_B" >/dev/null 2>&1; then
+  bad "drain touched an S23-r7 arm room (exemption regex broken) — STOP"
+fi
+rm -f "$ARMSNAP_A" "$ARMSNAP_B"
 LEFT_RUNS=$($PG "select count(*) from runs r where r.state in ('active','awaiting_operator') and r.room_id in (select id from rooms where title !~ 'S23-r7')" 2>/dev/null || echo "?")
 [ "${LEFT_RUNS:-9}" -eq 0 ] 2>/dev/null || bad "$LEFT_RUNS nonterminal test runs remain after drain"
 
