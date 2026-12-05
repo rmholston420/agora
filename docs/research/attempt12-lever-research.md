@@ -121,6 +121,31 @@ prompt shape, not inability.
    already a legal vocabulary), A/B-able with the existing 16-call recipe
    (exact production prompt, only CONTEXT INSTRUCTIONS varied — the same
    design that proved the suppression class).
+
+**Code-grounding (2026-12-04, read-only, zero GPU) — the exact injection
+points, so this lever is ADR-ready for attempt-13:**
+- **Part A (independence clause) is a STATIC one-liner.** The forum prompt is
+  `forum_action_schema_text(sdx)` (forum_actions.py:765) — a static
+  function shared by ALL agents (no per-agent parameter), composed into the
+  system prompt at workflow.py:348 (the FORUM_SESSION branch). Part A goes
+  into `stance_rules` (forum_actions.py:779, the existing
+  "your FIRST action is 'declare_stance'" block) — the SAME surface ADR-SDX-037
+  lever 2 used, so it is proven §21.5-lockstep-safe and A/B-able with the
+  16-call recipe (exact production prompt, only CONTEXT INSTRUCTIONS varied).
+- **Part B (per-agent preset stance) has a real but LARGER injection point.**
+  `load_context_inputs` (context_loader.py) receives `agent_id` + `role`
+  (workflow.py:358-359) and already derives the per-agent "forum role line" —
+  so a CFMAD-style per-agent assigned position CAN be injected there. But it
+  is NOT a one-line prompt change: it is a new per-agent prompt surface +
+  (for the dissenter role) the `role_context=dissent` path is already
+  role-gated (forum_controller.py:1001-1003). **Part B is therefore a
+  SEPARATE, larger lever** — attempt-13 candidate, not stackable onto
+  attempt-12 (which isolates salvage as the single variable).
+- **Attempt-13 recommendation:** Part A ONLY (static one-liner in
+  `stance_rules`), A/B'd with the 16-call recipe against the r10 0-oppose
+  baseline (the same design that proved the suppression class). Hold Part B
+  until Part A's measurement shows how much of the floor is sycophancy
+  (prompt-shape-recoverable) vs. de-novo-stance-decision cost (needs Part B).
 2. **Oppose-floor metric in the round harness (cheap, first).** Track
    declare_stance breakdown per arm as a first-class column in the r11/12
    combined report (it's already in the DB; the `evaluate` verb just doesn't
