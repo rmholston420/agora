@@ -54,6 +54,37 @@ for the mid-string class.
    throughput constraint that is the real P9-1 wall on CPU lanes. Keep as the
    fallback if (1) salvages < 80% in the A/B.
 
+## 1.5 OFFLINE A/B RESULTS (2026-12-04, post-attempt-11, zero GPU)
+
+Replayed all 128 invalid_output raw_responses from r10 (5 full-arm runs) +
+r11 (5 runs) through the real validator (`_forum_batch_model(True)`, same
+TypeAdapter path as `_forum_batch_validator`). The json-break class is 60/128.
+
+**Verdict: prefix-object salvage recovers 25/60 (42%) of json-breaks —
+batch-accepted end-to-end by the production Pydantic model, zero extra model
+calls. Existing ADR-SDX-024 salvage rescued 0/60 of this class** (it only
+covers the trailing-closer shape), confirming prefix salvage is a distinct,
+strictly additive pass.
+
+Breakdown of the 60 json-breaks:
+- 25 (42%) contain >=1 complete, Pydantic-valid action object → batch of
+  valid actions accepted (40 valid actions total across them).
+- 8 (13%) break inside action #0 → nothing whole to dispatch (candidate for
+  the "fresh retry on actions-array prefix" variant, deferred).
+- 26 (43%) have their single complete object malformed INTERNALLY by an
+  unescaped quote in the post body (`Expecting ',' delimiter` mid-body) —
+  the JSON-competence floor; no parser-side salvage reaches it.
+- 2 (3%) other single-object Pydantic rejects.
+- **0 complete objects were over-cap-invalid** → a salvage pass that
+  re-runs the cap check before dispatch is contamination-free (no
+  string_too_long objects would ever be dispatched as salvaged).
+
+Ceiling statement: prefix-object salvage's hard ceiling is ~42% of json-break
+invalids (≈ half of r10-full-arm's 18.3% invalid rate, since json-breaks are
+~8/11 of that class mix). It is the single highest-ROI invalid lever
+proven so far: pure parsing code, offline-verified, zero GPU, zero extra
+model calls.
+
 ## 2. Dead-dissent / stance-suppression (r10: 0 oppose stances in 16+ calls)
 
 **Class definition (ADR-SDX-036):** the model CAN oppose (sdx_stances has
@@ -102,11 +133,21 @@ prompt shape, not inability.
 
 ## Execution order (post-attempt-11, :8090 free)
 
-1. Salvage harness for prefix-object JSON salvage (offline first — replay
-   captured r10 broken raw_responses through the new pass; report salvage rate
-   with zero GPU burn).
-2. If salvage rate ≥ 80% offline: A/B on :8090 (16-call recipe) to confirm
-   end-to-end dispatch of salvaged posts.
+1. ✅ **DONE — offline salvage A/B** (replayed r10+r11 captured broken
+   raw_responses through the production validator): prefix-object salvage
+   recovers **42%** of json-breaks (25/60), existing salvage 0%. See §1.5.
+   **Below the 80% gate** this plan pre-committed — but the 80% gate assumed
+   salvage could close most of the class; the measured ceiling is bounded by
+   the JSON-competence floor (26/60 unescaped-quote breaks, unparseable).
+   The salvage is still net-positive (zero extra model calls, recovers 40
+   valid posts), so it is a candidate — not an automatic ship. **DECISION
+   NEEDED (changes the action):** (a) implement the prefix-salvage pass
+   behind a feature flag + A/B it end-to-end on :8090, or (b) hold it and
+   spend attempt-12 on the prompt-shape levers (body re-scoped out by
+   ADR-SDX-038; stance-independence prompt) which address the 58% the
+   salvage structurally cannot reach.
+2. If (a): :8090 A/B (16-call recipe) confirming end-to-end dispatch of
+   salvaged posts + that no over-cap object is ever dispatched.
 3. Stance-independence prompt A/B (same 16-call recipe, stacked or separate).
 4. Oppose-floor column in the harness (merge anytime; docs + report only).
 
