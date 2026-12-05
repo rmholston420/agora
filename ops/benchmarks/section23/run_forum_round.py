@@ -128,7 +128,13 @@ NUDGES: list[dict[str, str]] = [
 #: while round 2 was still mid-flight).
 SESSION_WALL_S = 10800
 SESSION_TOKENS = 5_000_000
-SESSION_ACTIVATIONS = 100
+#: ADR-SDX-038: the session activation ceiling is env-overridable
+#: (AGORA_EVAL_SESSION_ACTIVATIONS) so a round can run the shorter
+#: full-arm session that the attempt-11 confound analysis isolated (the
+#: invalid-rate climb tracked session length, not the levers). The default
+#: stays 100 (byte-identical to pre-038 rounds); the launcher for a
+#: length-capped round exports a lower value.
+SESSION_ACTIVATIONS = int(os.environ.get("AGORA_EVAL_SESSION_ACTIVATIONS", "100") or 100)
 ROOM_SOCIAL_TOKENS = 5_000_000
 ROOM_SOCIAL_ACTIVATIONS = 100
 AGENT_SOCIAL_TOKENS = 5_000_000

@@ -149,6 +149,14 @@ services:
       # may make a live model call — runs hold at FRAMING forever. The
       # per-profile-version capability gate still re-checks every activation.
       AGORA_LIVE_DISPATCH: "true"
+      # ADR-SDX-038: prefix-object salvage for mid-string JSON breaks. The
+      # Pydantic model stays the final arbiter (caps/batch/extra=forbid) and a
+      # prefix stops at the first invalid object, so this can never dispatch a
+      # batch the model would have rejected outright — it only recovers the
+      # valid leading objects of a truncated/malformed batch. Default "false"
+      # keeps every normal run byte-identical to pre-038; the attempt-12
+      # launcher exports "true" (the round's single lever).
+      AGORA_FORUM_PREFIX_SALVAGE: ${AGORA_FORUM_PREFIX_SALVAGE:-false}
       AGORA_MODEL_FAKE: "false"
       AGORA_MODEL_BASE_URL: http://host.docker.internal:8090/v1
       AGORA_MODEL_API_KEY: EMPTY
