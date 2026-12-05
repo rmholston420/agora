@@ -159,24 +159,38 @@ def complete_top_level_objects(raw: str) -> list[str]:
     return out
 
 
-def classify_break(raw: str) -> tuple[int, int]:
-    """(n_complete_objects, n_schema_valid_prefix) for A1 interpretation.
+def classify_break(raw: str) -> tuple[int, int, str]:
+    """(n_complete_objects, n_schema_valid_prefix, class) for A1 interpretation.
 
-    n_valid_prefix >= 1 means the committed salvage SHOULD have recovered a
-    batch (BATCH_ACTIONS_MIN == 1); if it returned None that is an A1-BUG.
+    class is the DISPATCH class the committed parse_forum_batch treats:
+      "decode-fail"    json.loads(raw) fails -> the ADR-038 mid-string-break
+                       class; prefix salvage IS wired in for it (A1 scope).
+      "schema-invalid" json.loads(raw) OK but the FULL batch fails
+                       model_validate (e.g. a schema-invalid trailing action
+                       in otherwise-complete JSON). NOT A1 scope: the salvage
+                       path is not reached for it (pre-existing class, live
+                       A/B discovery 2026-12-05).
+    n_valid_prefix >= 1 means a batch of individually valid complete objects
+    exists; for decode-fail that means salvage SHOULD recover it.
     """
     from pydantic import TypeAdapter
 
     model = _forum_batch_model(True)
     ta = TypeAdapter(get_args(model.model_fields["actions"].annotation)[0])
+    objs = complete_top_level_objects(raw)
     prefix = 0
-    for obj in complete_top_level_objects(raw):
+    for obj in objs:
         try:
             ta.validate_python(json.loads(obj))
         except Exception:
             break
         prefix += 1
-    return len(complete_top_level_objects(raw)), prefix
+    try:
+        json.loads(raw)
+        cls = "schema-invalid"
+    except Exception:
+        cls = "decode-fail"
+    return len(objs), prefix, cls
 
 
 def main() -> int:
@@ -224,11 +238,16 @@ def main() -> int:
             rec["max_body"] = max(len(b) for b in bodies) if bodies else 0
             rec["over_cap_body"] = any(len(b) > soc.POST_BODY_MAX for b in bodies)
         if off_b is None:
-            n_comp, n_vp = classify_break(r["raw"])
+            n_comp, n_vp, bcls = classify_break(r["raw"])
             rec["complete_objs"] = n_comp
             rec["valid_prefix"] = n_vp
+            rec["break_class"] = bcls
             rec["tail"] = r["raw"][-120:]
-            if n_vp >= 1 and on_b is None:
+            # A1 scope is the decode-fail (mid-string) class ONLY. A
+            # schema-invalid (complete-JSON) break is NOT an A1-BUG even if it
+            # has a valid prefix — that class is pre-existing and salvage is
+            # not wired into its dispatch path (live A/B discovery, ADR-038).
+            if bcls == "decode-fail" and n_vp >= 1 and on_b is None:
                 rec["a1_bug"] = True
         rows.append(rec)
 
@@ -238,6 +257,8 @@ def main() -> int:
             tag = "SALVAGED"
         elif off_b is not None:
             tag = "ok"
+        elif rec.get("break_class") == "schema-invalid":
+            tag = f"broken-schema(c={rec['complete_objs']},vp={rec['valid_prefix']})"
         else:
             tag = f"broken-floor(c={rec['complete_objs']},vp={rec['valid_prefix']})"
         print(
