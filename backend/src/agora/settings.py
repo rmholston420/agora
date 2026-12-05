@@ -231,6 +231,19 @@ class AgoraSettings(BaseSettings):
     #: descriptions, never peer standing) in its dashboard context. Off for
     #: the first release; enabling shows the agent its own record only.
     AGORA_SDX_OWN_STANDING: bool = Field(default=False)
+    #: ADR-SDX-038: prefix-object salvage for MID-STRING JSON breaks in the
+    #: forum action batch. False (default) = the parse path is byte-identical
+    #: to pre-038 (the trailing-closer salvage + Pydantic arbiter only). True
+    #: adds the prefix-object salvage: on a decode failure, walk the raw
+    #: string for complete top-level action objects and accept the PREFIX of
+    #: them that is individually schema-valid (re-validated by the full
+    #: batch model — caps, batch constraints, extra="forbid" — the Pydantic
+    #: model stays the final arbiter; nothing is fabricated, nothing
+    #: over-cap is dispatched). Offline A/B (ADR-SDX-038 §1.5): recovers
+    #: 25/60 (42%) of the r10+r11 json-break class; the existing salvage
+    #: rescued 0/60. Feature-flagged pending the :8090 end-to-end A/B
+    #: (confirm-first) before any round-wide promotion.
+    AGORA_FORUM_PREFIX_SALVAGE: bool = Field(default=False)
 
     # --- SDX §5/§15 standing knobs (small-community starting values) ---
     #: §5.4: standing has no EFFECT when its sample is below this (default 5

@@ -50,6 +50,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from agora.core import social as soc
 from agora.core.budgets import derive_deadlines
 from agora.core.errors import DomainError
+from agora.core.social import participation_identity
 from agora.db.models import (
     ActionOutcome,
     Activation,
@@ -77,8 +78,10 @@ from agora.db.models import (
 from agora.db.session import make_engine, make_session_factory
 from agora.llm.gateway import FakeGateway
 from agora.runtime.worker import Worker
+from agora.services.forum_controller import ForumActionController
 from agora.services.mutations import SYSTEM_STATE_ID, MutationService
 from agora.services.proposals_ballots import ProposalBallotService
+from agora.services.research_publication import ResearchPublicationService
 from agora.settings import AgoraSettings, load_settings
 
 pytestmark = [pytest.mark.integration]
@@ -877,3 +880,108 @@ async def test_forum_publish_post_fabricated_citation_does_not_kill_activation(
             assert a.decision_counter == 2
     finally:
         await worker.stop()
+
+
+# --- (f) ADR-SDX-038: prefix salvage end-to-end through the REAL controller --------
+# The one confirm the offline A/B (42% on 60 captured r10+r11 breaks) and the
+# parse-level unit tests cannot close: does a SALVAGED PREFIX batch actually
+# DISPATCH — commit real Post rows — through the ForumActionController, with the
+# broken tail action dropped and never fabricated? Zero GPU (fake model).
+
+
+def _mid_string_break_batch(thread_id: str, *, body: str) -> str:
+    """The 27B's dominant r10+r11 corruption, constructed (not captured): a
+    2-action SDX-v2 batch whose SECOND action's body is cut off mid-string
+    (finish=stop). Action #0 (a complete publish_post) is the salvageable
+    prefix; the broken one is unrecoverable content."""
+    good = json.dumps(
+        {
+            "schema_version": FORUM_V2,
+            "summary": "post, then a long post that never finished",
+            "actions": [
+                {
+                    "type": "publish_post",
+                    "thread_id": thread_id,
+                    "kind": "comment",
+                    "body": "The salvageable prefix post: a complete, stand-alone comment.",
+                },
+                {
+                    "type": "publish_post",
+                    "thread_id": thread_id,
+                    "kind": "comment",
+                    "body": body,
+                },
+            ],
+        }
+    )
+    # Truncate inside the 2nd action's body string (no closing brace for it).
+    cut = good.index(body[:24]) + 24
+    return good[:cut]
+
+
+async def _drive_prefix_salvage(session_factory, settings, *, prefix_salvage: bool) -> tuple[list, Any]:
+    """Seed one participant + thread, build the REAL ForumActionController the
+    way workflow.py does (frozen participation → role/flags), execute the
+    broken batch, and return the committed Post rows for the thread."""
+    room_id, agent_ids, run_id = await _seed_forum_room(
+        session_factory, await _seed_profile(session_factory), participants=1
+    )
+    agent_id = agent_ids[0]
+    activation_id = await _seed_activation(session_factory, room_id, agent_id, run_id)
+    thread_id = await _seed_thread(session_factory, room_id)
+    async with session_factory() as session:
+        member = (
+            (
+                await session.execute(
+                    select(RunMember).where(RunMember.run_id == run_id, RunMember.agent_id == agent_id)
+                )
+            )
+            .scalars()
+            .first()
+        )
+        forum_role, permissions = participation_identity(member.forum_participation)
+
+    ctrl = ForumActionController(
+        room_id=room_id,
+        run_id=run_id,
+        activation_id=activation_id,
+        agent_id=agent_id,
+        role="investigator",
+        phase=soc.ForumPhase.FORUM.value,
+        decision_number=1,
+        mutation_service=MutationService(session_factory),
+        session_factory=session_factory,
+        kind=soc.RunKind.FORUM_SESSION,
+        forum_role=forum_role,
+        permissions=permissions,
+        proposal_ballot_service=ProposalBallotService(session_factory, settings),
+        research_publication_service=ResearchPublicationService(session_factory, settings),
+        prefix_salvage=prefix_salvage,
+    )
+    broken = _mid_string_break_batch(thread_id, body="Second post body that runs long and keeps g")
+    ex = await ctrl.execute_batch(broken)
+    async with session_factory() as session:
+        return list(
+            (await session.execute(select(Post).where(Post.thread_id == thread_id, Post.room_id == room_id)))
+            .scalars()
+            .all()
+        ), ex
+
+
+async def test_prefix_salvage_dispatches_prefix_posts_flag_on(session_factory, settings) -> None:
+    posts, ex = await _drive_prefix_salvage(session_factory, settings, prefix_salvage=True)
+    assert ex.verdict.structural, "flag ON: the salvaged prefix must be structural-valid"
+    # EXACTLY the prefix: the 1 complete post commits; the broken 2nd is
+    # dropped (not fabricated, not over-cap, never dispatched).
+    assert len(posts) == 1
+    assert posts[0].body == "The salvageable prefix post: a complete, stand-alone comment."
+    assert posts[0].author is not None
+
+
+async def test_prefix_salvage_flag_off_zero_effects(session_factory, settings) -> None:
+    # The byte-identical pre-038 path: the same broken batch is a structural
+    # rejection with NO post committed (the feature is genuinely gated).
+    posts, ex = await _drive_prefix_salvage(session_factory, settings, prefix_salvage=False)
+    assert ex.verdict.structural is False
+    assert ex.verdict.reason == "structural_rejection"
+    assert posts == []

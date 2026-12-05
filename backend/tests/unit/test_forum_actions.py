@@ -457,6 +457,148 @@ def test_research_path_still_refuses_trailing_closer() -> None:
     assert rescued is not None
 
 
+# --- ADR-SDX-038: prefix-object salvage for MID-STRING breaks --------------------
+# The r10+r11 dominant forum corruption (offline A/B: 25/60 json-breaks, the
+# existing trailing-closer salvage rescued 0/60): a long post body hits
+# finish=stop INSIDE the string, so the actions array never closes. The actions
+# BEFORE the break point are complete, brace-balanced objects — the prefix
+# salvage walks the raw string, keeps the PREFIX that is individually schema-
+# valid, and re-validates it with the FULL batch model (caps / batch constraints
+# / extra=forbid — the model is the final arbiter; nothing is fabricated).
+
+
+def _sdx_post(body: str = "A forum post body.") -> dict:
+    return {
+        "type": "publish_post",
+        "new_thread_title": "A new thread",
+        "kind": "comment",
+        "body": body,
+        "intent": "hypothesis",
+    }
+
+
+def _sdx_reaction(post_id: str = UUID) -> dict:
+    return {"type": "set_reaction", "post_id": post_id, "reaction": "useful", "enabled": True}
+
+
+def _mid_string_break() -> str:
+    # A 3-action SDX batch truncated INSIDE the 3rd action's body (the 27B's
+    # finish=stop mid-string break): actions #0 and #1 are complete objects,
+    # #3 is cut off mid-string with no closing brace.
+    good = json.dumps(
+        {
+            "schema_version": 4,
+            "summary": "s",
+            "actions": [
+                _sdx_post("First post body."),
+                _sdx_reaction(),
+                _sdx_post("Second long post body that keeps going and goin"),
+            ],
+        }
+    )
+    # Truncate inside the 3rd action's body string (drop the tail so the 3rd
+    # object never closes).
+    cut = good.index('"Second long post body') + 30
+    return good[:cut]
+
+
+def test_prefix_salvage_recovers_mid_string_break_sdx038() -> None:
+    broken = _mid_string_break()
+    try:
+        json.loads(broken)
+        raise AssertionError("broken doc should not parse")
+    except json.JSONDecodeError:
+        pass
+    # Flag ON -> the 2 complete prefix actions are recovered (the 3rd, cut
+    # off mid-string, is dropped — not fabricated).
+    batch, err = fa.parse_forum_batch(broken, sdx=True, prefix_salvage=True)
+    assert err is None, f"prefix salvage should have recovered the prefix, got {err!r}"
+    assert batch is not None
+    assert [a.type for a in batch.actions] == ["publish_post", "set_reaction"]
+    # The recovered content is the model's OWN text (no fabrication):
+    assert batch.actions[0].model_dump()["body"] == "First post body."
+    assert batch.actions[1].model_dump()["reaction"] == "useful"
+
+
+def test_prefix_salvage_off_is_byte_identical_rejection_sdx038() -> None:
+    # The flag OFF (default) -> the parse path is unchanged: the mid-string
+    # break is a structural_rejection (no salvage), exactly pre-038 behavior.
+    broken = _mid_string_break()
+    batch, err = fa.parse_forum_batch(broken, sdx=True)  # prefix_salvage default False
+    assert batch is None and err == "structural_rejection"
+
+
+def test_prefix_salvage_break_at_action0_is_unrecoverable_sdx038() -> None:
+    # Break INSIDE the first action (nothing complete before the break) ->
+    # no complete prefix to dispatch -> None (the measured 8/60 class).
+    broken = (
+        '{"schema_version":4,"summary":"s","actions":'
+        '[{"type":"set_reaction","post_id":"' + UUID + '","reaction":"usefu'
+    )
+    batch, err = fa.parse_forum_batch(broken, sdx=True, prefix_salvage=True)
+    assert batch is None and err == "structural_rejection"
+
+
+def test_prefix_salvage_stops_at_first_invalid_object_sdx038() -> None:
+    # A complete-but-SCHEMA-INVALID object (a cast_ballot missing its required
+    # rationale) FIRST in the array, followed by a complete VALID object that
+    # is itself cut off mid-string: the prefix stops at the invalid first
+    # object — a valid object after an invalid one is never dispatched (the
+    # measured 0-delta invariant: all-valid == prefix-only on the 60 r10+r11
+    # breaks, so the prefix rule is the safe choice).
+    invalid = {
+        "type": "cast_ballot",
+        "ballot_id": UUID,
+        "proposal_version": "v1",
+        "choice": "approve",
+    }  # no rationale -> schema-invalid
+    valid_tail = _sdx_reaction()
+    head = '{"schema_version":4,"summary":"s","actions":['
+    broken = head + json.dumps(invalid) + "," + json.dumps(valid_tail)
+    broken = broken[:-1]  # break inside the trailing valid object
+    try:
+        json.loads(broken)
+        raise AssertionError("broken doc should not parse")
+    except json.JSONDecodeError:
+        pass
+    # The first object is schema-invalid (no rationale) -> the prefix is EMPTY
+    # -> the salvage fails: the valid reaction that follows is NEVER dispatched
+    # after the invalid one.
+    batch, err = fa.parse_forum_batch(broken, sdx=True, prefix_salvage=True)
+    assert batch is None and err == "structural_rejection"
+
+
+def test_prefix_salvage_never_dispatches_over_cap_sdx038() -> None:
+    # A complete post whose body EXCEEDS the 8,000 cap is schema-INVALID — it
+    # must not enter the prefix (caps are enforced by the element validator,
+    # the offline A/B's 0-over-cap-contamination invariant).
+    over_cap = _sdx_post("x" * 8500)  # > 8000
+    good_after = _sdx_reaction()
+    broken = json.dumps({"schema_version": 4, "summary": "s", "actions": [over_cap, good_after]})
+    # cut off inside a 3rd (nonexistent) object:
+    broken = broken[:-3] + ',{"typ'
+    try:
+        json.loads(broken)
+        raise AssertionError("broken doc should not parse")
+    except json.JSONDecodeError:
+        pass
+    batch, err = fa.parse_forum_batch(broken, sdx=True, prefix_salvage=True)
+    # The over-cap post is invalid -> prefix is empty -> the whole salvage
+    # fails (never dispatch the over-cap action).
+    assert batch is None and err == "structural_rejection"
+
+
+def test_prefix_salvage_validator_lockstep_sdx038() -> None:
+    # The validator (workflow._forum_batch_validator) is the lockstep twin of
+    # the controller's parse: flag OFF rejects the mid-string break, flag ON
+    # accepts the prefix (so a valid output is never a repair round-trip).
+    from agora.runtime.workflow import _forum_batch_validator
+
+    broken = _mid_string_break()
+    assert _forum_batch_validator(broken, sdx=True) is False  # default: no salvage
+    assert _forum_batch_validator(broken, sdx=True, prefix_salvage=True) is True
+
+
 def test_forum_salvage_never_fabricates_content() -> None:
     # A truncated batch that ends inside a string (no closing quote) is true
     # truncation, beyond the repair's classes -> None (no fabrication).

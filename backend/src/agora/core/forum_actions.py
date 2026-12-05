@@ -40,7 +40,7 @@ from __future__ import annotations
 
 import json
 import re as _re
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Discriminator, Field, model_validator
 
@@ -625,8 +625,96 @@ def _forum_batch_model(sdx: bool = False) -> type[ForumActionBatch | SdxForumAct
     return SdxForumActionBatch if sdx else ForumActionBatch
 
 
+def _prefix_salvage_forum_batch(
+    raw: str, model: type[ForumActionBatch] | type[SdxForumActionBatch]
+) -> ForumActionBatch | SdxForumActionBatch | None:
+    """ADR-SDX-038: prefix-object salvage for MID-STRING JSON breaks.
+
+    The forum batch is ``{"actions": [...], "summary": ...}``. A mid-string
+    break (``finish=stop`` inside a post body) leaves the actions array
+    incomplete, but the actions BEFORE the break point are complete,
+    brace-balanced objects. This pass walks the raw string, extracts every
+    complete top-level object in the actions array, and keeps the PREFIX of
+    them that is individually schema-valid (stopping at the first invalid —
+    a valid object never follows a broken one: measured on the 60 r10+r11
+    json-breaks, 0 deltas between all-valid and prefix-only). The Pydantic
+    model is the final arbiter — the salvaged prefix batch must pass the
+    FULL ``model.model_validate`` (cap checks, batch constraints,
+    extra="forbid") or it is discarded. It never fabricates content,
+    never relaxes a constraint, and dispatches only complete actions.
+
+    Offline A/B (ADR-SDX-038 §1.5, zero GPU): this recovers 25/60 (42%) of
+    the json-break class; the existing ADR-SDX-024 trailing-closer salvage
+    rescued 0/60 (distinct class — complete batch + stray closer). The
+    remaining 35 breaks are structurally unreachable: 26 have an unescaped
+    quote INSIDE the single complete object (JSON-competence floor — the
+    object never parses at all) and 8 break inside action #0 (nothing
+    complete to dispatch).
+
+    Feature-flagged (ADR-SDX-038): the :8090 end-to-end A/B (confirm-first)
+    gates the round-wide promotion; OFF is byte-identical to the pre-038
+    parse path.
+    """
+    import json
+
+    from pydantic import TypeAdapter, ValidationError
+
+    start = raw.find("[")
+    if start < 0:
+        return None
+    complete: list[str] = []
+    depth = 0
+    obj_start: int | None = None
+    in_str = False
+    esc = False
+    for i in range(start + 1, len(raw)):
+        c = raw[i]
+        if in_str:
+            if esc:
+                esc = False
+            elif c == "\\":
+                esc = True
+            elif c == '"':
+                in_str = False
+            continue
+        if c == '"':
+            in_str = True
+        elif c == "{":
+            if depth == 0:
+                obj_start = i
+            depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth == 0 and obj_start is not None:
+                complete.append(raw[obj_start : i + 1])
+                obj_start = None
+    if not complete:
+        return None
+    elem = get_args(model.model_fields["actions"].annotation)[0]
+    ta = TypeAdapter(elem)
+    prefix: list[dict] = []
+    for obj in complete:
+        try:
+            decoded = json.loads(obj)
+        except (TypeError, ValueError):
+            break
+        try:
+            ta.validate_python(decoded)
+        except (ValidationError, TypeError):
+            break
+        prefix.append(decoded)
+    if not prefix:
+        return None
+    for summary in ("",):
+        try:
+            return model.model_validate({"actions": prefix, "summary": summary})
+        except (ValidationError, TypeError):
+            return None
+    return None
+
+
 def parse_forum_batch(
-    raw: object, *, sdx: bool = False
+    raw: object, *, sdx: bool = False, prefix_salvage: bool = False
 ) -> tuple[ForumActionBatch | SdxForumActionBatch | None, str | None]:
     """SOC 6.1 structural parse for the forum batch — the forum twin of
     :func:`agora.core.policy.parse_batch` (research). The ENTIRE batch must
@@ -639,7 +727,11 @@ def parse_forum_batch(
 
     ``sdx`` selects the SDX union (spec §10.3: flag off = NO SDX actions in
     the schema — a stance batch parsed as flag-off is a structural
-    rejection)."""
+    rejection).
+
+    ``prefix_salvage`` (ADR-SDX-038, feature-flagged): after the trailing-
+    closer pass, the prefix-object salvage for MID-STRING breaks. Default
+    ``False`` → with it off the parse path is byte-identical to pre-038."""
     import json
 
     from pydantic import ValidationError
@@ -654,6 +746,10 @@ def parse_forum_batch(
             )  # ADR-SDX-024: rescue the complete-batch + stray-closer class
             if isinstance(salvaged, model):
                 return salvaged, None
+            if prefix_salvage:
+                prefix = _prefix_salvage_forum_batch(raw, model)
+                if prefix is not None:
+                    return prefix, None
             return None, "structural_rejection"
     try:
         return model.model_validate(raw), None

@@ -197,6 +197,7 @@ class ForumActionController(ActionController):
         sdx_roles: dict[str, Any] | None = None,
         stance_service: Any = None,
         moderation_service: Any = None,
+        prefix_salvage: bool = False,
     ) -> None:
         super().__init__(
             room_id=room_id,
@@ -218,6 +219,10 @@ class ForumActionController(ActionController):
         # roles (from the session snapshot — never live rows, ADR-SDX-001).
         self._sdx_enabled = sdx_enabled
         self._sdx_roles = sdx_roles or {}
+        # ADR-SDX-038: prefix-object salvage for MID-STRING breaks (the
+        # controller's parse is the REAL dispatch path — lockstep with the
+        # validator in workflow._forum_batch_validator).
+        self._prefix_salvage = prefix_salvage
         # SDX §11.1 (ADR-SDX-005): the stance service (class-b delegate —
         # the SAME durable path the operator REST surface uses). None when
         # the flag is off; the stance appliers are unreachable then (parse +
@@ -235,7 +240,7 @@ class ForumActionController(ActionController):
         (forum wire v2) → policy-decide (pure forum policy) → commit accepted
         actions sequentially, with the SAME fault-point + outcome-row +
         rejection-recording mechanics and the SAME ``BatchExecution`` shape."""
-        batch, _err = parse_forum_batch(raw, sdx=self._sdx_enabled)
+        batch, _err = parse_forum_batch(raw, sdx=self._sdx_enabled, prefix_salvage=self._prefix_salvage)
         if batch is None:
             # T-ACT-1: structurally invalid -> NO per-action decisions, no effects.
             verdict = BatchVerdict(structural=False, decisions=(), reason="structural_rejection")
