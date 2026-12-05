@@ -1,0 +1,115 @@
+# ADR-SDX-039 — attempt-13 design: complete-JSON salvage extension + stance-independence Part A
+
+**Status:** PROPOSED (2026-12-05). Both candidate levers are MEASURED
+(zero-GPU pre-spikes); the attempt-12 (r12) results gate WHICH lever ships —
+fill "## r12 gate" at round close.
+
+**Predecessors:** ADR-SDX-038 (shipped mid-string prefix-salvage; the
+complete-JSON class it discovered), ADR-SDX-037 (stance lever), ADR-SDX-036
+(dead-dissent reclassification). **Research:**
+`docs/research/attempt12-lever-research.md` §1.7/§1.7.1/§2 (Part A clause).
+**Round report:** `ops/benchmarks/section23/out/r12-forum/` (r12), baseline
+r10/r11 via `ops/benchmarks/section23/r12_compare.py`.
+
+## Background — the two measured classes the shipped salvage does NOT reach
+
+The committed ADR-SDX-038 prefix-salvage fires only on JSON **decode** failure
+(mid-string breaks, 10.9% of act: calls in the Dec-1..Dec-5 window). The live
+:8090 confirm A/B (24 calls, ADR-SDX-038) and the offline class split (n=1196
+act: calls) isolated a second class it structurally cannot touch:
+
+- **Class (c) — complete-JSON schema-invalid** (140/1196, 11.7% of act: calls
+  in the window; 72/1196 = 6.0% at the attempt-12 launch point): the model
+  returns complete, valid JSON; `model_validate` fails on ONE schema-invalid
+  action inside an otherwise-fine batch. `parse_forum_batch` never enters the
+  salvage branch for these (it only fires when `json.loads` fails) —
+  line 756 of `forum_actions.py` returns `structural_rejection` immediately.
+
+## Lever 1 — salvage extension to class (c), skip-invalid for this class only
+
+**Mechanism (designed, not yet implemented):** on `model_validate` failure
+(forum path only, feature-flagged), parse the dict, validate each action
+individually (the same TypeAdapter the committed mid-string pass uses), keep
+the valid ones, re-`model_validate` the rebuilt batch (caps, batch
+constraints, `extra="forbid"` — Pydantic remains the final arbiter).
+
+**Measured (zero-GPU pre-spike, `ops/benchmarks/section23/spike_json_ext.py`,
+all 140 class-(c) raws since 2026-12-01):**
+- 140/140 are `{"actions":[...]}` dicts — the dict-level extension is
+  well-defined, no schema_version variance.
+- First-invalid index distribution **{0: 115, 1: 18, 2: 4}** — 82% break at
+  action #0.
+- Stop-at-first prefix: 22/140 (15.7%), 26 actions, max body 7,210 < 8,000 cap,
+  **0 over-cap**.
+- **Skip-invalid strictly adds 21/140** — the semantic INVERTS vs the mid-string
+  class: for mid-string breaks a valid object never follows a broken one (0
+  deltas, which is what justified stop-at-first there); for class (c) a valid
+  action genuinely does follow the invalid one, and every survivor passes the
+  full per-action TypeAdapter + batch re-validation.
+- Upper bound: 43/140 (30.7%) of class (c) ≈ **1.8 invalid-rate points** at the
+  11.7% class share (or ~1.1 points if the class settles at 6%).
+
+**Explicit risk delta (accepted or rejected here):** dispatching actions that
+FOLLOW an invalid one breaks the "no action after a broken one" invariant of
+the shipped path. Measured, bounded (21/140), individually schema-validated.
+Decision: **skip-invalid for class (c) only; the mid-string path keeps
+stop-at-first** — the two classes have different corruption semantics and
+different measured invariants.
+
+**Safety (same profile as the shipped salvage):** feature-flag
+(`AGORA_FORUM_PREFIX_SALVAGE` extended, or a sibling flag — decide at
+implementation), OFF = byte-identical, Pydantic final arbiter, never
+fabricates content, zero extra model calls.
+
+## Lever 2 — stance-independence clause (Part A)
+
+Drafted in research §2 (the full clause text). One static sentence appended to
+`stance_rules` (forum_actions.py:779, the ADR-SDX-037 lever-2 surface):
+
+> "Choose the position that reflects YOUR OWN assessment of the evidence in the
+> thread — not a reaction to the post or proposal author. 'support' is not a
+> default: oppose or needs_more_evidence are correct whenever the evidence
+> leaves you uncertain about the claim, and do not soften a real objection to
+> 'uncertain' to avoid disagreement."
+
+**Why:** r10 dead-dissent (0 oppose) was reclassified (ADR-SDX-036) as
+prompt-SHAPE stance suppression, not inability (the 16-call :8090 A/B got
+0/8 declare_stance under an explicit oppose-incentive at the production prompt
+shape; the model CAN oppose — 99 support / 8 oppose in sdx_stances). Part A
+targets the sycophantic pro-author default; §21.5-lockstep-safe (re-weights an
+existing legal vocabulary, no grammar change). Part B (per-agent preset stance,
+CFMAD-style) is explicitly OUT — separate, larger injection point.
+
+**A/B design:** 16-call recipe (exact production prompt, CONTEXT INSTRUCTIONS
+varied only by this sentence) vs the r10 0-oppose baseline; metric =
+declare_stance breakdown (oppose / needs_more_evidence counts) + no
+invalid-rate regression.
+
+## r12 gate (FILL AT ROUND CLOSE)
+
+Which lever attempt-13 ships follows the pre-commitment:
+
+1. If class (c) persists in r12 at ≥ ~5% of act: calls (it was 6.0% at
+   launch): **Lever 1 ships** (bigger, measured, same safety profile as
+   attempt-12's winner).
+2. If the oppose floor is still 0 in r12's full arm (r11: 2/15 in full rep2):
+   **Lever 2 is A/B'd first** (the 16-call recipe is cheap; a single lever is
+   needed to keep attempt-13 a single-variable round).
+3. Both are prompt/parse-surface only → if r12 is CLEAN (all levers holding),
+   the higher-precedence lever by the measured ceiling wins (Lever 1: ~1.8 pts
+   vs Lever 2: unmeasured but the oppose floor is a quality metric, not an
+   invalid-rate one).
+
+**Single-variable discipline (ADR-SDX-038 lesson):** exactly ONE lever changes
+between r12 and r13; the session cap, arm spec, and PIN otherwise stay
+comparable; the boundary guard asserts the lever state in the image.
+
+## Open items
+
+- [ ] r12 results (invalid bands per arm, class-(c) share, oppose floor)
+- [ ] Decide the flag: extend `AGORA_FORUM_PREFIX_SALVAGE` vs a sibling
+      `AGORA_FORUM_SCHEMA_SALVAGE` (a sibling is cleaner for attribution)
+- [ ] 2 unit tests (skip-invalid class-(c) recovery; mid-string path
+      unchanged) + 1 e2e dispatch test before the A/B
+- [ ] 16-call :8090 A/B for the chosen lever (confirm-first, per the
+      ADR-SDX-038 pattern)
