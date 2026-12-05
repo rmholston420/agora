@@ -234,11 +234,32 @@ before any GPU burn (all zero-GPU, all 2026-12-04):
    effects with the flag OFF. This closes the one unknown the offline A/B could
    not (a subset-batch dispatch).
 
-The **live :8090 16-call A/B** (the round's final confirm-before-ship, per
-ADR-SDX-038 decision 3c) is still pending a quiet :8090 window — it is the only
-remaining gate before attempt-12 fires, and the fire-ready pair is committed
-(ops: boundary_attempt12.sh + launch_r12_forum.sh, salvage-ON + session-cap-70,
-fail-closed guards assert salvage-ON at runtime).
+The **live :8090 confirm** (the round's final confirm-before-ship, per
+ADR-SDX-038 decision 3c) **HOLDS** — see §1.6 (24-call A/B, all A-gates PASS).
+The fire-ready pair is committed (ops: boundary_attempt12.sh + launch_r12_forum.sh,
+salvage-ON + session-cap-70, fail-closed guards assert salvage-ON at runtime).
+
+### §1.8 Launch conditions (2026-12-05, attempt-12)
+
+- **PIN:** `b5562a4` (salvage `4600909` + classifier `1fdee8a` + ADR confirm in image).
+- **Lever (single variable):** prefix-salvage ON (`AGORA_FORUM_PREFIX_SALVAGE=true`
+  at runtime) + full-arm session-length cap **70** (`AGORA_EVAL_SESSION_ACTIVATIONS`).
+  L1 body soft-target REVERTED (absent, guard-verified); L2 stance-first sequence
+  text kept (present).
+- **Arm spec:** full:3, panel:1, solo:1 (same shape as r11 → clean single-variable A/B).
+- **Boundary:** PASS, 12/12 gates (DBOS 119→0, stale arm rooms archived, SearXNG 200,
+  tripwire open, salvage+runtime-flag verified in image, L1-absent/L2-present asserted).
+- **Ops incident (no GPU cost):** first fire aborted by the arm-room drain guard —
+  a false positive from the guard's fixed 5-min window catching the prior manual
+  boundary's legitimate archive. Fixed to diff arm-room state vs a pre-drain
+  snapshot (`d24a94e`); second fire clean.
+- **Salvage attribution tool:** `salvage_hits.py` (committed `349bbef`) — salvage
+  fires on attempt 1 → the call records `outcome='ok'` (no "salvaged" flag in DB);
+  the detector finds the observable signal (`ok` `act:` call whose raw content fails
+  `json.loads`) via the official join and reports per-run invalid rate WITH vs
+  WITHOUT salvage. First live read (in-flight run): 4 salvage hits, raw rate would
+  be ~0.11–0.14 without salvage vs ~0.05 with it.
+- **Round process:** `proc_ed3219ffc38d`.
 
 ## 1.6 Remaining post-attempt-11 work (safe, no GPU unless noted)
 
