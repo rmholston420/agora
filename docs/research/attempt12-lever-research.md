@@ -183,16 +183,47 @@ make attempt-12's A/B interpretable, not a claimed fix for the register.
    salvage could close most of the class; the measured ceiling is bounded by
    the JSON-competence floor (26/60 unescaped-quote breaks, unparseable).
    The salvage is still net-positive (zero extra model calls, recovers 40
-   valid posts), so it is a candidate — not an automatic ship. **DECISION
-   NEEDED (changes the action):** (a) implement the prefix-salvage pass
-   behind a feature flag + A/B it end-to-end on :8090, or (b) hold it and
-   spend attempt-12 on the prompt-shape levers (body re-scoped out by
-   ADR-SDX-038; stance-independence prompt) which address the 58% the
-   salvage structurally cannot reach.
-2. If (a): :8090 A/B (16-call recipe) confirming end-to-end dispatch of
-   salvaged posts + that no over-cap object is ever dispatched.
-3. Stance-independence prompt A/B (same 16-call recipe, stacked or separate).
-4. Oppose-floor column in the harness (merge anytime; docs + report only).
+   valid posts) — implemented behind `AGORA_FORUM_PREFIX_SALVAGE` and confirmed
+   at three zero-GPU levels; see §1.5.1 for the status and the one remaining
+   gate (the live :8090 16-call A/B).
+
+## 1.5.1 Implementation + offline 3-level confirm (2026-12-04, zero GPU)
+
+**Decision taken (operator):** (a) — implement the prefix-salvage pass behind a
+feature flag + confirm end-to-end before attempt-12. Confirmed at THREE levels
+before any GPU burn (all zero-GPU, all 2026-12-04):
+
+1. **Merged-code replay** (`/tmp/salvage_merged_confirm.py`): the COMMITTED
+   `parse_forum_batch` (not a hand-rolled probe) recovers **25/60 (42%)** of the
+   60 real r10+r11 mid-string breaks with the flag ON and **0/60** with the flag
+   OFF — reproducing the §1.5 offline probe exactly (S70h guard: the
+   implementation does not diverge from the probe).
+2. **Parse-level unit tests** (6, `tests/unit/test_forum_actions.py`): flag-on
+   recovery, flag-off byte-identical rejection, break-at-action-0 unrecoverable,
+   stop-at-first-invalid (never dispatch an object after a broken one),
+   never-dispatches-over-cap, validator lockstep.
+3. **End-to-end dispatch** (2, `tests/integration/test_forum_execution_soc66.py`):
+   a broken batch driven through the **real `ForumActionController`** (built the
+   way `workflow.py` builds it — frozen participation → role/flags) commits
+   exactly the salvaged prefix as a real `Post` row with the flag ON, and zero
+   effects with the flag OFF. This closes the one unknown the offline A/B could
+   not (a subset-batch dispatch).
+
+The **live :8090 16-call A/B** (the round's final confirm-before-ship, per
+ADR-SDX-038 decision 3c) is still pending a quiet :8090 window — it is the only
+remaining gate before attempt-12 fires, and the fire-ready pair is committed
+(ops: boundary_attempt12.sh + launch_r12_forum.sh, salvage-ON + session-cap-70,
+fail-closed guards assert salvage-ON at runtime).
+
+## 1.6 Remaining post-attempt-11 work (safe, no GPU unless noted)
+
+- ✅ **Offline salvage A/B + implementation + 3-level confirm** (§1.5 / §1.5.1).
+- 🔄 **Live :8090 16-call A/B** (GPU) — the final confirm-before-ship for
+  attempt-12; needs a quiet :8090 window.
+- **Stance-independence prompt A/B** (same 16-call recipe) — the
+  prompt-shape lever for the 58% of json-breaks + the dead-dissent / oppose
+  floor that salvage structurally cannot reach.
+- **Oppose-floor column in the harness** — merge anytime; docs + report only.
 
 ## Sources
 

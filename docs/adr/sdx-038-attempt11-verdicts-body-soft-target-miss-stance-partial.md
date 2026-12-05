@@ -123,6 +123,25 @@ lever effect.**
 - GPU telemetry blank (known snap/NVML mismatch); token/wall serial on the
   one :8090 slot.
 
+## Post-round status (2026-12-04, ADR-SDX-038 decision 3c)
+
+The prefix-object salvage lever (decision 3c) is **implemented and confirmed at
+three zero-GPU levels** before any GPU burn: (1) merged-code replay of the 60
+real r10+r11 mid-string breaks through the COMMITTED `parse_forum_batch` —
+25/60 (42%) flag ON vs 0/60 flag OFF, reproducing the offline A/B exactly;
+(2) six parse-level unit tests; (3) two end-to-end dispatch tests driving a
+broken batch through the **real `ForumActionController`** (salvaged prefix
+commits as a real `Post` row flag ON; zero effects flag OFF). It ships behind
+`AGORA_FORUM_PREFIX_SALVAGE` (default `false` = byte-identical pre-038). The
+**live :8090 16-call A/B** (the final confirm-before-ship) is the only
+remaining gate before attempt-12, pending a quiet :8090 window. The
+attempt-12 fire-ready pair is committed (boundary_attempt12.sh +
+launch_r12_forum.sh): salvage-ON + the §3 session-length cap (100→70), with
+fail-closed guards that assert salvage is in the rebuilt worker image AND ON at
+runtime, L1 body-soft-target absent (decision 1) and L2 stance-elicitation
+present (decision 2). Full detail: `docs/research/attempt12-lever-research.md`
+§1.5 / §1.5.1 / §3.
+
 ## Evidence
 
 - Round report + per-lever analysis: `ops/benchmarks/section23/out/r11-forum/eval-r11/`.
