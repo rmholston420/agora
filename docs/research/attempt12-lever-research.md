@@ -146,6 +146,33 @@ points, so this lever is ADR-ready for attempt-13:**
   baseline (the same design that proved the suppression class). Hold Part B
   until Part A's measurement shows how much of the floor is sycophancy
   (prompt-shape-recoverable) vs. de-novo-stance-decision cost (needs Part B).
+
+**Part A clause — drafted (2026-12-05, ADR-ready).** The current `stance_rules`
+(forum_actions.py:779-792, `sdx=True` branch) ends with the ADR-SDX-037 lever-2
+sequence sentence: *"When reacting to another agent's proposal or claim, your
+FIRST action is 'declare_stance' (support / oppose / uncertain /
+needs_more_evidence); 'publish_post' is for new material no existing proposal
+covers."* Part A appends ONE independence sentence to that same static string
+(no new grammar surface, §21.5-lockstep-safe, A/B-able with the 16-call recipe):
+
+> "Choose the position that reflects YOUR OWN assessment of the evidence in the
+> thread — not a reaction to the post or proposal author. 'support' is not a
+> default: oppose or needs_more_evidence are correct whenever the evidence
+> leaves you uncertain about the claim, and do not soften a real objection to
+> 'uncertain' to avoid disagreement."
+
+- **Mechanism targeted:** sycophantic conformity to the pro-author default
+  (the "Not All Flips Are Conformity" independence-promoting lever, §21.5-safe
+  because it only re-weights an existing legal vocabulary — `oppose`/`needs_more_evidence`
+  already exist in the schema; no new actions, no grammar change).
+- **A/B design (attempt-13):** 16-call recipe, exact production prompt, CONTEXT
+  INSTRUCTIONS varied only by this sentence; metric = declare_stance breakdown
+  (oppose / needs_more_evidence counts) vs the r10 0-oppose baseline + r11
+  (solo 1/0.5, full-rep2 2/0.133, panel 0). Success = oppose floor moves without
+  a publish-post / invalid-rate regression.
+- **Deliberately NOT included (Part B territory):** any per-agent preset stance
+  ("you ARE the dissenter") — that needs the per-agent injection point and is a
+  separate lever.
 2. **Oppose-floor metric in the round harness (cheap, first).** Track
    declare_stance breakdown per arm as a first-class column in the r11/12
    combined report (it's already in the DB; the `evaluate` verb just doesn't
