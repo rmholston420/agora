@@ -218,12 +218,21 @@ fail-closed guards assert salvage-ON at runtime).
 ## 1.6 Remaining post-attempt-11 work (safe, no GPU unless noted)
 
 - ✅ **Offline salvage A/B + implementation + 3-level confirm** (§1.5 / §1.5.1).
+- ✅ **Oppose-floor column in the harness** — was "merge anytime, docs + report
+  only"; ALREADY merged (ADR-SDX-033) and CONFIRMED LIVE in the r11 report:
+  `forum_stance_oppose` / `forum_disagreement_rate` / `forum_stance_positions`
+  are computed (collect.py:235 `position = 'oppose'`), written to the report
+  (metrics.py:290-294), and listed (analyze_round.py:60-69). r11 values: solo
+  oppose=1 (0.5), panel 0 (0.0), full reps 0/0/2 (0.0/0.0/0.133). This is the
+  ADR-SDX-036 dead-dissent reclassification data — oppose is MEASURABLE, not
+  absent (the model CAN oppose; the r10 prompt shape suppressed it).
 - 🔄 **Live :8090 16-call A/B** (GPU) — the final confirm-before-ship for
-  attempt-12; needs a quiet :8090 window.
-- **Stance-independence prompt A/B** (same 16-call recipe) — the
+  attempt-12 (salvage end-to-end + no over-cap dispatch); needs a quiet :8090
+  window. The fire-ready pair is committed (boundary_attempt12.sh +
+  launch_r12_forum.sh, salvage-ON + session-cap-70, fail-closed guards).
+- **Stance-independence prompt A/B** (same 16-call recipe, GPU) — the
   prompt-shape lever for the 58% of json-breaks + the dead-dissent / oppose
   floor that salvage structurally cannot reach.
-- **Oppose-floor column in the harness** — merge anytime; docs + report only.
 
 ## Sources
 
