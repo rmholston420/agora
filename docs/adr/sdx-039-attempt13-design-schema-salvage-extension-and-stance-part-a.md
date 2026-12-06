@@ -315,10 +315,27 @@ baseline (ADR-SDX-036): the model historically CAN oppose (99 support /
 8 oppose ≈ 7.5% oppose in the pre-SDX-037 sdx_stances) but the current
 prompt shape suppresses it to 0.
 
-**A/B confirm (running at pre-commit time, `stance_live_ab.py`, 16/arm,
-interleaved, stance-eliciting decision-1 bundle `01a24aab-c099`):**
-T1 lockstep · T2 zero-fabrication · T3 no gross invalid regression ·
-T4 no stance suppression · T5 directional (ON oppose+nme ≥ OFF oppose+nme).
+**A/B confirm (RAN 2026-12-06 ~06:15-07:00 EST, `stance_live_ab.py`, 16/arm,
+interleaved, stance-eliciting decision-1 bundle `01a24aab-c099` (19 peer
+posts, 180 contest-words, "Open the thread")):** **CONFIRM HOLDS — T1-T5
+all PASS** (`out/ab-confirm-039/stance-ab16-results.json`, 32 calls,
+105,066 completion tokens):
+
+| arm | support | oppose | uncertain | nme | stances | invalid |
+|---|---|---|---|---|---|---|
+| OFF (r13 prompt) | 3 | 0 | 1 | 3 | 7 | 0 |
+| ON (+clause) | 1 | 0 | 2 | 5 | 8 | 0 |
+
+T5 directional: oppose+nme 3→5 (support share 43%→12.5%). T4 no
+suppression (7→8). T3 zero invalids both arms. **Honest caveat (recorded,
+not a defect):** oppose = 0 in BOTH arms at n=16/arm — the clause measurably
+weakened the pro-author default (support mass moved to nme/uncertain) but
+did not manufacture outright opposition at confirm scale; the round (336-
+stance full arm, expected ~17 oppose+nme at the 7.5% historical rate)
+measures whether opposition itself appears. A/B vehicle lesson (harness
+docstring): the first attempt used a round-3 CLOSING bundle (yield/synthesis
+regime) and drew 0 stances in BOTH arms — a stance A/B needs a decision-1
+stance-eliciting bundle or it measures the wrong behavior.
 T5 passing at n=16/arm establishes DIRECTION only; MAGNITUDE is the
 round's job.
 
