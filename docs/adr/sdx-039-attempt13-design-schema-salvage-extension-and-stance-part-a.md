@@ -308,12 +308,31 @@ before the r14 round; S70h discipline, no post-hoc rationalization)
 flags ON unchanged (r13 floor); session cap 70; spec full:3, panel:1, solo:1.
 
 **r13 stance baseline (the lever's target population, from `sdx_stances`):**
-400 stances = 309 support (77.3%) / 91 uncertain (22.8%) / **0 oppose** /
-**0 needs_more_evidence**. Full arm = 336 (234/48/54; 95.8% support +
-uncertain split 251/85, oppose+nme = **0**). This is the dead-dissent
-baseline (ADR-SDX-036): the model historically CAN oppose (99 support /
-8 oppose ≈ 7.5% oppose in the pre-SDX-037 sdx_stances) but the current
-prompt shape suppresses it to 0.
+**ERRATUM (2026-12-06, during r14, pre-close):** the 400/336/234-48-54
+figures below were a JOIN FAN-OUT artifact (an agent-join inflated every
+row by the agent's activation count). The verified room-join ground truth
+(one row per stance) is:
+
+| arm | r13 stances | support | oppose | uncertain | nme |
+|---|---|---|---|---|---|
+| solo | 3 | 3 | 0 | 0 | 0 |
+| panel | 6 | 5 | 0 | 1 | 0 |
+| full rep1 | 18 | 17 | 0 | 1 | 0 |
+| full rep2 | 4 | 0 | 0 | 4 | 0 |
+| full rep3 | 6 | 4 | 0 | 2 | 0 |
+| **full arm** | **28** | 25 | 0 | 7 | 0 |
+| **total** | **37** | 31 | **0** | 8 | **0** |
+
+The dead-dissent claim stands on verified data: **0 oppose / 0 nme across
+all 37 r13 stances** (ADR-SDX-036: the model historically CAN oppose —
+all-history sdx_stances = 166 support / 15 oppose / 40 uncertain / 13 nme,
+the 15 oppose all pre-dating the current prompt shape). The magnitude
+correction changes two gate inputs: the stance-POPULATION floor (1c, now
+21 = 75% of 28) and the expected oppose+nme magnitude (1a: at the ~7.5%
+historical oppose rate over 28, expectation ≈ 2 — so ≥3 is a
+conservative directional bar, not a 17-stance forecast). Gate lines (a)
+direction and (b) invalid ceilings are UNCHANGED (built on verified data).
+Pre-round, verified, not fitted to r14.
 
 **A/B confirm (RAN 2026-12-06 ~06:15-07:00 EST, `stance_live_ab.py`, 16/arm,
 interleaved, stance-eliciting decision-1 bundle `01a24aab-c099` (19 peer
@@ -341,14 +360,16 @@ round's job.
 
 **Round gate (applied at r14 close):**
 1. **CONFIRMED** = ALL of:
-   - (a) full arm oppose+nme stances **≥ 3** (direction; expected ~17 at
-     the 7.5% historical oppose rate, range 3–40 across reps) AND
+   - (a) full arm oppose+nme stances **≥ 3** (direction; r13 full arm
+     emitted 0 across 28 stances — any ≥3 is a shift off the dead-dissent
+     baseline; at the ~7.5% historical oppose rate the expectation over
+     28 is ≈2, so ≥3 is conservative, not a 17-stance forecast) AND
    - (b) no invalid regression vs the r13 floor: full worst-rep ≤ 0.118 +
      1pt, full mean ≤ 0.063 + 1pt, panel ≤ 0.074 + 1pt, solo ≤ 0.045 +
      2pt (1 call = 2.3pt at n=44) AND
    - (c) no stance suppression: full-arm total stances ≥ 75% of r13's
-     336 (≥ 252; the clause re-weights a legal vocabulary — it must not
-     shrink the stance population) AND
+     verified 28 (≥ 21; the clause re-weights a legal vocabulary — it must
+     not shrink the stance population) AND
    - (d) [CLEAN] ×5 (driver integrity).
 2. **INEFFECTIVE** = full arm oppose+nme = **0** (dead-dissent persists —
    the clause re-weighted nothing measurable) → Part B (CFMAD-style
