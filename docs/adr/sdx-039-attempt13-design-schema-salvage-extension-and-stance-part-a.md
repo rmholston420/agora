@@ -1,6 +1,8 @@
 # ADR-SDX-039 — attempt-13 design: complete-JSON salvage extension + stance-independence Part A
 
-**Status:** PROPOSED (2026-12-05). Both candidate levers are MEASURED
+**Status:** ACCEPTED (2026-12-05). r12 closed; the pre-commit gate selects
+**Lever 2 (stance-independence Part A)** for attempt-13 — see the filled
+"## r12 gate" below. Both candidate levers were MEASURED
 (zero-GPU pre-spikes); the attempt-12 (r12) results gate WHICH lever ships —
 fill "## r12 gate" at round close.
 
@@ -85,7 +87,47 @@ varied only by this sentence) vs the r10 0-oppose baseline; metric =
 declare_stance breakdown (oppose / needs_more_evidence counts) + no
 invalid-rate regression.
 
-## r12 gate (FILL AT ROUND CLOSE)
+## r12 gate (FILLED AT ROUND CLOSE 2026-12-05)
+
+Measured from the r12 round (run ids in `out/r12-forum/round.log`, packaged DB,
+`r12_compare.py --live` + `classify_invalids.py --sdx true` per run):
+
+- **act: call base: 420** (solo 28, panel 67, full 64+132+129).
+- **Invalids: 28** (0 / 4 / 0 / 2 / 22). Class decomposition (classifier):
+  - json_parse (mid-string, class b): 8 — all in panel rep0 (3) and full
+    rep2 (5). Salvage separately rescued **21** decode-fails (r12_compare
+    salvage_hits: 2/5/1/6/7) → their would-be rate without salvage:
+    full 0.225 / panel 0.134 / solo 0.071 vs live 0.171 / 0.060 / 0.000.
+  - **class (c) — complete-JSON schema-invalid: 20 = 4.76% of act: calls**
+    (string_too_long 17: body cap-overflow 9 + flag note 7 + stance rationale
+    2; pydantic_shape 3: union_tag_not_found, publish_post.intent literal,
+    new_thread_title string_too_short). Class (c) = **71% of the REMAINING
+    invalids** — it is now the dominant residual class (salvage absorbed the
+    former dominant one).
+- **Oppose floor (full arm): 0 / 0 / 2** — not still 0 across the full arm
+  (rep2 declared 2 oppose, 11 stances total in that run), so gate item 2's
+  strict trigger did not fire.
+
+**Decision (pre-commit applied):** class (c) held at 4.76% ≈ the "~5%"
+threshold (6.0% at launch; the ADR's own fallback band "or ~1.1 points if the
+class settles at 6%"), and with r12 CLEAN on all 5 runs (integrity [CLEAN]
+everywhere), gate item 3 applies: **the higher-precedence lever by measured
+ceiling wins → Lever 1 ships** (measured ~1.8 invalid-rate points at the 11.7%
+window class share / ~1.1 at launch share; same safety profile as the
+attempt-12 winner; zero extra model calls). **Lever 2 (stance Part A) is
+DEFERRED** to a later single-variable round — its A/B design (16-call recipe,
+oppose/nme breakdown vs the r10 0-oppose baseline) is retained in Lever 2
+above. Full-arm rep2's 16/22 = string_too_long register-variance bodies are
+exactly the class (c) population Lever 1's skip-invalid targets (over-cap
+actions dropped, rest of the batch kept).
+
+**Open items (now scoped for implementation):**
+- Flag: sibling `AGORA_FORUM_SCHEMA_SALVAGE` (chosen at implementation —
+  clean per-lever attribution vs the ADR-SDX-038 decode-fail salvage; both
+  independently flaggable).
+- 2 unit tests (skip-invalid class-(c) recovery; mid-string path unchanged)
+  + 1 e2e dispatch test before the A/B.
+- 16-call :8090 A/B for Lever 1 (confirm-first, per the ADR-SDX-038 pattern).
 
 Which lever attempt-13 ships follows the pre-commitment:
 
