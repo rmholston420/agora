@@ -211,6 +211,18 @@ Pre-committed verdict criteria:
 Post-confirm: attempt-14 = Lever 2 (stance-independence Part A) as the
 next single-variable round (16-call A/B recipe retained in Lever 2 above).
 
+**Detector de-risk (2026-12-05, mid-r13, zero-GPU read-only):** the whole
+verdict hinges on `schema_hits` counting the class-(c) population, so I
+exercised `r13_compare._classify_ok_act` against the REAL r12 rows before
+the round closes (not just the negative path — r12's `ok` rows showed
+`schema=0` only because the flag was OFF). r12 `invalid_output` act: rows
+(28) classify `prefix`=8 / `schema`=20 — the 20 `schema` is exactly the
+ADR class-(c) figure, so a rescued class-(c) break in r13 lands `ok` and is
+counted; r12 `ok` act: rows (384) classify `none`=363 / `prefix`=21 — the
+21 = the class-(b) decode-fails prefix salvage rescued (matches the
+"prefix hits 21" baseline). Both branches validated on real data → a
+round-close `schema_hits` is attributable, not a blind number.
+
 ## Open items
 
 - [x] r12 results (invalid bands per arm, class-(c) share, oppose floor) —
