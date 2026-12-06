@@ -1,7 +1,8 @@
 # ADR-SDX-039 — attempt-13 design: complete-JSON salvage extension + stance-independence Part A
 
-**Status:** ACCEPTED (2026-12-05); **r13 CLOSED (2026-12-06) — LEVER
-CONFIRMED.** The pre-commit gate selected Lever 1 (skip-invalid class-(c)
+**Status:** ACCEPTED (2026-12-05); **r13 CLOSED (2026-12-06) — LEVER 1
+CONFIRMED; r14 CLOSED (2026-12-06) — LEVER 2 CONFIRMED.** The pre-commit
+gate selected Lever 1 (skip-invalid class-(c)
 schema salvage) for attempt-13 (see the filled "## r12 gate"); r13 ran it
 live (cap 70, both salvage flags ON, PIN `cff1ab3`, [CLEAN]×5) and the
 verdict is in "## r13 gate" below: `schema_hits`=21 (3.5× expected), 21/47
@@ -384,6 +385,46 @@ clause's SPECIFIC target is oppose+nme (it names both and forbids
 softening objection INTO uncertain), so the uncertain share itself is
 informational, not a gate line.
 
+### r14 RESULT (2026-12-06, round complete 14:53:24 EST, ~7.2h) — **GATE:
+CONFIRMED**
+
+`r14_compare.py --start 2026-12-06T12:00:00 --clean` against the live DB
+(run IDs: solo `01a24b5e-e1cd`, panel `01a24b88-2ec3`, full
+`01a24bda-ee9f` / `01a24c1d-ba8c` / `01a24c78-32d0`):
+
+| arm | rep | calls | inv | salv[p,s] | live | wbe | stances | sup/opp/unc/nme |
+|---|---|---|---|---|---|---|---|---|
+| solo | 1 | 42 | 1 | 12,0 | 0.024 | 0.310 | 3 | 0/1/0/2 |
+| panel | 1 | 98 | 0 | 5,1 | 0.000 | 0.061 | 12 | 8/0/0/4 |
+| full | 1 | 90 | 6 | 6,0 | 0.067 | 0.133 | 5 | 4/1/0/0 |
+| full | 2 | 112 | 9 | 7,0 | 0.080 | 0.143 | 8 | 3/2/0/3 |
+| full | 3 | 121 | 4 | 18,5 | 0.033 | 0.223 | 12 | 7/1/2/2 |
+
+- **(a) full oppose+nme = 9** (4 oppose + 5 nme) ≥ 3 ✓ — **vs r13's 0
+  across its entire 37-stance round.** Dead-dissent broken: the full arm
+  produced 4 outright oppose + 5 nme (disagreement rate 0.178 per the
+  driver's forum_quality metric, range 0.083–0.250 across reps).
+- **(b) no invalid regression** — full worst-rep 0.080 ≤ 0.128 ✓, full
+  mean 0.060 ≤ 0.073 ✓, panel 0.000 ≤ 0.084 ✓, solo 0.024 ≤ 0.065 ✓.
+  Every arm is at or BELOW the r13 floor (r13: full 0.118/0.063, panel
+  0.074, solo 0.045). Salvage stays productive (38 prefix + 6 schema
+  hits; would-be 0.310→0.024 in solo, 0.223→0.033 in full rep3).
+- **(c) no stance suppression** — full-arm stances = 25 ≥ 21 ✓ (r13 full
+  arm: 28 — no shrink).
+- **(d) [CLEAN] ×5** ✓ (driver integrity, "All runs clean.").
+
+**Verdict: LEVER 2 (stance-independence Part A) CONFIRMED at the round.**
+The clause re-weighted the legal stance vocabulary exactly as designed:
+mass left the sycophantic support default into oppose + nme (the two
+positions it names) without shrinking the stance population or raising
+invalids. Solo is the star at n=1 (disagreement rate 0.333: 1 oppose +
+2 nme of 3 stances). Durable finding: the clause also lengthens
+deliberation — r14 full reps ran 90/112/121 calls vs r13's 169/83/99
+(more debate rounds, more quiescence caps), consistent with agents
+actually arguing rather than converging on support. Part B (CFMAD-style
+per-agent preset stance) is no longer the urgent fallback — it becomes
+an optional deeper lever for the next attempt.
+
 ## Open items
 
 - [x] r12 results (invalid bands per arm, class-(c) share, oppose floor) —
@@ -400,6 +441,21 @@ informational, not a gate line.
 - [x] r13 round launcher + boundary guard (assert lever state in image) —
       `launch_r13_forum.sh` + `boundary_attempt13.sh` (commit `742e83a`);
       r13 launched 2026-12-05 23:00 EST and closed 2026-12-06 05:32 EST
+- [x] r14 stance A/B harness (two-arm prompt variant, lockstep T1) —
+      `stance_live_ab.py`; CONFIRM HOLDS T1-T5 (32 calls / 105,066 tokens,
+      decision-1 stance-eliciting bundle `01a24aab-c099`); evidence
+      `out/ab-confirm-039/stance-ab16-results.json` (commit `81cdb02`)
+- [x] r14 round launcher + boundary guard (clause-in-image assertion 4e) —
+      `launch_r14_forum.sh` + `boundary_attempt14.sh` (PIN `ca890e2`);
+      r14 launched 2026-12-06 12:40 EST and closed 14:53 EST —
+      **GATE: CONFIRMED** (see "### r14 RESULT" above)
+- [x] r14 close-out verdict tool — `r14_compare.py` (room-join stance
+      distribution + the pre-committed gate; validated against the r13
+      baseline, commit `4df7a62`)
+- [x] r13 stance baseline erratum — the pre-committed 400/336 figures were
+      a join fan-out artifact; verified room-join ground truth = 37 stances
+      (0 oppose / 0 nme, the dead-dissent claim stands); gate inputs
+      corrected pre-round (commit `4df7a62`, refined `1fb54ab`)
 
 ## Round-close procedure (attempt-12, mechanical)
 
