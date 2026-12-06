@@ -1,0 +1,53 @@
+{
+  "topic_id": "forum-debate-value",
+  "topic_version": 1,
+  "code_revision": "cff1ab3",
+  "repetitions": 1,
+  "reps_per_arm": {
+    "solo": 1,
+    "panel": 1,
+    "full": 3
+  },
+  "arms": [
+    {
+      "arm": "solo",
+      "room_id": "01a24983-7425-7fc2-8513-8b136e64e473",
+      "run_id": "01a24983-7613-7503-8292-e8b48adf0dd3",
+      "nudges": 1,
+      "repeat_index": 0,
+      "t_launch": 1796529681.9633174
+    },
+    {
+      "arm": "panel",
+      "room_id": "01a249ac-c28e-7f73-83eb-dbb7eb0579b1",
+      "run_id": "01a249ac-c2fb-73bb-825a-976a8a2fb31e",
+      "nudges": 2,
+      "repeat_index": 0,
+      "t_launch": 1796532388.625908
+    },
+    {
+      "arm": "full",
+      "room_id": "01a249e3-4407-7a1c-81fa-a4ff6410dc44",
+      "run_id": "01a249e3-4471-7619-85b2-0df3e7d31f72",
+      "nudges": 3,
+      "repeat_index": 0,
+      "t_launch": 1796535960.7130249
+    },
+    {
+      "arm": "full",
+      "room_id": "01a24a61-5f42-7e39-849c-4d8247c0ddcf",
+      "run_id": "01a24a61-5faa-744b-8073-0f309deae165",
+      "nudges": 3,
+      "repeat_index": 1,
+      "t_launch": 1796544225.2161498
+    },
+    {
+      "arm": "full",
+      "room_id": "01a24a9b-0231-7d43-84b3-b2d80dd58f9d",
+      "run_id": "01a24a9b-029a-77a2-8325-4d5d7b9f48ab",
+      "nudges": 3,
+      "repeat_index": 2,
+      "t_launch": 1796548002.481013
+    }
+  ]
+}
