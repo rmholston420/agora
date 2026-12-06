@@ -412,6 +412,16 @@ CONFIRMED**
 - **(c) no stance suppression** — full-arm stances = 25 ≥ 21 ✓ (r13 full
   arm: 28 — no shrink).
 - **(d) [CLEAN] ×5** ✓ (driver integrity, "All runs clean.").
+- **Integrity (r13-close pattern, 2026-12-06 post-close):** `classify_invalids.py`
+  over all 20 residual invalids: json_parse 4 (class-(b) mid-string
+  floor), string_too_long 15, pydantic_shape 1. `check_missed_salvage.py`
+  re-runs the committed salvage over all 20 raws: **0 missed** —
+  floor breakdown {mid_string_decode_fail: 4, overcap_empty_keptset: 15,
+  schema_shape_empty_keptset: 1}. Notable new pattern: **10 of the 15
+  over-cap are `yield.reason` at 517–682 chars vs the 500 cap** (tight
+  overshoot, single-action batches → drop-the-invalid empties the
+  kept-set) — a candidate attempt-15 floor class (cap/prompt-notice
+  lever, offline-analyzable without GPU).
 
 **Verdict: LEVER 2 (stance-independence Part A) CONFIRMED at the round.**
 The clause re-weighted the legal stance vocabulary exactly as designed:
