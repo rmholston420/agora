@@ -156,10 +156,13 @@ note "4c. lever state: L1_soft_target=$L1 (must be 0) L1_hard_phrase=$L1B (must 
 # The round's single NEW lever (CODE, no runtime flag): the sdx-only taught
 # clause must be present exactly once, stacked after the L2 first-action line.
 L3=$(docker exec agora-app-worker sh -c "grep -c 'YOUR OWN assessment' $FA" 2>/dev/null || true); L3=${L3:-0}
-L3B=$(docker exec agora-app-worker sh -c "grep -c \"'support' is not a default\" $FA" 2>/dev/null || true); L3B=${L3B:-0}
-note "4e. ADR-SDX-039 lever 2 clause: L3_your_own=$L3 (must be 1) L3_not_a_default=$L3B (must be 1)"
+L3B=$(docker exec agora-app-worker sh -c "grep -c 'to avoid disagreement' $FA" 2>/dev/null || true); L3B=${L3B:-0}
+note "4e. ADR-SDX-039 lever 2 clause: L3_your_own=$L3 (must be 1) L3_clause_tail=$L3B (must be 1)"
 [ "${L3:-0}" -eq 1 ] || bad "worker image L3 stance-independence clause = $L3 (expected 1 — ca890e2 not in the image?)"
-[ "${L3B:-0}" -eq 1 ] || bad "worker image L3 clause 'support is not a default' = $L3B (expected 1 — clause truncated?)"
+# NOTE: the clause's mid-phrase "'support' is not a default" is split across two
+# source string literals (line-wrap), so grep it by the clause TAIL (single
+# source line). head (YOUR OWN) + tail (to avoid disagreement) = full clause.
+[ "${L3B:-0}" -eq 1 ] || bad "worker image L3 clause tail 'to avoid disagreement' = $L3B (expected 1 — clause truncated?)"
 
 # --- 4d. the API image carries ADR-SDX-033 (forum quality eval columns) --------
 S33MET=$(docker exec agora-app-api sh -c "grep -c 'forum_stance_position_diversity' /app/src/agora/eval/metrics.py" 2>/dev/null || true); S33MET=${S33MET:-0}
