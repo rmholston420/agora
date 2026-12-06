@@ -180,6 +180,37 @@ round. The confirm's job was to prove the live code is SAFE (S2-S5) and
 does NOT miss a salvage (S1), not to hit a recovery-rate target — and it
 does. The r13 round hits the broader distribution.
 
+## r13 launch (2026-12-05 23:00 EST) + PRE-COMMITTED expectations
+
+r13 launched (boundary13 PASS, search-gate 10/10, PIN `cff1ab3`, both
+salvage flags ON, cap 70, spec full:3/panel:1/solo:1). **The success
+criteria below are committed BEFORE any r13 result exists** (S70h:
+pre-commit, don't rationalize).
+
+r12 baseline (the single-variable comparison): class-(c) 20/420 =
+4.76%; prefix salvage hits 21; full-arm live rate 0.171 (would-be
+0.225 without salvage); panel 0.060; solo 0.000; integrity [CLEAN] ×5.
+Offline recovery ceiling for class-(c): 43/140 = 30.7% → expected
+schema_hits ≈ 20 × 0.307 ≈ **6 (range 3-10)** across ~420 act: calls.
+
+Pre-committed verdict criteria:
+- **CONFIRMED (lever works):** schema_hits ≥ 3 AND residual class-(c)
+  ≤ 4.0% of act: calls AND no arm regression (full ≤ 0.171, panel ≤
+  0.060 + ε, solo = 0.000) AND integrity [CLEAN] ×5.
+- **INEFFECTIVE (safe, investigate):** schema_hits ≥ 1 but the live
+  rate did not move — salvage fires but the class shrank with register
+  (the r12 full-rep2 long-register draw is the suspect); re-measure the
+  class share before deciding the next lever.
+- **REGRESSION (do not promote):** any arm's live rate > its r12 rate +
+  1pt, OR any integrity non-[CLEAN], OR any over-cap dispatch (structurally
+  impossible — S3/Pydantic arbiter — but asserted anyway).
+- Stances/oppose: NOT a lever this round (Lever 2 deferred) — expected
+  within the r12 band (full 0/0/2 opposes, 2-3 stances/run). A change is
+  a register draw, not a lever effect; record it, do not claim it.
+
+Post-confirm: attempt-14 = Lever 2 (stance-independence Part A) as the
+next single-variable round (16-call A/B recipe retained in Lever 2 above).
+
 ## Open items
 
 - [x] r12 results (invalid bands per arm, class-(c) share, oppose floor) —

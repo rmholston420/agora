@@ -131,13 +131,17 @@ def render(round_name: str, rows: list[dict], amap: dict[str, tuple[int, str]],
               f"(w/o any salvage: {base:.3f}) stop={r.get('stop_reason') or '-'}")
 
 
-async def live_table(cutoff_utc) -> tuple[list[dict], dict[str, tuple[int, int]]]:
+async def live_table(start_utc, end_utc=None) -> tuple[list[dict], dict[str, tuple[int, int]]]:
     conn = await asyncpg.connect(_dsn())
     model = _forum_models()(True)
     try:
-        runs = (await conn.fetch(
-            "select id, kind, state, stop_reason from runs where created_at >= $1 "
-            "order by created_at", cutoff_utc))
+        q = "select id, kind, state, stop_reason from runs where created_at >= $1"
+        args = [start_utc]
+        if end_utc is not None:
+            q += " and created_at < $2"
+            args.append(end_utc)
+        q += " order by created_at"
+        runs = await conn.fetch(q, *args)
         rows, salv = [], {}
         for r in runs:
             rid = r["id"]
@@ -179,15 +183,11 @@ def main() -> None:
 
     # r12 (single salvage: prefix) and r13 (both salvages) via the DB.
     if "--live" in __import__("sys").argv:
-        # r12 window (attempt-12 round start)
-        rows12, salv12 = asyncio.run(
-            live_table(datetime(2026, 12, 5, 5, 40, tzinfo=timezone.utc)))
-        amap12 = arm_map(OUT / "r12-forum") if (OUT / "r12-forum").exists() else {}
-        render("r12-forum (LIVE — cap 70 + prefix salvage ON)", rows12, amap12, salv12)
-
         # r13 window: pass --since 'YYYY-MM-DD HH:MM' (LOCAL, explicit — the
         # journalctl pitfall: 'HH:MM' without a date resolves to TODAY and
         # goes FUTURE across a midnight rollover = silently zero runs).
+        # Parsed FIRST so it can also bound the r12 window's END (otherwise
+        # the in-flight r13 run leaks into the r12 table as '? rep0').
         import sys
         since = None
         if "--since" in sys.argv:
@@ -195,6 +195,13 @@ def main() -> None:
             since = datetime.strptime(s, "%Y-%m-%d %H:%M")
             # the host clock is local (EST); convert to UTC for the DB
             since = since.astimezone(timezone.utc)
+
+        # r12 window (attempt-12 round start), bounded by the r13 start.
+        rows12, salv12 = asyncio.run(
+            live_table(datetime(2026, 12, 5, 5, 40, tzinfo=timezone.utc), since))
+        amap12 = arm_map(OUT / "r12-forum") if (OUT / "r12-forum").exists() else {}
+        render("r12-forum (LIVE — cap 70 + prefix salvage ON)", rows12, amap12, salv12)
+
         if since is not None:
             rows13, salv13 = asyncio.run(live_table(since))
             amap13 = arm_map(OUT / "r13-forum") if (OUT / "r13-forum").exists() else {}
