@@ -179,6 +179,7 @@ def _forum_batch_validator(
     sdx: bool = False,
     prefix_salvage: bool = False,
     schema_salvage: bool = False,
+    truncate_salvage: bool = False,
 ) -> bool:
     """ADR-SDX-005: the FORUM twin of :func:`_batch_validator` — a valid
     model output is a structurally valid ``ForumActionBatch`` (wire v2) — or,
@@ -198,7 +199,11 @@ def _forum_batch_validator(
     contract's deliberate conservatism, ADR-SDX-024): it is not changed here.
     """
     batch, _err = parse_forum_batch(
-        batch_json, sdx=sdx, prefix_salvage=prefix_salvage, schema_salvage=schema_salvage
+        batch_json,
+        sdx=sdx,
+        prefix_salvage=prefix_salvage,
+        schema_salvage=schema_salvage,
+        truncate_salvage=truncate_salvage,
     )
     return batch is not None
 
@@ -829,6 +834,7 @@ async def run_model_step(
                 sdx=bool(settings.AGORA_FEATURE_SOCIAL_DYNAMICS),
                 prefix_salvage=bool(settings.AGORA_FORUM_PREFIX_SALVAGE),
                 schema_salvage=bool(settings.AGORA_FORUM_SCHEMA_SALVAGE),
+                truncate_salvage=bool(settings.AGORA_FORUM_TRUNCATE_SALVAGE),
             )
         )
         if is_forum
@@ -1014,6 +1020,10 @@ async def commit_batch_step(
                         # ADR-SDX-039: skip-invalid class-(c) salvage (sibling
                         # flag) — lockstep with the validator lambda above.
                         schema_salvage=bool(settings.AGORA_FORUM_SCHEMA_SALVAGE),
+                        # Attempt-15 candidate (ADR-SDX-039): truncation
+                        # salvage for the over-cap floor (third sibling) —
+                        # lockstep with the validator lambda above.
+                        truncate_salvage=bool(settings.AGORA_FORUM_TRUNCATE_SALVAGE),
                         stance_service=StanceService(session_factory=session_factory, settings=settings),
                         # SDX §11.1 (ADR-SDX-008): the moderation service
                         # (class-b delegate for the 7 moderation actions).

@@ -736,6 +736,132 @@ def test_schema_salvage_validator_lockstep_sdx039() -> None:
     assert _forum_batch_validator(raw, sdx=True, schema_salvage=True) is True
 
 
+# --- Attempt-15 candidate (ADR-SDX-039): truncation salvage for the OVER-CAP floor ---
+# The `overcap_empty_keptset` class: a COMPLETE batch whose ONLY defect is a
+# string field a few chars over its cap. The skip-invalid salvage (Lever 1)
+# cannot reach it — dropping the only action empties the kept-set. Measured
+# r12+r13+r14 (probe_truncation_reach.py): 56/56 recover by truncating to cap.
+
+
+def _overcap_yield_batch() -> str:
+    # Single-action SDX batch, yield.reason 550 chars vs the 500 cap — the
+    # exact measured shape (r14: yield.reason 517-729, single-action batches).
+    return json.dumps(
+        {
+            "schema_version": 4,
+            "summary": "yielding with a too-long reason",
+            "actions": [{"type": "yield", "reason": "r" * 550}],
+        }
+    )
+
+
+def test_truncate_salvage_recovers_single_action_overcap() -> None:
+    raw = _overcap_yield_batch()
+    json.loads(raw)  # complete JSON
+    try:
+        fa.SdxForumActionBatch.model_validate(json.loads(raw))
+        raise AssertionError("the fixture should be schema-invalid (550 > 500)")
+    except Exception:
+        pass
+    # Lever 1 (skip-invalid) CANNOT reach this: dropping the only action
+    # empties the kept-set.
+    batch, err = fa.parse_forum_batch(raw, sdx=True, schema_salvage=True)
+    assert batch is None and err == "structural_rejection"
+    # The truncation salvage recovers it: the over-cap action IS kept,
+    # truncated to the cap.
+    batch, err = fa.parse_forum_batch(raw, sdx=True, truncate_salvage=True)
+    assert err is None and batch is not None
+    assert [a.type for a in batch.actions] == ["yield"]
+    action = batch.actions[0].model_dump()
+    assert len(action["reason"]) == 500  # exactly at cap, not over
+    # Lossy PRESERVATION: the kept text is the model's own prefix, not
+    # fabricated or reworded.
+    assert action["reason"] == "r" * 500
+    # The model's OWN summary is preserved.
+    assert batch.summary == "yielding with a too-long reason"
+
+
+def test_truncate_salvage_flag_off_is_byte_identical_rejection() -> None:
+    # Default OFF -> the pre-039 path: the over-cap batch is a structural
+    # rejection exactly as before (the feature is genuinely gated).
+    batch, err = fa.parse_forum_batch(_overcap_yield_batch(), sdx=True)
+    assert batch is None and err == "structural_rejection"
+
+
+def test_truncate_salvage_never_touches_non_pure_overcap() -> None:
+    # PURE over-cap class only: a batch with a shape-invalid action mixed in
+    # (missing required field) must NOT be truncated into acceptance — the
+    # shape error is the real defect, structural rejection as before.
+    raw = json.dumps(
+        {
+            "schema_version": 4,
+            "summary": "s",
+            "actions": [
+                {"type": "set_reaction", "post_id": UUID},  # missing reaction (shape)
+                {"type": "yield", "reason": "r" * 550},  # over cap
+            ],
+        }
+    )
+    batch, err = fa.parse_forum_batch(raw, sdx=True, truncate_salvage=True)
+    assert batch is None and err == "structural_rejection"
+
+
+def test_truncate_salvage_multi_field_overcap() -> None:
+    # Two over-cap fields in one batch (post body 8500 + yield reason 600):
+    # both truncated, both actions kept.
+    raw = json.dumps(
+        {
+            "schema_version": 4,
+            "summary": "s",
+            "actions": [
+                _sdx_post("b" * 8500),  # > 8000 cap
+                {"type": "yield", "reason": "r" * 600},  # > 500 cap
+            ],
+        }
+    )
+    batch, err = fa.parse_forum_batch(raw, sdx=True, truncate_salvage=True)
+    assert err is None and batch is not None
+    assert [a.type for a in batch.actions] == ["publish_post", "yield"]
+    post = batch.actions[0].model_dump()
+    yld = batch.actions[1].model_dump()
+    assert len(post["body"]) == 8000 and post["body"] == "b" * 8000
+    assert len(yld["reason"]) == 500 and yld["reason"] == "r" * 500
+
+
+def test_truncate_salvage_disjoint_from_schema_salvage() -> None:
+    # Disjoint reach, independently attributable: the multi-action class-(c)
+    # shape (over-cap at #1, valid followers) is recovered by Lever 1 alone
+    # (truncate flag OFF) — the two flags do not mask each other's telemetry.
+    over_cap = _sdx_post("x" * 8500)
+    raw = json.dumps(
+        {
+            "schema_version": 4,
+            "summary": "s",
+            "actions": [_sdx_post("Survivor A body."), over_cap, _sdx_reaction()],
+        }
+    )
+    batch, err = fa.parse_forum_batch(raw, sdx=True, schema_salvage=True)
+    assert err is None and batch is not None
+    assert [a.type for a in batch.actions] == ["publish_post", "set_reaction"]
+    # And the single-action over-cap shape is recovered by the truncate flag
+    # alone (schema flag OFF) — the inverse direction of the disjointness.
+    batch, err = fa.parse_forum_batch(_overcap_yield_batch(), sdx=True)
+    assert batch is None  # no flags -> rejection
+    batch, err = fa.parse_forum_batch(_overcap_yield_batch(), sdx=True, truncate_salvage=True)
+    assert err is None and batch is not None
+
+
+def test_truncate_salvage_validator_lockstep() -> None:
+    # The validator is the lockstep twin of the controller's parse: flag OFF
+    # rejects the over-cap batch, flag ON accepts the truncated recovery — so
+    # a salvageable output is never a repair round-trip in the live retry loop.
+    from agora.runtime.workflow import _forum_batch_validator
+
+    raw = _overcap_yield_batch()
+    assert _forum_batch_validator(raw, sdx=True) is False  # default: no salvage
+    assert _forum_batch_validator(raw, sdx=True, truncate_salvage=True) is True
+
+
 def test_forum_salvage_never_fabricates_content() -> None:
     # A truncated batch that ends inside a string (no closing quote) is true
     # truncation, beyond the repair's classes -> None (no fabrication).

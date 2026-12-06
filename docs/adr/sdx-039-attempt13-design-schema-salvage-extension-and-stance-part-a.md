@@ -507,6 +507,86 @@ extension — zero GPU) is the lane-safe next step; a live confirm A/B +
 round would follow the established confirm-first pattern. NOT yet an
 attempt-15 commitment — this is the candidate + reach number.
 
+### attempt-15 IMPLEMENTED + offline A/B (real code, 2026-12-06)
+
+The candidate was implemented as the **third sibling flag** — the exact
+ADR-SDX-038/039 lockstep pattern (independent `if` siblings in
+`parse_forum_batch`, each default-off → byte-identical pre-039 path):
+
+- `AGORA_FORUM_TRUNCATE_SALVAGE: bool = Field(default=False)`
+  (`settings.py`, sibling of the two existing salvage flags).
+- `_truncate_salvage_forum_batch()` + `_truncate_overcap_action_field()`
+  (`forum_actions.py`): on a COMPLETE batch whose **every** Pydantic error
+  is `string_too_long` (the pure over-cap floor), truncate each over-cap
+  field to its cap in-place (lossy PRESERVATION of the model's own text —
+  never fabricated, never reworded) and re-validate via the model
+  (final arbiter). A mixed batch (any non-string_too_long error) is left
+  untouched → `structural_rejection` as before.
+- Plumbed lockstep: `parse_forum_batch(..., truncate_salvage=)` →
+  `workflow._forum_batch_validator(...)` + the validator lambda + the
+  controller construction (2 call sites) → `forum_controller.py`
+  (`_truncate_salvage` attr + `execute_batch` parse).
+- 6 unit tests added (72 → 78): recovers single-action over-cap to exact
+  cap; flag-off byte-identical rejection; never touches a mixed
+  shape-error batch; multi-field over-cap; disjoint from Lever 1 (both
+  directions); validator lockstep (OFF rejects / ON accepts).
+  **All 78 pass; ruff clean.**
+
+**Offline A/B over the 56 residual raws** — `ab_truncate_salvage.py`
+(NEW, GPU-free) feeds the *same* Lever-1-floor raws through the **real
+production entry point** `parse_forum_batch` (not the probe's inline
+simulation). Both variants measured:
+
+| arm state (residual floor = pure over-cap, Lever 1 cannot reach) | recovered |
+|---|---|
+| `truncate_salvage=OFF` (default flags) | 0 |
+| `truncate_salvage=ON` | 56 (62 actions) |
+| **PRODUCTION baseline — `schema_salvage=True` in BOTH arms (r13/r14 floor)** | OFF 0 / ON 56 (62 actions) |
+
+**VERDICT: CONFIRMED — 56/56 (100%) on the real code path**, matching the
+probe's inline-simulation number *exactly* (56 residual, 62 actions, OFF
+recovers 0). The production-baseline run proves the r15 single-variable
+argument: with Lever 1 already ON (as in r13/r14 production), flipping
+`truncate_salvage` ON is the **only** behavior change, and it recovers the
+entire over-cap floor with no invalid regression possible by construction
+(a batch that would otherwise be a clean structural rejection is either
+recovered clean or rejected exactly as before).
+
+### r15 pre-committed gate criteria (PRE-COMMIT, 2026-12-06 — S70h)
+
+A live r15 round is warranted IFF the offline number is worth *paying
+GPU to confirm in the live loop* (the probe/A/B measure the parse path on
+historical raws; they do NOT measure whether the LIVE model, served the
+identical §21.5-locked grammar, still produces a recoverable over-cap
+floor at the same rate — the live rate is the only number that moves the
+round's [CLEAN] integrity). Pre-committed before any :8090 launch:
+
+1. **G1 (reach holds live):** in r15, `ab`-attributed
+   `truncate_salvage` recoveries ≥ 50% of the over-cap residual floor
+   measured in r14 (r14 floor = 15 string_too_long, of which 10 were the
+   single-action `overcap_empty_keptset` class). If the live floor is
+   smaller than r14's (model behavior drift), G1 is re-expressed as
+   recoveries ≥ 50% of *whatever floor appears* — the lever is
+   strictly-additive, so a smaller floor only lowers the bar.
+2. **G2 (no regression — the hard constraint):** r15 per-arm live
+   invalid rate ≤ r14 per-arm (solo 0.024, panel 0.000, full worst
+   0.080). By construction the flag cannot RAISE the rate (it only
+   converts would-be rejections into recoveries), so G2 failing would
+   indicate a WIRING bug, not the lever — it is a fail-closed guard.
+3. **G3 ([CLEAN] holds):** all 5 r15 runs [CLEAN] (integrity).
+4. **G4 (no stance/salvage interference):** r15 full-arm oppose+nme ≥ 3
+   and full stances ≥ 21 (the r14 gate lines) — the truncation salvage
+   must not flatten the deliberation Lever 2 established (it recovers
+   `yield`/`publish_post`/`declare_stance` actions, not stances).
+
+**Round decision (S70h):** the offline A/B CONFIRMED the lever works
+mechanically (56/56 real-code, strictly additive). Per the ADR's own
+confirm-first pattern, the *live* confirm (G1-G4) requires a full :8090
+round. This is the one step that burns GPU — it is NOT auto-run; it
+follows the operator's standing ≥1h-GPU pre-flight double-check before
+launch. The lever code is COMPLETE, tested (78/78), ruff-clean, and
+default-OFF (zero production behavior change until the flag flips).
+
 ## Round-close procedure (attempt-12, mechanical)
 
 The launcher (`launch_r12_forum.sh`) already automates: driver →

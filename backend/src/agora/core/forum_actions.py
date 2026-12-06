@@ -773,12 +773,114 @@ def _schema_salvage_forum_batch(
         return None
 
 
+def _truncate_overcap_action_field(
+    data: dict[str, object], loc: list[object], limit: int
+) -> bool:
+    """Truncate the string at ``loc`` in-place to ``limit`` chars.
+
+    ``loc`` comes from a Pydantic error, so it may contain the
+    discriminated-union VARIANT NAME (e.g. ``publish_post``) as a part —
+    that part is not a dict key in the data and is skipped (the node is
+    unchanged). Returns False if the path cannot be resolved to a str.
+    """
+    parent = data
+    for part in loc[:-1]:
+        # SIM114 suppressed: the one-line merge form itself exceeds the
+        # 110-char limit; the two branches are clearer separated.
+        if isinstance(parent, list) and isinstance(part, int) and part < len(parent):  # noqa: SIM114
+            parent = parent[part]
+        elif isinstance(parent, dict) and part in parent:
+            parent = parent[part]
+        else:
+            continue  # variant name — the node is already at the right level
+    last = loc[-1]
+    if isinstance(parent, list) and isinstance(last, int) and last < len(parent):
+        if isinstance(parent[last], str):
+            parent[last] = parent[last][:limit]
+            return True
+        return False
+    if (
+        isinstance(parent, dict)
+        and isinstance(last, str)
+        and last in parent
+        and isinstance(parent[last], str)
+    ):
+        parent[last] = parent[last][:limit]
+        return True
+    return False
+
+
+def _truncate_salvage_forum_batch(
+    data: dict[str, object],
+    summary: object,
+    model: type[ForumActionBatch | SdxForumActionBatch],
+) -> ForumActionBatch | SdxForumActionBatch | None:
+    """Attempt-15 candidate (ADR-SDX-039, truncation salvage): salvage for
+    the OVER-CAP floor — the ``overcap_empty_keptset`` class the skip-invalid
+    salvage structurally cannot reach.
+
+    The class: a COMPLETE, valid JSON batch whose ONLY schema defect is one
+    or more string fields a few chars over their taught+enforced cap
+    (measured r12+r13+r14: yield.reason 517–729 vs 500, publish_post.body
+    8006–11688 vs 8000, declare_stance.rationale 1251–1922 vs 1200). When
+    the over-cap action is the batch's ONLY action, the skip-invalid salvage
+    drops it, empties the kept-set, and returns None — the whole batch dies
+    on a ~40-char overshoot. The cap is already stated in the taught schema
+    text, so this is model non-compliance, not a missing notice.
+
+    Mechanism: fire ONLY on the PURE over-cap class (every Pydantic error is
+    ``string_too_long``; any shape/type/short error present → structural
+    rejection exactly as before). Truncate each over-cap field to its cap
+    (lossy PRESERVATION of the model's own text — never fabricated, never
+    reworded; the codebase already drops over-cap summaries to ``""``, so
+    the trim-don't-invent rule has precedent). Re-run the FULL
+    ``model_validate``
+    on the result — caps, min_lengths, batch constraints, and
+    extra="forbid" are re-checked, so Pydantic stays the final arbiter.
+    (Truncation can only shorten a field: a ``string_too_short`` violation
+    would already be present in ``errs`` and blocks the pass, so we can
+    never truncate below a min_length.)
+
+    Feature-flagged (``AGORA_FORUM_TRUNCATE_SALVAGE``): a THIRD sibling of
+    the two salvage flags — disjoint reach (this one keeps the over-cap
+    action itself; skip-invalid keeps its VALID followers), independently
+    attributable in the round telemetry. OFF is byte-identical to the
+    pre-change parse path.
+    """
+    from pydantic import ValidationError
+
+    try:
+        model.model_validate(data)
+    except ValidationError as pe:
+        errs = pe.errors()
+    except (TypeError, Exception):
+        return None
+    else:
+        return None  # already valid — nothing to salvage
+    # PURE over-cap class only: any non-string_too_long error → the batch is
+    # shape-invalid, not cap-overshoot — structural rejection as before.
+    if not errs or any(e["type"] != "string_too_long" for e in errs):
+        return None
+    for e in errs:
+        limit = e.get("ctx", {}).get("limit") or e.get("ctx", {}).get("max_length")
+        if not isinstance(limit, int) or not _truncate_overcap_action_field(data, list(e["loc"]), limit):
+            return None
+    max_summary = model.model_fields["summary"].metadata[0].max_length
+    if not isinstance(summary, str) or len(summary) > max_summary:
+        summary = ""
+    try:
+        return model.model_validate({"actions": data["actions"], "summary": summary})
+    except (ValidationError, TypeError):
+        return None
+
+
 def parse_forum_batch(
     raw: object,
     *,
     sdx: bool = False,
     prefix_salvage: bool = False,
     schema_salvage: bool = False,
+    truncate_salvage: bool = False,
 ) -> tuple[ForumActionBatch | SdxForumActionBatch | None, str | None]:
     """SOC 6.1 structural parse for the forum batch — the forum twin of
     :func:`agora.core.policy.parse_batch` (research). The ENTIRE batch must
@@ -802,8 +904,15 @@ def parse_forum_batch(
     batch (class c) fails ``model_validate`` on a schema-invalid action,
     skip the invalid actions and re-validate the rest (the batch model is
     the final arbiter). Default ``False`` → byte-identical to pre-039.
-    The two salvage flags are independent siblings (separate failure
-    classes, separate round attribution)."""
+
+    ``truncate_salvage`` (ADR-SDX-039 attempt-15 candidate, feature-flagged):
+    the THIRD sibling — when a COMPLETE batch fails ``model_validate`` and
+    EVERY error is ``string_too_long`` (the pure over-cap floor the
+    skip-invalid salvage cannot reach, e.g. a single-action batch a few
+    chars over cap), truncate the over-cap fields to their caps and
+    re-validate. The three salvage flags are independent siblings (separate
+    failure classes, separate round attribution); each defaults ``False`` →
+    byte-identical to the pre-039 parse path."""
     import json
 
     from pydantic import ValidationError
@@ -828,6 +937,10 @@ def parse_forum_batch(
     except (ValidationError, TypeError):
         if schema_salvage and isinstance(raw, dict):
             salvaged = _schema_salvage_forum_batch(raw, raw.get("summary", ""), model)
+            if salvaged is not None:
+                return salvaged, None
+        if truncate_salvage and isinstance(raw, dict):
+            salvaged = _truncate_salvage_forum_batch(raw, raw.get("summary", ""), model)
             if salvaged is not None:
                 return salvaged, None
         return None, "structural_rejection"

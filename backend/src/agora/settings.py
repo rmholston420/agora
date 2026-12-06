@@ -263,6 +263,24 @@ class AgoraSettings(BaseSettings):
     #: path; the :8090 A/B (confirm-first) gates round-wide promotion.
     AGORA_FORUM_SCHEMA_SALVAGE: bool = Field(default=False)
 
+    #: Attempt-15 candidate (ADR-SDX-039): TRUNCATION salvage for the
+    #: over-cap floor — a COMPLETE batch whose ONLY defect is one or more
+    #: string fields a few chars over their taught+enforced cap
+    #: (``overcap_empty_keptset``: a single-action batch, or one whose only
+    #: invalid action is the over-cap one, where skip-invalid empties the
+    #: kept-set and the whole batch dies on the overshoot). Measured
+    #: r12+r13+r14 (probe_truncation_reach.py, GPU-free): 56/56 residual
+    #: over-cap invalids recover by truncating to cap (tight overshoot —
+    #: yield.reason 517–729 vs 500, body 8006–11688 vs 8000, rationale
+    #: 1251–1922 vs 1200 — and the caps are already in the taught schema
+    #: text, so this is model non-compliance, not a missing notice). THIRD
+    #: sibling of the two salvage flags: disjoint reach (keeps the over-cap
+    #: action itself; skip-invalid keeps its VALID followers), pure over-cap
+    #: class only, lossy preservation (truncate, never fabricate), Pydantic
+    #: re-validates the result. Default off → byte-identical pre-039 parse
+    #: path; offline A/B over the 56 raws + live confirm gates promotion.
+    AGORA_FORUM_TRUNCATE_SALVAGE: bool = Field(default=False)
+
     # --- SDX §5/§15 standing knobs (small-community starting values) ---
     #: §5.4: standing has no EFFECT when its sample is below this (default 5
     #: substantive posts). The snapshot still records observed counts.

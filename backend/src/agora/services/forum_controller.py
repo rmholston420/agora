@@ -199,6 +199,7 @@ class ForumActionController(ActionController):
         moderation_service: Any = None,
         prefix_salvage: bool = False,
         schema_salvage: bool = False,
+        truncate_salvage: bool = False,
     ) -> None:
         super().__init__(
             room_id=room_id,
@@ -228,6 +229,10 @@ class ForumActionController(ActionController):
         # schema-invalid batches (sibling of the prefix salvage — disjoint
         # corruption classes, same Pydantic-final-arbiter safety profile).
         self._schema_salvage = schema_salvage
+        # Attempt-15 candidate (ADR-SDX-039): truncation salvage for the
+        # over-cap floor (third sibling — keeps the over-cap action itself,
+        # truncated to cap, vs skip-invalid which keeps its valid followers).
+        self._truncate_salvage = truncate_salvage
         # SDX §11.1 (ADR-SDX-005): the stance service (class-b delegate —
         # the SAME durable path the operator REST surface uses). None when
         # the flag is off; the stance appliers are unreachable then (parse +
@@ -250,6 +255,7 @@ class ForumActionController(ActionController):
             sdx=self._sdx_enabled,
             prefix_salvage=self._prefix_salvage,
             schema_salvage=self._schema_salvage,
+            truncate_salvage=self._truncate_salvage,
         )
         if batch is None:
             # T-ACT-1: structurally invalid -> NO per-action decisions, no effects.
