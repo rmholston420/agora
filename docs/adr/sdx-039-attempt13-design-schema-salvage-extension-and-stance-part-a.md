@@ -325,8 +325,8 @@ row by the agent's activation count). The verified room-join ground truth
 
 The dead-dissent claim stands on verified data: **0 oppose / 0 nme across
 all 37 r13 stances** (ADR-SDX-036: the model historically CAN oppose —
-all-history sdx_stances = 166 support / 15 oppose / 40 uncertain / 13 nme,
-the 15 oppose all pre-dating the current prompt shape). The magnitude
+the pre-r13 sdx_stances population (196 stances, Dec 2–6) = 138 support /
+**14 oppose** / 32 uncertain / **12 nme**, all created before r13). The magnitude
 correction changes two gate inputs: the stance-POPULATION floor (1c, now
 21 = 75% of 28) and the expected oppose+nme magnitude (1a: at the ~7.5%
 historical oppose rate over 28, expectation ≈ 2 — so ≥3 is a
