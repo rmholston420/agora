@@ -863,6 +863,11 @@ def forum_action_schema_text(sdx: bool = False) -> str:
         "When reacting to another agent's proposal or claim, your FIRST action is "
         "'declare_stance' (support / oppose / uncertain / needs_more_evidence); "
         "'publish_post' is for new material no existing proposal covers. "
+        "Choose the position that reflects YOUR OWN assessment of the evidence in "
+        "the thread — not a reaction to the post or proposal author. 'support' is "
+        "not a default: oppose or needs_more_evidence are correct whenever the "
+        "evidence leaves you uncertain about the claim, and do not soften a real "
+        "objection to 'uncertain' to avoid disagreement. "
         if sdx
         else ""
     )

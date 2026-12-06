@@ -1108,3 +1108,23 @@ def test_body_soft_target_not_parsed_as_enforced_cap_sdx037(sdx: bool) -> None:
         "publish_post.body taught cap drifted off the 8,000 enforced cap — "
         f"got {taught.get(('publish_post', 'body'))!r}"
     )
+
+
+@pytest.mark.parametrize("sdx", [False, True], ids=["v2-flag-off", "v3-sdx"])
+def test_stance_independence_clause_sdx039_lever2(sdx: bool) -> None:
+    """ADR-SDX-039 Lever 2 (attempt-14, r14): the stance-independence Part A
+    clause is an sdx-ONLY static one-liner in ``stance_rules`` — the SAME
+    surface ADR-SDX-037 lever 2 (the "your FIRST action is 'declare_stance'"
+    line) used, so §21.5-lockstep-safe (no grammar change; re-weights the
+    existing legal stance vocabulary). ON (sdx=True) = the clause is present;
+    OFF (sdx=False) = byte-identical to pre-lever (the whole SDX stance block
+    is absent, so the clause is too). The clause text is the ADR-drafted
+    verbatim sentence; this pin fails the build if it drifts out of the
+    grammar text (probe/production drift, the ADR-0058 class)."""
+    text = fa.forum_action_schema_text(sdx=sdx)
+    assert ("YOUR OWN assessment of the evidence in the thread" in text) == sdx
+    assert ("'support' is not a default" in text) == sdx
+    assert ("do not soften a real objection" in text) == sdx
+    if sdx:
+        # The ADR-SDX-037 first-action line it stacks on must survive intact.
+        assert "your FIRST action is 'declare_stance'" in text
