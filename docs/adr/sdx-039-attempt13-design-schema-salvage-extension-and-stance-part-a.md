@@ -587,6 +587,30 @@ follows the operator's standing ≥1h-GPU pre-flight double-check before
 launch. The lever code is COMPLETE, tested (78/78), ruff-clean, and
 default-OFF (zero production behavior change until the flag flips).
 
+### r15 launch record (2026-12-06)
+
+Pre-flight double-check: **12/12 green** (git/env/stray-worker/containers/
+sidecar 200/:8090 health 200/0 live runs/0 queued/lock free; global_social
+3.88M/10M; :8090 active-healthy — pid 1684628 owns the 26GB CUDA context;
+latent restart-risk documented: the running exe is a since-replaced
+`build/` binary and the unit's ExecStart points at `build-cuda` whose
+binary predates the 27B model — a mid-round crash-restart would be invalid,
+watched on every poll via the listener-pid check).
+
+**The boundary fail-closed guard caught a real bug (zero GPU burn):** the
+first launch attempt aborted at step 4f — `AGORA_FORUM_TRUNCATE_SALVAGE`
+was never declared in `deploy/compose.app.yaml`'s worker `environment:`
+block, so `docker compose up -d` injected nothing (`runtime_env=''`).
+Without the catch, the round would have measured a byte-identical r14 floor
+under an r15 label. Fixed (`79dba76`: compose declares the flag, default
+`false` — consistent with the two sibling flags), re-fired: boundary PASS
+(4f `runtime_env='true'`, search gate 10/10, tripwire open=True), driver
+live at 17:17 EST, spec full:3/panel:1/solo:1, cap 70, PIN `c644c1f`.
+r15 run ids + the gate adjudication are filled at round close via
+`r15_compare.py` (verdict tool committed `6717657`, negative-control
+validated on r14 data: reproduces the documented r14 table exactly and
+identifies r14's 15 pure over-cap floor invalids with 0 `trunc` recoveries).
+
 ## Round-close procedure (attempt-12, mechanical)
 
 The launcher (`launch_r12_forum.sh`) already automates: driver →
