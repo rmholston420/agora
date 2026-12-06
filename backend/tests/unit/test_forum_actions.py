@@ -599,6 +599,143 @@ def test_prefix_salvage_validator_lockstep_sdx038() -> None:
     assert _forum_batch_validator(broken, sdx=True, prefix_salvage=True) is True
 
 
+# --- ADR-SDX-039: skip-invalid salvage for CLASS (c) complete-JSON invalids ----
+# r12's dominant residual class (20/28 invalids = 4.76% of act: calls; 71% of
+# the remaining invalids): json.loads SUCCEEDS, but model_validate fails on one
+# schema-invalid action (over-cap body / malformed field) and the whole batch
+# dies. The corruption semantics INVERT vs class (b): a genuinely valid action
+# FOLLOWS the invalid one, so skip-invalid recovers what stop-at-first cannot
+# (offline A/B: 43/140 vs 22/140; 0 over-cap survivors).
+
+
+def _complete_schema_invalid_batch() -> str:
+    # A COMPLETE, valid-JSON SDX batch with ONE schema-invalid action at #0
+    # (a cast_ballot missing its required rationale) followed by two complete
+    # VALID actions — the exact r12 shape (first-invalid index distribution
+    # {0: 115, 1: 18, 2: 4}: 82% break at action #0).
+    invalid = {
+        "type": "cast_ballot",
+        "ballot_id": UUID,
+        "proposal_version": "v1",
+        "choice": "approve",
+    }  # no rationale -> schema-invalid
+    return json.dumps(
+        {
+            "schema_version": 4,
+            "summary": "vote then two posts",
+            "actions": [invalid, _sdx_post("First good post body."), _sdx_reaction()],
+        }
+    )
+
+
+def test_schema_salvage_recovers_class_c_skip_invalid_sdx039() -> None:
+    raw = _complete_schema_invalid_batch()
+    # Sanity: it IS complete JSON but the full batch IS schema-invalid.
+    json.loads(raw)
+    try:
+        fa.SdxForumActionBatch.model_validate(json.loads(raw))
+        raise AssertionError("the fixture should be schema-invalid")
+    except Exception:
+        pass
+    batch, err = fa.parse_forum_batch(raw, sdx=True, schema_salvage=True)
+    assert err is None, f"schema salvage should have recovered the valid tail, got {err!r}"
+    assert batch is not None
+    # Skip-invalid: the invalid #0 is dropped, the TWO valid followers are kept
+    # (the class-(b) stop-at-first rule would recover NOTHING here).
+    assert [a.type for a in batch.actions] == ["publish_post", "set_reaction"]
+    assert batch.actions[0].model_dump()["body"] == "First good post body."
+    # The model's OWN summary is preserved (never fabricated, never truncated):
+    assert batch.summary == "vote then two posts"
+
+
+def test_schema_salvage_flag_off_is_byte_identical_rejection_sdx039() -> None:
+    # Default OFF -> the pre-039 path: a class-(c) batch is a structural
+    # rejection exactly as before (the feature is genuinely gated).
+    batch, err = fa.parse_forum_batch(_complete_schema_invalid_batch(), sdx=True)
+    assert batch is None and err == "structural_rejection"
+
+
+def test_schema_salvage_does_not_rescue_class_b_sdx039() -> None:
+    # The sibling flags target DISJOINT classes: a mid-string break (json.loads
+    # fails) must NOT be touched by schema_salvage — the prefix path owns it.
+    broken = _mid_string_break()
+    batch, err = fa.parse_forum_batch(broken, sdx=True, schema_salvage=True)
+    assert batch is None and err == "structural_rejection"
+    # And the prefix flag does NOT rescue a complete class-(c) batch (json.loads
+    # succeeds, so the prefix branch is never entered for it).
+    batch, err = fa.parse_forum_batch(_complete_schema_invalid_batch(), sdx=True, prefix_salvage=True)
+    assert batch is None and err == "structural_rejection"
+
+
+def test_schema_salvage_never_dispatches_the_invalid_action_sdx039() -> None:
+    # An over-cap body is schema-invalid at #1 with a valid post at #0 and a
+    # valid reaction at #2: skip-invalid keeps #0 and #2 and NEVER dispatches
+    # the over-cap action (the Pydantic element validator is the arbiter).
+    over_cap = _sdx_post("x" * 8500)  # > 8000 cap
+    raw = json.dumps(
+        {
+            "schema_version": 4,
+            "summary": "s",
+            "actions": [_sdx_post("Survivor A body."), over_cap, _sdx_reaction()],
+        }
+    )
+    json.loads(raw)
+    batch, err = fa.parse_forum_batch(raw, sdx=True, schema_salvage=True)
+    assert err is None and batch is not None
+    assert [a.type for a in batch.actions] == ["publish_post", "set_reaction"]
+    assert batch.actions[0].model_dump()["body"] == "Survivor A body."
+    # Nothing over-cap survives into the batch:
+    assert all(len(a.model_dump().get("body", "")) <= 8000 for a in batch.actions)
+
+
+def test_schema_salvage_all_invalid_is_rejection_sdx039() -> None:
+    # Nothing survives (every action schema-invalid) -> None: a batch is the
+    # whole-batch-or-nothing contract, an empty one is not dispatchable.
+    raw = json.dumps(
+        {
+            "schema_version": 4,
+            "summary": "s",
+            "actions": [
+                {"type": "cast_ballot", "ballot_id": UUID, "proposal_version": "v1", "choice": "approve"},
+                {"type": "set_reaction", "post_id": UUID},  # missing reaction
+            ],
+        }
+    )
+    batch, err = fa.parse_forum_batch(raw, sdx=True, schema_salvage=True)
+    assert batch is None and err == "structural_rejection"
+
+
+def test_schema_salvage_drops_summary_over_cap_sdx039() -> None:
+    # The summary is the model's OWN text: over the 600 cap it is dropped to
+    # "" (never truncated mid-text, never fabricated) — the actions still
+    # survive.
+    raw = json.dumps(
+        {
+            "schema_version": 4,
+            "summary": "s" * 700,
+            "actions": [
+                {"type": "cast_ballot", "ballot_id": UUID, "proposal_version": "v1", "choice": "approve"},
+                _sdx_post("Good body."),
+            ],
+        }
+    )
+    batch, err = fa.parse_forum_batch(raw, sdx=True, schema_salvage=True)
+    assert err is None and batch is not None
+    assert batch.summary == ""
+    assert [a.type for a in batch.actions] == ["publish_post"]
+
+
+def test_schema_salvage_validator_lockstep_sdx039() -> None:
+    # The validator is the lockstep twin of the controller's parse: flag OFF
+    # rejects the class-(c) batch, flag ON accepts the recovered tail — so a
+    # salvageable output is never a repair round-trip in the live retry loop.
+    from agora.runtime.workflow import _forum_batch_validator
+
+    raw = _complete_schema_invalid_batch()
+    assert _forum_batch_validator(raw, sdx=True) is False  # default: no salvage
+    assert _forum_batch_validator(raw, sdx=True, schema_salvage=True) is True
+
+
 def test_forum_salvage_never_fabricates_content() -> None:
     # A truncated batch that ends inside a string (no closing quote) is true
     # truncation, beyond the repair's classes -> None (no fabrication).

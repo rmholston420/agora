@@ -713,8 +713,72 @@ def _prefix_salvage_forum_batch(
     return None
 
 
+def _schema_salvage_forum_batch(
+    data: dict[str, object],
+    summary: object,
+    model: type[ForumActionBatch | SdxForumActionBatch],
+) -> ForumActionBatch | SdxForumActionBatch | None:
+    """ADR-SDX-039: skip-invalid salvage for CLASS (c) — complete, valid JSON
+    that ``model_validate`` rejects on ONE schema-invalid action.
+
+    The class (b) mid-string salvage (ADR-SDX-038) cannot reach this class:
+    ``json.loads`` succeeds, so ``parse_forum_batch`` never enters a salvage
+    branch — the whole batch dies on a single over-cap body or malformed
+    action even though every OTHER action is complete and valid. The
+    corruption semantics INVERT vs class (b): for mid-string breaks a valid
+    object never follows a broken one (measured 0 deltas on 60 breaks, which
+    justified stop-at-first), but for class (c) a genuinely valid action does
+    follow the invalid one (measured: 21/140 extra recoveries skip-invalid
+    vs stop-at-first; first-invalid index distribution {0: 115, 1: 18, 2: 4}).
+
+    Mechanism: validate each action individually with the same TypeAdapter
+    the prefix path uses, keep the valid ones, and re-``model_validate`` the
+    rebuilt batch — batch constraints (tool-request-last, yield rules),
+    caps, and extra="forbid" are re-checked, so Pydantic stays the final
+    arbiter. The preserved summary is the model's OWN text when it passes
+    the summary cap (never truncated, never fabricated; else dropped to
+    ""). If nothing survives, or the rebuilt batch is itself invalid
+    (e.g. dropping the tail invalidated a positional batch constraint),
+    this returns None and the batch fails structurally as before.
+
+    Feature-flagged (ADR-SDX-039): the flag is a SIBLING of
+    ``AGORA_FORUM_PREFIX_SALVAGE`` so the two levers stay independently
+    attributable in the round telemetry; OFF is byte-identical to the
+    pre-039 parse path.
+    """
+    from pydantic import TypeAdapter, ValidationError
+
+    actions = data.get("actions")
+    if not isinstance(actions, list) or not actions:
+        return None
+    elem = get_args(model.model_fields["actions"].annotation)[0]
+    ta = TypeAdapter(elem)
+    kept: list[dict[str, object]] = []
+    for a in actions:
+        if not isinstance(a, dict):
+            continue
+        try:
+            ta.validate_python(a)
+        except (ValidationError, TypeError):
+            continue  # skip the invalid action; a valid one may follow
+        kept.append(a)
+    if not kept:
+        return None
+    max_summary = model.model_fields["summary"].metadata[0].max_length
+    if not isinstance(summary, str) or len(summary) > max_summary:
+        summary = ""
+    try:
+        return model.model_validate({"actions": kept, "summary": summary})
+    except (ValidationError, TypeError):
+        return None
+
+
 def parse_forum_batch(
-    raw: object, *, sdx: bool = False, prefix_salvage: bool = False
+    raw: object,
+    *,
+    sdx: bool = False,
+    prefix_salvage: bool = False,
+    schema_salvage: bool = False,
 ) -> tuple[ForumActionBatch | SdxForumActionBatch | None, str | None]:
     """SOC 6.1 structural parse for the forum batch — the forum twin of
     :func:`agora.core.policy.parse_batch` (research). The ENTIRE batch must
@@ -730,8 +794,16 @@ def parse_forum_batch(
     rejection).
 
     ``prefix_salvage`` (ADR-SDX-038, feature-flagged): after the trailing-
-    closer pass, the prefix-object salvage for MID-STRING breaks. Default
-    ``False`` → with it off the parse path is byte-identical to pre-038."""
+    closer pass, the prefix-object salvage for MID-STRING breaks (class b).
+    Default ``False`` → with it off the parse path is byte-identical to
+    pre-038.
+
+    ``schema_salvage`` (ADR-SDX-039, feature-flagged): when a COMPLETE
+    batch (class c) fails ``model_validate`` on a schema-invalid action,
+    skip the invalid actions and re-validate the rest (the batch model is
+    the final arbiter). Default ``False`` → byte-identical to pre-039.
+    The two salvage flags are independent siblings (separate failure
+    classes, separate round attribution)."""
     import json
 
     from pydantic import ValidationError
@@ -754,6 +826,10 @@ def parse_forum_batch(
     try:
         return model.model_validate(raw), None
     except (ValidationError, TypeError):
+        if schema_salvage and isinstance(raw, dict):
+            salvaged = _schema_salvage_forum_batch(raw, raw.get("summary", ""), model)
+            if salvaged is not None:
+                return salvaged, None
         return None, "structural_rejection"
 
 

@@ -173,7 +173,13 @@ def _batch_validator(batch_json: str) -> bool:
     return batch is not None
 
 
-def _forum_batch_validator(batch_json: str, *, sdx: bool = False, prefix_salvage: bool = False) -> bool:
+def _forum_batch_validator(
+    batch_json: str,
+    *,
+    sdx: bool = False,
+    prefix_salvage: bool = False,
+    schema_salvage: bool = False,
+) -> bool:
     """ADR-SDX-005: the FORUM twin of :func:`_batch_validator` — a valid
     model output is a structurally valid ``ForumActionBatch`` (wire v2) — or,
     when the SDX flag is on, the v3 batch that adds the stance family (spec
@@ -191,7 +197,9 @@ def _forum_batch_validator(batch_json: str, *, sdx: bool = False, prefix_salvage
     validator keeps its pre-salvage ``json.loads`` gate (the research
     contract's deliberate conservatism, ADR-SDX-024): it is not changed here.
     """
-    batch, _err = parse_forum_batch(batch_json, sdx=sdx, prefix_salvage=prefix_salvage)
+    batch, _err = parse_forum_batch(
+        batch_json, sdx=sdx, prefix_salvage=prefix_salvage, schema_salvage=schema_salvage
+    )
     return batch is not None
 
 
@@ -820,6 +828,7 @@ async def run_model_step(
                 b,
                 sdx=bool(settings.AGORA_FEATURE_SOCIAL_DYNAMICS),
                 prefix_salvage=bool(settings.AGORA_FORUM_PREFIX_SALVAGE),
+                schema_salvage=bool(settings.AGORA_FORUM_SCHEMA_SALVAGE),
             )
         )
         if is_forum
@@ -1002,6 +1011,9 @@ async def commit_batch_step(
                         # ADR-SDX-038: prefix-object salvage (feature-flagged) —
                         # lockstep with the validator lambda above.
                         prefix_salvage=bool(settings.AGORA_FORUM_PREFIX_SALVAGE),
+                        # ADR-SDX-039: skip-invalid class-(c) salvage (sibling
+                        # flag) — lockstep with the validator lambda above.
+                        schema_salvage=bool(settings.AGORA_FORUM_SCHEMA_SALVAGE),
                         stance_service=StanceService(session_factory=session_factory, settings=settings),
                         # SDX §11.1 (ADR-SDX-008): the moderation service
                         # (class-b delegate for the 7 moderation actions).

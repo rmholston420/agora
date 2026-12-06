@@ -245,6 +245,24 @@ class AgoraSettings(BaseSettings):
     #: (confirm-first) before any round-wide promotion.
     AGORA_FORUM_PREFIX_SALVAGE: bool = Field(default=False)
 
+    #: ADR-SDX-039: skip-invalid salvage for CLASS (c) — a COMPLETE, valid
+    #: JSON batch that ``model_validate`` rejects on ONE schema-invalid
+    #: action (over-cap body, malformed action field). SIBLING flag of
+    #: ``AGORA_FORUM_PREFIX_SALVAGE``: the two levers target disjoint
+    #: corruption classes (class (c) = json.loads succeeds; class (b) =
+    #: json.loads fails) and stay independently attributable in the round
+    #: telemetry. When on: each action is validated individually with the
+    #: same element TypeAdapter, the invalid ones are dropped, and the
+    #: rebuilt batch re-runs the FULL ``model_validate`` (caps, batch
+    #: constraints, extra="forbid") — the Pydantic model stays the final
+    #: arbiter, nothing is fabricated, nothing over-cap is dispatched.
+    #: Offline A/B (ADR-SDX-039, spike_json_ext.py, all 140 class-(c) raws
+    #: since 2026-12-01): skip-invalid recovers 43/140 (30.7%) where
+    #: stop-at-first manages 22/140 — 21/140 extra recoveries, 0
+    #: over-cap survivors. Default off → byte-identical pre-039 parse
+    #: path; the :8090 A/B (confirm-first) gates round-wide promotion.
+    AGORA_FORUM_SCHEMA_SALVAGE: bool = Field(default=False)
+
     # --- SDX §5/§15 standing knobs (small-community starting values) ---
     #: §5.4: standing has no EFFECT when its sample is below this (default 5
     #: substantive posts). The snapshot still records observed counts.

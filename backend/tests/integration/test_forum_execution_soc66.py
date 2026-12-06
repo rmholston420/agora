@@ -985,3 +985,107 @@ async def test_prefix_salvage_flag_off_zero_effects(session_factory, settings) -
     assert ex.verdict.structural is False
     assert ex.verdict.reason == "structural_rejection"
     assert posts == []
+
+
+# --- ADR-SDX-039: skip-invalid class-(c) salvage, real dispatch path ------------
+# The controller's execute_batch is the REAL dispatch surface (the validator in
+# workflow.py is its lockstep twin): a COMPLETE batch with one schema-invalid
+# action at #0 and a valid publish_post at #1 must commit EXACTLY the valid
+# post when the sibling flag is on, and zero effects when it is off.
+
+
+def _class_c_dispatch_batch(thread_id: str, over_cap_body: bool = True) -> str:
+    """A complete, valid-JSON SDX forum batch whose #0 action is schema-invalid
+    (an over-cap post body — r12's dominant class-(c) shape) followed by one
+    complete valid post. ``over_cap_body=False`` makes #0 valid too (the
+    all-valid control: the salvage must leave a fine batch untouched)."""
+    body = "x" * 8500 if over_cap_body else "A perfectly sized first body."
+    return json.dumps(
+        {
+            "schema_version": 4,
+            "summary": "two posts, first one too long",
+            "actions": [
+                {
+                    "type": "publish_post",
+                    "thread_id": thread_id,
+                    "kind": "comment",
+                    "body": body,
+                },
+                {
+                    "type": "publish_post",
+                    "thread_id": thread_id,
+                    "kind": "comment",
+                    "body": "The salvageable class-(c) survivor post.",
+                },
+            ],
+        }
+    )
+
+
+async def _drive_schema_salvage(session_factory, settings, *, schema_salvage: bool) -> tuple[list, Any]:
+    """Same drive as :func:`_drive_prefix_salvage` but feeds a COMPLETE
+    class-(c) batch (json.loads succeeds; the batch model rejects #0)."""
+    room_id, agent_ids, run_id = await _seed_forum_room(
+        session_factory, await _seed_profile(session_factory), participants=1
+    )
+    agent_id = agent_ids[0]
+    activation_id = await _seed_activation(session_factory, room_id, agent_id, run_id)
+    thread_id = await _seed_thread(session_factory, room_id)
+    async with session_factory() as session:
+        member = (
+            (
+                await session.execute(
+                    select(RunMember).where(RunMember.run_id == run_id, RunMember.agent_id == agent_id)
+                )
+            )
+            .scalars()
+            .first()
+        )
+        forum_role, permissions = participation_identity(member.forum_participation)
+
+    ctrl = ForumActionController(
+        room_id=room_id,
+        run_id=run_id,
+        activation_id=activation_id,
+        agent_id=agent_id,
+        role="investigator",
+        phase=soc.ForumPhase.FORUM.value,
+        decision_number=1,
+        mutation_service=MutationService(session_factory),
+        session_factory=session_factory,
+        kind=soc.RunKind.FORUM_SESSION,
+        forum_role=forum_role,
+        permissions=permissions,
+        proposal_ballot_service=ProposalBallotService(session_factory, settings),
+        research_publication_service=ResearchPublicationService(session_factory, settings),
+        schema_salvage=schema_salvage,
+    )
+    raw = _class_c_dispatch_batch(thread_id)
+    ex = await ctrl.execute_batch(raw)
+    async with session_factory() as session:
+        return list(
+            (await session.execute(select(Post).where(Post.thread_id == thread_id, Post.room_id == room_id)))
+            .scalars()
+            .all()
+        ), ex
+
+
+async def test_schema_salvage_dispatches_valid_survivor_flag_on(session_factory, settings) -> None:
+    posts, ex = await _drive_schema_salvage(session_factory, settings, schema_salvage=True)
+    assert ex.verdict.structural, "flag ON: the recovered tail must be structural-valid"
+    # EXACTLY the valid survivor: the over-cap #0 is dropped (never
+    # dispatched), the #1 post commits — the class-(b) stop-at-first rule
+    # would have committed NOTHING here.
+    assert len(posts) == 1
+    assert posts[0].body == "The salvageable class-(c) survivor post."
+    assert posts[0].author is not None
+
+
+async def test_schema_salvage_flag_off_zero_effects(session_factory, settings) -> None:
+    # The byte-identical pre-039 path: the same class-(c) batch is a
+    # structural rejection with NO post committed (the sibling flag is
+    # genuinely gated and independent of the prefix flag).
+    posts, ex = await _drive_schema_salvage(session_factory, settings, schema_salvage=False)
+    assert ex.verdict.structural is False
+    assert ex.verdict.reason == "structural_rejection"
+    assert posts == []
