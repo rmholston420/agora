@@ -301,6 +301,51 @@ correlated, so absolute benefit scales with run length. **Attempt-14 =
 Lever 2 (stance-independence Part A) on top of BOTH salvage flags as the
 new single-variable baseline** (r13 = the new floor for comparison).
 
+## r14 pre-committed verdict criteria (PRE-COMMIT, 2026-12-06 ~06:40 EST —
+before the r14 round; S70h discipline, no post-hoc rationalization)
+
+**Lever:** the stance-independence clause (code, PIN `ca890e2`); both salvage
+flags ON unchanged (r13 floor); session cap 70; spec full:3, panel:1, solo:1.
+
+**r13 stance baseline (the lever's target population, from `sdx_stances`):**
+400 stances = 309 support (77.3%) / 91 uncertain (22.8%) / **0 oppose** /
+**0 needs_more_evidence**. Full arm = 336 (234/48/54; 95.8% support +
+uncertain split 251/85, oppose+nme = **0**). This is the dead-dissent
+baseline (ADR-SDX-036): the model historically CAN oppose (99 support /
+8 oppose ≈ 7.5% oppose in the pre-SDX-037 sdx_stances) but the current
+prompt shape suppresses it to 0.
+
+**A/B confirm (running at pre-commit time, `stance_live_ab.py`, 16/arm,
+interleaved, stance-eliciting decision-1 bundle `01a24aab-c099`):**
+T1 lockstep · T2 zero-fabrication · T3 no gross invalid regression ·
+T4 no stance suppression · T5 directional (ON oppose+nme ≥ OFF oppose+nme).
+T5 passing at n=16/arm establishes DIRECTION only; MAGNITUDE is the
+round's job.
+
+**Round gate (applied at r14 close):**
+1. **CONFIRMED** = ALL of:
+   - (a) full arm oppose+nme stances **≥ 3** (direction; expected ~17 at
+     the 7.5% historical oppose rate, range 3–40 across reps) AND
+   - (b) no invalid regression vs the r13 floor: full worst-rep ≤ 0.118 +
+     1pt, full mean ≤ 0.063 + 1pt, panel ≤ 0.074 + 1pt, solo ≤ 0.045 +
+     2pt (1 call = 2.3pt at n=44) AND
+   - (c) no stance suppression: full-arm total stances ≥ 75% of r13's
+     336 (≥ 252; the clause re-weights a legal vocabulary — it must not
+     shrink the stance population) AND
+   - (d) [CLEAN] ×5 (driver integrity).
+2. **INEFFECTIVE** = full arm oppose+nme = **0** (dead-dissent persists —
+   the clause re-weighted nothing measurable) → Part B (CFMAD-style
+   per-agent preset stance) becomes the next candidate lever.
+3. **REGRESSION** = any arm crosses its invalid ceiling in (1b), or the
+   full-arm stance population drops >25% (1c).
+
+Reported per arm: position breakdown (support/oppose/uncertain/nme),
+stance count, invalid live/would-be, integrity. Note for the close: the
+uncertain share (22.8%) is the existing non-support population — the
+clause's SPECIFIC target is oppose+nme (it names both and forbids
+softening objection INTO uncertain), so the uncertain share itself is
+informational, not a gate line.
+
 ## Open items
 
 - [x] r12 results (invalid bands per arm, class-(c) share, oppose floor) —
