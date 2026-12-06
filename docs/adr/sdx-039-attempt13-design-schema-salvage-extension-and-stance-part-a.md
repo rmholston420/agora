@@ -467,6 +467,46 @@ an optional deeper lever for the next attempt.
       (0 oppose / 0 nme, the dead-dissent claim stands); gate inputs
       corrected pre-round (commit `4df7a62`, refined `1fb54ab`)
 
+## attempt-15 candidate: TRUNCATION salvage (offline reach, 2026-12-06)
+
+The r14 integrity pass quantified the residual floor the committed
+Lever 1 (skip-invalid class-(c) salvage) structurally cannot reach:
+the `overcap_empty_keptset` class — a SINGLE-action batch (or one whose
+only invalid action is the over-cap one) where dropping it empties the
+kept-set, so the salvage returns None and the whole batch fails even
+though the ONLY defect is a string field a few chars over its
+taught+enforced cap. `classify_invalids.py` across r12+r13+r14 shows the
+class is a TIGHT-overshoot compliance floor, and the cap is ALREADY
+stated in the prompt (`forum_actions.py:895`), so this is model
+non-compliance, not a missing notice:
+
+- `yield.reason` **17×** at 517–729 chars vs `YIELD_REASON_MAX=500`
+  (`social.py:453`)
+- `publish_post.body` **38×** at 8006–11688 vs cap 8000
+- `declare_stance.rationale` **9×** at 1251–1922 vs cap 1200
+
+`probe_truncation_reach.py` (committed, GPU-free: DB reads + local
+Pydantic only) re-runs the committed salvage, then for the residuals the
+skip-invalid path cannot reach simulates the extension — truncate every
+`string_too_long` field to its cap and re-validate (lossy preservation,
+NOT fabrication; the codebase already drops over-cap summaries to `""`,
+so the "trim, don't invent" pattern has precedent):
+
+| metric | value |
+|---|---|
+| residual over-cap invalids (committed salvage cannot reach) | **56** |
+| RECOVERABLE by truncation (pure over-cap, re-validates clean) | **56 (100%)** |
+| actions preserved if recovered | **62** |
+| (already rescued by committed skip-invalid salvage) | 18 |
+
+**Verdict (S70h offline-reach input):** the truncation salvage is a
+strictly-additive sibling of Lever 1 with a measured 100% reach on the
+single largest residual floor class. Design/implementation + an offline
+A/B over the 56 raws (re-run the committed parse path with/without the
+extension — zero GPU) is the lane-safe next step; a live confirm A/B +
+round would follow the established confirm-first pattern. NOT yet an
+attempt-15 commitment — this is the candidate + reach number.
+
 ## Round-close procedure (attempt-12, mechanical)
 
 The launcher (`launch_r12_forum.sh`) already automates: driver →
