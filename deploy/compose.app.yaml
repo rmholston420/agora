@@ -167,6 +167,17 @@ services:
       # byte-identical to pre-039; the attempt-13 boundary exports "true"
       # (the round's single lever) alongside the r12 prefix salvage.
       AGORA_FORUM_SCHEMA_SALVAGE: ${AGORA_FORUM_SCHEMA_SALVAGE:-false}
+      # ADR-SDX-039 (attempt-15): truncation salvage for the pure over-cap
+      # floor — a COMPLETE batch whose every Pydantic error is
+      # string_too_long has the over-cap fields truncated to their caps
+      # (lossy PRESERVATION of the model's own text, never fabricated) and
+      # re-validated (Pydantic stays the final arbiter). The THIRD sibling
+      # of the prefix + schema salvage flags; disjoint failure class
+      # (the skip-invalid path cannot reach a single-action over-cap batch —
+      # dropping the only action empties the kept-set). Default "false"
+      # keeps every normal run byte-identical to pre-039; the attempt-15
+      # boundary exports "true" (the round's single lever).
+      AGORA_FORUM_TRUNCATE_SALVAGE: ${AGORA_FORUM_TRUNCATE_SALVAGE:-false}
       AGORA_MODEL_FAKE: "false"
       AGORA_MODEL_BASE_URL: http://host.docker.internal:8090/v1
       AGORA_MODEL_API_KEY: EMPTY
