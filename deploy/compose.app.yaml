@@ -157,6 +157,16 @@ services:
       # keeps every normal run byte-identical to pre-038; the attempt-12
       # launcher exports "true" (the round's single lever).
       AGORA_FORUM_PREFIX_SALVAGE: ${AGORA_FORUM_PREFIX_SALVAGE:-false}
+      # ADR-SDX-039: skip-invalid salvage for CLASS (c) complete-JSON
+      # schema-invalid batches (sibling of the prefix salvage — disjoint
+      # corruption classes, independently attributable per lever). Each action
+      # is validated individually and the rebuilt batch re-runs the full
+      # model_validate (caps/batch/extra=forbid — Pydantic stays the final
+      # arbiter), so it never dispatches the invalid/over-cap action and never
+      # fabricates content. Default "false" keeps every normal run
+      # byte-identical to pre-039; the attempt-13 boundary exports "true"
+      # (the round's single lever) alongside the r12 prefix salvage.
+      AGORA_FORUM_SCHEMA_SALVAGE: ${AGORA_FORUM_SCHEMA_SALVAGE:-false}
       AGORA_MODEL_FAKE: "false"
       AGORA_MODEL_BASE_URL: http://host.docker.internal:8090/v1
       AGORA_MODEL_API_KEY: EMPTY

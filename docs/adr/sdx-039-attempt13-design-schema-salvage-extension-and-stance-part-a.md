@@ -1,10 +1,12 @@
 # ADR-SDX-039 — attempt-13 design: complete-JSON salvage extension + stance-independence Part A
 
 **Status:** ACCEPTED (2026-12-05). r12 closed; the pre-commit gate selects
-**Lever 2 (stance-independence Part A)** for attempt-13 — see the filled
-"## r12 gate" below. Both candidate levers were MEASURED
-(zero-GPU pre-spikes); the attempt-12 (r12) results gate WHICH lever ships —
-fill "## r12 gate" at round close.
+**Lever 1 (skip-invalid class-(c) schema salvage)** for attempt-13 — see the
+filled "## r12 gate" below. Both candidate levers were MEASURED
+(zero-GPU pre-spikes); the attempt-12 (r12) results gated WHICH lever ships.
+Lever 1 IMPLEMENTED 2026-12-05 (commit `cff1ab3`: `_schema_salvage_forum_batch`
++ sibling `AGORA_FORUM_SCHEMA_SALVAGE` flag + lockstep controller/validator
+plumbing + 7 unit / 2 integration tests); live confirm A/B in flight.
 
 **Predecessors:** ADR-SDX-038 (shipped mid-string prefix-salvage; the
 complete-JSON class it discovered), ADR-SDX-037 (stance lever), ADR-SDX-036
@@ -146,15 +148,52 @@ Which lever attempt-13 ships follows the pre-commitment:
 between r12 and r13; the session cap, arm spec, and PIN otherwise stay
 comparable; the boundary guard asserts the lever state in the image.
 
+## Live confirm A/B (ADR-SDX-039 confirm-first, 2026-12-05) — HOLDS
+
+`salvage_schema_live_ab.py` (16 calls, exact production bundle, temp 0.4,
+max_tokens 8000) parses each live output through the COMMITTED
+`parse_forum_batch` with `schema_salvage` OFF vs ON; the independent
+`salvage_schema_ab_judge.py` re-derives the verdict from the saved raws
+(oracle cross-check: 0 mismatches vs the committed code on all 159 real
+class-(c) raws, `salvage_schema_oracle_check.py`). Results
+(`out/ab-confirm-039/ab16-results.json`, 21,143 completion tokens,
+10.6 min wall):
+
+- 16/16 calls: **8 ok** (no salvage needed), **8 class-(c) breaks**,
+  **0 class-(b)**. **1 live salvage** (call 4: complete batch with one
+  schema-invalid #0, the valid follower recovered — kept=1). The other 7
+  class-(c) breaks are **floor-class**: the 0-mismatch-verified oracle
+  re-derived from each saved raw says no individually-valid kept set
+  re-validates the full batch → nothing to recover, correctly rejected.
+- **S1 recovery PASS** (no missed salvage — every should-recover break was
+  recovered) · **S2 zero-regression PASS** (every OFF-accepted call: ON
+  accepts the identical action set) · **S3 zero-over-cap PASS** ·
+  **S4 monotonicity PASS** (ON never rejects an OFF-accepted batch) ·
+  **S5 no-fabrication PASS** (every salvaged action dict is byte-identical
+  to one of the model's own action dicts).
+
+**CONFIRM HOLDS — attempt-13 may run the round with
+`AGORA_FORUM_SCHEMA_SALVAGE=true`.** Honest caveat (recorded, not a
+defect): this bundle drew a HIGH-break population (8/16 class-(c), 1
+salvageable) — narrower than the offline 43/140 class that spans a full
+round. The confirm's job was to prove the live code is SAFE (S2-S5) and
+does NOT miss a salvage (S1), not to hit a recovery-rate target — and it
+does. The r13 round hits the broader distribution.
+
 ## Open items
 
-- [ ] r12 results (invalid bands per arm, class-(c) share, oppose floor)
-- [ ] Decide the flag: extend `AGORA_FORUM_PREFIX_SALVAGE` vs a sibling
-      `AGORA_FORUM_SCHEMA_SALVAGE` (a sibling is cleaner for attribution)
-- [ ] 2 unit tests (skip-invalid class-(c) recovery; mid-string path
-      unchanged) + 1 e2e dispatch test before the A/B
-- [ ] 16-call :8090 A/B for the chosen lever (confirm-first, per the
-      ADR-SDX-038 pattern)
+- [x] r12 results (invalid bands per arm, class-(c) share, oppose floor) —
+      filled in "## r12 gate" above (2026-12-05)
+- [x] Decide the flag: extend `AGORA_FORUM_PREFIX_SALVAGE` vs a sibling
+      `AGORA_FORUM_SCHEMA_SALVAGE` — **sibling chosen** (clean per-lever
+      attribution; both independently flaggable)
+- [x] 2 unit tests (skip-invalid class-(c) recovery; mid-string path
+      unchanged) + 1 e2e dispatch test — **7 unit + 2 real-dispatch
+      integration** (superset; commit `cff1ab3`)
+- [x] 16-call :8090 A/B for the chosen lever (confirm-first, per the
+      ADR-SDX-038 pattern) — `salvage_schema_live_ab.py`, 2026-12-05:
+      **CONFIRM HOLDS** (see "Live confirm A/B" above)
+- [ ] r13 round launcher + boundary guard (assert lever state in image)
 
 ## Round-close procedure (attempt-12, mechanical)
 
