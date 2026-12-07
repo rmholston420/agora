@@ -168,7 +168,7 @@ def main() -> int:
 
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    dest = out_dir / f"{args.motion.lower()}-bolt.json"
+    dest = out_dir / f"{Path(args.motion).name.lower()}-bolt.json"
     audit["_source"] = {"model": MODEL, "lane": BASE_URL,
                         "artifact": str(art), "evidence": args.evidence,
                         "usage": data.get("usage"), "finish": choice.get("finish_reason")}

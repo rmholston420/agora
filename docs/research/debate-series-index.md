@@ -57,15 +57,23 @@ suggested sequence within itself).
   attempt 2 = 35 posts, adjudicated (`adjudications/debate-ie-1/`), Bolt
   dissent recorded. Its 12-turn invisible `web_search` re-announcement loop
   motivated ADR-0080.
-- **I-2 (D2, ANE/I1 ancestry): IN FLIGHT — the ADR-0080 field test.**
+- **I-2 (D2, ANE/I1 ancestry): COMPLETE — the ADR-0080 field test (PASS, full).**
   Round 1 (`01a24fd7`, gate 2 closed): 38 posts, searches executed but
   `budget_exhausted` — surfaced the SECOND tool gate (social-scope tool
   budget, default 0) → companion fix (grant opens both gates, `baca04c`).
-  Round 2 (`01a25022`, working searches): searches return real SearXNG
-  results; adjudicating against pre-committed criteria
-  (`adjudications/debate-i-2/i-2-precommitted-criteria.md`).
-- **ADR-0080:** implemented (permission grant + denial visibility + tool-
-  budget companion), 3075 tests green, deployed, field-test verdict pending
-  I-2 round 2 completion.
+  Round 2 (`01a25022`, working searches): 49 posts, 17/17 `ok` web_search,
+  citations grounded in real results, new evidence surfaced → **FIELD-TEST
+  PASS (full)**, motion adjudicated 88/100 (zone-level leading hypothesis,
+  superlative earned at zone not point). Artifacts in
+  `adjudications/debate-i-2/` (pre-committed criteria, R1+R2 transcripts,
+  R2 adjudication, Bolt second opinion).
+- **ADR-0080: CONFIRMED in the field** (2026-12-07). Implemented (permission
+  grant + denial visibility + tool-budget companion), 3075 tests green,
+  deployed; the 3-round A/B (IE-1 invisible loop → I-2 R1 visible denial →
+  I-2 R2 real results) produced exactly the behavior chain the ADR predicts.
+  Verdict recorded in `docs/adr/0080-…-web-grant.md`.
 
-Status: I-2 round 2 running (primary :8090); next after close: motion 02 (D3).
+Status: I-2 COMPLETE, ADR-0080 confirmed. Next: motion 02 (D3, process-
+integrity meta-test) — charter drafted (`ops/research/motions/02.md`),
+launches on :8090 (primary lane is free once Bolt's second-opinion read
+finishes; no GPU contention with the Bolt CPU lane).

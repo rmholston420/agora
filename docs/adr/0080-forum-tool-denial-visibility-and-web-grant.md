@@ -132,6 +132,38 @@ seats pivot to "state what I have" reasoning instead of re-announcing,
 Fix 2's visibility is proven in-run. The transcript is calibration evidence
 either way.
 
+## Field-test verdict (2026-12-07, run `01a25022`) — ADR-0080 CONFIRMED
+
+The step-4 end-to-end test (a granted debate motion with real searches)
+landed as I-2 round 2 (49 posts, 3 rounds, ~103 min,
+`granted_tools=["web_search"]`, `max_tool_calls=200`). Verdict against the
+pre-committed gates (`ops/research/adjudications/debate-i-2/i-2-precommitted-criteria.md`):
+
+- **G1 searches execute — MET:** 17 `web_search` calls, all `outcome=ok`, real
+  SearXNG results (0 denials, 0 budget failures). The companion fix
+  (`_apply_tool_grant`, cap 200) opened the second gate correctly.
+- **G2 citations ground in retrieved results — MET:** charter papers verified
+  with full DOIs + PMIDs; subclade structure (M21/M227), TMRCA timing, and
+  Baltic-HG continuity all cross-checked against the run's actual
+  `tool_calls.result` payloads.
+- **G3 integrity gate holds — MET:** 0 fabricated sources. One soft
+  attribution nuance recorded (divergence table labeled "Underhill 2010
+  Table 3" where the payload is Rootsi et al. 2004; the data is real and
+  present — the gate caught a label slip, not a fabrication).
+- **G4 new evidence surfaced — MET (full):** *Current Biology* Baltic HG
+  continuity, I1a1/I1a2 subclade + TMRCA timing, Falköping-5/DF29 — all
+  sources NOT in the charter's 3-paper packet. Search enabled discovery,
+  not just verification.
+
+**FIELD-TEST PASS (full).** The 3-round A/B is clean: IE-1 (invisible
+denials → 12-turn re-announcement loop) → I-2 R1 (visible `budget_exhausted`
+→ seats named the failure and pivoted to reasoning) → I-2 R2 (real results →
+grounded citations, new evidence, calibrated convergence, 88/100 on the D2
+rubric). Each increment produced the measurable behavior change this ADR
+predicts. Full adjudication:
+`ops/research/adjudications/debate-i-2/i-2-round2-adjudication.md`
+(+ Bolt second opinion). ADR-0080 status: **CONFIRMED in the field**.
+
 ## Verification plan
 
 1. Unit: `_tool_results` renders a denied row as

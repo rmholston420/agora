@@ -1,0 +1,55 @@
+{
+  "motion": "ops/research/motions/i-2.md",
+  "claims": [
+    {
+      "claim": "17 successful web_search calls returned actual SearXNG results in run 01a25022.",
+      "grade": "supported",
+      "note": "The artifact states this explicitly under 'Run 01a25022' and 'G1 searches execute'."
+    },
+    {
+      "claim": "All claims regarding I1a1/I1a2 subclades, divergence time (~7,000 yr), Baltic HG continuity, and Falk\u00f6ping-5 were found in the retrieved search results.",
+      "grade": "supported",
+      "note": "The grounding cross-check table explicitly states 'YES' for all listed claims based on the payload."
+    },
+    {
+      "claim": "The divergence-time table cited as 'Underhill 2010' is actually from Rootsi et al. 2004 in the search payload.",
+      "grade": "supported",
+      "note": "The G3 attribution nuance section clarifies the underlying source was Rootsi et al. 2004."
+    },
+    {
+      "claim": "The charter evidence packet consisted only of three papers (Allentoft 2024, McColl 2026, and one more).",
+      "grade": "unverifiable",
+      "note": "The text mentions the packet but does not list the third paper or verify the list against the full evidence."
+    },
+    {
+      "claim": "The final motion verdict is a 'well-supported leading hypothesis at the zone level', not a 'specific-center level' confirmation.",
+      "grade": "supported",
+      "note": "Section B explicitly states: 'well-supported leading hypothesis at the zone level, needs_more_evidence at the specific-center level.'"
+    }
+  ],
+  "confidence_assessment": "The confidence rating of 'FIELD-TEST PASS (full)' is well-justified based on the provided evidence, as all four criteria (G1-G4) have explicit positive confirmations within the audit artifact. However, confidence in the scope of 'new evidence' (G4) is slightly lower as the charter's full contents are not provided for comparison.",
+  "strongest_surviving_alternative": "The 'drift-in-isolation' model was identified and bounded, indicating the debate successfully constrained the primary expansion/mutation dichotomy rather than merely refuting alternatives.",
+  "dissent_points": [
+    {
+      "point": "The motion verdict is 'well-supported leading hypothesis at the zone level'.",
+      "why": "The motion asks if the model 'currently best explains' the expansion, which implies a higher standard than 'leading hypothesis.' While the room calibrated this, 'best explains' is an absolute claim that should be more rigorously qualified than simply 'zone level.'"
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication correctly validates the integrity of the evidence retrieval process (ADR-0080) and the calibrated, nuanced outcome of the substantive motion. The primary verdict appropriately avoids overstating the certainty of the 'best explanation' claim, aligning with the pre-committed checks.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-i-2/i-2-round2-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 746,
+      "prompt_tokens": 2606,
+      "total_tokens": 3352,
+      "prompt_tokens_details": {
+        "cached_tokens": 2605
+      }
+    },
+    "finish": "stop"
+  }
+}
