@@ -86,10 +86,31 @@ suggested sequence within itself).
   I-2 R2 real results) produced exactly the behavior chain the ADR predicts.
   Verdict recorded in `docs/adr/0080-…-web-grant.md`.
 
-Status: IE-1, I-2, 02 COMPLETE. Next per series order: **B-1** (D1,
-early-Buddhist textual recovery: doctrinal core yes, exact words no).
-Charter drafted (balanced-motion scope: BOTH halves testable; boundary:
-recoverability ≠ religious authority; G1–G5 pre-committed). Series note
-from 02's artifact: the compute-matched ablation (advisory-independence
-vs debate-from-start) is queued as a follow-up experiment, not in the
-motion queue.
+Status: IE-1, I-2, 02, B-1 COMPLETE. **B-1** (D1, early-Buddhist textual
+recovery) ADOPTED (run `01a25254`, 40 posts, 12 searches all real hits):
+both halves stress-tested with live, run-constructed falsification probes
+(Brahmajāla 62-views ordering; DN22 vs T14/T28 four-foundations sequence) —
+doctrinal core recoverable at formula/structure level (SUPPORTED), exact
+words not (SUPPORTED, negatively). Bolt agrees (1 dissent: "recovery" may
+overstate — structural stability ≠ recovery from a single authoritative
+source). Residual: verbatim-from-unsnippetable-books provenance risk
+(Anālayo 2010 rule quotes not in snippets; confidence downgraded in
+cross-exam). Artifacts in `adjudications/debate-b-1/`.
+
+**IN FLIGHT: IE-1 re-run** (run `01a252ab`, room `debate ie-1-rerun
+224121`, launched 22:41 UTC) — attempt 2's verdict was earned under the
+broken search lane; re-run tests whether "Caucasus–Lower Volga best
+explains" survives with working searches. Charter `ie-1-rerun.md`
+(pre-committed G1–G5 + mandatory delta-vs-attempt-2 section). Next after:
+**ANE-1** (charter drafted, `ane-1.md`), then 04 → A-2 per series order.
+Two superseded debate rooms (ie-1 attempt-1 071614, i-2 round-1 093117)
+archived to clear the launcher's ≤5-tick-rooms guard; the 4 canonical
+rooms (ie-1 073242, i-2 105236, 02 124745, b-1 210704) remain visible in
+the GUI.
+
+Series note from 02's artifact: the compute-matched ablation
+(advisory-independence vs debate-from-start) is queued as a follow-up
+experiment, not in the motion queue — needs a thin harness (arm
+parameterization + pre-registered manifest + compute-matching + MES/DER
+scorer); the sealed-via-platform-change arm is separate product work
+(context-loader visibility scoping).
