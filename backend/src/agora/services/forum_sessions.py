@@ -78,6 +78,13 @@ HOLD_FAILURE = "failure"
 FORUM_MEMBERS_MIN = 1
 FORUM_MEMBERS_MAX = 32
 
+#: ADR-0080: the tool-call ceiling a granted session is opened to (per
+#: agent-social scope AND the session budget — the two independent scopes).
+#: 4 seats × 3 rounds × a few searches each needs far less than this; the cap
+#: exists so a granted search is never blocked by the ADR-0066 D3 default of
+#: 0 while remaining a bounded, audited ceiling (not unbounded).
+_GRANT_TOOL_CALLS_CAP = 200
+
 #: Coordinator actor for system-only forum effects (matches protocol.py).
 COORDINATOR_ACTOR = "protocol-coordinator"
 
@@ -157,6 +164,25 @@ class ForumSessionService:
             "max_tokens": int(policy.get("session_max_tokens", 50000)),
             "max_activations": int(policy.get("session_max_activations", 12)),
         }
+
+    @staticmethod
+    def _apply_tool_grant(policy: dict[str, Any], budget: dict[str, Any]) -> int:
+        """ADR-0080 companion: open the social-scope ``tool_calls`` ceilings
+        for a granted session. A permission flag with a 0 tool budget is a
+        NO-OP — ADR-0066 D3's ``session_max_tool_calls`` (agent-social scope)
+        and the run budget's ``max_tool_calls`` (session scope) are a second,
+        independent gate (I-2 field run: every granted search failed
+        ``budget_exhausted`` at ceiling 0). Both scopes are opened to
+        ``max(current policy value, _GRANT_TOOL_CALLS_CAP)`` — a frozen
+        policy_version that already carries a higher ``session_max_tool_calls``
+        is never silently lowered. Returns the effective cap for the
+        ``config_snapshot`` audit."""
+        effective = max(
+            int(policy.get("session_max_tool_calls", 0)), _GRANT_TOOL_CALLS_CAP
+        )
+        policy["session_max_tool_calls"] = effective
+        budget["max_tool_calls"] = effective
+        return effective
 
     @staticmethod
     async def _sdx_snapshot(
@@ -397,6 +423,11 @@ class ForumSessionService:
             )
             policy = snapshot["policy"]
             budget = self._session_budget(policy)
+            # ADR-0080 companion: a permission grant with a 0 tool budget is a
+            # no-op — open the social-scope tool_calls ceilings too.
+            grant_tool_calls = (
+                self._apply_tool_grant(policy, budget) if grant_tools else 0
+            )
             run = Run(
                 room_id=room_id,
                 state=RunState.active,
@@ -417,8 +448,12 @@ class ForumSessionService:
                     "auto_phase_exit": False,  # forum: no research phase-exit chain
                     "composition_issues": [],
                     # ADR-0080: audit the room-level tool grant (absent key =
-                    # no grant, the pre-ADR-0080 behavior).
-                    **({"granted_tools": sorted(grant_tools)} if grant_tools else {}),
+                    # no grant, the pre-ADR-0080 behavior) plus the tool-call
+                    # ceiling the grant opened (the second independent gate).
+                    **({
+                        "granted_tools": sorted(grant_tools),
+                        "granted_tool_calls": grant_tool_calls,
+                    } if grant_tools else {}),
                 },
                 budget=budget,
                 started_at=datetime.now(UTC),

@@ -676,6 +676,15 @@ async def test_grant_web_search_lands_on_every_seat_and_is_audited(
 
     run = await _run_row(session_factory, run_id)
     assert run.config_snapshot.get("granted_tools") == ["web_search"]
+    # ADR-0080 companion: the grant must ALSO open the social-scope
+    # tool_calls budget (the second independent gate — a permission flag
+    # with a 0 tool budget is a no-op, the I-2 budget_exhausted field run).
+    from agora.services.forum_sessions import _GRANT_TOOL_CALLS_CAP
+
+    assert run.config_snapshot.get("granted_tool_calls") == _GRANT_TOOL_CALLS_CAP
+    assert run.budget.get("max_tool_calls") == _GRANT_TOOL_CALLS_CAP
+    snap_policy = (run.forum_policy_snapshot or {}).get("policy", {})
+    assert snap_policy.get("session_max_tool_calls") == _GRANT_TOOL_CALLS_CAP
 
 
 async def test_no_grant_session_is_byte_identical_to_default(
@@ -697,6 +706,12 @@ async def test_no_grant_session_is_byte_identical_to_default(
 
     run = await _run_row(session_factory, run_id)
     assert "granted_tools" not in run.config_snapshot
+    # Companion: no grant -> the tool budget stays CLOSED (the default-0
+    # ADR-0066 D3 block is preserved, byte-identical to pre-ADR-0080).
+    assert "granted_tool_calls" not in run.config_snapshot
+    assert int(run.budget.get("max_tool_calls", 0)) == 0
+    snap_policy = (run.forum_policy_snapshot or {}).get("policy", {})
+    assert int(snap_policy.get("session_max_tool_calls", 0)) == 0
 
 
 async def test_grant_unknown_tool_fails_whole_command(

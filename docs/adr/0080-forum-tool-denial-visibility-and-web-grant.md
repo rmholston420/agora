@@ -100,6 +100,38 @@ permission-gate + rendering.
   the charter's "state what you have" rule plus the nudges bound the
   behavior. (Worth one calibration note if it recurs.)
 
+## Second gate found by the I-2 field run (2026-12-07)
+
+The grant works but was **necessary, not sufficient**. The forum has TWO
+independent tool gates:
+
+1. **Permission flag** (`use_web`) — Fix 1 above. I-2 (run `01a24fd7`,
+   `granted_tools=["web_search"]`) passed it: every `web_search` failed with
+   `denial_reason='budget_exhausted'`, NOT `'tool_not_authorized'`.
+2. **Social-scope tool budget** — `ForumPolicyDefaults.session_max_tool_calls
+   = 0` (ADR-0066 D3, "the forum's tool block"): `budget_scopes.py:193` maps
+   it to the AGENT_SOCIAL `SCOPE_TOOL_CALLS` ceiling and `_session_budget`
+   leaves the run budget's `max_tool_calls` unset → session-scope ceiling 0.
+   The ScopeLedger reservation (tools.py:220-244) denies at ceiling 0 before
+   the tool ever executes.
+
+A permission flag with a 0 tool budget is a **no-op**. **Companion fix:**
+`create_session` with a grant now also opens both tool-call ceilings to
+`max(policy value, _GRANT_TOOL_CALLS_CAP=200)` via `_apply_tool_grant()` —
+bounded + audited (`config_snapshot.granted_tool_calls`, `run.budget.max_tool_calls`,
+frozen policy `session_max_tool_calls`); a policy_version carrying a higher
+value is never lowered; no grant = byte-identical to pre-ADR-0080 (both
+gates closed). Tests: the grant test now asserts the budget opens; the
+no-grant test asserts it stays closed (37 forum tests green).
+
+**Bonus from the in-flight I-2 run:** it is executing with Fix 2 deployed
+(visible denials) + gate 2 closed, so every search fails with a VISIBLE
+`budget_exhausted` guidance (result JSON rendered by the ok-failure path).
+That is a live A/B against IE-1's 12-turn invisible-denial loop: if the
+seats pivot to "state what I have" reasoning instead of re-announcing,
+Fix 2's visibility is proven in-run. The transcript is calibration evidence
+either way.
+
 ## Verification plan
 
 1. Unit: `_tool_results` renders a denied row as
