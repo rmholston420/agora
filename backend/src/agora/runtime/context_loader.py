@@ -85,6 +85,7 @@ from agora.db.models import (
     SourceAccessGrant,
     Thread,
     ToolCall,
+    ToolOutcome,
     Visibility,
     WakeItem,
 )
@@ -845,6 +846,26 @@ async def _tool_results(session: AsyncSession, *, activation_id: str) -> list[To
     items: list[ToolResultItem] = []
     for tc in rows:
         if tc.result is None:
+            if tc.outcome is ToolOutcome.denied:
+                # ADR-0080: denied calls previously persisted with result=NULL
+                # and were skipped here — the model saw neither error nor
+                # results and re-issued the identical call every turn (IE-1:
+                # 33 denied web_search calls, 12+ post announcement loop).
+                # Render the SAME fixed, code-keyed message the audit path
+                # emits (deny(): "social_policy: <code>") — no record
+                # contents, §8.4 discipline preserved. The model can now
+                # pivot instead of looping on an invisible denial.
+                items.append(
+                    ToolResultItem(
+                        tool_name=tc.tool_name,
+                        # deny() is typed to DenialCode; the persisted
+                        # denial_reason is a free-form machine code
+                        # (e.g. "tool_not_authorized", "fetch_failed",
+                        # "read_cap_exceeded"). Same fixed shape, works for
+                        # any reason: "social_policy: <code>".
+                        result_text=f"social_policy: {tc.denial_reason or 'tool_not_authorized'}",
+                    )
+                )
             continue
         try:
             text = json.dumps(tc.result, ensure_ascii=False, sort_keys=True)

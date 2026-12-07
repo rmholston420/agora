@@ -1,8 +1,12 @@
 # ADR-0080 — Forum tool denials are invisible to the model (silent-denial loop) and `use_web` has no forum grant path
 
-**Status:** PROPOSED (2026-12-07) — both defects reproduced live in debate
-motion IE-1 attempt 2 (run `01a24f6b`, 33 denied `web_search` calls, 12+
-turn announcement loop); fix not yet landed.
+**Status:** ACCEPTED (2026-12-07) — implemented, tested (unit +
+integration + live probe), deployed to the packaged worker/API (surgical
+`docker cp` + `docker restart`, env preserved). Both defects reproduced
+live in debate motion IE-1 attempt 2 (run `01a24f6b`, 33 denied
+`web_search` calls, 12+ turn announcement loop). The outstanding field
+test is step 4 (an I-2 granted end-to-end motion) — which IS the next
+debate in the queue, so it lands as the I-2 run itself, not a separate gate.
 
 ## Context
 

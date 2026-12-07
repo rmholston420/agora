@@ -43,6 +43,8 @@ from agora.core.context import (
     wrap_data,
 )
 from agora.core.errors import DomainError, ErrorCode
+from agora.db.models import ToolCall, ToolOutcome
+from agora.runtime.context_loader import _tool_results
 
 PLATFORM = "You are a research agent in Agora."
 ROLE = "Investigate and cite."
@@ -310,3 +312,90 @@ def test_small_context_fits_whole_and_no_truncation():
     ]
     positions = [out.model_visible_text.index(s) for s in order]
     assert positions == sorted(positions)
+
+
+# --- ADR-0080: denied tool calls must be rendered to the model ---------------
+
+
+class _FakeScalarResult:
+    def __init__(self, rows: list[ToolCall]) -> None:
+        self._rows = rows
+
+    def scalars(self) -> _FakeScalarResult:
+        return self
+
+    def all(self) -> list[ToolCall]:
+        return self._rows
+
+
+class _FakeExecResult:
+    def __init__(self, rows: list[ToolCall]) -> None:
+        self._rows = rows
+
+    def scalars(self) -> _FakeScalarResult:
+        return _FakeScalarResult(self._rows)
+
+
+class _FakeSession:
+    def __init__(self, rows: list[ToolCall]) -> None:
+        self._rows = rows
+
+    async def execute(self, _stmt) -> _FakeExecResult:
+        return _FakeExecResult(self._rows)
+
+
+def _tc(outcome: ToolOutcome, *, denial_reason: str | None = None, result=None) -> ToolCall:
+    return ToolCall(
+        id=f"tc-{outcome.value}-{denial_reason or 'ok'}",
+        logical_key="k",
+        attempt=1,
+        tool_name="web_search",
+        args={"q": "x"},
+        denial_reason=denial_reason,
+        result=result,
+        outcome=outcome,
+    )
+
+
+def test_tool_results_render_denied_call_to_model() -> None:
+    """ADR-0080: a denied call (result=NULL) is rendered as a fixed, code-keyed
+    denial message — no longer invisible to the model (was the IE-1 loop)."""
+    import asyncio
+
+    denied = _tc(ToolOutcome.denied, denial_reason="tool_not_authorized")
+    items = asyncio.run(_tool_results(_FakeSession([denied]), activation_id="a1"))
+    assert len(items) == 1
+    assert items[0].tool_name == "web_search"
+    assert items[0].result_text == "social_policy: tool_not_authorized"
+
+
+def test_tool_results_denied_without_reason_uses_fallback_code() -> None:
+    import asyncio
+
+    denied = _tc(ToolOutcome.denied)  # denial_reason None
+    items = asyncio.run(_tool_results(_FakeSession([denied]), activation_id="a1"))
+    assert items[0].result_text == "social_policy: tool_not_authorized"
+
+
+def test_tool_results_ok_call_unchanged() -> None:
+    """An ok call renders its real result (JSON) — the ADR-0080 change only
+    touches the denied/None branch."""
+    import asyncio
+    import json
+
+    ok = _tc(ToolOutcome.ok, result={"title": "t", "url": "u", "content": "c"})
+    items = asyncio.run(_tool_results(_FakeSession([ok]), activation_id="a1"))
+    assert len(items) == 1
+    assert items[0].result_text == json.dumps(
+        {"title": "t", "url": "u", "content": "c"}, ensure_ascii=False, sort_keys=True
+    )
+
+
+def test_tool_results_failed_with_result_rendered() -> None:
+    """A failed call WITH a result still renders the result (unchanged path)."""
+    import asyncio
+    import json
+
+    failed = _tc(ToolOutcome.failed, result={"error": "boom"})
+    items = asyncio.run(_tool_results(_FakeSession([failed]), activation_id="a1"))
+    assert items[0].result_text == json.dumps({"error": "boom"}, ensure_ascii=False, sort_keys=True)

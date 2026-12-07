@@ -89,6 +89,10 @@ NUDGES: list[str] = [
 SESSION_WALL_S = 10800
 SESSION_TOKENS = 5_000_000
 SESSION_ACTIVATIONS = int(os.environ.get("AGORA_DEBATE_SESSION_ACTIVATIONS", "100") or 100)
+# ADR-0080: operator tool grant for every seat in this room. Debate motions
+# REQUIRE live web verification (D1 protocol); without a grant every seat's
+# web_search is denied and — pre-Fix-2 — the denial was invisible to the model.
+GRANT_TOOLS = [t.strip() for t in os.environ.get("AGORA_DEBATE_GRANT_TOOLS", "web_search").split(",") if t.strip()]
 ROOM_SOCIAL_TOKENS = 5_000_000
 ROOM_SOCIAL_ACTIVATIONS = 100
 AGENT_SOCIAL_TOKENS = 5_000_000
@@ -299,13 +303,19 @@ async def _open_session(room_id: str) -> str:
     sf = make_session_factory(engine)
     try:
         svc = ForumSessionService(sf, settings)
-        result = await svc.create_session(room_id=room_id)
+        result = await svc.create_session(room_id=room_id, grant_tools=GRANT_TOOLS or None)
         if isinstance(result, DomainError) or result is None:
             raise SystemExit(f"create_session failed: {result!r}")
         run_id = str(result["run_id"])
         async with sf() as s:
             run = (await s.execute(select(Run).where(Run.id == run_id))).scalar_one()
             assert run.kind == "forum_session" and run.state.value == "active", (run.kind, run.state)
+            # ADR-0080: the room-level tool grant must be frozen into the run.
+            if GRANT_TOOLS:
+                assert run.config_snapshot.get("granted_tools") == sorted(GRANT_TOOLS), (
+                    "tool grant not frozen",
+                    run.config_snapshot.get("granted_tools"),
+                )
             budget = run.config_snapshot.get("budget", {})
             assert int(budget.get("max_tokens", 0)) >= SESSION_TOKENS, f"session budget not frozen: {budget}"
             src = run.forum_policy_snapshot.get("source") if run.forum_policy_snapshot else None

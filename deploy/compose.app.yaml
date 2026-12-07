@@ -124,6 +124,14 @@ services:
     image: agora-app:latest
     container_name: agora-app-worker
     command: ["python", "-m", "agora.runtime.worker"]
+    # ADR-0080 durable levers: the r15/attempt-13 salvage levers + the
+    # capability timeout were set only in a shell at container-creation time
+    # (2026-12-06) — a plain recreate from compose (${VAR:-false} defaults)
+    # silently dropped them. env_file is a FALLBACK: inline `environment`
+    # (and per-round shell exports) still win, preserving the single-lever
+    # boundary pattern. No secrets in this file (boolean levers only).
+    env_file:
+      - .env.deploy
     environment:
       AGORA_ENV: prod
       # SDX (AGORA-EXT-SDX-1.0): live social dynamics — the social scheduler is

@@ -314,7 +314,12 @@ class ForumSessionService:
 
     # --- create (SOC 3.1) ------------------------------------------------------
 
-    async def create_session(self, *, room_id: str) -> dict[str, Any] | DomainError:
+    async def create_session(
+        self,
+        *,
+        room_id: str,
+        grant_tools: list[str] | None = None,
+    ) -> dict[str, Any] | DomainError:
         """Create a bounded FORUM session: freeze members (1-32, no mandatory
         roles) + the current policy/charter + ``default_policy()`` snapshot;
         create ``Run(kind=forum_session, phase=FORUM)``; room -> running with
@@ -322,7 +327,33 @@ class ForumSessionService:
         session already exists or the mode gate is closed.
 
         SOC-3 creates sessions only through an operator command (SOC-5 wires
-        demand-driven ``auto_renew`` creation on top of this method)."""
+        demand-driven ``auto_renew`` creation on top of this method).
+
+        ADR-0080: ``grant_tools`` (operator-gated, default empty) appends the
+        flags of the listed tools to EVERY seat's frozen
+        ``forum_participation.permissions`` — the only path by which a forum
+        seat may use a deny-by-default tool (``web_search`` / ``fetch_url``
+        need ``use_web``; ``library_search`` / ``read_passages`` need
+        ``use_library``). The grant is uniform across seats (room-level),
+        recorded in ``run.config_snapshot["granted_tools"]`` for audit, and a
+        session WITHOUT a grant is byte-identical to pre-ADR-0080 behavior.
+        Unknown tool names fail the whole command (no silent partial grant).
+        """
+        granted_flags: list[str] = []
+        if grant_tools:
+            allowed = {
+                "web_search": soc.PermissionFlag.USE_WEB.value,
+                "fetch_url": soc.PermissionFlag.USE_WEB.value,
+                "library_search": soc.PermissionFlag.USE_LIBRARY.value,
+                "read_passages": soc.PermissionFlag.USE_LIBRARY.value,
+            }
+            unknown = sorted({t for t in grant_tools if t not in allowed})
+            if unknown:
+                return _validation(
+                    "grant_tools references unknown forum tools",
+                    details={"unknown_tools": unknown},
+                )
+            granted_flags = sorted({allowed[t] for t in grant_tools})
         if not self.mode_enabled():
             raise mode_not_enabled_error()
 
@@ -385,6 +416,9 @@ class ForumSessionService:
                     "budget": budget,
                     "auto_phase_exit": False,  # forum: no research phase-exit chain
                     "composition_issues": [],
+                    # ADR-0080: audit the room-level tool grant (absent key =
+                    # no grant, the pre-ADR-0080 behavior).
+                    **({"granted_tools": sorted(grant_tools)} if grant_tools else {}),
                 },
                 budget=budget,
                 started_at=datetime.now(UTC),
@@ -397,9 +431,15 @@ class ForumSessionService:
             await session.flush()
             for m in members:
                 agent = agents[m.agent_id]
+                # ADR-0080: default participant permissions PLUS the
+                # room-level tool grant (uniform across seats). Without a
+                # grant this is exactly the pre-ADR-0080 list.
+                permissions = sorted(
+                    {f.value for f in soc.PARTICIPANT_DEFAULT_PERMISSIONS} | set(granted_flags)
+                )
                 participation = {
                     "role": soc.ForumRole.PARTICIPANT.value,
-                    "permissions": sorted(f.value for f in soc.PARTICIPANT_DEFAULT_PERMISSIONS),
+                    "permissions": permissions,
                 }
                 session.add(
                     RunMember(
