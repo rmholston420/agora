@@ -35,6 +35,11 @@ import urllib.error
 import urllib.request
 import uuid
 
+# EXP-1 ablation arms (debate_arms.py is copied alongside this driver by
+# launch_debate.sh). The default run (arm=default) is byte-identical to the
+# pre-arms driver; arms differ only in seats + round-1 independence.
+import debate_arms
+
 # --- D1 role seats ----------------------------------------------------------
 #: The four non-architecture D1 seats, mapped 1:1 onto the 6-value
 #: ``ProtocolRole`` enum (the only roles ``normalize_role`` accepts —
@@ -387,7 +392,18 @@ async def main() -> int:
         topic = f.read()
     api = _Api(api_base, token)
     stamp = time.strftime("%H%M%S")
-    _log(f"debate {motion} api={api_base} profile_version={pvid} seats={ROLES}")
+
+    # EXP-1 arm (fail-closed: an unknown AGORA_DEBATE_ARM aborts here, never
+    # silently runs the default arm of an experiment whose decision rule
+    # depends on arm identity).
+    arm = debate_arms.resolve_arm()
+    seats = debate_arms.seats_for(arm)
+    if arm == "single_agent":
+        nudges = list(debate_arms.SINGLE_AGENT_NUDGES)
+    else:
+        nudges = [m + (debate_arms.INDEPENDENCE_NUDGE if arm == "independent_briefs" else "")
+                  for m in NUDGES]
+    _log(f"debate {motion} api={api_base} profile_version={pvid} arm={arm} seats={seats}")
 
     # The shared global_social scope reset (the §23 per-run isolation recipe).
     await _sql_exec(
@@ -398,12 +414,12 @@ async def main() -> int:
 
     members = []
     author_map: dict[str, str] = {}
-    for i, (enum_role, d1_label) in enumerate(ROLES):
+    for i, (enum_role, d1_label) in enumerate(seats):
         handle = f"debate-{motion}-{d1_label}-{i}-{stamp}"
         aid = _create_agent(api, handle, enum_role, pvid)
         members.append({"agent_id": aid, "role": enum_role})
         author_map[aid] = d1_label
-    _log(f"  agents created: {len(members)} seats={[a for _, a in ROLES]}")
+    _log(f"  agents created: {len(members)} seats={[a for _, a in seats]}")
 
     room_id = _create_room(api, motion, topic, members, stamp)
     _log(f"  room={room_id}")
@@ -413,8 +429,8 @@ async def main() -> int:
 
     run_id = await _open_session(room_id)
     t_launch = time.time()
-    for r, msg in enumerate(NUDGES):
-        _log(f"  round {r + 1}/{len(NUDGES)}")
+    for r, msg in enumerate(nudges):
+        _log(f"  round {r + 1}/{len(nudges)}")
         baseline = await _activation_count(run_id)
         _nudge(api, room_id, msg)
         seen = await _wait_activity(run_id, baseline)
@@ -443,7 +459,8 @@ async def main() -> int:
         json.dump(
             {
                 "motion": motion,
-                "role_seats": [{"enum_role": e, "seat": s} for e, s in ROLES],
+                "arm": arm,
+                "role_seats": [{"enum_role": e, "seat": s} for e, s in seats],
                 "room_id": room_id,
                 "run_id": run_id,
                 "profile_version_id": pvid,

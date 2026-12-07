@@ -1,0 +1,19 @@
+{
+  "frozen": false,
+  "experiment": "EXP-1 (02 4-arm ablation, pilot)",
+  "note": "PRE-REGISTER: pick motions + arms BEFORE the first arm launches, set frozen=true, and record the sha256 here in the commit. Editing after launch invalidates the decision rule. Pilot = 3 ops-runnable arms x 3 hidden-profile-shaped motions. sealed_platform arm = separate platform work (context_loader visibility scoping), excluded from pilot.",
+  "arms": [
+    {"name": "default", "env": {}, "state_path": "FILL on launch: ops/research/adjudications/debate-<motion>-arm-default/<motion>-state.json"},
+    {"name": "independent_briefs", "env": {"AGORA_DEBATE_ARM": "independent_briefs"}, "state_path": "FILL"},
+    {"name": "single_agent", "env": {"AGORA_DEBATE_ARM": "single_agent"}, "state_path": "FILL"}
+  ],
+  "baseline_arm": "single_agent",
+  "motions": [
+    "FILL: 3 hidden-profile-shaped motions (distributed evidence, each seat sees only its shard), selected BEFORE results"
+  ],
+  "decision_rule": {
+    "adopt_independent_briefs_if": "MES >= 0.20 AND SC >= 0.15 AND CR < 1.5",
+    "platform_change_trigger": "DER < 0.30 -> context_loader visibility scoping (option a, own ADR)",
+    "compute_band": "tokens across arms within 10%; a miss is logged, not re-tuned"
+  }
+}

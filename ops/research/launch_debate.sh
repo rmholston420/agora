@@ -128,19 +128,29 @@ note "12. :8090 GPU pid=$GPUPID | ExecStart $BD | $CUDA (restart-safe)"
 
 note "=== pre-flight GREEN — launching debate $MOTION ==="
 
-# Copy the motion file + the in-container driver into the API container.
+# Copy the motion file + the in-container driver (+ arm module) into the API
+# container.
 docker cp "$AGORA/$MOTION_FILE" agora-app-api:/tmp/debate-$MOTION.md
 docker cp "$AGORA/ops/research/debate_session.py" agora-app-api:/tmp/debate_session.py
+docker cp "$AGORA/ops/research/debate_arms.py" agora-app-api:/tmp/debate_arms.py
 
 # Fire in the background (the debate is a 1-2h live-model run). The operator
 # starts this line with background=true + notify; here we just launch it and
 # hand back the state path so the transcript can be collected on completion.
+# EXP-1 arm passthrough: AGORA_DEBATE_ARM is honored only when the operator
+# sets it (default = series-standard 4-seat debate, unchanged behavior).
+ARM_ENV_ARGS=()
+if [ -n "${AGORA_DEBATE_ARM:-}" ]; then
+  ARM_ENV_ARGS=(-e "AGORA_DEBATE_ARM=${AGORA_DEBATE_ARM}")
+  note "EXP-1 arm: ${AGORA_DEBATE_ARM}"
+fi
 docker exec \
   -e AGORA_DEBATE_API="http://127.0.0.1:8400" \
   -e AGORA_DEBATE_PROFILE_VERSION_ID="$PVID" \
   -e AGORA_DEBATE_MOTION="$MOTION" \
   -e AGORA_DEBATE_MOTION_PATH="/tmp/debate-$MOTION.md" \
   -e AGORA_DEBATE_OUT="/tmp/debate-$MOTION" \
+  "${ARM_ENV_ARGS[@]}" \
   agora-app-api python /tmp/debate_session.py
 
 rc=$?
