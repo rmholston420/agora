@@ -1,0 +1,65 @@
+{
+  "motion": "ops/research/motions/02.md",
+  "claims": [
+    {
+      "claim": "G1 independence in R1 was met because 3 out of 3 substantive briefs (affirmative, opposition, experimental-reviewer) showed self-counterargument, confidence, and recommendation.",
+      "grade": "supported",
+      "note": "The table explicitly states G1 MET and specifies the 3/3 count for substantive briefs."
+    },
+    {
+      "claim": "G2 was met strongly because two independent falsifiable designs merged metrics (MES, SC, CR, DER) with a clear decision rule.",
+      "grade": "supported",
+      "note": "The text details the two independent designs and the specific adoption/rejection thresholds."
+    },
+    {
+      "claim": "G3 was met as all five D3 elements (decision, losing-alternative, dissent, experiment+criteria, ADR status) were in the room's draft synthesis.",
+      "grade": "supported",
+      "note": "The text confirms all five elements were present in the draft synthesis."
+    },
+    {
+      "claim": "G4 was met because structural tension was named in 6+ posts, and the recommendation was scoped to options a/b/c.",
+      "grade": "supported",
+      "note": "The text states it was named in '\u22656 posts' and scopes were defined (advisory (c), conditional (b), (a) trigger)."
+    },
+    {
+      "claim": "G5 was met because 0 fabrications were found, and Anthropic confounds were acknowledged across all substantive citations.",
+      "grade": "unverifiable",
+      "note": "The claim relies on cross-checking against 'this run's actual tool_calls.result' which is not provided here."
+    },
+    {
+      "claim": "The substantive R1 briefs contained zero references to earlier seats' content, confirming genuine independence in that run.",
+      "grade": "supported",
+      "note": "The text explicitly states the three substantive R1 briefs contain 'zero references' in a 31-second window."
+    },
+    {
+      "claim": "The operator's Round-3 nudge contained I-2-specific template text, which the seats noticed and self-corrected.",
+      "grade": "supported",
+      "note": "The text confirms the specific template text was in the nudge and the seats noticed/self-corrected."
+    }
+  ],
+  "confidence_assessment": "The confidence in the PASS verdict is high based on the provided metadata tables (G1-G4) and the specific R1 evidence (zero references). However, the G5 claim is unverified without the actual tool call results, slightly undermining the 'full' PASS designation.",
+  "strongest_surviving_alternative": "Nothing changes until the ablation completes; SHOULD is merely a placeholder, as noted by the auditor's strongest-surviving-alternative.",
+  "dissent_points": [
+    {
+      "point": "The initial motion required independently recorded initial findings before agents may read one another's arguments.",
+      "why": "The room settled on an interim protocol of 'advisory' independence, not a structural 'MUST,' suggesting the strict requirement was not achieved."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The verdict of 'D3 protocol PASS (full)' is overstated due to the unverifiable G5 claim and the room's own moderation of the requirement to 'advisory' rather than 'MUST'. The artifact successfully generated an executable experiment design, which is its primary value, not merely a procedural pass.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-02/02-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 832,
+      "prompt_tokens": 1967,
+      "total_tokens": 2799,
+      "prompt_tokens_details": {
+        "cached_tokens": 1
+      }
+    },
+    "finish": "stop"
+  }
+}

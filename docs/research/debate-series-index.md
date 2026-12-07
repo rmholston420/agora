@@ -67,13 +67,26 @@ suggested sequence within itself).
   superlative earned at zone not point). Artifacts in
   `adjudications/debate-i-2/` (pre-committed criteria, R1+R2 transcripts,
   R2 adjudication, Bolt second opinion).
+- **02 (D3, process-integrity meta-test): COMPLETE — D3 protocol PASS (full),
+  motion NOT adopted (correctly).** Run `01a2508b` (16 posts, 40 min):
+  G1–G5 all met; the room produced an executable experiment design
+  (4-arm compute-matched ablation, MES/SC/CR/DER metrics, compliance gate,
+  pre-registered decision rule) + interim advisory independence + ADR
+  status "experiment required" + proposed motion amendment. The room's own
+  compliance check ran on its transcript: 3/3 substantive R1 briefs
+  independent in the visible room. Bolt **dissents with the primary
+  verdict** (6 supported / 1 unverifiable): "PASS (full)" overstates —
+  the protocol passed, the motion's strict "require" was deliberately
+  moderated to advisory pending the ablation. Driver defect found in-run
+  (I-2-specific round-3 nudge text leaked; seats self-corrected) — fixed
+  in `debate_session.py`. Artifacts in `adjudications/debate-02/`.
 - **ADR-0080: CONFIRMED in the field** (2026-12-07). Implemented (permission
   grant + denial visibility + tool-budget companion), 3075 tests green,
   deployed; the 3-round A/B (IE-1 invisible loop → I-2 R1 visible denial →
   I-2 R2 real results) produced exactly the behavior chain the ADR predicts.
   Verdict recorded in `docs/adr/0080-…-web-grant.md`.
 
-Status: I-2 COMPLETE, ADR-0080 confirmed. Next: motion 02 (D3, process-
-integrity meta-test) — charter drafted (`ops/research/motions/02.md`),
-launches on :8090 (primary lane is free once Bolt's second-opinion read
-finishes; no GPU contention with the Bolt CPU lane).
+Status: IE-1, I-2, 02 COMPLETE. Next per series order: **B-1** (D4,
+local-model selection — next dossier). Series note from 02's artifact:
+the compute-matched ablation (advisory-independence vs debate-from-start)
+is queued as a follow-up experiment, not in the motion queue.

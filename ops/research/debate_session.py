@@ -75,9 +75,9 @@ NUDGES: list[str] = [
     ),
     (
         "Round 3 (closing): the synthesizer posts (a) a layered map "
-        "separating genetic observations, archaeological associations, "
-        "linguistic reconstruction, and inferred language assignments, and "
-        "(b) the split of resolved / unresolved / terminological "
+        "separating the motion's OBSERVATIONS (directly evidenced) from "
+        "INTERPRETATIONS (inferences drawn) from SPECULATIONS (untested), "
+        "and (b) the split of resolved / unresolved / terminological "
         "disagreements. The defender and challenger post final positions. "
         "Every seat names the strongest surviving alternative and one "
         "concrete next research task. Consensus is NOT required."
