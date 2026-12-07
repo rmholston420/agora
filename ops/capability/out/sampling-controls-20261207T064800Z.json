@@ -1,0 +1,237 @@
+{
+  "harness": "sampling-control-behavioral-verification",
+  "adr": "ADR-0078 (gate) / ADR-0079 (evidence record)",
+  "spec_section": "v2 \u00a78 (accepting a key does not establish effect)",
+  "base_url": "http://127.0.0.1:8090/v1",
+  "model": "qwen3.8-27b-code",
+  "run_utc": "20261207T064800Z",
+  "run_valid": true,
+  "results": [
+    {
+      "control": "__harness_sanity__",
+      "verdict": "verified",
+      "reason": "sanity: identical calls byte-identical",
+      "evidence": {
+        "a": "Slate gray, charcoal, sage green, khaki, cream, rust, pale blue, plum",
+        "b": "Slate gray, charcoal, sage green, khaki, cream, rust, pale blue, plum"
+      },
+      "expected": "byte-identical (this is a sanity control, not a lattice field)",
+      "draw_a": {
+        "temperature": 1.0,
+        "top_p": 1.0,
+        "max_tokens": 1024,
+        "stream": false,
+        "seed": 99
+      },
+      "draw_b": {
+        "temperature": 1.0,
+        "top_p": 1.0,
+        "max_tokens": 1024,
+        "stream": false,
+        "seed": 99
+      }
+    },
+    {
+      "control": "seed",
+      "verdict": "verified",
+      "reason": "A/B differ -> control affects the draw",
+      "evidence": {
+        "a": "slate, birch, umber, lichen, frost, ash, pine, clay",
+        "b": "Charcoal, Slate blue, Birch white, Rust, Moss green, Taupe, Ash gray, Pine"
+      },
+      "expected": "same seed -> byte-identical output; different seed -> different output",
+      "draw_a": {
+        "temperature": 1.0,
+        "top_p": 1.0,
+        "max_tokens": 1024,
+        "stream": false,
+        "seed": 42
+      },
+      "draw_b": {
+        "temperature": 1.0,
+        "top_p": 1.0,
+        "max_tokens": 1024,
+        "stream": false,
+        "seed": 43
+      }
+    },
+    {
+      "control": "top_k",
+      "verdict": "verified",
+      "reason": "A/B differ -> control affects the draw",
+      "evidence": {
+        "a": "slate grey, deep pine green, charcoal, pale blue, rust brown, frost white, ash, muted amber",
+        "b": "birch white, pine green, moss green, slate gray, bark brown, frost blue, lichen gold, ashen gray"
+      },
+      "expected": "top_k=1 (greedy) vs top_k=100 with the same seed -> different draws",
+      "draw_a": {
+        "temperature": 1.0,
+        "top_p": 1.0,
+        "max_tokens": 1024,
+        "stream": false,
+        "seed": 42,
+        "top_k": 1
+      },
+      "draw_b": {
+        "temperature": 1.0,
+        "top_p": 1.0,
+        "max_tokens": 1024,
+        "stream": false,
+        "seed": 42,
+        "top_k": 100
+      }
+    },
+    {
+      "control": "min_p",
+      "verdict": "verified",
+      "reason": "A/B differ -> control affects the draw",
+      "evidence": {
+        "a": "slate, birch, umber, lichen, frost, ash, pine, clay",
+        "b": "slate gray, pine green, bark brown, frost white, muted gold, charcoal, pale silver, umber"
+      },
+      "expected": "min_p=0.0 vs 0.8 with the same seed -> different draws",
+      "draw_a": {
+        "temperature": 1.0,
+        "top_p": 1.0,
+        "max_tokens": 1024,
+        "stream": false,
+        "seed": 42,
+        "min_p": 0.0
+      },
+      "draw_b": {
+        "temperature": 1.0,
+        "top_p": 1.0,
+        "max_tokens": 1024,
+        "stream": false,
+        "seed": 42,
+        "min_p": 0.8
+      }
+    },
+    {
+      "control": "repeat_penalty",
+      "verdict": "verified",
+      "reason": "repeat rate fell 0.134 -> 0.000 (gap 0.134)",
+      "evidence": {
+        "repeat_rate_a": 0.1341,
+        "repeat_rate_b": 0.0
+      },
+      "expected": "repeat_penalty 2.0 (extreme) measurably lowers the self-repeat rate",
+      "draw_a": {
+        "temperature": 1.0,
+        "top_p": 1.0,
+        "max_tokens": 512,
+        "stream": false,
+        "seed": 7,
+        "repeat_penalty": 1.0,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        }
+      },
+      "draw_b": {
+        "temperature": 1.0,
+        "top_p": 1.0,
+        "max_tokens": 512,
+        "stream": false,
+        "seed": 7,
+        "repeat_penalty": 2.0,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        }
+      }
+    },
+    {
+      "control": "frequency_penalty",
+      "verdict": "verified",
+      "reason": "repeat rate fell 0.134 -> 0.014 (gap 0.120)",
+      "evidence": {
+        "repeat_rate_a": 0.1341,
+        "repeat_rate_b": 0.0141
+      },
+      "expected": "frequency_penalty 3.0 (extreme) measurably lowers the self-repeat rate",
+      "draw_a": {
+        "temperature": 1.0,
+        "top_p": 1.0,
+        "max_tokens": 512,
+        "stream": false,
+        "seed": 7,
+        "frequency_penalty": 0.0,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        }
+      },
+      "draw_b": {
+        "temperature": 1.0,
+        "top_p": 1.0,
+        "max_tokens": 512,
+        "stream": false,
+        "seed": 7,
+        "frequency_penalty": 3.0,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        }
+      }
+    },
+    {
+      "control": "presence_penalty",
+      "verdict": "verified",
+      "reason": "A/B differ -> control affects the draw",
+      "evidence": {
+        "a": "Spring arrives, bringing gentle rain and blooming flowers, signaling the start of new life as the earth awakens from winter's long sleep. Summer follows, offering endless sunshine, warm days, and vibrant energy, perfect for outdoor adventures. Autumn brings a crisp air and colorful leaves that dance to the ground, reminding us of change. Finally, winter settles in with snow and cold, encouraging rest and reflection before the cycle begins again. Each season has a unique charm, creating a beautiful rhythm throughout the year.",
+        "b": "Spring arrives, bringing gentle rain and blooming flowers to life. Summer follows with long, sunny days that encourage outdoor joy and relaxation. As autumn descends, trees shed their leaves, painting landscapes in warm hues of gold and red, signaling the approach of winter. Winter wraps the world in quiet silence, offering a chance for reflection amidst snow-covered scenes. Each season brings its own unique beauty and challenges to nature\u2019s rhythm. Together they form a cycle that repeats annually, reminding us of life\u2019s constant change and renewal while fostering appreciation for time passing by year after peaceful year"
+      },
+      "expected": "presence_penalty 3.0 (extreme) with the same seed -> different draws",
+      "draw_a": {
+        "temperature": 1.0,
+        "top_p": 1.0,
+        "max_tokens": 512,
+        "stream": false,
+        "seed": 7,
+        "presence_penalty": 0.0,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        }
+      },
+      "draw_b": {
+        "temperature": 1.0,
+        "top_p": 1.0,
+        "max_tokens": 512,
+        "stream": false,
+        "seed": 7,
+        "presence_penalty": 3.0,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        }
+      }
+    },
+    {
+      "control": "chat_template_kwargs.enable_thinking",
+      "verdict": "verified",
+      "reason": "reasoning present only with enable_thinking=true",
+      "evidence": {
+        "reasoning_len_false": 0,
+        "reasoning_len_true": 376
+      },
+      "expected": "enable_thinking=true -> non-empty reasoning_content; =false -> empty",
+      "draw_a": {
+        "temperature": 1.0,
+        "top_p": 1.0,
+        "max_tokens": 512,
+        "stream": false,
+        "seed": 42,
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        }
+      },
+      "draw_b": {
+        "temperature": 1.0,
+        "top_p": 1.0,
+        "max_tokens": 512,
+        "stream": false,
+        "seed": 42,
+        "chat_template_kwargs": {
+          "enable_thinking": true
+        }
+      }
+    }
+  ]
+}

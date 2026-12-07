@@ -230,7 +230,7 @@ async def main_async(args) -> int:
         "temperature": 1.0, "top_p": 1.0,
         "required_verified_controls": [ctrl],
         "input_limit": 32768, "output_limit": 4096,
-    })
+    }, f"rt0079-create-{uuid.uuid4().hex}")
     if st != 201 or not body.get("id"):
         _die(1, f"scratch profile create failed: HTTP {st} {body}")
     prof_id, ver_id = body["id"], body.get("current_version_id")
@@ -294,6 +294,11 @@ async def main_async(args) -> int:
         _ok(7, "probe C BLOCKED again — (delete)->blocked confirmed")
 
         # ---- STEP 8: cleanup scratch rows --------------------------------
+        # FK order: null the profile's current_version first (the profile row
+        # still references the version), then version, then profile.
+        await _sql_delete(
+            dsn, "update model_profiles set current_version=null "
+            "where id=$1 and current_version=$2", prof_id, ver_id)
         await _sql_delete(dsn, "delete from model_profile_versions where id=$1", ver_id)
         n = await _sql_delete(dsn, "delete from model_profiles where id=$1 and name=$2",
                               prof_id, name)
@@ -307,10 +312,15 @@ async def main_async(args) -> int:
         return 0
     finally:
         # belt-and-braces: never leave the scratch profile behind, even on RED.
+        # FK order: verifications (cascade) -> null the profile's current_version
+        # (model_profiles_current_version_fkey) -> versions -> profile.
         try:
             await _sql_delete(
                 dsn, "delete from model_control_verifications "
                 "where profile_version_id=$1", ver_id)
+            await _sql_delete(
+                dsn, "update model_profiles set current_version=null "
+                "where id=$1 and current_version=$2", prof_id, ver_id)
             await _sql_delete(dsn, "delete from model_profile_versions where id=$1", ver_id)
             await _sql_delete(dsn, "delete from model_profiles where id=$1 and name=$2", prof_id, name)
         except Exception:

@@ -1,6 +1,6 @@
 # ADR-0079 — Sampling-control verification records (evidence-write surface)
 
-Status: IMPLEMENTED (companion to ADR-0078; migration `sdx_0013`).
+Status: IMPLEMENTED (companion to ADR-0078; migration `sdx_0013`); **LIVE VERIFICATION COMPLETE (2026-12-07) — battery 7/7 on :8090/qwen3.8-27b-code + gate round-trip PASS (blocked→verified→allowed→delete→blocked).**
 
 Implementation: `model_control_verifications` table (sdx_0013);
 `ModelControlVerification` model; `sampling.lane_matches` / `model_matches` /
@@ -105,11 +105,39 @@ Add a **verification-record** surface, additive and fail-closed, in
 - Unit: record CRUD, verdict filtering (only `verified` opens),
   lane/model-match transfer rule, gate consults records (blocks with none,
   allows with a matching `verified`), voided-run writes nothing.
-- Live (lane must be FREE, post-round): run the harness against `:8090`,
+- ~~Live (lane must be FREE, post-round): run the harness against `:8090`,
   POST a `verified` record, confirm `resolve_dispatch` flips
   blocked→allowed for that control, then delete the record and confirm it
-  blocks again.
+  blocks again.~~ **DONE 2026-12-07** — see "## Live verification record".
 - Migration `sdx_0013` applied to dev DB; head assertion updated.
+
+## Live verification record (2026-12-07)
+
+- **Behavioral battery** (`ops/capability/verify_sampling_controls.py`,
+  :8090/qwen3.8-27b-code, lane free, 0 active runs): **7/7 VERIFIED**
+  (seed, top_k, min_p, repeat_penalty 0.134→0.000, frequency_penalty
+  0.134→0.014, presence_penalty, enable_thinking toggle). Evidence:
+  `ops/capability/out/sampling-controls-20261207T064800Z.json`.
+  Harness fixes required (recorded in the file): (1) :8090 is a THINKING
+  model — probe budgets 128/256 were burned by reasoning_content → empty
+  content → false "no observable effect" (P9-1 output-limit artifact
+  class); (2) the repetition cases loop in reasoning on open-ended
+  prompts (2,980–5,208 chars, content='') — bounded prompt +
+  `enable_thinking:false` so the repeat-rate metric measures real prose.
+- **Gate round-trip** (`ops/capability/adr0079_roundtrip.py --battery <json>`,
+  :18400): **PASS, exit 0, steps 0–8** — scratch profile (required=seed) →
+  probe A BLOCKED (fail-closed default, CFG-005) → POST verify-control
+  (battery evidence, Idempotency-Key) → idempotent replay byte-identical →
+  GET /verifications lists it → probe B ALLOWED (gate opened from the
+  stored record) → record delete → probe C BLOCKED again → scratch rows
+  removed (0 left). Round-trip script fixes: Idempotency-Key on the
+  profile-create mutation; FK-ordered cleanup (null `current_version` →
+  versions → profile) in both step 8 and the belt-and-braces finally.
+- Durable: the round-trip must run under the backend uv env (`uv run
+  python` from `backend/` — asyncpg); the packaged API requires
+  Idempotency-Key on every mutation endpoint; scratch-profile cleanup
+  must null `model_profiles.current_version` before deleting the version
+  row (the FK is `current_version`, not a `_id` column).
 
 ## References
 

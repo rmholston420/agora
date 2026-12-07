@@ -56,10 +56,13 @@ CHOICE_PROMPT = (
 )
 
 # A prompt that pressures token repetition, for the penalty A/Bs: a
-# high penalty measurably cuts the self-repetition rate.
+# high penalty measurably cuts the self-repetition rate. BOUNDED (the model
+# loops in reasoning on open-ended prompts — see the case note below), and
+# these cases run with enable_thinking=false so the measured text is real
+# prose, not reasoning_content.
 REPETITION_PROMPT = (
-    "Write a short 100-word free-association stream about the word "
-    "'threshold'. Let your mind wander; you may repeat a word you liked."
+    "Write a 100-word paragraph about the four seasons in one year. "
+    "You may reuse any word you like."
 )
 
 # A prompt that should trigger thinking on a Qwen3 thinking model: a
@@ -72,10 +75,16 @@ THINK_PROMPT = (
     "arithmetic step by step."
 )
 
+# NOTE (2026-12-07): :8090 (qwen3.8-27b-code) is a THINKING model — the
+# budget is consumed by reasoning_content BEFORE content. At 128/256
+# tokens both A/B arms returned empty content and the judge read that as
+# "no observable effect" (the P9-1 output-limit artifact class). Budgets
+# are sized so content survives the reasoning prefix; max_tokens counts
+# the whole generation (reasoning + content) in llama.cpp.
 BASE = {
     "temperature": 1.0,
     "top_p": 1.0,  # lift the soft cap so the sampler A/Bs are unconfounded
-    "max_tokens": 128,
+    "max_tokens": 1024,
     "stream": False,
 }
 
@@ -118,24 +127,30 @@ BATTERY: list[ABCase] = [
     ABCase(
         name="repeat_penalty",
         prompt=REPETITION_PROMPT,
-        draw_a={**BASE, "seed": 7, "max_tokens": 256, "repeat_penalty": 1.0},
-        draw_b={**BASE, "seed": 7, "max_tokens": 256, "repeat_penalty": 2.0},
+        draw_a={**BASE, "seed": 7, "max_tokens": 512, "repeat_penalty": 1.0,
+                "chat_template_kwargs": {"enable_thinking": False}},
+        draw_b={**BASE, "seed": 7, "max_tokens": 512, "repeat_penalty": 2.0,
+                "chat_template_kwargs": {"enable_thinking": False}},
         metric="repeat_rate",
         expected="repeat_penalty 2.0 (extreme) measurably lowers the self-repeat rate",
     ),
     ABCase(
         name="frequency_penalty",
         prompt=REPETITION_PROMPT,
-        draw_a={**BASE, "seed": 7, "max_tokens": 256, "frequency_penalty": 0.0},
-        draw_b={**BASE, "seed": 7, "max_tokens": 256, "frequency_penalty": 3.0},
+        draw_a={**BASE, "seed": 7, "max_tokens": 512, "frequency_penalty": 0.0,
+                "chat_template_kwargs": {"enable_thinking": False}},
+        draw_b={**BASE, "seed": 7, "max_tokens": 512, "frequency_penalty": 3.0,
+                "chat_template_kwargs": {"enable_thinking": False}},
         metric="repeat_rate",
         expected="frequency_penalty 3.0 (extreme) measurably lowers the self-repeat rate",
     ),
     ABCase(
         name="presence_penalty",
         prompt=REPETITION_PROMPT,
-        draw_a={**BASE, "seed": 7, "max_tokens": 256, "presence_penalty": 0.0},
-        draw_b={**BASE, "seed": 7, "max_tokens": 256, "presence_penalty": 3.0},
+        draw_a={**BASE, "seed": 7, "max_tokens": 512, "presence_penalty": 0.0,
+                "chat_template_kwargs": {"enable_thinking": False}},
+        draw_b={**BASE, "seed": 7, "max_tokens": 512, "presence_penalty": 3.0,
+                "chat_template_kwargs": {"enable_thinking": False}},
         metric="diverges",
         expected="presence_penalty 3.0 (extreme) with the same seed -> different draws",
     ),
