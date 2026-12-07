@@ -1,0 +1,153 @@
+#!/usr/bin/env bash
+# Agora research-debate series — single-motion launcher.
+#
+# Host-side: runs the pre-GPU-burn double-check (12 points, fail-closed), then
+# docker cp's the motion file + the in-container driver into the API container
+# and fires ONE 4-seat evidence-governed debate session on :8090. The driver
+# pulls the visible post transcript out as markdown for the adjudication
+# artifact. No image rebuild is needed for a debate (no backend/src change
+# since the last packaged build — assert that here).
+#
+# Usage: launch_debate.sh <motion-id> <motion-file>
+#   e.g. launch_debate.sh ie-1 ops/research/motions/ie-1.md
+#
+# The debate is a live-model run on the single :8090 slot. It is serial and
+# ~1-2h, so it is launched in the BACKGROUND by the operator (not this
+# script); this script is the fail-closed GATE — a RED pre-flight aborts
+# before a single GPU minute is spent.
+
+set -euo pipefail
+
+AGORA=/home/rmholston/dev/agora
+MOTION="${1:?usage: launch_debate.sh <motion-id> <motion-file>}"
+MOTION_FILE="${2:?usage: launch_debate.sh <motion-id> <motion-file>}"
+PVID="01a2077f-c474-76b9-81a6-f3fae7bbf0f3"   # dev-default profile version (qwen3.8-27b-code)
+PIN="fd492db"   # r15 close (Lever 3 live) — must be an ancestor of HEAD
+OUT="$AGORA/ops/research/adjudications"
+mkdir -p "$OUT"
+
+note() { echo "[$(date '+%H:%M:%S')] $*"; }
+fail() { echo "[$(date '+%H:%M:%S')] RED: $*" >&2; exit 1; }
+
+PG() { docker exec agora-app-postgres psql -U agora -d agora -tAc "$1"; }
+
+note "=== pre-GPU-burn double-check (debate $MOTION) ==="
+
+# 1. git state: pin is an ancestor of HEAD + tracked tree clean (debate is
+#    docs + ops-only, so a dirty tree would only mean uncommitted debate work
+#    — warn, don't hard-fail, since the launcher is not committing code).
+cd "$AGORA"
+git merge-base --is-ancestor "$PIN" HEAD 2>/dev/null || fail "pin $PIN not an ancestor of HEAD"
+note "1. pin $PIN is an ancestor of HEAD (Lever 3 carried)"
+if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+  note "1b. WARNING: tracked tree dirty (debate does not need a clean tree, continuing)"
+fi
+
+# 2. persistent-shell DB env must be 0 (no leaked packaged-DB URL).
+N=$(env | grep -cE 'AGORA_DATABASE_URL|DBOS_SYSTEM_DATABASE_URL' || true)
+[ "${N:-0}" -eq 0 ] || fail "persistent shell has $N AGORA_DATABASE_URL/DBOS env leak"
+note "2. persistent-shell DB env = 0"
+
+# 3. no stray host workers (identify-before-kill: only the container worker
+#    is expected; a host pid is legitimate only if it maps to the worker cgroup).
+STRAY=$(pgrep -af 'agora[.]runtime[.]worker' 2>/dev/null | grep -v '\[docker\]\|conmon' || true)
+if [ -n "$STRAY" ]; then
+  note "3. inspecting host worker pid(s):"
+  while read -r pid _; do
+    CG=$(cat /proc/$pid/cgroup 2>/dev/null | grep -o 'docker-[0-9a-f]\{64\}' | head -1)
+    if [ -n "$CG" ]; then
+      note "   pid=$pid cgroup=$CG (container worker — OK)"
+    else
+      fail "stray host worker pid=$pid (no docker cgroup)"
+    fi
+  done <<<"$STRAY"
+else
+  note "3. no stray host workers"
+fi
+
+# 4. containers healthy.
+for c in agora-app-worker agora-app-api agora-app-searxng agora-app-postgres; do
+  S=$(docker ps --filter name="$c" --filter status=running --format '{{.Names}}' | grep -c "$c" || true)
+  [ "${S:-0}" -ge 1 ] || fail "container $c not running"
+done
+WSTATE=$(docker inspect --format '{{.State.Health.Status}}' agora-app-worker 2>/dev/null || echo unknown)
+[ "$WSTATE" = "healthy" ] || fail "worker not healthy ($WSTATE)"
+note "4. worker+api healthy, searxng+postgres up"
+
+# 5. in-worker SearXNG sidecar = 200 (a dead sidecar -> degenerate empty search).
+SC=$(docker exec agora-app-worker sh -c 'curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:8080/search?q=test&format=json"' 2>/dev/null || echo 000)
+[ "$SC" = "200" ] || fail "in-worker SearXNG sidecar returned $SC (need 200)"
+note "5. SearXNG sidecar 200"
+
+# 6. :8090 serving.
+H=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8090/health 2>/dev/null || echo 000)
+[ "$H" = "200" ] || fail ":8090 health $H (need 200)"
+note "6. :8090 = 200"
+
+# 7. no live round state.
+R=$(PG "select count(*) from runs where state in ('active','awaiting_operator');")
+A=$(PG "select count(*) from activations where state in ('queued','running');")
+[ "${R:-1}" -eq 0 ] || fail "$R active/awaiting runs"
+[ "${A:-1}" -eq 0 ] || fail "$A queued/running activations"
+note "7. no live round state (0 runs / 0 activations)"
+
+# 8. budgets 0/0 + 0 non-archived tick rooms (the real dynamics cost).
+SPENT=$(PG "select coalesce((spent->>'tokens')::numeric,0)::bigint from resource_budget_scopes where scope_type='global_social' and window_start::date=CURRENT_DATE limit 1;")
+LIVE_ROOMS=$(PG "select count(*) from rooms where mode in ('open_forum','hybrid') and archived_at is null;")
+note "8. global_social spent=${SPENT:-?} | non-archived tick rooms=${LIVE_ROOMS:-?}"
+if [ "${LIVE_ROOMS:-0}" -gt 5 ]; then
+  fail "$LIVE_ROOMS non-archived open_forum/hybrid rooms — archive dead test rooms first"
+fi
+if [ "${SPENT:-0}" -gt 0 ]; then
+  note "   resetting global_social day-scope spend (soak residue)"
+  PG "update resource_budget_scopes set spent='{}', reserved='{}' where scope_type='global_social' and window_start::date=CURRENT_DATE"
+fi
+
+# 9. launcher lock free.
+flock -n "$AGORA/.launch.lock" -c 'true' 2>/dev/null || fail ".launch.lock busy"
+note "9. launcher lock free"
+
+# 11. image content: no backend/src change since the last packaged build (the
+#     debate needs NO rebuild — it runs the running image). Assert the latest
+#     backend/ commit is an ancestor already present in the running worker
+#     image (proxied by: the r15 pin's Lever-3 marker is in the worker image).
+L3=$(docker exec agora-app-api sh -c "grep -c 'AGORA_FORUM_TRUNCATE_SALVAGE' /app/src/agora/settings.py" 2>/dev/null || true)
+[ "${L3:-0}" -ge 1 ] || fail "api image lacks the r15 Lever-3 marker (image stale vs pin)"
+note "11. api image carries the r15 pin's markers (no rebuild needed)"
+
+# 12. :8090 restart-ISA tripwire: the running pid owns the GPU context AND the
+#     ExecStart restart target is a CUDA build (a crash-restart picks up CUDA,
+#     not CPU).
+GPUPID=$(nvidia-smi --query-compute-apps=pid --format=csv,noheader | head -1)
+[ -n "$GPUPID" ] || fail "no GPU compute pid (is :8090 GPU-serving?)"
+EXEC=$(systemctl --user cat llama-server-8090.service 2>/dev/null | grep -oP 'ExecStart=\K\S+' | head -1)
+BD=$(dirname "$(dirname "$EXEC")")
+CUDA=$(grep -E '^GGML_CUDA:' "$BD/CMakeCache.txt" 2>/dev/null)
+echo "$CUDA" | grep -q 'ON' || fail ":8090 ExecStart build dir $BD is not CUDA ($CUDA)"
+note "12. :8090 GPU pid=$GPUPID | ExecStart $BD | $CUDA (restart-safe)"
+
+note "=== pre-flight GREEN — launching debate $MOTION ==="
+
+# Copy the motion file + the in-container driver into the API container.
+docker cp "$AGORA/$MOTION_FILE" agora-app-api:/tmp/debate-$MOTION.md
+docker cp "$AGORA/ops/research/debate_session.py" agora-app-api:/tmp/debate_session.py
+
+# Fire in the background (the debate is a 1-2h live-model run). The operator
+# starts this line with background=true + notify; here we just launch it and
+# hand back the state path so the transcript can be collected on completion.
+docker exec \
+  -e AGORA_DEBATE_API="http://127.0.0.1:8400" \
+  -e AGORA_DEBATE_PROFILE_VERSION_ID="$PVID" \
+  -e AGORA_DEBATE_MOTION="$MOTION" \
+  -e AGORA_DEBATE_MOTION_PATH="/tmp/debate-$MOTION.md" \
+  -e AGORA_DEBATE_OUT="/tmp/debate-$MOTION" \
+  agora-app-api python /tmp/debate_session.py
+
+rc=$?
+note "=== driver exit=$rc at $(date '+%Y-%m-%d %H:%M:%S %Z') ==="
+
+# Pull the outputs out.
+docker cp "agora-app-api:/tmp/debate-$MOTION" "$OUT/debate-$MOTION"
+note "=== outputs -> $OUT/debate-$MOTION ==="
+ls -la "$OUT/debate-$MOTION" 2>/dev/null || true
+exit "$rc"

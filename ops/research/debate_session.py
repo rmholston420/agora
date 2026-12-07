@@ -1,0 +1,448 @@
+"""Agora research-debate session driver (one motion).
+
+Runs INSIDE the packaged API container (in-process ``create_session`` +
+in-container HTTP 127.0.0.1:8400 + in-container DB via its own
+AGORA_DATABASE_URL), the same way the §23.1 forum round driver does.
+
+Unlike the §23 round driver (which measures arms x repeats for a benchmark
+gate), this driver runs ONE debate session for ONE motion: a fresh 4-seat
+open_forum room (defender / challenger / evidence-auditor / synthesizer),
+frozen non-binding ceilings, a bounded session driven by the motion's fixed
+round protocol (opening -> cross-examination -> closing), stopped to a clean
+terminal, then the full visible post transcript pulled out as markdown for
+the adjudication artifact.
+
+The motion file (motion text + roles + evidence discipline + round protocol
++ output contract) is copied into the container by the host launcher and
+pointed at with ``AGORA_DEBATE_MOTION_PATH``. Its contents become the room
+``topic``, so the members' system-visible charter IS the protocol — they
+never paraphrase the host dossier, they read the dossier in the room.
+
+No credentials are read here: the operator token + DB URL come from the
+container's own environment (``AGORA_OPERATOR_TOKEN`` / ``AGORA_DATABASE_URL``).
+
+Outputs (all under ``AGORA_DEBATE_OUT``):
+  - ``<motion>-transcript.md``   the visible post transcript (the adjudication input)
+  - ``<motion>-state.json``      the launch record (room/run ids, timings, ceilings)
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+import urllib.error
+import urllib.request
+import uuid
+
+# --- D1 role seats ----------------------------------------------------------
+#: The four non-architecture D1 seats, mapped 1:1 onto the 6-value
+#: ``ProtocolRole`` enum (the only roles ``normalize_role`` accepts —
+#: defender/challenger/etc. would 422). The D1 labels live in the motion
+#: file's charter, and the agent HANDLE carries the D1 label so the
+#: transcript is readable by seat. (experimental-designer is
+#: architecture-debates only, so it is absent here.)
+#: (enum role, D1 seat label)
+ROLES: list[tuple[str, str]] = [
+    ("investigator", "defender"),
+    ("critic", "challenger"),
+    ("auditor", "evidence-auditor"),
+    ("synthesizer", "synthesizer"),
+]
+
+#: The fixed 3-round protocol (opening -> cross-examination -> closing). The
+#: motion file already carries the full per-role protocol; the nudges are the
+#: round transitions that keep the session moving through that protocol.
+NUDGES: list[str] = [
+    (
+        "Round 1 (opening): the room's MOTION, its scope, the four seat "
+        "roles, the evidence discipline, and this round protocol are in the "
+        "operator FRAMING post above — read it first; it is the authoritative "
+        "charter (do not rely on memory). Each seat then states its initial "
+        "position on the motion and a confidence level, with independent "
+        "research and source-specific claim notes (use live search for the "
+        "primary sources and cite them). Each seat also states the strongest "
+        "counterargument to its OWN position, and labels its load-bearing "
+        "claims as observation / interpretation / speculation."
+    ),
+    (
+        "Round 2 (cross-examination): cross-examine individual claims, not "
+        "speeches. The evidence-auditor verifies quotations, chronology, "
+        "provenance, and source independence, and flags any post whose "
+        "load-bearing claim lacks a checkable citation or conflates "
+        "observation with interpretation. Every seat re-states what "
+        "evidence would change its conclusion."
+    ),
+    (
+        "Round 3 (closing): the synthesizer posts (a) a layered map "
+        "separating genetic observations, archaeological associations, "
+        "linguistic reconstruction, and inferred language assignments, and "
+        "(b) the split of resolved / unresolved / terminological "
+        "disagreements. The defender and challenger post final positions. "
+        "Every seat names the strongest surviving alternative and one "
+        "concrete next research task. Consensus is NOT required."
+    ),
+]
+
+#: Non-binding ceilings — identical to the §23.1 forum round (elevated well
+#: above the §4.1 defaults so a 4-seat x 3-round session never truncates).
+SESSION_WALL_S = 10800
+SESSION_TOKENS = 5_000_000
+SESSION_ACTIVATIONS = int(os.environ.get("AGORA_DEBATE_SESSION_ACTIVATIONS", "100") or 100)
+ROOM_SOCIAL_TOKENS = 5_000_000
+ROOM_SOCIAL_ACTIVATIONS = 100
+AGENT_SOCIAL_TOKENS = 5_000_000
+AGENT_SOCIAL_ACTIVATIONS = 100
+GLOBAL_SOCIAL_TOKENS = 10_000_000
+
+QUIESCE_POLL_S = 20.0
+QUIESCE_CAP_S = 2700.0
+ACTIVITY_POLL_S = 5.0
+ACTIVITY_CAP_S = 300.0
+
+
+class _Api:
+    def __init__(self, base: str, token: str) -> None:
+        self.base = base
+        self.token = token
+
+    def _req(self, method: str, path: str, body: dict | None = None) -> tuple[int, dict]:
+        data = json.dumps(body).encode() if body is not None else None
+        r = urllib.request.Request(self.base + path, data=data, method=method)
+        r.add_header("Content-Type", "application/json")
+        r.add_header("Authorization", f"Bearer {self.token}")
+        if method in ("POST", "PATCH", "DELETE"):
+            r.add_header("Idempotency-Key", str(uuid.uuid4()))
+        try:
+            with urllib.request.urlopen(r, timeout=30) as resp:
+                return resp.status, json.loads(resp.read().decode() or "{}")
+        except urllib.error.HTTPError as e:
+            try:
+                return e.code, json.loads(e.read().decode() or "{}")
+            except Exception:  # noqa: BLE001
+                return e.code, {}
+
+
+def _log(msg: str) -> None:
+    print(f"[debate {time.strftime('%H:%M:%S')}] {msg}", flush=True)
+
+
+async def _sql_exec(sql: str) -> None:
+    from sqlalchemy import text
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    eng = create_async_engine(os.environ["AGORA_DATABASE_URL"], pool=None)
+    try:
+        async with eng.begin() as conn:
+            await conn.execute(text(sql))
+    finally:
+        await eng.dispose()
+
+
+async def _sql_rows(sql: str) -> list[tuple]:
+    from sqlalchemy import text
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    eng = create_async_engine(os.environ["AGORA_DATABASE_URL"], pool=None)
+    try:
+        async with eng.connect() as conn:
+            return (await conn.execute(text(sql))).fetchall()
+    finally:
+        await eng.dispose()
+
+
+async def _sql_scalar(sql: str):
+    from sqlalchemy import text
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    eng = create_async_engine(os.environ["AGORA_DATABASE_URL"], pool=None)
+    try:
+        async with eng.connect() as conn:
+            return (await conn.execute(text(sql))).scalar_one()
+    finally:
+        await eng.dispose()
+
+
+def _run_state(api: _Api, run_id: str) -> tuple[str, str | None]:
+    st, body = api._req("GET", f"/api/runs/{run_id}")
+    if st == 200:
+        return body.get("state", ""), body.get("stop_reason")
+    return "unknown", None
+
+
+async def _pending_activations(run_id: str) -> int:
+    v = await _sql_scalar(
+        "select count(*) from activations where run_id='" + run_id + "' and state in ('running','queued');"
+    )
+    return -1 if v is None else int(v)
+
+
+async def _wait_quiescent(run_id: str) -> None:
+    deadline = time.monotonic() + QUIESCE_CAP_S
+    while time.monotonic() < deadline:
+        n = await _pending_activations(run_id)
+        if n == 0:
+            return
+        if n < 0:
+            _log("  quiescence probe error; waiting 30s")
+            time.sleep(30)
+            continue
+        time.sleep(QUIESCE_POLL_S)
+    _log(f"  quiescence cap hit (run={run_id}); proceeding regardless")
+
+
+async def _activation_count(run_id: str) -> int:
+    v = await _sql_scalar("select count(*) from activations where run_id='" + run_id + "';")
+    return -1 if v is None else int(v)
+
+
+async def _wait_activity(run_id: str, baseline: int) -> int:
+    deadline = time.monotonic() + ACTIVITY_CAP_S
+    seen = baseline
+    while time.monotonic() < deadline:
+        c = await _activation_count(run_id)
+        if c >= 0:
+            seen = c
+        if c > baseline:
+            _log(f"    activity observed: {baseline} -> {c} activations")
+            return c
+        time.sleep(ACTIVITY_POLL_S)
+    _log(f"  ACTIVITY CAP: no new activations past {baseline}; seen={seen}")
+    return seen
+
+
+def _create_agent(api: _Api, handle: str, role: str, pvid: str) -> str:
+    st, body = api._req(
+        "POST",
+        "/api/agents",
+        {"handle": handle, "display_name": role, "default_role": role, "profile_version_id": pvid},
+    )
+    if st != 201:
+        raise SystemExit(f"agent create failed ({handle}): {st} {body}")
+    return body["id"]
+
+
+def _frame(api: _Api, room_id: str, motion_text: str) -> None:
+    """Seed the room's FRAMING post (canonical §16.2: POST /rooms/{id}/frame).
+
+    The room's `topic` column is decorative — agents never read it (the
+    run frame's `topic` comes from `run.config_snapshot['topic']`, which no
+    run populates). The framing POST is stored as a `kind=framing` Post
+    (author=operator, visibility=room) that the context loader renders into
+    the model-visible posts section — this is how the objective actually
+    reaches the seats. Without it, every seat reports 'objective is null'
+    and (correctly) refuses to take a position on a motion it cannot see.
+    """
+    st, body = api._req(
+        "POST",
+        f"/api/rooms/{room_id}/frame",
+        {"frame": {"objective": motion_text}},
+    )
+    if st != 201:
+        raise SystemExit(f"room frame failed (room={room_id}): {st} {body}")
+    _log(f"  framed room: {body.get('frame_post_id')} ({len(motion_text)} chars)")
+
+
+def _create_room(api: _Api, motion: str, topic: str, members: list[dict], stamp: str) -> str:
+    st, body = api._req(
+        "POST",
+        "/api/rooms",
+        {
+            "title": f"debate {motion} {stamp}",
+            "topic": topic,
+            "mode": "open_forum",
+            "members": members,
+        },
+    )
+    if st != 201:
+        raise SystemExit(f"room create failed ({motion}): {st} {body}")
+    rid = body.get("id") or body.get("room", {}).get("id")
+    if not rid:
+        raise SystemExit(f"room create: no id in {body}")
+    return rid
+
+
+def _freeze_ceilings(api: _Api, room_id: str) -> None:
+    st, body = api._req(
+        "POST",
+        f"/api/rooms/{room_id}/policy-versions",
+        {
+            "session_max_wall_seconds": SESSION_WALL_S,
+            "session_max_tokens": SESSION_TOKENS,
+            "session_max_activations": SESSION_ACTIVATIONS,
+            "room_social_tokens_per_utc_day": ROOM_SOCIAL_TOKENS,
+            "room_social_activations_per_utc_day": ROOM_SOCIAL_ACTIVATIONS,
+            "agent_social_tokens_per_utc_day": AGENT_SOCIAL_TOKENS,
+            "agent_social_activations_per_utc_day": AGENT_SOCIAL_ACTIVATIONS,
+            "global_social_tokens_per_utc_day": GLOBAL_SOCIAL_TOKENS,
+            "new_threads_per_agent_per_utc_day": 100,
+            "posts_per_agent_per_utc_day": 100,
+            "new_proposals_per_agent_per_utc_day": 100,
+            "social_agent_cooldown_seconds": 0,
+            "thread_activations_per_15_minutes": 12,
+        },
+    )
+    if st != 201:
+        raise SystemExit(f"policy-version freeze failed (room={room_id}): {st} {body}")
+
+
+async def _open_session(room_id: str) -> str:
+    from agora.core.errors import DomainError
+    from agora.db.models import Run
+    from agora.db.session import make_engine, make_session_factory
+    from agora.services.forum_sessions import ForumSessionService
+    from agora.settings import AgoraSettings
+    from sqlalchemy import select
+
+    settings = AgoraSettings()
+    engine = make_engine(settings)
+    sf = make_session_factory(engine)
+    try:
+        svc = ForumSessionService(sf, settings)
+        result = await svc.create_session(room_id=room_id)
+        if isinstance(result, DomainError) or result is None:
+            raise SystemExit(f"create_session failed: {result!r}")
+        run_id = str(result["run_id"])
+        async with sf() as s:
+            run = (await s.execute(select(Run).where(Run.id == run_id))).scalar_one()
+            assert run.kind == "forum_session" and run.state.value == "active", (run.kind, run.state)
+            budget = run.config_snapshot.get("budget", {})
+            assert int(budget.get("max_tokens", 0)) >= SESSION_TOKENS, f"session budget not frozen: {budget}"
+            src = run.forum_policy_snapshot.get("source") if run.forum_policy_snapshot else None
+            assert src == "policy_version", f"expected frozen policy_version, got {src}"
+        _log(f"    session opened run={run_id} budget={budget}")
+        return run_id
+    finally:
+        await engine.dispose()
+
+
+def _nudge(api: _Api, room_id: str, message: str) -> None:
+    st, body = api._req("POST", f"/api/rooms/{room_id}/commands/nudge", {"message": message})
+    if st != 200:
+        raise SystemExit(f"nudge failed (room={room_id}): {st} {body}")
+
+
+def _stop(api: _Api, room_id: str) -> None:
+    st, body = api._req("POST", f"/api/rooms/{room_id}/commands/stop", {})
+    if st != 200:
+        raise SystemExit(f"stop failed (room={room_id}): {st} {body}")
+
+
+async def _extract_transcript(
+    room_id: str, motion: str, out_dir: str, author_map: dict[str, str]
+) -> str:
+    """Pull every visible post for the room (chronological) into markdown.
+    ``Post.author`` is the agent_id, so the D1 seat label comes from
+    ``author_map`` (falling back to the raw id)."""
+    rows = await _sql_rows(
+        "select author, kind::text, body, created_at from posts "
+        "where room_id='" + room_id + "' and visibility='room' and moderation_state='visible' "
+        "order by created_at asc, id asc;"
+    )
+    lines = [f"# Debate transcript — {motion}", "", f"Posts: {len(rows)}", ""]
+    for author, kind, body, created in rows:
+        seat = author_map.get(author, author)
+        ts = created.isoformat(sep=" ") if hasattr(created, "isoformat") else str(created)
+        lines.append(f"## {seat} — {kind} ({ts})")
+        lines.append("")
+        lines.append(str(body))
+        lines.append("")
+    path = os.path.join(out_dir, f"{motion}-transcript.md")
+    with open(path, "w") as f:
+        f.write("\n".join(lines))
+    _log(f"  transcript: {path} ({len(rows)} posts)")
+    return path
+
+
+async def main() -> int:
+    api_base = os.environ.get("AGORA_DEBATE_API", "http://127.0.0.1:8400")
+    token = os.environ["AGORA_OPERATOR_TOKEN"]
+    pvid = os.environ["AGORA_DEBATE_PROFILE_VERSION_ID"]
+    motion = os.environ.get("AGORA_DEBATE_MOTION", "motion")
+    motion_path = os.environ["AGORA_DEBATE_MOTION_PATH"]
+    out_dir = os.environ.get("AGORA_DEBATE_OUT", "/tmp/debate_out")
+    os.makedirs(out_dir, exist_ok=True)
+
+    with open(motion_path) as f:
+        topic = f.read()
+    api = _Api(api_base, token)
+    stamp = time.strftime("%H%M%S")
+    _log(f"debate {motion} api={api_base} profile_version={pvid} seats={ROLES}")
+
+    # The shared global_social scope reset (the §23 per-run isolation recipe).
+    await _sql_exec(
+        "update resource_budget_scopes set spent='{}', reserved='{}' "
+        "where scope_type='global_social' and window_start::date=current_date;"
+    )
+    _log("  global_social day scope reset")
+
+    members = []
+    author_map: dict[str, str] = {}
+    for i, (enum_role, d1_label) in enumerate(ROLES):
+        handle = f"debate-{motion}-{d1_label}-{i}-{stamp}"
+        aid = _create_agent(api, handle, enum_role, pvid)
+        members.append({"agent_id": aid, "role": enum_role})
+        author_map[aid] = d1_label
+    _log(f"  agents created: {len(members)} seats={[a for _, a in ROLES]}")
+
+    room_id = _create_room(api, motion, topic, members, stamp)
+    _log(f"  room={room_id}")
+    _frame(api, room_id, topic)   # canonical §16.2 framing post — the motion reaches the seats via THIS, not the room.topic column
+    _freeze_ceilings(api, room_id)
+    _log(f"  ceilings frozen (session {SESSION_WALL_S}s/{SESSION_TOKENS // 1_000_000}M tok/100 act)")
+
+    run_id = await _open_session(room_id)
+    t_launch = time.time()
+    for r, msg in enumerate(NUDGES):
+        _log(f"  round {r + 1}/{len(NUDGES)}")
+        baseline = await _activation_count(run_id)
+        _nudge(api, room_id, msg)
+        seen = await _wait_activity(run_id, baseline)
+        if seen <= baseline:
+            _log(f"    round {r + 1} produced no activations (budget/hold?); proceeding")
+        else:
+            await _wait_quiescent(run_id)
+    _log("  stopping session")
+    _stop(api, room_id)
+
+    deadline = time.monotonic() + 180.0
+    state = "unknown"
+    while time.monotonic() < deadline:
+        state, stop = _run_state(api, run_id)
+        if state in ("completed", "failed", "cancelled", "closed", "interrupted"):
+            _log(f"  session -> {state} ({stop})")
+            break
+        time.sleep(5.0)
+    else:
+        _log(f"  terminal wait cap: {state}")
+
+    transcript = await _extract_transcript(room_id, motion, out_dir, author_map)
+
+    state_path = os.path.join(out_dir, f"{motion}-state.json")
+    with open(state_path, "w") as f:
+        json.dump(
+            {
+                "motion": motion,
+                "role_seats": [{"enum_role": e, "seat": s} for e, s in ROLES],
+                "room_id": room_id,
+                "run_id": run_id,
+                "profile_version_id": pvid,
+                "final_state": state,
+                "t_launch": t_launch,
+                "t_end": time.time(),
+                "wall_seconds": round(time.time() - t_launch, 1),
+                "ceiling_tokens": SESSION_TOKENS,
+                "transcript": transcript,
+            },
+            f,
+            indent=2,
+        )
+    _log(f"  state: {state_path}")
+    _log("debate done")
+    return 0
+
+
+if __name__ == "__main__":
+    import asyncio
+
+    raise SystemExit(asyncio.run(main()))
