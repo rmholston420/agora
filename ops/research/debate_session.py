@@ -80,7 +80,17 @@ NUDGES: list[str] = [
         "and (b) the split of resolved / unresolved / terminological "
         "disagreements. The defender and challenger post final positions. "
         "Every seat names the strongest surviving alternative and one "
-        "concrete next research task. Consensus is NOT required."
+        "concrete next research task. Consensus is NOT required. "
+        "Then the synthesizer adds a final section headed "
+        "'## Candidate follow-up motions': up to 3 follow-up motions the "
+        "series should consider next, EACH as: (i) a single proposed "
+        "motion statement (balanced where possible — two testable halves), "
+        "(ii) WHY the series needs it, citing which run/post/evidence of "
+        "THIS debate triggered it, (iii) the scope boundary the follow-up "
+        "must respect (what it must NOT be argued into), and (iv) which "
+        "evidence-discipline gate is load-bearing for it. These are "
+        "CANDIDATES for the operator to curate — not a request to run "
+        "them; do not begin debating any candidate."
     ),
 ]
 

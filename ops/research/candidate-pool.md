@@ -1,0 +1,81 @@
+# Candidate follow-up pool (room-generated, operator-curated)
+
+Purpose: collect follow-up motions that the debates THEMSELVES identify as
+the series' next highest-ROI targets. The series' highest-ROI follow-ups
+have so far been room-generated, not dossier-generated (02's 4-arm
+ablation design, 02's compliance-measurement script, B-1's live
+falsification probes). This pool captures them in a single place.
+
+## Division of labor (2026-12-07, operator-approved)
+
+- **Room** — in every debate's closing round (driver nudge in
+  `debate_session.py`), the synthesizer posts a
+  `## Candidate follow-up motions` section: up to 3 entries, each with
+  (i) proposed motion statement (balanced where possible), (ii) why the
+  series needs it (citing THIS run's evidence), (iii) the scope boundary,
+  (iv) the load-bearing gate.
+- **Agent (adjudication step)** — formalizes each candidate into charter
+  format (balanced-scope test, pre-committed G1–G5, decision rule) and
+  appends it below with a status.
+- **Operator** — picks what enters the run queue (the pool supplements
+  the tail of motions 4–41 and adds cross-dossier topics).
+
+Rules:
+- Candidates are NEVER auto-queued; a candidate becomes a motion only
+  when it gets a charter + an operator pick.
+- Each entry: `ID`, source run, statement, trigger evidence, scope
+  boundary, load-bearing gate, compute estimate, status.
+- Statuses: `candidate` → `chartered` → `queued` → `run <run-id>` →
+  `adjudicated <verdict>`.
+
+## Experiments (not motions — need harness, not a debate room)
+
+- **EXP-1 — 02's 4-arm sealed-brief ablation** (source: motion 02,
+  `adjudications/debate-02/02-adjudication.md`). MES/SC/CR/DER metrics,
+  pre-registered decision rule (adopt advisory-independence if MES ≥20%
+  AND SC ≥15% AND CR < 1.5; DER < 0.3 → platform change). Needs: driver
+  arm parameterization (single-agent / independent-briefs /
+  debate-from-start / per-seat private evidence shards) + pre-registered
+  hidden-profile motion manifest + compute-matching (±10% from
+  `model_calls`) + scorer. Pilot: 3 arms × 3 motions ≈ 9 h :8090; full
+  pre-registered set ≈ 40 h. The sealed-via-platform-change arm is
+  separate product work (context-loader visibility scoping, own ADR).
+  Status: `designed` (harness not yet built).
+
+## Motion candidates
+
+- **C-1 — un-snippetable-source provenance** (source: B-1, run
+  `01a25254`). Statement: "Verbatim quotations from book-length sources
+  that SearXNG cannot snippet are an internal-knowledge risk that the
+  room's rule-4 discipline surfaces but cannot close." Trigger: B-1's
+  defender cited Anālayo 2010 rule-2/rule-4 wording that appeared in no
+  returned snippet (only secondary reviews); the auditor correctly
+  downgraded confidence, but the gap is structural. Scope boundary:
+  about the *verification pipeline's* limits — not a motion on Buddhist
+  textual criticism per se. Load-bearing gate: G5 (citation
+  cross-check must distinguish snippet-verified vs internal-knowledge).
+  Two candidate levers to debate: (a) charter note for book-heavy
+  motions (verbatim-from-book = medium confidence unless
+  snippet-retrieved), (b) deeper retrieval (the ARIRIAB full text WAS on
+  archive.org in B-1's results — a fetch-behind-snippet step). Compute:
+  ~1 h (D1, 4 seats, 3 rounds). Status: `candidate`.
+
+- **C-2 — room self-constructed falsification probes as a standing D1
+  norm** (source: B-1). Statement: "D1 rooms should be required to
+  propose and run at least one live falsification probe of the motion's
+  load-bearing claim, not merely evaluate sources." Trigger: B-1's
+  Brahmajāla 62-views ordering test and DN22/T14/T28 sequence check were
+  the strongest evidence-quality behavior in the series — both
+  room-invented, neither required by the charter. Scope boundary: a
+  protocol-strength motion (like 02's D3), not a content motion.
+  Load-bearing gate: G1/G3 (the probe must actually be RUN with live
+  search, with results cross-checked in G5). Compute: ~1 h. Status:
+  `candidate`.
+
+- **C-3** — (next: IE-1 re-run closing section, when it lands.)
+
+## Queue interaction
+
+The pool does NOT reorder the pre-registered series order (IE-1 →
+B-1 → ANE-1 → 04 → A-2 …). Operator may insert a chartered candidate at
+any point; insertions are logged here with the date and the slot taken.
