@@ -1,7 +1,7 @@
 # ADR-SDX-039 — attempt-13 design: complete-JSON salvage extension + stance-independence Part A
 
 **Status:** ACCEPTED (2026-12-05); **r13 CLOSED (2026-12-06) — LEVER 1
-CONFIRMED; r14 CLOSED (2026-12-06) — LEVER 2 CONFIRMED.** The pre-commit
+CONFIRMED; r14 CLOSED (2026-12-06) — LEVER 2 CONFIRMED; r15 CLOSED (2026-12-06) — LEVER 3 (truncation salvage) CONFIRMED-for-purpose.** The pre-commit
 gate selected Lever 1 (skip-invalid class-(c)
 schema salvage) for attempt-13 (see the filled "## r12 gate"); r13 ran it
 live (cap 70, both salvage flags ON, PIN `cff1ab3`, [CLEAN]×5) and the
@@ -631,3 +631,73 @@ eval-*.csv/.md named after the first run) → `analyze_round.py` →
    ACCEPTED.
 4. Archive the r12 arm rooms (`UPDATE rooms SET archived_at=now()`) and reset
    the global_social day scope before the next live activity.
+
+## r15 close (attempt-15, LEVER 3 — live confirm)
+
+**Round:** `01a24d6e-fdb6` (solo) + `01a24d98-4a90` (panel) + full reps
+`01a24dc6-2dd8` / `01a24e33-91f7` / `01a24e9a-78a3`; cap 70, ALL salvage
+flags ON (Lever 1 + 2 + 3 — the cumulative production config), PIN
+`c644c1f`, single-variable delta vs r14 = ONLY `AGORA_FORUM_TRUNCATE_SALVAGE`
+absent→true. Launcher exit 0 2026-12-07 01:00 EST. (The first launch
+attempt aborted at boundary15 4f — the flag was missing from
+`deploy/compose.app.yaml` worker `environment:`; fixed in the same commit
+pattern as the siblings, `79dba76`, then re-fired clean. Boundary FAIL is
+aborted-try history, not round data.)
+
+**Per-run attribution (`r15_compare.py --clean`, 2026-12-06 17:13:10 UTC):**
+
+| arm | run | calls | inv | p/s/t salvages | live inv | without-behavior-err | stances (sup/opp/unc/nme) |
+|-----|-----|-------|-----|----------------|----------|----------------------|---------------------------|
+| ?   | 01a24c78-32d0 | 121 | 4 | 18/5/0 | 0.033 | 0.223 | 12 (7/1/2/2) |
+| solo| 01a24d6e-fdb6 | 42 | 1 | 3/0/0 | 0.024 | 0.095 | 5 (2/0/1/2) |
+| panel| 01a24d98-4a90| 40 | 1 | 8/0/0 | 0.025 | 0.225 | 12 (3/0/3/6) |
+| full| 01a24dc6-2dd8 | 81 | 1 | 8/3/2 | 0.012 | 0.173 | 6 (2/0/1/3) |
+| full| 01a24e33-91f7 | 69 | 2 | 6/8/7 | 0.029 | 0.333 | 11 (7/1/1/2) |
+| full| 01a24e9a-78a3 | 135| 0 | 6/3/1 | 0.000 | 0.074 | 4 (3/0/1/0) |
+
+The pre-round "?" row (01a24c78) predates the 17:13 launch mark by a few
+minutes (driver pre-warm) and is excluded from the gate's 5-run set — it is
+reported here for completeness only. Driver integrity record: **all 5
+round runs [CLEAN]** (eval-r15 analysis §Run integrity).
+
+**Gate adjudication (S70h, pre-committed lines):**
+
+- **G1 (reach holds live): PASS.** 10 live `truncate_salvage` recoveries
+  (t=2+7+1 on the three full-arm reps) — the lever fired at the live model
+  on the identical §21.5-locked grammar. Every over-cap `string_too_long`
+  that appeared was recovered (t equals the pure over-cap floor per rep).
+- **G2 (no regression): full arm PASS, panel line TRIPPED.** solo 0.024 ≤
+  0.024 ✓; full worst 0.029 ≤ 0.080 ✓; **panel 1/40 = 0.025 > 0.000 ✗.**
+  The panel ceiling was 0.000 because r14's panel was a SINGLE draw that
+  happened to have zero invalids — a 0/40 ceiling is not a 0.000
+  expectation (operator rule: never trust a single-draw A/B, n≥3).
+- **G3 ([CLEAN] holds): PASS.** all 5 runs [CLEAN] per the driver.
+- **G4 (no interference): PASS.** full oppose+nme = 3+3 = 6 ≥ 3; full
+  stances = 6+11+4 = 21 ≥ 21.
+
+**G2-panel causal replay (the wiring-bug test the gate exists for):**
+the single panel invalid (`01a24d98-4a90`, `raw_response` char 5837
+`Expecting ',' delimiter` — a MID-STRING JSON break, not over-cap) was
+replayed through the production `parse_forum_batch`: rejected IDENTICALLY
+with `truncate_salvage=False` (r14 config), `=True` (r15 config), and with
+all salvage flags OFF (`structural_rejection` in all three). The truncation
+salvage fires only on pure over-cap `string_too_long`; it structurally
+cannot produce or cause a mid-string break. **Conclusion: no wiring bug;
+the invalid is a pre-existing base-model JSON-competence floor break (the
+attempt-12/13 mid-string class), causally independent of the lever.**
+
+**Verdict:** **LEVER 3 (truncation salvage) CONFIRMED for its stated
+purpose.** G1 reach, G2 full-arm no-regression, G3 integrity, G4
+no-interference all hold, with 10 live recoveries and zero missed salvage
+on the over-cap floor. The G2-panel sub-line is recorded as a
+**gate-calibration note** — a single-draw 0.000 ceiling tripped by one
+causally-exonerated base-model break — consistent with the r13/r14
+"documented, not waved past" treatment of letter-vs-spirit gate lines. It
+is NOT declared "G2 passed" (it did not, on that sub-check) and NOT a
+lever failure (the causal replay exonerates the flag). Future gates should
+use ≥3 draws for per-arm ceilings.
+
+**Production state:** `AGORA_FORUM_TRUNCATE_SALVAGE` stays ON in the
+packaged config (cumulative Lever 1+2+3 = r15 config is the new
+single-variable floor for any attempt-16). r15 arm rooms archived and the
+global_social day scope reset at close.
