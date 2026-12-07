@@ -1,0 +1,50 @@
+{
+  "motion": "The Caucasus\u2013Lower Volga model is currently the best explanation of the common origin of Anatolian and the other Indo-European branches.",
+  "claims": [
+    {
+      "claim": "The observation layer (CLV ancestry in Yamnaya/Anatolia, ~4400\u20134000 BCE) is uncontested.",
+      "grade": "unverifiable",
+      "note": "Claim relies on an unverified paraphrase due to platform tool failure."
+    },
+    {
+      "claim": "CLV is the strongest current candidate model accounting for the Anatolian signal.",
+      "grade": "unverifiable",
+      "note": "Strength is based on an internal tournament, not external, verified comparison."
+    },
+    {
+      "claim": "The dispute is entirely in the interpretation layer, not the observation layer.",
+      "grade": "unverifiable",
+      "note": "Observation layer facts are unverified; interpretation hinges on unverified premises."
+    },
+    {
+      "claim": "The 'currently' qualifier lowers the burden to a time-bounded tournament claim.",
+      "grade": "unverifiable",
+      "note": "This is an analysis of argumentative framing, not factual evidence from the transcript."
+    }
+  ],
+  "confidence_assessment": "The stated confidence (~0.55 to ~0.65) is overly high given the absolute lack of primary-source verification. The entire foundation rests on internal agreement derived from unverified paraphrases and unstated premises (e.g., genetic-linguistic bridge). The confidence must be significantly lower until the five verification targets are addressed.",
+  "strongest_surviving_alternative": "The Steppe-only + secondary-contact model, positing that the Anatolian split predates CLV, and the CLV signal in Anatolia is a later admixture event, is the only genuinely distinct coherent alternative presented.",
+  "dissent_points": [
+    {
+      "point": "The motion's verdict is PLAUSIBLE, not supported.",
+      "why": "The superlative 'best' is not demonstrated by any formal model comparison (e.g., \u0394AIC) cited or verified in the artifact."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication correctly identifies the environmental constraint (tool failure) rendering all primary evidence unverifiable. However, it overstates the confidence in the motion because the 'best' claim remains entirely an undemonstrated tournament victory rather than a proven scientific conclusion. The verdict should be 'Unresolved' pending external verification.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-ie-1/ie-1-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 585,
+      "prompt_tokens": 2731,
+      "total_tokens": 3316,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

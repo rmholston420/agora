@@ -111,7 +111,13 @@ def _chat(base_url: str, body: dict) -> dict:
 def _request_body(p: dict) -> dict:
     body = {"model": "qwen3.8-27b-code", "stream": False,
             "messages": [{"role": "user", "content": PROMPT}]}
-    if p.get("sampling") is not None:
+    # The explicit arms are exactly those carrying `enable_thinking` (the
+    # baseline carries only max_tokens + server defaults). Discriminate on
+    # that, not on a `sampling` key the explicit arms don't have — the old
+    # `p.get("sampling") is not None` test was None for EVERY arm (explicit
+    # arms had no such key), silently sending all seven on server-default
+    # sampling. That first run was a max_tokens sweep, not the lattice.
+    if "enable_thinking" in p:
         # the explicit arm: profile table + neutral controls
         body["max_tokens"] = p["max_tokens"]
         body["temperature"] = p["temperature"]
