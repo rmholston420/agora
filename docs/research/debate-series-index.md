@@ -86,7 +86,10 @@ suggested sequence within itself).
   I-2 R2 real results) produced exactly the behavior chain the ADR predicts.
   Verdict recorded in `docs/adr/0080-…-web-grant.md`.
 
-Status: IE-1, I-2, 02 COMPLETE. Next per series order: **B-1** (D4,
-local-model selection — next dossier). Series note from 02's artifact:
-the compute-matched ablation (advisory-independence vs debate-from-start)
-is queued as a follow-up experiment, not in the motion queue.
+Status: IE-1, I-2, 02 COMPLETE. Next per series order: **B-1** (D1,
+early-Buddhist textual recovery: doctrinal core yes, exact words no).
+Charter drafted (balanced-motion scope: BOTH halves testable; boundary:
+recoverability ≠ religious authority; G1–G5 pre-committed). Series note
+from 02's artifact: the compute-matched ablation (advisory-independence
+vs debate-from-start) is queued as a follow-up experiment, not in the
+motion queue.
