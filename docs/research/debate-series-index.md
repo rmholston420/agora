@@ -50,4 +50,22 @@ Then: B-1 → ANE-1 → 04 → A-2 → ANE-2 → 05 → A-3 → ANE-3 → 15 →
 → A-5 → I-3 → 13 → … (alternating dossier, following each dossier's
 suggested sequence within itself).
 
-Status: queued behind r15 close + ADR-0078/0079 settings verification.
+## Progress
+
+- **IE-1 (D1, integration of heterogeneous evidence): COMPLETE.** Attempt 1
+  degenerate (room-topic decorative defect — fixed via framing post);
+  attempt 2 = 35 posts, adjudicated (`adjudications/debate-ie-1/`), Bolt
+  dissent recorded. Its 12-turn invisible `web_search` re-announcement loop
+  motivated ADR-0080.
+- **I-2 (D2, ANE/I1 ancestry): IN FLIGHT — the ADR-0080 field test.**
+  Round 1 (`01a24fd7`, gate 2 closed): 38 posts, searches executed but
+  `budget_exhausted` — surfaced the SECOND tool gate (social-scope tool
+  budget, default 0) → companion fix (grant opens both gates, `baca04c`).
+  Round 2 (`01a25022`, working searches): searches return real SearXNG
+  results; adjudicating against pre-committed criteria
+  (`adjudications/debate-i-2/i-2-precommitted-criteria.md`).
+- **ADR-0080:** implemented (permission grant + denial visibility + tool-
+  budget companion), 3075 tests green, deployed, field-test verdict pending
+  I-2 round 2 completion.
+
+Status: I-2 round 2 running (primary :8090); next after close: motion 02 (D3).
