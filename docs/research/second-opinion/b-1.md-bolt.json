@@ -1,0 +1,50 @@
+{
+  "motion": "Cross-tradition textual comparison can recover an early Buddhist doctrinal core, but not the Buddha's exact words.",
+  "claims": [
+    {
+      "claim": "The 4-family \u0101gama sequence is preserved across P\u0101li and Chinese traditions.",
+      "grade": "supported",
+      "note": "G2 confirms preservation of the 4-family sequence."
+    },
+    {
+      "claim": "The 62-views treatment exists in the D\u012brgha-\u0101gama parallel with substantive agreement.",
+      "grade": "supported",
+      "note": "G2 confirms substantive agreement exists for the 62-views."
+    },
+    {
+      "claim": "The four foundations (k\u0101ya/vedan\u0101/citta/dhamma) appear in identical order across P\u0101li and Chinese parallels.",
+      "grade": "supported",
+      "note": "G2 confirms identical order across P\u0101li and Chinese parallels."
+    },
+    {
+      "claim": "Word-level wording diverges substantially even where structure agrees.",
+      "grade": "supported",
+      "note": "G2 establishes word-level divergence as counter-evidence to exact-word recovery."
+    }
+  ],
+  "confidence_assessment": "The confidence rating appears justified because the conclusion rests on structural comparisons (sequence, presence of key concepts) verifiable across multiple cited data points (DN 22, Brahmaj\u0101la, etc.), rather than absolute textual verification, which the motion itself limits.",
+  "strongest_surviving_alternative": "The doctrinal core recovered is not necessarily 'early Buddhist' but rather a syncretic or later textual consensus formed through tradition, not a pristine early stratum.",
+  "dissent_points": [
+    {
+      "point": "The successful recovery of a 'doctrinal core' might be overstating what 'recovery' means.",
+      "why": "The evidence only shows structural stability, not direct recovery from a single, authoritative early source, risking an ontological overreach beyond textual criticism."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication successfully demonstrated both halves of the balanced motion through constructed falsification probes. The verdict is sound as it frames the finding as methodological scope, not ultimate religious truth. The primary weakness noted is the residual provenance risk from unsnippetable book quotations.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "../ops/research/adjudications/debate-b-1/b-1-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 540,
+      "prompt_tokens": 2063,
+      "total_tokens": 2603,
+      "prompt_tokens_details": {
+        "cached_tokens": 1
+      }
+    },
+    "finish": "stop"
+  }
+}
