@@ -138,6 +138,21 @@ Add a **verification-record** surface, additive and fail-closed, in
   Idempotency-Key on every mutation endpoint; scratch-profile cleanup
   must null `model_profiles.current_version` before deleting the version
   row (the FK is `current_version`, not a `_id` column).
+- **Post-run metric calibration (quality review, 2026-12-07):** the
+  5 `diverges` cases + `enable_thinking` were re-checked against the raw
+  A/B text in the battery JSON — all coherent, on-topic, and genuinely
+  different (not garbage-vs-garbage); `enable_thinking` unambiguous
+  (reasoning 0 vs 376 chars). The 2 `repeat_rate` cases did NOT persist
+  raw text (only the metric), and the word-level repeat rate is a
+  confounded type-token proxy: a healthy single-topic 100-word paragraph
+  scores ~0.39 — *above* draw A's 0.134 — so the 0.134→0.000 gap is
+  directionally sound (the penalty reduced token reuse; no
+  false-positive risk, which is the gate's actual requirement) but the
+  absolute number does not indicate the A arm was pathological. Fix:
+  `_bigram_rate` (n-gram, healthy ~0.06 vs pathological ~0.49) now
+  recorded alongside `repeat_rate` in the evidence for all future runs;
+  the legacy word-level metric kept for continuity, both documented in
+  `verify_sampling_controls.py`.
 
 ## References
 

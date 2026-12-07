@@ -212,7 +212,18 @@ def _post(base_url: str, model: str, settings: dict, prompt: str) -> dict:
 
 def _repeat_rate(text: str | None) -> float | None:
     """Fraction of non-first word-tokens that were seen earlier in the same
-    text (case-folded, punctuation stripped). None = no text."""
+    text (case-folded, punctuation stripped). None = no text.
+
+    CALIBRATION CAVEAT (2026-12-07, post-run metric review): this is a
+    WORD-LEVEL type-token proxy, not a clean self-repetition measure. A
+    healthy single-topic 100-word paragraph (the battery's bounded prompt)
+    naturally re-uses its topic word and scores ~0.39 — ABOVE a non-patho-
+    logical draw. So the metric conflates "topic vocabulary" with "patho-
+    logical echo". It is sound for the gate's purpose (does the control
+    move the number, directionally — no false-positive risk), but read the
+    accompanying `bigram_rate` (n-gram, far more discriminating) as the
+    primary pathology signal: healthy prose ~0.06, pathological echo ~0.49.
+    """
     if not text:
         return None
     toks = [re.sub(r"[^\w']", "", w.lower()) for w in text.split()]
@@ -226,6 +237,28 @@ def _repeat_rate(text: str | None) -> float | None:
             repeats += 1
         seen.add(t)
     return repeats / (len(toks) - 1)
+
+
+def _bigram_rate(text: str | None) -> float | None:
+    """Fraction of non-first consecutive word-pairs repeated in the text.
+    Far more discriminating than the word-level rate (healthy single-topic
+    prose ~0.06 vs pathological echo ~0.49), because it requires the same
+    ADJACENT pair to recur, which normal prose does not. Recorded as the
+    primary pathology signal alongside `repeat_rate` (word-level, legacy)."""
+    if not text:
+        return None
+    toks = [re.sub(r"[^\w]", "", w.lower()) for w in text.split()]
+    toks = [t for t in toks if t]
+    if len(toks) < 4:
+        return None
+    bgs = [(toks[i], toks[i + 1]) for i in range(len(toks) - 1)]
+    seen: set[tuple[str, str]] = set()
+    repeats = 0
+    for b in bgs[1:]:
+        if b in seen:
+            repeats += 1
+        seen.add(b)
+    return repeats / (len(bgs) - 1)
 
 
 def _judge(case: ABCase, a: dict, b: dict) -> dict:
@@ -247,6 +280,7 @@ def _judge(case: ABCase, a: dict, b: dict) -> dict:
                 "evidence": {"a": a["content"], "b": b["content"]}}
     if case.metric == "repeat_rate":
         ra, rb = _repeat_rate(a["content"]), _repeat_rate(b["content"])
+        ba, bb = _bigram_rate(a["content"]), _bigram_rate(b["content"])
         if ra is None or rb is None:
             return {"verdict": "not_verified", "reason": "no parseable text", "evidence": {}}
         # the penalized draw (B) must be clearly lower (>= 0.02 absolute gap
@@ -254,10 +288,14 @@ def _judge(case: ABCase, a: dict, b: dict) -> dict:
         gap = ra - rb
         if gap >= 0.02 or (rb == 0.0 and ra > 0.0):
             return {"verdict": "verified", "reason": f"repeat rate fell {ra:.3f} -> {rb:.3f} (gap {gap:.3f})",
-                    "evidence": {"repeat_rate_a": round(ra, 4), "repeat_rate_b": round(rb, 4)}}
+                    "evidence": {"repeat_rate_a": round(ra, 4), "repeat_rate_b": round(rb, 4),
+                                 "bigram_rate_a": round(ba, 4) if ba is not None else None,
+                                 "bigram_rate_b": round(bb, 4) if bb is not None else None}}
         return {"verdict": "not_verified",
                 "reason": f"repeat rates {ra:.3f} vs {rb:.3f} — gap {gap:.3f} below the 0.02 threshold (ambiguous)",
-                "evidence": {"repeat_rate_a": round(ra, 4), "repeat_rate_b": round(rb, 4)}}
+                "evidence": {"repeat_rate_a": round(ra, 4), "repeat_rate_b": round(rb, 4),
+                             "bigram_rate_a": round(ba, 4) if ba is not None else None,
+                             "bigram_rate_b": round(bb, 4) if bb is not None else None}}
     if case.metric == "reasoning_toggle":
         ra = bool(a["reasoning"] and a["reasoning"].strip())  # enable_thinking=False
         rb = bool(b["reasoning"] and b["reasoning"].strip())  # enable_thinking=True
