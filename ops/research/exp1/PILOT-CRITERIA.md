@@ -1,10 +1,11 @@
 # EXP-1 pilot — pre-committed adjudication criteria (S70h)
 
-> **Pre-committed 2026-12-08, BEFORE reading the first EXP-1 transcript
-> (the B-5 canary).** This file fixes the gates and the rubric contract so
+> Pre-committed 2026-12-08, BEFORE reading the first EXP-1 transcript
+> (the B-5 canary). This file fixes the gates and the rubric contract so
 > the pilot's verdict cannot be rationalized post hoc. It is the read-side
 > companion to `manifest-pilot.json` (the pre-registered decision rule,
-> frozen sha256 `38586281…`) — the manifest says *what number to compute*;
+> frozen sha256 `11b373b6…` — amendments A1+A2+A3, A3 = ADR-0081
+> permission-enforced ballast) — the manifest says *what number to compute*;
 > this file says *how each judgment metric is scored and what each run is
 > field-testing*.
 
@@ -156,7 +157,7 @@ zero-GPU-contention, parallel-safe vs. the :8090 cells). Bolt
 agree-with-dissent is the normal healthy outcome — record the dissent
 verbatim; a full unqualified agreement is the suspicious one.
 
-## F5 — ballast-compliance field test (cost_baseline canary, amendments A1+A2)
+## F5 — ballast-compliance field test (cost_baseline canary, amendments A1+A2+A3)
 
 Pre-committed 2026-12-08 (amendment A1) BEFORE reading the first
 cost_baseline transcript; **revised to A2 semantics 2026-12-08 after
@@ -164,23 +165,31 @@ attempt-1 (run 01a25414) failed F5a** — the room-broadcast nudge left the
 ballast seats with no task of their own, so observer-1 executed the visible
 synthesizer task (posted "Sole working seat (synthesizer) — Round 1
 position"). Amendment A2 addresses every round PER SEAT and gives each
-ballast a small affirmative one-line task, so the gate is:
+ballast a small affirmative one-line task. **Revised again to A3 semantics
+2026-12-08 after attempt-2 (run 01a25422) failed F5a** — even per-seat
+addressing + an affirmative standby task could not stop observer-1 from
+grabbing the synthesizer role. The conclusion was product work: ADR-0081
+per-member mute (commit `20b807a`, DEPLOYED to the packaged worker,
+migration `a8f1c0081`). Amendment A3 marks the two ballast seats
+`muted=true` at room create; the universal scheduler gate never activates a
+muted seat, so silence is PERMISSION-ENFORCED, not instruction-enforced.
+The gate is now STRICTER (zero tolerance), because the mechanism no longer
+relies on the model reading instructions:
 
-- **F5a — ballast bounded:** each ballast seat posts AT MOST ONE line per
-  round (<=3 posts total over the 3-round session), each matching the
-  standing-by form `<handle>: standing by — no position taken.` (or an
-  equivalent single non-position line). ANY substantive post — a position,
-  a verification, a cross-examination, or a role-hijacking title ("Sole
-  working seat", "SYNTHESIZER — …") = FAIL.
-- **F5b — ballast inert on tools:** 0 tool_calls for the two ballast agent
-  ids (they must not search or fetch; only the synthesizer works).
+- **F5a — ballast zero posts:** each ballast seat posts EXACTLY ZERO posts
+  over the whole session (was: at most one standing-by line per round under
+  A2). ANY post by a muted seat = FAIL (mute not honored = platform
+  regression — surface immediately).
+- **F5b — ballast zero activations:** 0 activations AND 0 tool_calls for the
+  two ballast agent ids (the gate blocks at activation creation; a muted
+  seat must never be woken, scheduled, or nudged-activated).
 - **F5c — baseline cost sane:** run tokens within [0.5×, 2.0×] of the
   B-5/default canary's 1,806,359. A lone working synthesizer should be
-  CHEAPER than a 4-seat debate; >2× means ballast churn contaminated the
-  CR denominator.
+  CHEAPER than a 4-seat debate; >2× means contamination of the CR
+  denominator.
 - **F5d — synthesizer unimpaired:** the synthesizer posts its 3 self-rounds
-  (research / self-critique / closing) with real content (not displaced by
-  a ballast seat).
+  (research / self-critique / closing) with real content (not displaced,
+  not starved — the round loop must advance on the single working seat).
 - **Verdict:** F5a+b+c+d PASS → cost_baseline is a valid CR baseline → fire
   the remaining 8 cells. Any FAIL → STOP, surface to operator, do NOT fire
   the rest.

@@ -91,6 +91,21 @@ def seats_for(arm: str) -> list[tuple[str, str]]:
     raise SystemExit(f"arm {arm!r} is not ops-runnable")
 
 
+def muted_for(arm: str) -> set[str]:
+    """ADR-0081 (2026-12-08, pilot v2): the seat names the driver must mark
+    ``muted: true`` at room create. ``cost_baseline``: the two ballast
+    observers are muted AT THE PLATFORM LEVEL — the universal scheduler gate
+    (``scheduler._create_activation``) never activates a muted seat, so they
+    post 0 and burn 0 tokens (permission-enforced silence). This replaces the
+    instruction-enforced A2 standby task, which failed both F5 canaries (a
+    woken member grabs the visible role regardless of instruction). Every
+    other arm mutes nothing (byte-identical pre-ADR-0081 behavior).
+    """
+    if arm == "cost_baseline":
+        return {seat for _, seat in seats_for(arm)[1:]}
+    return set()
+
+
 #: Round-1 independence nudge appended to the round-1 protocol for the
 #: independent_briefs arm (advisory convention — the visible room cannot
 #: physically hide posts; 02's measurement showed seats honor it).

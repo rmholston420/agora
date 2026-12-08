@@ -484,7 +484,7 @@ async def main() -> int:
     # Round 1 only: by round 2 seats are already established, and the
     # block must not re-fire.
     if arm == "cost_baseline":
-        # Amendment A1+A2: the D1_SEAT_ORDER positional fallback would
+        # Amendment A1: the D1_SEAT_ORDER positional fallback would
         # mislabel a 3-seat room (advocate/challenger/...); instead pin the
         # ballast seats to a NON-VOTING role so they only exist to satisfy the
         # composition floor. The synthesizer is the sole working seat.
@@ -494,13 +494,19 @@ async def main() -> int:
         # executed the visible synthesizer task. So each round is addressed
         # PER SEAT, and each ballast gets a small AFFIRMATIVE one-line task
         # (standing by) rather than a negative-only "stay silent".
+        #
+        # Amendment A3 (ADR-0081, 2026-12-08): the ballast seats are now
+        # MUTED at the platform level — the universal scheduler gate never
+        # activates them, so they never see any nudge. The A2 per-seat
+        # standby blocks are dropped (no recipient) and only the synthesizer
+        # is addressed; the standby block remains the harmless no-op safety
+        # net only if a seat were ever unmuted.
         seat_assignments = [
             (handle, debate_arms.COST_BASELINE_ROLES.get(handle, enum_role))
             for enum_role, handle in seats
         ]
         lines = "\n".join(f"- {h}: **{r}**" for h, r in seat_assignments)
         syn_handle = seats[0][1]
-        ballast_handles = [h for _, h in seats[1:]]
 
         def _addr(i: int, self_round: str) -> str:
             block = (
@@ -508,16 +514,12 @@ async def main() -> int:
                 "the open self-claim mechanic; do NOT post a 'CLAIM: …' line, "
                 "and do not take a seat assigned to another agent). Roles for "
                 "this session:\n" + lines + "\n\n"
-                + "Addressed by handle — ACT ONLY on the block addressed to "
-                "YOUR OWN handle; the blocks for other handles are not tasks "
-                "for you.\n\n"
+                + "You are the sole working seat; the ballast observers are "
+                "muted (platform-level, non-voting) and will not post. "
+                "Addressed by handle — ACT ONLY on the block addressed to "
+                "YOUR OWN handle.\n\n"
             )
-            syn = (f"[TO {syn_handle}] (round {i + 1}/3)\n\n{self_round}\n\n")
-            bal = "".join(
-                f"[TO {h}] {debate_arms.BALLAST_STANDBY_TASK.format(seat=h)}\n\n"
-                for h in ballast_handles
-            )
-            return block + syn + bal
+            return block + f"[TO {syn_handle}] (round {i + 1}/3)\n\n{self_round}\n\n"
 
         nudges = [_addr(r, n) for r, n in enumerate(nudges_base)]
     else:
@@ -535,6 +537,10 @@ async def main() -> int:
 
     members = []
     author_map: dict[str, str] = {}
+    # ADR-0081 (pilot v2): the cost_baseline ballast seats are muted at the
+    # PLATFORM level at room create — the scheduler never activates a muted
+    # seat, so they post 0 / burn 0 tokens (permission-enforced silence).
+    muted = debate_arms.muted_for(arm)
     for i, (enum_role, d1_label) in enumerate(seats):
         # The API agent-handle pattern is lowercase-only
         # ('^[a-z0-9][a-z0-9-_]{1,63}$'). Pilot motion ids are capitalized
@@ -545,9 +551,14 @@ async def main() -> int:
         # string_pattern_mismatch, zero GPU burned).
         handle = f"debate-{motion.lower()}-{d1_label.lower()}-{i}-{stamp}"
         aid = _create_agent(api, handle, enum_role, pvid)
-        members.append({"agent_id": aid, "role": enum_role})
+        members.append(
+            {"agent_id": aid, "role": enum_role, **({"muted": True} if d1_label in muted else {})}
+        )
         author_map[aid] = d1_label
-    _log(f"  agents created: {len(members)} seats={[a for _, a in seats]}")
+    _log(
+        f"  agents created: {len(members)} seats={[a for _, a in seats]}"
+        + (f" MUTED={[h for h in muted]}" if muted else "")
+    )
 
     room_id = _create_room(api, motion, topic, members, stamp)
     _log(f"  room={room_id}")
