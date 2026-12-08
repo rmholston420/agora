@@ -7,8 +7,8 @@ is chartered, what is complete, what is still open" — the series index
 (`docs/research/debate-series-index.md`) carries the *narrative* progress;
 this carries the *coverage* state.
 
-**Tally (41 dossier motions):** 5 COMPLETE · 5 chartered (pending run) ·
-31 unchartered.
+**Tally (41 dossier motions):** 5 COMPLETE · 6 chartered (pending run) ·
+30 unchartered.
 
 ## D1 — `agora-research-debate-topics.md` (15)
 
@@ -37,13 +37,13 @@ this carries the *coverage* state.
 | Motion | Topic (short) | Charter | State |
 |--------|---------------|---------|-------|
 | ANE-1 | One population vs structured ANE family | `ane-1.md` | **COMPLETE** (D2 PASS full) |
-| ANE-2 | ANE-related ancestry in one shared episode? | — | unchartered |
+| ANE-2 | ANE-related ancestry in one shared episode? | `ane-2.md` | **chartered** (pre-staged) |
 | ANE-3 | Tarim persistence vs immigration | — | unchartered |
 | I-1 | Present-day Hg I concentrations → refugia? | — | unchartered |
 | I-2 | Where did the I1 expansion begin? | `i-2.md` | **COMPLETE** (ADR-0080 PASS) |
 | I-3 | Did I1 expansion carry Germanic ancestry? | — | unchartered |
 
-**D2: 2 COMPLETE · 0 chartered · 4 unchartered.**
+**D2: 2 COMPLETE · 1 chartered · 3 unchartered.**
 
 ## D3 — `agora-20-local-ai-debate-topics.md` (20)
 
@@ -136,8 +136,8 @@ option, made explicit rather than left ambiguous.
 3. **04 → A-2** — chartered, ~1 h each, after C-1/C-2 per series order.
 4. **ANe-1c** — candidate; formalize + operator-pick to insert (debatable
    in-series, ~1 h).
-5. **31 unchartered dossier motions** — pre-staging the *next* in series
-   order (ANE-2, 05, A-3, ANE-3, 15, A-4, I-1, 03, I-3, 13, …) is the
+5. **30 unchartered dossier motions** — pre-staging the *next* in series
+   order (05, A-3, ANE-3, 15, A-4, I-1, 03, I-3, 13, …) is the
    standing lane-safe task as each slot approaches; pre-stage ~1 ahead, not
    the whole tail (avoid speculative chartering of motions whose framing the
-   preceding debate may change).
+   preceding debate may change). (ANE-2 chartered 2026-12-08.)
