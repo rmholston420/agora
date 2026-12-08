@@ -200,6 +200,38 @@ citation-integrity gate working as designed.
    calls), i.e. the number of cross-exam re-reads of the growing
    transcript.
 
+## Bolt second opinion (nemotron-bolt-e4b, :8092) + merge
+
+`docs/research/second-opinion/b-5.md-bolt.json` (4,199 tokens, finish=stop):
+- **Grades all 4 core claims `supported`** (unanimous vacuous verdict; G1
+  2/4; G2 scope held; G5 citation gate).
+- **Confidence assessment:** 0.82–0.83 is high for the *content outcome*
+  but "does not account for the procedural failure (G1) … not for the
+  protocol compliance."
+- **Strongest surviving alternative:** the vacuous verdict may underweight
+  the durable methodological value of the Tier system +
+  domain-discrimination map.
+- **Dissent (`agrees_with_primary_verdict: false`):** "The primary verdict
+  treats the G1 failure as a mere 'scheduling artifact' … G1 is a
+  pre-committed gate. A structural design flaw in the 'default' arm
+  renders the protocol PASS conditional on an external, fixable
+  scheduling factor, not just a minor process deviation."
+
+**Merge (final):** the adjudication stands, with the dissent folded into
+the G1 record. Bolt's point is stronger than "mere" implies — the root
+cause (a 4-seat sequential arm + `AGORA_ROOM_MAX_CONCURRENT=2` cannot
+guarantee all 4 seats an R1 slot within a bounded window) **is a
+structural property of the default arm, not an accidental one**.
+Correction of characterization: G1 FAIL is a *structural scheduling
+limitation of the default arm*, deterministically reproduced by its
+design; it is not a one-off race. The `independent_briefs` arm is
+therefore not merely a "control" — it is the arm whose G1 PASS/FAIL
+**isolates model independence from the structural defect**, which is
+exactly what the pilot's decision rule
+(`adopt_independent_briefs_if MES≥0.20 AND SC≥0.15 AND CR<1.5`) needs.
+The dissent is recorded, not overridden: a pre-committed gate that fails
+is a pre-committed gate that fails, regardless of cause.
+
 ## Artifacts
 
 - Transcript: `ops/research/adjudications/exp1/B-5-arm-default/B-5-transcript.md`
