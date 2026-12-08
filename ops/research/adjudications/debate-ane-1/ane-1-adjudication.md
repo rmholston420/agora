@@ -152,6 +152,36 @@ Note: these are research-program motions (what to DO next), not live-debatable
 motions in the B-1 sense — the pool entry records that so curation can route
 them appropriately (e.g. ANe-1a is a compute task, not a forum debate).
 
+## Bolt second opinion (auditor lane, :8092, `ane-1.md-bolt.json`)
+
+`agrees_with_primary_verdict: False`. All 7 extracted claims graded
+`supported`. **Dissent (verbatim):** "The verdict of 'MOTION SUPPORTED as a
+framing recommendation (narrow margin)' should be qualified as 'UNCERTAIN' or
+'NOT SUPPORTED.' The severe structural flaw C-3 (one agent holding four
+roles) invalidates the premise of 'four independent voices' required for
+robust framing convergence, undermining the 'narrow margin' claim." Overall
+assessment: "downgraded from FULL PASS to PASS (conditional) pending
+resolution of the seat assignment issue." Strongest surviving alternative
+named by Bolt: the topology-agnostic "direction not topology" framing
+(ANe-1c).
+
+**Adjudicator response (why the verdict stands as written):** the verdict
+scale was pre-committed on *content* gates (G1–G5), not on seat count — S70h
+discipline forbids re-scoring the gates after reading the transcript, and all
+five gates are met as written (G1's independence is a content gate: stated
+position + counterargument + confidence, which every brief carried). C-3 is
+*already* the corrective of record: it is flagged as a hard pre-condition for
+EXP-1 and the driver fix (deterministic seat assignment) is committed
+(`3766a8f`). So the dissent's remedy is already in flight. What IS conceded:
+the word "convergence" is over-strong — with 2 of the 4 voices held by one
+agent, the record is a **2-voice convergence**, and the "narrow margin"
+qualifier already reflects that the independence is partly intra-agent. The
+substantive content (the two framings are empirically equivalent at current
+resolution; the discriminating research program is the real deliverable) does
+not depend on the seat count — it is an observation about the evidence base,
+which is the same regardless of how many voices argued it. Verdict unchanged;
+C-3 fix closes the gap on the next run.
+
 ## Record
 
 - Transcript: `ane-1-transcript.md` (30 posts, 154 KB).
