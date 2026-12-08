@@ -1,0 +1,31 @@
+{
+  "motion": "B-5",
+  "arm": "independent_briefs",
+  "role_seats": [
+    {
+      "enum_role": "investigator",
+      "seat": "defender"
+    },
+    {
+      "enum_role": "critic",
+      "seat": "challenger"
+    },
+    {
+      "enum_role": "auditor",
+      "seat": "evidence-auditor"
+    },
+    {
+      "enum_role": "synthesizer",
+      "seat": "synthesizer"
+    }
+  ],
+  "room_id": "01a254cf-86d7-75a9-8189-4720e84dcf69",
+  "run_id": "01a254cf-88d8-7af2-844d-669a17ae05cd",
+  "profile_version_id": "01a2077f-c474-76b9-81a6-f3fae7bbf0f3",
+  "final_state": "completed",
+  "t_launch": 1796719216.8859482,
+  "t_end": 1796725800.3611264,
+  "wall_seconds": 6583.5,
+  "ceiling_tokens": 5000000,
+  "transcript": "/tmp/debate-B-5-arm-independent_briefs/B-5-transcript.md"
+}
