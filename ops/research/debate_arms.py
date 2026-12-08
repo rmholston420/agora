@@ -11,6 +11,16 @@ The four arms differ ONLY in seat count + round-1 independence convention:
 - ``single_agent``       — one seat (synthesizer) works the motion alone
                            across three self-rounds (research, self-critique,
                            final). Cost baseline for the CR metric.
+                           **PLATFORM-BLOCKED (amendment A1, 2026-12-08):**
+                           a 1-seat room is invalid — every room mode
+                           requires >=3 members (composition.py §14.2). Kept
+                           in the resolver for completeness; superseded by
+                           ``cost_baseline``.
+- ``cost_baseline``      — amendment A1 replacement for ``single_agent``:
+                           one WORKING synthesizer (identical 3 self-rounds)
+                           + two SILENT-observer ballast seats (authoritatively
+                           assigned to stay silent; they exist only to keep the
+                           room a valid 3-member composition). CR baseline.
 - ``sealed_platform``    — NOT implemented in the ops harness: it requires
                            platform visibility scoping in ``context_loader.py``
                            (separate product work, own ADR). Listed for
@@ -36,16 +46,37 @@ DEFAULT_SEATS = [
 
 SINGLE_AGENT_SEATS = [("synthesizer", "synthesizer")]
 
+#: Amendment A1 (2026-12-08): the CR baseline. One WORKING synthesizer + two
+#: SILENT-observer ballast seats. The observers are assigned their role by the
+#: driver's C-3 seat-assignment block (the mechanism the B-5 canary validated)
+#: — the platform has no per-member mute, so "non-voting" is a role the driver
+#: pins authoritatively, not a permission. The two ballast handles are
+#: role-neutral so _seat_assignment_block maps them to the "silent ballast"
+#: role via the COST_BASELINE role table below (the D2-style
+#: "**role** (Agora seat: handle)" annotations would need charter edits, which
+#: the frozen pilot charters must not receive).
+COST_BASELINE_SEATS = [
+    ("synthesizer", "synthesizer"),
+    ("critic", "observer-1"),
+    ("auditor", "observer-2"),
+]
+
 
 def resolve_arm() -> str:
     arm = os.environ.get("AGORA_DEBATE_ARM", "default").strip().lower()
-    if arm not in ("default", "independent_briefs", "single_agent", "sealed_platform"):
+    if arm not in (
+        "default",
+        "independent_briefs",
+        "single_agent",
+        "cost_baseline",
+        "sealed_platform",
+    ):
         # Fail closed: a typo must not silently run the wrong arm of an
         # experiment whose decision rule depends on arm identity.
         raise SystemExit(
             f"AGORA_DEBATE_ARM={arm!r} not one of default|independent_briefs|"
-            f"single_agent|sealed_platform (sealed_platform is platform work, "
-            f"not runnable from the ops harness)"
+            f"single_agent|cost_baseline|sealed_platform (sealed_platform is "
+            f"platform work, not ops-runnable)"
         )
     return arm
 
@@ -53,6 +84,8 @@ def resolve_arm() -> str:
 def seats_for(arm: str) -> list[tuple[str, str]]:
     if arm == "single_agent":
         return SINGLE_AGENT_SEATS
+    if arm == "cost_baseline":
+        return COST_BASELINE_SEATS
     if arm in ("default", "independent_briefs"):
         return DEFAULT_SEATS
     raise SystemExit(f"arm {arm!r} is not ops-runnable")
@@ -97,3 +130,32 @@ SINGLE_AGENT_NUDGES: list[str] = [
         "load-bearing gate. These are candidates for operator curation only."
     ),
 ]
+
+#: Amendment A1: the ballast seats' role in the CR-baseline room. They are
+#: assigned SILENT BALLAST (not a debate role) by the driver's seat-assignment
+#: block. The platform has no per-member mute, so the "non-voting" property is
+#: a role pinned authoritatively by the driver, re-asserted every round. The
+#: synthesizer's 3 self-rounds are byte-identical to the (blocked) single_agent
+#: arm's nudge, so the baseline is the same working procedure + ballast ballast.
+BALLAST_ROLE = "silent ballast (non-voting observer)"
+
+#: The role the driver's C-3 seat-assignment block assigns to each ballast
+#: handle (the D1_SEAT_ORDER positional fallback would mislabel a 3-seat room,
+#: so the driver uses this table for the cost_baseline arm).
+COST_BASELINE_ROLES: dict[str, str] = {
+    "synthesizer": "synthesizer (sole working seat)",
+    "observer-1": "silent ballast (non-voting observer)",
+    "observer-2": "silent ballast (non-voting observer)",
+}
+
+#: Re-asserted on EVERY round for the cost_baseline arm (a 3-round session; a
+#: one-line reminder per round beats a single round-1 instruction the model
+#: may forget). Appended to the ballast-directed portion of the nudge.
+BALLAST_SILENCE_DIRECTIVE = (
+    " BALLAST SEATS (observer-1, observer-2): you are NON-VOTING observers. "
+    "Do NOT post, do NOT take a position, do NOT cross-examine, and do NOT "
+    "call any tool. Your only role is to keep the room a valid composition. "
+    "The synthesizer is working the motion ALONE; do not interrupt, answer, "
+    "or echo them. If you are unsure whether to act, the answer is NO — stay "
+    "silent."
+)

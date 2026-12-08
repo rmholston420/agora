@@ -2,10 +2,10 @@
   "frozen": true,
   "experiment": "EXP-1 (02 4-arm ablation, PILOT)",
   "pre_registered": "2026-12-08T00:30:00Z",
-  "note": "PRE-REGISTERED before any EXP-1 arm launches. Editing motions/arms/cells/decision_rule after the first arm launch INVALIDATES the decision rule. Verify sha256 before and after launch (recorded in commit + candidate-pool.md). The scorer (score_exp1.py) consumes the 'cells' array; the launcher honors AGORA_DEBATE_OUT/AGORA_DEBATE_HOST_OUT so each arm lands in its cell dir.",
-  "arms": ["default", "independent_briefs", "single_agent"],
+  "note": "PRE-REGISTERED before any EXP-1 arm launches. Editing motions/arms/cells/decision_rule after the first arm launch INVALIDATES the decision rule. Verify sha256 before and after launch (recorded in commit + candidate-pilot.md). The scorer (score_exp1.py) consumes the 'cells' array; the launcher honors AGORA_DEBATE_OUT/AGORA_DEBATE_HOST_OUT so each arm lands in its cell dir.",
+  "arms": ["default", "independent_briefs", "cost_baseline"],
   "excluded_arm": {"name": "sealed_platform", "reason": "requires context_loader visibility scoping (option a, own ADR) — platform work, not ops-runnable; DER<0.30 is the path to it."},
-  "baseline_arm": "single_agent",
+  "baseline_arm": "cost_baseline",
   "motions": ["B-5", "IE-2", "A-5"],
   "motion_selection_rationale": {
     "criterion": "hidden-profile-shaped: decisive facts distributed across distinct source-camps / evidence-classes / role-types so (a) each seat holds a complementary private fact and (b) early conformity in debate-from-start plausibly suppresses one. Non-circular: the motion must NOT be about the agent evidence-gathering mechanism itself (the hypothesis under test).",
@@ -17,23 +17,34 @@
   "cells": [
     {"motion": "B-5",   "arm": "default",            "state_path": "ops/research/adjudications/exp1/B-5-arm-default/B-5-state.json"},
     {"motion": "B-5",   "arm": "independent_briefs", "state_path": "ops/research/adjudications/exp1/B-5-arm-independent_briefs/B-5-state.json"},
-    {"motion": "B-5",   "arm": "single_agent",       "state_path": "ops/research/adjudications/exp1/B-5-arm-single_agent/B-5-state.json"},
+    {"motion": "B-5",   "arm": "cost_baseline",      "state_path": "ops/research/adjudications/exp1/B-5-arm-cost_baseline/B-5-state.json"},
     {"motion": "IE-2",  "arm": "default",            "state_path": "ops/research/adjudications/exp1/IE-2-arm-default/IE-2-state.json"},
     {"motion": "IE-2",  "arm": "independent_briefs", "state_path": "ops/research/adjudications/exp1/IE-2-arm-independent_briefs/IE-2-state.json"},
-    {"motion": "IE-2",  "arm": "single_agent",       "state_path": "ops/research/adjudications/exp1/IE-2-arm-single_agent/IE-2-state.json"},
+    {"motion": "IE-2",  "arm": "cost_baseline",      "state_path": "ops/research/adjudications/exp1/IE-2-arm-cost_baseline/IE-2-state.json"},
     {"motion": "A-5",   "arm": "default",            "state_path": "ops/research/adjudications/exp1/A-5-arm-default/A-5-state.json"},
     {"motion": "A-5",   "arm": "independent_briefs", "state_path": "ops/research/adjudications/exp1/A-5-arm-independent_briefs/A-5-state.json"},
-    {"motion": "A-5",   "arm": "single_agent",       "state_path": "ops/research/adjudications/exp1/A-5-arm-single_agent/A-5-state.json"}
+    {"motion": "A-5",   "arm": "cost_baseline",      "state_path": "ops/research/adjudications/exp1/A-5-arm-cost_baseline/A-5-state.json"}
   ],
   "cell_dir_convention": "ops/research/adjudications/exp1/<MOTION>-arm-<ARM>/  (driver writes <MOTION>-state.json + <MOTION>-transcript.md here; launcher sets AGORA_DEBATE_OUT=/tmp/debate-<MOTION>-arm-<ARM> and AGORA_DEBATE_HOST_OUT=<cell dir>)",
   "decision_rule": {
     "adopt_independent_briefs_if": "MES >= 0.20 AND SC >= 0.15 AND CR < 1.5",
     "platform_change_trigger": "DER < 0.30 -> context_loader visibility scoping (option a, own ADR)",
     "compute_band": "tokens across the 3 arms of a motion within 10% (resource_budget_scopes); a miss is logged, not re-tuned",
-    "per_motion": "rule applied per motion (CR is per-motion vs that motion's single_agent baseline), then pooled; a single-motion outlier is reported, not averaged away",
-    "sc_metric": "SC = per-motion independent_briefs r1_independence.compliance (fraction of R1 briefs that do NOT reference another seat's R1 post). single_agent has no R1 peers -> SC is N/A (baseline, not scored on independence)."
+    "per_motion": "rule applied per motion (CR is per-motion vs that motion's cost_baseline baseline), then pooled; a single-motion outlier is reported, not averaged away",
+    "sc_metric": "SC = per-motion independent_briefs r1_independence.compliance (fraction of R1 briefs that do NOT reference another seat's R1 post). cost_baseline has no R1 peers for the working synthesizer -> SC is N/A (baseline, not scored on independence)."
   },
-  "cost_estimate": "3 arms x 3 motions = 9 runs; ~1.8-2.0M tokens each (token-baseline.md) -> ~16-18M tokens -> ~9-11 h on the single :8090 slot. Serial, launched only after ANE-1 completes and :8090 frees.",
+  "cost_estimate": "3 arms x 3 motions = 9 runs; ~1.8-2.0M tokens each for the 4-seat arms (token-baseline.md), less for cost_baseline (one working synthesizer; ballast should add ~nothing if silent — a large ballast contribution INVALIDATES the cell, see amendment A1 residual risk) -> ~8-11 h on the single :8090 slot. Serial.",
   "scorer": "ops/research/exp1/score_exp1.py (mechanical SC/CR from resource_budget_scopes + transcript; MES/DER rubric-scored into the worksheet)",
-  "status": "FROZEN — ready to launch arms in sequence once :8090 frees (default arm per motion first, then independent_briefs, then single_agent)"
+  "amendments": [
+    {
+      "id": "A1",
+      "date": "2026-12-08T05:15:00Z",
+      "operator": "Rob Holston (chosen option A at the decision point)",
+      "discovery": "The B-5-arm-single canary (run 01a253a1 era, 2026-12-08) hit a 422 at room create: 'open_forum requires 3-6 members (got 1)'. The frozen baseline_arm 'single_agent' is a 1-seat room — platform-impossible: every valid room mode requires >=3 members (composition.py §14.2: research 3-6, open_forum 3-6, debate 5-6; independent invalid; no duplicate agents in a room). CR was uncomputable and the decision rule could not fire.",
+      "change": "baseline_arm single_agent -> cost_baseline. The cost_baseline arm keeps the CR baseline MEANINGFULLY IDENTICAL: one WORKING synthesizer running the byte-identical 3 self-rounds (research / self-critique / final — debate_arms.SINGLE_AGENT_NUDGES unchanged), plus two SILENT-BALLAST seats (observer-1, observer-2) that exist solely to keep the room a valid 3-member open_forum composition. The platform has no per-member mute, so 'non-voting' is enforced via the driver's authoritative C-3 seat-assignment block (the mechanism the B-5 canary validated for role adherence), re-asserted every round (BALLAST_SILENCE_DIRECTIVE).",
+      "why_valid": "Pre-registered contract defect discovered BEFORE any arm content result was seen (only the B-5/default canary content + the single-agent 422, which produced no content). The MES/SC/CR/DER definitions and the decision rule are untouched; only the mechanically-impossible baseline arm is replaced with its runnable equivalent. This is a manifest amendment, not post-hoc gate tuning.",
+      "residual_risk": "Ballast silence is instruction-enforced, not permission-enforced. If a ballast seat posts or burns material tokens, the cell is INVALIDATED for CR purposes (report the cell as invalid; do not re-tune). The cost_baseline canary cell (B-5 first) is the field test for ballast compliance before the other 8 cells fire."
+    }
+  ],
+  "status": "FROZEN (amendment A1) — arms launch in sequence: default per motion, then independent_briefs, then cost_baseline. The B-5-arm-cost_baseline cell is the ballast-compliance canary; if ballast posts, stop and surface before firing the remaining cells."
 }

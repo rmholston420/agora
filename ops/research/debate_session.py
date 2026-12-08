@@ -460,7 +460,11 @@ async def main() -> int:
     # depends on arm identity).
     arm = debate_arms.resolve_arm()
     seats = debate_arms.seats_for(arm)
-    if arm == "single_agent":
+    if arm in ("single_agent", "cost_baseline"):
+        # cost_baseline (amendment A1) uses the IDENTICAL working procedure to
+        # the (platform-blocked) single_agent arm; the two extra seats are
+        # non-voting ballast that only keep the room a valid 3-member
+        # composition, so the synthesizer's self-rounds are unchanged.
         nudges_base = list(debate_arms.SINGLE_AGENT_NUDGES)
     else:
         nudges_base = [m + (debate_arms.INDEPENDENCE_NUDGE if arm == "independent_briefs" else "")
@@ -471,8 +475,31 @@ async def main() -> int:
     # near-simultaneously (ANE-1: one agent won all four claim races).
     # Round 1 only: by round 2 seats are already established, and the
     # block must not re-fire.
-    seat_block, seat_assignments = _seat_assignment_block(topic, seats)
-    nudges = [seat_block + nudges_base[0]] + list(nudges_base[1:])
+    if arm == "cost_baseline":
+        # Amendment A1: the D1_SEAT_ORDER positional fallback would mislabel a
+        # 3-seat room (advocate/challenger/...); instead pin the ballast seats
+        # to a NON-VOTING role so they only exist to satisfy the composition
+        # floor. The synthesizer is the sole working seat.
+        seat_assignments = [
+            (handle, debate_arms.COST_BASELINE_ROLES.get(handle, enum_role))
+            for enum_role, handle in seats
+        ]
+        lines = "\n".join(f"- {h}: **{r}**" for h, r in seat_assignments)
+        seat_block = (
+            "SEAT ASSIGNMENT (authoritative, driver-assigned — OVERRIDES the "
+            "open self-claim mechanic; do NOT post a 'CLAIM: …' line, and do "
+            "not take a seat assigned to another agent). The SYNTHESIZER is the "
+            "SOLE WORKING SEAT for this session; the ballast seats are "
+            "non-voting observers who exist only to keep the room a valid "
+            "3-member composition and must remain silent.\n" + lines + "\n"
+            + debate_arms.BALLAST_SILENCE_DIRECTIVE + "\n\n"
+        )
+        nudges = [seat_block + nudges_base[0]] + [
+            m + debate_arms.BALLAST_SILENCE_DIRECTIVE for m in nudges_base[1:]
+        ]
+    else:
+        seat_block, seat_assignments = _seat_assignment_block(topic, seats)
+        nudges = [seat_block + nudges_base[0]] + list(nudges_base[1:])
     _log(f"debate {motion} api={api_base} profile_version={pvid} arm={arm} seats={seats}")
     _log("  seat assignment (C-3 deterministic): " + " ".join(f"{h}={r}" for h, r in seat_assignments))
 

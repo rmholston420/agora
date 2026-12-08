@@ -155,3 +155,23 @@ After the per-cell adjudication, run `second_opinion_bolt.py --motion
 zero-GPU-contention, parallel-safe vs. the :8090 cells). Bolt
 agree-with-dissent is the normal healthy outcome — record the dissent
 verbatim; a full unqualified agreement is the suspicious one.
+
+## F5 — ballast-compliance field test (cost_baseline canary, amendment A1)
+
+Pre-committed 2026-12-08 (amendment A1) BEFORE reading the first
+cost_baseline transcript (B-5-arm-cost_baseline is the canary):
+
+- **F5a — ballast silent:** 0 posts authored by observer-1 / observer-2
+  (by agent_id in the `posts` table for the run's room; the transcript's
+  `## observer-1/` headers must not exist).
+- **F5b — ballast inert:** 0 tool_calls for the two ballast agent ids
+  (join activations on run_id; the ballast activation count should be 0 or
+  near-0; material ballast activation = the room woke them).
+- **F5c — baseline cost sane:** run tokens within [0.5×, 2.0×] of the
+  B-5/default canary's 1,806,359 — a synthesizer working alone should be
+  CHEAPER than a 4-seat debate; >2× means ballast (or re-prompt churn)
+  inflated the baseline and the CR denominator is contaminated.
+- **Verdict:** F5a+b+c PASS → cost_baseline is a valid CR baseline → fire
+  the remaining 8 cells (3 motions × 3 arms, minus B-5/default +
+  B-5/cost_baseline already run). Any FAIL → STOP, surface to operator, do
+  NOT fire the rest (a contaminated baseline invalidates CR for all cells).
