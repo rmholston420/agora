@@ -1,0 +1,65 @@
+{
+  "motion": "../ops/research/motions/ane-1.md",
+  "claims": [
+    {
+      "claim": "All four seat briefs contained an initial position and a genuinely adversarial counterargument.",
+      "grade": "supported",
+      "note": "G1 PASS states this content gate was met."
+    },
+    {
+      "claim": "Three of the four 'seats' were held by one agent, compromising certified independence.",
+      "grade": "supported",
+      "note": "C-3 finding explicitly details one agent holding all four D2 roles."
+    },
+    {
+      "claim": "Every post included an explicit ANE definition, avoiding conflation with Y-haplogroups or ethnicity.",
+      "grade": "supported",
+      "note": "G2 PASS confirms every post carries an explicit ANE definition."
+    },
+    {
+      "claim": "Test 1 (MA-1/AG3 interchangeability) was correctly identified as the critical unresolved gap.",
+      "grade": "supported",
+      "note": "G3 Test 1 states it correctly identified the critical unresolved gap."
+    },
+    {
+      "claim": "The debate established a three-way distinction: shared drift, genealogical descent, or local demographic continuity.",
+      "grade": "supported",
+      "note": "G3 Test 4 confirms this key reframing was established."
+    },
+    {
+      "claim": "All load-bearing primary citations traced to a real search result or the dossier packet.",
+      "grade": "supported",
+      "note": "G5 PASS confirms 0 fabricated sources from 4 web_search calls."
+    },
+    {
+      "claim": "The two framings were empirically equivalent at current resolution but not equivalent as research programs.",
+      "grade": "supported",
+      "note": "Substantive verdict explicitly states this convergence/divergence."
+    }
+  ],
+  "confidence_assessment": "The adjudication shows high confidence in the gate checks (G1-G5) due to explicit protocol adherence and audit trails (e.g., G5 citation verification). However, the confidence in the 'narrow margin' substantive verdict is constrained by the identified structural flaw (C-3), which degraded the debate from 4-seat to 2-voice, potentially biasing the convergence assessment.",
+  "strongest_surviving_alternative": "Topology-agnostic \"direction not topology\" (Candidate motion 1c) represents a less restrictive framing than the 'structured family' default, focusing only on allele-frequency space rather than demographic narrative.",
+  "dissent_points": [
+    {
+      "point": "The verdict of 'MOTION SUPPORTED as a framing recommendation (narrow margin)' should be qualified as 'UNCERTAIN' or 'NOT SUPPORTED'.",
+      "why": "The severe structural flaw C-3 (one agent holding four roles) invalidates the premise of 'four independent voices' required for robust framing convergence, undermining the 'narrow margin' claim."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The artifact robustly confirms procedural compliance (G2, G5) and operationalizes a valuable research program. However, the severe procedural failure C-3 compromises the integrity of the substantive convergence finding. The verdict should be downgraded from FULL PASS to PASS (conditional) pending resolution of the seat assignment issue.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "../ops/research/adjudications/debate-ane-1/ane-1-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 764,
+      "prompt_tokens": 2923,
+      "total_tokens": 3687,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

@@ -97,19 +97,78 @@ Rules:
   G5 requires the auditor to re-run the refutable check live).
 
 - **C-3 — D1 seat-claim race (protocol hardening)** (source: IE-1 re-run,
-  run `01a252ab`). Statement: "The D1 open self-claim seat protocol
+  run `01a252ab`; **ESCALATED by ANE-1, run `01a252fb`, 2026-12-08**).
+  Statement: "The D1 open self-claim seat protocol
   races when agents wake near-simultaneously — seats get double-claimed
   before claims are mutually visible; assign seats by agent handle at
-  creation instead." Trigger: re-run round 1 — each of challenger /
+  creation instead." Trigger: IE-1 re-run — each of challenger /
   evidence-auditor / synthesizer was claimed by two posts; the room
   flagged it itself and resolved via first-claim-valid + unseated
-  contributors, so all four perspectives argued to completion. Scope
+  contributors, so all four perspectives argued to completion. **ANE-1
+  escalated it to maximum severity:** the `defender` agent won ALL four
+  claim races and holds every D2 role under strict protocol reading; the
+  `challenger` agent was unseated for the entire run (duplicate claim
+  every time, including a copy of the 0.72 confidence = imitation, not
+  independent advocacy); the protocol has no rule for the losing
+  duplicate-claimant, so the 4-seat debate degraded to 2 voices. Scope
   boundary: a protocol-strength motion (charter/driver fix), not a
   content motion; the fix is a driver change (deterministic seat
   assignment) more than a debate topic. Load-bearing gate: G1 (independence
-  requires unambiguous seat identity). Compute: ~1 h. Status: `candidate`
-  (charter fix can also just be applied directly — debating it is
-  optional; cheap either way).
+  requires unambiguous seat identity). Compute: ~1 h. **Status: `candidate`
+  but now a HARD PRE-CONDITION for EXP-1** — the scorer's SC (round-1
+  independence) is computed from claim lines and is uncomputable when
+  claims are this tangled; the driver must land the fix (inject explicit
+  role-assignment lines per the charter's seat mapping, drop the
+  self-claim mechanic) before any EXP-1 arm fires. (Charter fix can also
+  just be applied directly — debating it is optional; cheap either way.)
+
+- **ANe-1a — controlled f4 proxy-swap on existing data** (source: ANE-1,
+  room-emitted, run `01a252fb`). Statement: "The controlled f4
+  proxy-swap (MA-1↔AG3, fixed Yoruba outgroup, 1240k SNP set, fixed
+  target) is runnable with existing published data and should be executed
+  as the first step of the ANE discrimination program." Trigger: ANE-1
+  identified Test 1 as the critical unresolved gap; the f4 decision rule
+  (|z|<3 interchangeable / >3 not / 2–3 inconclusive) + coverage-asymmetry
+  control are in the record. Scope boundary: a null result (|z|<3) does NOT
+  prove coherence — it proves non-discrimination at current coverage; a
+  positive result must be checked against coverage-asymmetry artifacts
+  before interpretation. Load-bearing gate: coverage-asymmetry control
+  (MA-1 1× SE propagation). NOTE: research-program motion (2-week compute
+  task on published genotypes), not a live forum debate — route
+  accordingly when curating. Status: `candidate`.
+
+- **ANe-1b — minimum discriminating dataset as next aDNA sampling
+  target** (source: ANE-1, room-emitted, run `01a252fb`). Statement: "The
+  minimum discriminating dataset (3+ individuals, ±200 km, ~20–24 kya,
+  ≥10× coverage, Irkutsk–Transbaikalia corridor ~103°E–118°E) should be
+  the target of the next ancient DNA sampling campaign, with the cline
+  decision rule pre-registered." Trigger: Test 5 + convergence post
+  specify the dataset and the 1-parameter cline model with |z|>2
+  threshold — the first concrete multi-node model in the record. Scope
+  boundary: no outcome prediction (justified by the decision rule, not a
+  prior); no extension to Yana/ANS (Sikora) or Holocene (Zeng) samples —
+  those test different questions. Load-bearing gate: pre-registered model
+  comparison (post-hoc selection would violate the debate's own evidence
+  discipline). Research-program motion (field sampling), not a live
+  debate. Status: `candidate`.
+
+- **ANe-1c — topology-agnostic lineage framing as default vocabulary**
+  (source: ANE-1, room-emitted, run `01a252fb`). Statement: "The
+  'topology-agnostic lineage' framing (ANE as a direction in
+  allele-frequency space of unspecified internal topology, anchored by the
+  MA-1/AG3 axis) should be adopted as the default vocabulary in ANE-related
+  publications until discriminating data exist." Trigger: ANE-1 established
+  that both "coherent population" AND "structured family" commit to a
+  topology the data do not specify — the data specify a DIRECTION, not a
+  TOPOLOGY; the topology-agnostic framing is the most honest at current
+  resolution (still a milder over-claim than coherence, not a full escape).
+  Scope boundary: agnostic about structure — must NOT be argued into a
+  claim that structure does not exist, nor into a claim that
+  "structured family" is wrong (the framings are a spectrum of
+  commitment). Load-bearing gate: the Test-4 distinction (shared drift /
+  genealogical descent ≠ local demographic continuity) must be maintained
+  — if the label drifts back into implying local continuity, the framing
+  fails. Debatable in-series. Status: `candidate`.
 
 ## Queue interaction
 

@@ -112,12 +112,42 @@ Process finding: round-1 seat-claim race → candidate C-3. Bolt second
 opinion: disagrees with primary (leans "supported overall"). Artifacts
 in `adjudications/debate-ie-1-rerun/`.
 
-**NEXT: ANE-1** (charter drafted, `ane-1.md`), then 04 → A-2 per series
-order.
+**COMPLETE: ANE-1** (run `01a252fb-44bf`, room `01a252fb-42c5`, 00:08–01:16
+UTC, 68 min, 30 posts, 4 web_search all `ok`, 1,707,209 tokens) — **D2
+protocol PASS (full)**: G1 (with protocol caveat) + G2 + G3 (all 5 decisive
+tests worked substantively) + G4 (0 temporal laundering) + G5 (0
+fabrications; MA-1 ~1× flagged in every load-bearing post; AG3 coverage
+honestly left unverified rather than invented). Substantive verdict:
+**SUPPORTED as a framing recommendation (narrow margin), NOT as a
+demonstrated empirical claim** — the two framings are empirically
+equivalent at current resolution but not as research programs; the
+"structured family" default is more honest (no unsupported positive
+coherence claim) + lower error-cost (synthesizer's new decision-theoretic
+argument); strongest surviving objection = alternative-advocate parsimony
+(not defeated, outweighed). Highest-value deliverable: the debate
+operationalized a discriminating research program (f4 proxy-swap decision
+rule + coverage control runnable on existing data, 1-parameter cline model
+with pre-registered |z|>2 threshold, minimum discriminating dataset, power
+surface, sensitivity catalog, methods-section reporting standard).
+**Process finding: C-3 ESCALATED to maximum severity** — the `defender`
+agent won all four seat-claim races (holds every D2 role under strict
+reading); the `challenger` agent was unseated the whole run (duplicates
+each time, incl. a copy of the 0.72 confidence) → **hard pre-condition for
+EXP-1** (scorer's SC is uncomputable on tangled claims). First live emission
+of the candidate-pool feature: WORKED (3 room-emitted candidates ANe-1a/b/c,
+correctly labeled candidates, no auto-run). Bolt second opinion in
+`adjudications/debate-ane-1/ane-1.md-bolt.json` (pending). Artifacts in
+`adjudications/debate-ane-1/`.
+
+**NEXT: EXP-1 pilot** (9 cells = B-5 × IE-2 × A-5 × {default,
+independent_briefs, single_agent}; frozen manifest `exp1/manifest-pilot.json`
+sha256 `38586281…`) — **BLOCKED on the C-3 driver fix** (deterministic seat
+assignment must land first), then serial ~9–11 h on :8090. After EXP-1:
+C-1 → C-2 → 04 → A-2 per series order.
 Two superseded debate rooms (ie-1 attempt-1 071614, i-2 round-1 093117)
 archived to clear the launcher's ≤5-tick-rooms guard; the 4 canonical
 rooms (ie-1 073242, i-2 105236, 02 124745, b-1 210704) remain visible in
-the GUI.
+the GUI. ANE-1's room archived post-adjudication.
 
 Series note from 02's artifact: the compute-matched ablation
 (advisory-independence vs debate-from-start) is queued as a follow-up

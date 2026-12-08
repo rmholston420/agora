@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.request
@@ -144,6 +145,67 @@ class _Api:
 
 def _log(msg: str) -> None:
     print(f"[debate {time.strftime('%H:%M:%S')}] {msg}", flush=True)
+
+
+#: Canonical D1 seat order (matches the D1 charters' "first unclaimed in
+#: order: advocate, challenger, evidence-auditor, synthesizer").
+D1_SEAT_ORDER: list[str] = [
+    "advocate",
+    "challenger",
+    "evidence-auditor",
+    "synthesizer",
+]
+
+
+def _seat_assignment_block(topic: str, seats: list[tuple[str, str]]) -> tuple[str, list[tuple[str, str]]]:
+    """C-3 fix (2026-12-08, ANE-1 escalation): deterministic seat assignment.
+
+    Returns (nudge_block, assignments) where assignments is a list of
+    (agora_handle, protocol_role) in seat order.
+
+    The open self-claim mechanic ("first post claims the first unclaimed
+    seat") races when agents wake near-simultaneously: in ANE-1 one agent
+    won all four claim races and held every D2 role; the other agent was
+    unseated the whole run (duplicates each time). The driver already knows
+    which Agora handle each protocol role belongs to, so it assigns seats
+    authoritatively and OVERRIDES any self-claim the charter describes.
+
+    Role resolution: D2 charters annotate each protocol role with its Agora
+    seat (``**advocate** (Agora seat: defender)``) — parse those pairs and
+    match by the Agora handle. D1 charters (incl. the EXP-1 pilots) use a
+    generic "first unclaimed in order" mechanic, so fall back to the
+    canonical D1 order matched positionally onto the seat list (the seat
+    list's order IS the charter's claim order: defender/challenger/
+    evidence-auditor/synthesizer = advocate/challenger/evidence-auditor/
+    synthesizer).
+    """
+    # (protocol role, agora handle) pairs from D2-style annotations.
+    ann: dict[str, str] = {}
+    handles = [h for _, h in seats]
+    for m in re.finditer(r"\*\*([a-z][a-z0-9-]+)\*\*\s*\(Agora seat:\s*([a-z-]+)\)", topic):
+        role, handle = m.group(1), m.group(2)
+        if handle in handles and role not in ann:
+            ann[role] = handle
+    lines = []
+    assignments: list[tuple[str, str]] = []
+    for i, (enum_role, handle) in enumerate(seats):
+        if handle in ann.values():
+            role = next(k for k, v in ann.items() if v == handle)
+        elif len(seats) == len(D1_SEAT_ORDER):
+            role = D1_SEAT_ORDER[i]
+        else:
+            role = enum_role
+        assignments.append((handle, role))
+        lines.append(f"- {handle}: **{role}**")
+    block = (
+        "SEAT ASSIGNMENT (authoritative, driver-assigned — OVERRIDES the "
+        "open self-claim mechanic described in the charter; do NOT post a "
+        "'CLAIM: …' line, and do not take a seat assigned to another "
+        "agent). Each agent acts in the role assigned to its own handle "
+        "below and signs its posts accordingly:\n" + "\n".join(lines) +
+        "\n\n"
+    )
+    return block, assignments
 
 
 async def _sql_exec(sql: str) -> None:
@@ -399,11 +461,20 @@ async def main() -> int:
     arm = debate_arms.resolve_arm()
     seats = debate_arms.seats_for(arm)
     if arm == "single_agent":
-        nudges = list(debate_arms.SINGLE_AGENT_NUDGES)
+        nudges_base = list(debate_arms.SINGLE_AGENT_NUDGES)
     else:
-        nudges = [m + (debate_arms.INDEPENDENCE_NUDGE if arm == "independent_briefs" else "")
-                  for m in NUDGES]
+        nudges_base = [m + (debate_arms.INDEPENDENCE_NUDGE if arm == "independent_briefs" else "")
+                       for m in NUDGES]
+    # C-3 fix: the round-1 nudge carries an authoritative seat-assignment
+    # block (deterministic, driver-side) that overrides the charter's open
+    # self-claim mechanic — the self-claim races when agents wake
+    # near-simultaneously (ANE-1: one agent won all four claim races).
+    # Round 1 only: by round 2 seats are already established, and the
+    # block must not re-fire.
+    seat_block, seat_assignments = _seat_assignment_block(topic, seats)
+    nudges = [seat_block + nudges_base[0]] + list(nudges_base[1:])
     _log(f"debate {motion} api={api_base} profile_version={pvid} arm={arm} seats={seats}")
+    _log("  seat assignment (C-3 deterministic): " + " ".join(f"{h}={r}" for h, r in seat_assignments))
 
     # The shared global_social scope reset (the §23 per-run isolation recipe).
     await _sql_exec(
