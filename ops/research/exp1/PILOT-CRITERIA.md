@@ -194,6 +194,52 @@ relies on the model reading instructions:
   the remaining 8 cells. Any FAIL → STOP, surface to operator, do NOT fire
   the rest.
 
+### F5 attempt-3 record (run 01a254ae, COMPLETED at 14 min / 13 model calls
+/ 298,917 real tokens, A3 driver + ADR-0081 mute on the wire): **F5a PASS,
+F5b PASS, F5d PASS, F5c TRIP (low-side).**
+- **F5a — ballast zero posts: PASS.** observer-1 and observer-2 posted 0
+  (synthesizer posted 7). No role-grabbing — the exact failure that sank
+  attempt-1 (01a25414) and attempt-2 (01a25422) is GONE.
+- **F5b — ballast zero activations: PASS.** Both ballast agents: 0
+  activations, 0 tool_calls, 0 model_calls (verified across
+  posts / activations / tool_calls / model_calls). The universal scheduler
+  gate never woke a muted seat.
+- **F5d — synthesizer unimpaired: PASS.** All 3 self-rounds ran (research →
+  self-critique → closing): 7 substantive search-verified posts (Sydney GRI,
+  CKI 245, Salomon 2022), a layered observation/interpretation/speculation
+  map, and 3 candidate follow-up motions. The round loop advanced cleanly on
+  the single working seat.
+- **F5c — baseline cost sane: TRIP.** Run tokens 245,763 (scope) = 0.136x of
+  the 1,806,359 baseline — BELOW the pre-committed [0.5x, 2.0x] band.
+
+**Gate-calibration note (recorded, NOT re-tuned — S70h).** The trip is on
+the LOW side, not the contamination side the gate was written to catch (the
+2.0x upper bound). Token reconciliation, all DB-confirmed:
+- Three token numbers per run: `context_bundles.token_estimate` (renderer
+  pre-call estimate), `model_calls.usage.total_tokens` (real,
+  authoritative), `resource_budget_scopes.spent` (budget ledger).
+- Canary: estimate 199,593 → real 298,917 → scope 245,763. Real/estimate =
+  **1.2163** — the documented 21.6% renderer undercount (x1.2163). The 53k
+  scope-vs-model_calls gap is that undercount, not a leak.
+- The low ratio is the EXPECTED healthy direction: a 1-working-seat room
+  (3 activations / 13 model calls / 7 posts, max prompt ~23.6k per
+  activation) is inherently ~6x cheaper than the 4-seat baseline (56
+  activations / 108 posts, individual activations reaching 181,492 prompt
+  tokens from cross-exam re-reading the growing room transcript). The 0.5x
+  lower bound was calibrated for a full 4-seat debate and does not fit a
+  1-seat room.
+- Robust: F5c trips low under EVERY consistent accounting (scope-vs-scope
+  0.136x, real-vs-real 0.161x, real-vs-baseline-scope 0.166x). Not an
+  artifact.
+- Contamination is ABSENT (F5a/b: 0 ballast tokens) — the gate's actual
+  purpose (the 2.0x upper bound) is satisfied.
+
+**Verdict:** the ADR-0081 mute gate is PROVEN and cost_baseline is a valid
+CR baseline. The frozen [0.5x, 2.0x] band is NOT re-committed (no post-hoc
+gate tuning); the low-side miscalibration is recorded here and will be
+re-verified empirically on the next cost_baseline cell (IE-2). Operator chose
+to complete motion B-5 (fire B-5 independent_briefs) before scaling to the
+remaining cells.
 ### F5 attempt-2 record (run 01a25422, STOPPED by operator at 11 min / 17
 model calls, A2 driver on the wire): **F5a FAIL again** — observer-1 posted
 a full 6,719-char "**Synthesizer — Round 1 Position**" (twice), verbatim
