@@ -57,12 +57,26 @@ archive_cell_room() {
 try: print(json.load(open(sys.argv[1])).get('room_id',''))
 except Exception: print('')" "$statepath" 2>/dev/null || echo "")
   if [ -n "$room_id" ]; then
-    PG "update rooms set archived_at=now() where id='$room_id' and archived_at is null;" >/dev/null
-    status "  archived cell room $room_id ($mot/$arm)"
+    local tag
+    tag=$(PG "update rooms set archived_at=now() where id='$room_id' and archived_at is null;" 2>/dev/null || echo "ERROR")
+    # Verify the room actually left the non-archived set (guard #8 is the count
+    # of archived_at is null). A "UPDATE 0" (already archived) is fine; anything
+    # else is a no-op we must surface.
+    local still
+    still=$(PG "select count(*) from rooms where id='$room_id' and archived_at is null;" 2>/dev/null || echo "?")
+    if [ "${still:-1}" = "0" ]; then
+      status "  archived cell room $room_id ($mot/$arm) [$tag]"
+    else
+      status "  RED: archive no-op for $room_id ($mot/$arm) — still non-archived (tag=${tag})"
+    fi
   else
+    # NOTE: single-statement -c so it auto-commits. A multi-statement
+    # "UPDATE ...; SELECT changes()" runs as ONE transaction — the changes()
+    # call can error and roll back the UPDATE (observed 2026-12-08). Read the
+    # command tag ("UPDATE N") instead of changes().
     local n
-    n=$(PG "update rooms set archived_at=now() where title like 'debate ${mot} %' and archived_at is null; select changes();" 2>/dev/null || echo "?")
-    status "  WARN: no room_id in $statepath — title-scoped archive for '${mot}' changed=${n:-?}"
+    n=$(PG "update rooms set archived_at=now() where title like 'debate ${mot} %' and archived_at is null;" 2>/dev/null || echo "?")
+    status "  WARN: no room_id in $statepath — title-scoped archive for '${mot}' ${n:-?}"
   fi
 }
 
