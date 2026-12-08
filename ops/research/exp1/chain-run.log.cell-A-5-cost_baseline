@@ -1,0 +1,44 @@
+[10:52:02] === pre-GPU-burn double-check (debate A-5) ===
+[10:52:02] 1. pin fd492db is an ancestor of HEAD (Lever 3 carried)
+[10:52:02] 2. persistent-shell DB env = 0
+[10:52:03] 3. inspecting host worker pid(s):
+[10:52:03]    pid=1912097 cgroup=docker-ffea95d1ff62772f26e9e83767d57c49d93692a8fbf95716eefa8ed11e054840 (container worker — OK)
+[10:52:03] 4. worker+api healthy, searxng+postgres up
+[10:52:04] 5. SearXNG sidecar 200
+[10:52:04] 6. :8090 = 200
+[10:52:04] 7. no live round state (0 runs / 0 activations)
+[10:52:04] 8. global_social spent=3161078 | non-archived tick rooms=3
+[10:52:04]    resetting global_social day-scope spend (soak residue)
+UPDATE 1
+[10:52:04] 9. launcher lock free
+[10:52:05] 11. api image carries the r15 pin's markers (no rebuild needed)
+[10:52:05] 12. :8090 GPU pid=1684628 | ExecStart /home/rmholston/llama.cpp/build-cuda | GGML_CUDA:BOOL=ON (restart-safe)
+[10:52:05] === pre-flight GREEN — launching debate A-5 ===
+[10:52:05] EXP-1 arm: cost_baseline
+[debate 15:52:05] debate A-5 api=http://127.0.0.1:8400 profile_version=01a2077f-c474-76b9-81a6-f3fae7bbf0f3 arm=cost_baseline seats=[('synthesizer', 'synthesizer'), ('critic', 'observer-1'), ('auditor', 'observer-2')]
+[debate 15:52:05]   seat assignment (C-3 deterministic): synthesizer=synthesizer (sole working seat) observer-1=silent ballast (non-voting observer) observer-2=silent ballast (non-voting observer)
+[debate 15:52:05]   global_social day scope reset
+[debate 15:52:06]   agents created: 3 seats=['synthesizer', 'observer-1', 'observer-2'] MUTED=['observer-2', 'observer-1']
+[debate 15:52:06]   room=01a2565a-e089-72bd-87d5-502f84d34bb3
+[debate 15:52:06]   framed room: 01a2565a-e0b9-7bf0-829a-0ed4f74167be (10462 chars)
+[debate 15:52:06]   ceilings frozen (session 10800s/5M tok/100 act)
+[debate 15:52:06]     session opened run=01a2565a-e2d4-7f18-82d9-774bc5e3fd26 budget={'max_tokens': 5000000, 'max_tool_calls': 200, 'max_activations': 100, 'max_wall_seconds': 10800}
+[debate 15:52:06]   round 1/3
+[debate 15:52:11]     activity observed: 0 -> 1 activations
+[debate 15:54:11]   round 2/3
+[debate 15:54:16]     activity observed: 1 -> 2 activations
+[debate 15:57:56]   round 3/3
+[debate 15:58:02]     activity observed: 2 -> 3 activations
+[debate 15:59:42]   stopping session
+[debate 15:59:42]   session -> completed (operator_stop)
+[debate 15:59:42]   transcript: /tmp/debate-A-5-arm-cost_baseline/A-5-transcript.md (9 posts)
+[debate 15:59:42]   state: /tmp/debate-A-5-arm-cost_baseline/A-5-state.json
+[debate 15:59:42] debate done
+[10:59:42] === driver exit=0 at 2026-12-08 10:59:42 EST ===
+[10:59:42] === outputs -> /home/rmholston/dev/agora/ops/research/adjudications/exp1/A-5-arm-cost_baseline ===
+total 60
+drwxrwxr-x  2 rmholston rmholston  4096 Dec  8 10:59 .
+drwxrwxr-x 12 rmholston rmholston  4096 Dec  8 10:52 ..
+-rw-rw-rw-  1 rmholston rmholston   671 Dec  8 10:59 A-5-state.json
+-rw-rw-rw-  1 rmholston rmholston 42497 Dec  8 10:59 A-5-transcript.md
+-rw-rw-r--  1 rmholston rmholston  2709 Dec  8 10:59 launch.log

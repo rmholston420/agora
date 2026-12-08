@@ -1,0 +1,45 @@
+[09:38:42] === pre-GPU-burn double-check (debate A-5) ===
+[09:38:42] 1. pin fd492db is an ancestor of HEAD (Lever 3 carried)
+[09:38:42] 2. persistent-shell DB env = 0
+[09:38:42] 3. inspecting host worker pid(s):
+[09:38:42]    pid=1912097 cgroup=docker-ffea95d1ff62772f26e9e83767d57c49d93692a8fbf95716eefa8ed11e054840 (container worker — OK)
+[09:38:42] 4. worker+api healthy, searxng+postgres up
+[09:38:43] 5. SearXNG sidecar 200
+[09:38:43] 6. :8090 = 200
+[09:38:43] 7. no live round state (0 runs / 0 activations)
+[09:38:43] 8. global_social spent=1450577 | non-archived tick rooms=3
+[09:38:43]    resetting global_social day-scope spend (soak residue)
+UPDATE 1
+[09:38:43] 9. launcher lock free
+[09:38:43] 11. api image carries the r15 pin's markers (no rebuild needed)
+[09:38:43] 12. :8090 GPU pid=1684628 | ExecStart /home/rmholston/llama.cpp/build-cuda | GGML_CUDA:BOOL=ON (restart-safe)
+[09:38:43] === pre-flight GREEN — launching debate A-5 ===
+[09:38:43] EXP-1 arm: independent_briefs
+[debate 14:38:43] debate A-5 api=http://127.0.0.1:8400 profile_version=01a2077f-c474-76b9-81a6-f3fae7bbf0f3 arm=independent_briefs seats=[('investigator', 'defender'), ('critic', 'challenger'), ('auditor', 'evidence-auditor'), ('synthesizer', 'synthesizer')]
+[debate 14:38:43]   seat assignment (C-3 deterministic): defender=advocate challenger=challenger evidence-auditor=evidence-auditor synthesizer=synthesizer
+[debate 14:38:44]   global_social day scope reset
+[debate 14:38:44]   agents created: 4 seats=['defender', 'challenger', 'evidence-auditor', 'synthesizer']
+[debate 14:38:44]   room=01a25617-b7ba-7234-84c7-70919bdef07d
+[debate 14:38:44]   framed room: 01a25617-b7e9-768a-824c-79451f17db1a (10462 chars)
+[debate 14:38:44]   ceilings frozen (session 10800s/5M tok/100 act)
+[debate 14:38:45]     session opened run=01a25617-b99e-79c6-80aa-352344d5fdb0 budget={'max_tokens': 5000000, 'max_tool_calls': 200, 'max_activations': 100, 'max_wall_seconds': 10800}
+[debate 14:38:45]   round 1/3
+[debate 14:38:50]     activity observed: 0 -> 2 activations
+[debate 15:23:51]   quiescence cap hit (run=01a25617-b99e-79c6-80aa-352344d5fdb0); proceeding regardless
+[debate 15:23:51]   round 2/3
+[debate 15:24:36]     activity observed: 13 -> 14 activations
+[debate 15:41:57]   round 3/3
+[debate 15:42:02]     activity observed: 22 -> 24 activations
+[debate 15:52:02]   stopping session
+[debate 15:52:02]   session -> completed (operator_stop)
+[debate 15:52:02]   transcript: /tmp/debate-A-5-arm-independent_briefs/A-5-transcript.md (47 posts)
+[debate 15:52:02]   state: /tmp/debate-A-5-arm-independent_briefs/A-5-state.json
+[debate 15:52:02] debate done
+[10:52:02] === driver exit=0 at 2026-12-08 10:52:02 EST ===
+[10:52:02] === outputs -> /home/rmholston/dev/agora/ops/research/adjudications/exp1/A-5-arm-independent_briefs ===
+total 232
+drwxrwxr-x  2 rmholston rmholston   4096 Dec  8 10:52 .
+drwxrwxr-x 11 rmholston rmholston   4096 Dec  8 09:38 ..
+-rw-rw-rw-  1 rmholston rmholston    761 Dec  8 10:52 A-5-state.json
+-rw-rw-rw-  1 rmholston rmholston 220783 Dec  8 10:52 A-5-transcript.md
+-rw-rw-r--  1 rmholston rmholston   2821 Dec  8 10:52 launch.log

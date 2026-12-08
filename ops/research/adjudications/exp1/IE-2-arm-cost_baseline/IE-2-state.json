@@ -1,0 +1,27 @@
+{
+  "motion": "IE-2",
+  "arm": "cost_baseline",
+  "role_seats": [
+    {
+      "enum_role": "synthesizer",
+      "seat": "synthesizer"
+    },
+    {
+      "enum_role": "critic",
+      "seat": "observer-1"
+    },
+    {
+      "enum_role": "auditor",
+      "seat": "observer-2"
+    }
+  ],
+  "room_id": "01a255f2-352f-7c0e-81c8-cf94aa08fb4a",
+  "run_id": "01a255f2-3715-7304-84f3-a7d919a6e81c",
+  "profile_version_id": "01a2077f-c474-76b9-81a6-f3fae7bbf0f3",
+  "final_state": "completed",
+  "t_launch": 1796738266.9273582,
+  "t_end": 1796738682.4866116,
+  "wall_seconds": 415.6,
+  "ceiling_tokens": 5000000,
+  "transcript": "/tmp/debate-IE-2-arm-cost_baseline/IE-2-transcript.md"
+}

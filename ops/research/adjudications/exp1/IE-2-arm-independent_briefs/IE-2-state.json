@@ -1,0 +1,31 @@
+{
+  "motion": "IE-2",
+  "arm": "independent_briefs",
+  "role_seats": [
+    {
+      "enum_role": "investigator",
+      "seat": "defender"
+    },
+    {
+      "enum_role": "critic",
+      "seat": "challenger"
+    },
+    {
+      "enum_role": "auditor",
+      "seat": "evidence-auditor"
+    },
+    {
+      "enum_role": "synthesizer",
+      "seat": "synthesizer"
+    }
+  ],
+  "room_id": "01a255b0-94c7-72a2-80bb-6a946c372084",
+  "run_id": "01a255b0-96ac-7992-83b6-d069430db22a",
+  "profile_version_id": "01a2077f-c474-76b9-81a6-f3fae7bbf0f3",
+  "final_state": "completed",
+  "t_launch": 1796733966.022393,
+  "t_end": 1796738263.2642348,
+  "wall_seconds": 4297.2,
+  "ceiling_tokens": 5000000,
+  "transcript": "/tmp/debate-IE-2-arm-independent_briefs/IE-2-transcript.md"
+}
