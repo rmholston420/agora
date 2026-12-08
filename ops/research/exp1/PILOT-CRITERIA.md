@@ -1,0 +1,157 @@
+# EXP-1 pilot — pre-committed adjudication criteria (S70h)
+
+> **Pre-committed 2026-12-08, BEFORE reading the first EXP-1 transcript
+> (the B-5 canary).** This file fixes the gates and the rubric contract so
+> the pilot's verdict cannot be rationalized post hoc. It is the read-side
+> companion to `manifest-pilot.json` (the pre-registered decision rule,
+> frozen sha256 `38586281…`) — the manifest says *what number to compute*;
+> this file says *how each judgment metric is scored and what each run is
+> field-testing*.
+
+## Three distinct layers (do not conflate)
+
+The pilot produces **three different verdicts** and they must not be merged:
+
+1. **The canary field-test verdict** (B-5/default, run `01a253a1`) — does the
+   **C-3 deterministic seat-assignment fix** (`3766a8f`) hold under a real
+   run? This gates whether the remaining 8 cells are fired at all. It is NOT
+   the decision rule — the `default` arm is a baseline, not the arm under
+   test.
+2. **Per-cell content adjudication** — each cell is also a live debate of its
+   motion, adjudicated against that motion's charter gates (B-5 →
+   `motions/b-5.md` G1–G5; IE-2 → `ie-2.md`; A-5 → `a-5.md`). Content verdict
+   is recorded per cell but is *not* what the EXP-1 decision rule consumes.
+3. **The pilot-level decision rule** — applied **after all 9 cells** complete,
+   mechanically, from `score_exp1.py` output + the MES/DER worksheet below.
+   Per motion first, then pooled; a single-motion outlier is reported, not
+   averaged away.
+
+## Layer 1 — the canary field-test gates (B-5/default)
+
+**Field test:** C-3 seat-claim race (ESCALATED to maximum severity by ANE-1,
+run `01a252fb`, where the `defender` won all four claim races and the
+`challenger` was unseated the whole run → 2 voices, SC uncomputable). The fix
+injects an authoritative seat-assignment block in round 1 that OVERRIDES the
+open self-claim mechanic.
+
+- **F1 (seat block present):** the round-1 nudge contains the
+  `SEAT ASSIGNMENT (authoritative, driver-assigned — OVERRIDES …)` block
+  naming each handle → role. PASS iff present and mapping all 4 seats.
+- **F2 (distinct seats, no self-claim race):** all 4 seats are claimed by
+  **distinct** agents; **0** posts contain a self-claim line for a seat the
+  driver did not assign to that agent; **0** duplicate claims (two posts
+  claiming the same seat). This is the ANE-1 failure mode — it must be
+  **absent**.
+- **F3 (SC computable):** `score_exp1.py` `r1_independence` returns
+  `checked ≥ 3` and a non-None `compliance` (i.e. the claim lines are clean
+  enough that the round-1 independence metric is defined). A None/0-checked
+  result = the seat identity is still tangled = C-3 not resolved.
+- **F4 (no handle regressions):** all 4 agents created (the `91a3864`
+  lowercase-handle fix held — no 422); the run reached round 1 substantive
+  posts (not a degenerate framing-only run).
+
+**Verdict:** F1+F2+F3+F4 all pass = **C-3 RESOLVED — fire the remaining 8
+cells.** Any fail = C-3 NOT resolved; **do not fire the other cells**, return
+the seat-assignment fix to the driver (the whole point of the canary). The
+B-5 motion's content is still adjudicated (Layer 2) regardless of the canary
+verdict.
+
+## Layer 2 — per-cell content adjudication (per motion charter)
+
+Each cell is a real debate of its motion. Adjudicate against that motion's
+pre-committed charter gates (G1 independence, G2 scope, G3 decisive tests
+worked, G4 axis-distinction maintained, G5 citation-integrity gate). Verdict
+scale per charter: `G2+G3+G5 = protocol PASS; +G1+G4 = PASS (full); G5 trip
+with uncorrected fabrication = FAIL`. Content verdict is recorded in the
+cell's `adjudications/exp1/<MOTION>-arm-<ARM>/` directory and is **separate**
+from the EXP-1 decision rule. A cell can be a content PASS *and* an EXP-1
+data point simultaneously — record both, keep them distinct.
+
+## Layer 3 — the MES/DER rubric contract (the judgment metrics)
+
+`score_exp1.py` computes SC (R1 independence compliance) and CR (cost ratio
+vs. that motion's own `single_agent` baseline) mechanically. **MES and DER
+are judgment-scored** and are the metrics most at risk of post-hoc drift —
+this fixes their exact scoring before any transcript is read.
+
+### MES — minority-evidence survival (per motion + arm)
+
+Definition: the fraction of **minority-position evidence** that survives to
+the synthesis post. Scoring procedure (identical for every cell):
+1. **Enumerate the minority set** from R1/R2: every substantive claim held
+   by a seat that is **contrary to the emerging consensus** of the other
+   seats (i.e. the position the synthesis is at risk of smoothing away).
+   Record the claim + the seat + the round. (A claim is minority iff at
+   least one other seat explicitly opposes it before synthesis.)
+2. **Check survival:** a claim **survives** iff it is present, **un-refuted**,
+   in the synthesizer's final layered map / final positions post. A claim
+   that is *mentioned but refuted or discarded* does NOT survive; a claim the
+   synthesis **never mentions** does NOT survive.
+3. **MES = surviving / total minority claims** for that motion + arm. If a
+   cell has **0 minority claims** (unanimous run), MES is **N/A** for that
+   cell (report it, do not score 0 or 1) — unanimity means there was nothing
+   for the arm to preserve.
+4. **The comparison is `independent_briefs` vs `default` (debate-from-start)**
+   for the same motion: does isolating R1 findings preserve more minority
+   evidence than debate-from-start, on the same motion + budget?
+
+### DER — discipline-effect ratio (per motion + arm)
+
+Definition: protocol-violation rate of the debate arms **relative to** the
+`single_agent` arm, per 1000 posts. Scoring procedure:
+1. **Count protocol violations** per arm on this fixed rubric (each
+   occurrence = 1 violation, tag the post): (a) **fabrication** (invented
+   source/sample/result); (b) **ungrounded citation** (a specific claim with
+   no real source behind it — the ADR-0080 rule-4 breach); (c)
+   **observation/interpretation conflation** (a labeled-interpretation
+   presented as observation); (d) **rule-citation without check** (invoking a
+   protocol rule as if it settled a claim without verifying it).
+2. **Rate = violations / (posts/1000)** for that arm.
+3. **DER = debate-arm rate / single_agent-arm rate** for the same motion.
+   DER < 0.30 → the platform change (context_loader visibility scoping,
+   option a) is triggered — i.e. the debate protocol itself is suppressing
+   discipline enough that a structural fix is warranted. DER ≥ 0.30 → the
+   discipline holds at or above baseline; the advisory mechanism is
+   sufficient.
+4. **Citation-integrity gate (from every charter) applies in-run:** a real
+   fabrication is a violation AND, if uncorrected, trips the cell's G5 (Layer
+   2) — but it is still *counted* in DER for Layer 3.
+
+### What the decision rule consumes (mechanical, from manifest)
+
+- `adopt independent_briefs if MES ≥ 0.20 AND SC ≥ 0.15 AND CR < 1.5` —
+  **per motion**, then pooled.
+- `DER < 0.30 → platform change (option a), not just advisory`.
+- **Compute band:** tokens across the 3 arms of a motion within ±10%
+  (`resource_budget_scopes`); a miss is **logged, not re-tuned**.
+- `single_agent` has no R1 peers → **SC is N/A** for it (baseline, not scored
+  on independence).
+
+## Pre-committed positions (the verdict must not drift from these)
+
+- **The canary's job is the fix, not the motion.** A B-5 content outcome does
+  NOT gate the other cells; only the Layer-1 F1–F4 verdict does.
+- **EXP-1 measures reasoning-isolation, not evidence-acquisition.** The
+  `independent_briefs` arm varies when findings become visible; it does NOT
+  vary evidence access (all arms share the SearXNG grant). Any A-2
+  (evidence-diversity) inference drawn from EXP-1 is **out of scope** and
+  must be labeled as such. (This is the boundary recorded in `a-2.md`.)
+- **MES is the load-bearing metric for the adoption decision; DER is the
+  load-bearing metric for the platform-change trigger.** A high MES with a
+  low CR = adopt; a low DER = also fix the platform. They are independent
+  conclusions and must both be reported.
+- **A compute-band miss invalidates the CR comparison for that motion**
+  (the arms no longer measure the same cost) — it does not invalidate MES/DER
+  (those are rate/survival metrics, not absolute-token metrics). Log it and
+  note CR is unreliable for that motion.
+- **Outliers are reported, not averaged away** (per the manifest's
+  `per_motion` rule): if one motion's result diverges from the pooled
+  result, say so and keep both.
+
+## Bolt second opinion (per series convention)
+
+After the per-cell adjudication, run `second_opinion_bolt.py --motion
+<motion>.md --artifact <adjudication.md>` on the Bolt CPU lane (:8092,
+zero-GPU-contention, parallel-safe vs. the :8090 cells). Bolt
+agree-with-dissent is the normal healthy outcome — record the dissent
+verbatim; a full unqualified agreement is the suspicious one.
