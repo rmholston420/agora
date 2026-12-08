@@ -67,8 +67,16 @@ Rules:
  deterministic seat-assignment fix loaded and ran before the failure). Fixed in
  `debate_session.py` (`91a3864`): lowercase ONLY the handle, keep the original
  id in state/filename paths (frozen manifest `state_path` is `B-5-state.json`).
- Canary doubles as the first live C-3 validation. Remaining 8 cells launch
- serially after it clears.
+ Canary doubles as the first live C-3 validation. **CANARY COMPLETE
+ (2026-12-08 04:12 UTC, run `01a253a1`, exit 0):** 31 posts / 3 rounds /
+ 3757 s wall / 1,806,359 tokens; all four F-gates PASS (see C-3). Cell
+ output at `adjudications/exp1/B-5-arm-default/` (note: the driver nested a
+ `debate-B-5-arm-default/` subdir under the cell dir — the scorer's `state_path`
+ join must be checked against the actual layout before the full rollup).
+ **Remaining 8 cells (IE-2, A-5 ×2 arms + B-5-arm-single + 3 more) await the
+ operator's go** (serial, ~9–11 h total on :8090; Hermes agent also rides
+ :8090, so a full unattended batch starves the agent — same contention
+ decision as before).
 
 ## Motion candidates
 
@@ -129,7 +137,18 @@ Rules:
   claims are this tangled; the driver must land the fix (inject explicit
   role-assignment lines per the charter's seat mapping, drop the
   self-claim mechanic) before any EXP-1 arm fires. (Charter fix can also
-  just be applied directly — debating it is optional; cheap either way.)
+ just be applied directly — debating it is optional; cheap either way.)
+ **RESOLVED (2026-12-08, live-validated by the B-5 canary, run
+ `01a253a1`, cell 1/9):** all four pre-committed field-test gates
+ (F1–F4 in `exp1/PILOT-CRITERIA.md`, committed `2ce25a3` *before*
+ reading the transcript) PASS — F1 authoritative seat block present
+ (all 4 seats mapped); F2 four distinct posting handles
+ (defender×11 / challenger×12 / evidence-auditor×2 / synthesizer×2) with
+ 0 self-claim lines; F3 31 posts parsed, scorer `r1_independence`
+ checked=4 / compliance=1.0 (SC computable); F4 run `completed`,
+ 1,806,359 tokens (baseline ~1.9M), exit 0. The ANE-1 failure mode
+ (one handle winning all seats) did not recur: seats are assigned at
+ agent creation and the transcript carries no open self-claim mechanic.
 
 - **ANe-1a — controlled f4 proxy-swap on existing data** (source: ANE-1,
   room-emitted, run `01a252fb`). Statement: "The controlled f4

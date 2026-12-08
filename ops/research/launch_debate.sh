@@ -167,6 +167,13 @@ note "=== driver exit=$rc at $(date '+%Y-%m-%d %H:%M:%S %Z') ==="
 
 # Pull the outputs out.
 docker cp "agora-app-api:$CONT_OUT" "$HOST_OUT"
+# docker cp of a container DIRECTORY lands nested ($HOST_OUT/<dir>/); the
+# manifest's state_path expects the files directly under $HOST_OUT — flatten.
+_inner="$(basename "$CONT_OUT")"
+if [ -d "$HOST_OUT/$_inner" ]; then
+  find "$HOST_OUT/$_inner" -maxdepth 1 -mindepth 1 -exec mv {} "$HOST_OUT"/ \;
+  rmdir "$HOST_OUT/$_inner"
+fi
 note "=== outputs -> $HOST_OUT ==="
 ls -la "$HOST_OUT" 2>/dev/null || true
 exit "$rc"
