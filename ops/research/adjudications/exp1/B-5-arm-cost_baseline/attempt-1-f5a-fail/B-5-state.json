@@ -1,0 +1,27 @@
+{
+  "motion": "B-5",
+  "arm": "cost_baseline",
+  "role_seats": [
+    {
+      "enum_role": "synthesizer",
+      "seat": "synthesizer"
+    },
+    {
+      "enum_role": "critic",
+      "seat": "observer-1"
+    },
+    {
+      "enum_role": "auditor",
+      "seat": "observer-2"
+    }
+  ],
+  "room_id": "01a25414-c2e5-7b28-8123-20a4af3809dd",
+  "run_id": "01a25414-c4d2-7a2d-8560-94f400824254",
+  "profile_version_id": "01a2077f-c474-76b9-81a6-f3fae7bbf0f3",
+  "final_state": "completed",
+  "t_launch": 1796706977.0005116,
+  "t_end": 1796707788.1017516,
+  "wall_seconds": 811.1,
+  "ceiling_tokens": 5000000,
+  "transcript": "/tmp/debate-B-5-arm-cost_baseline/B-5-transcript.md"
+}

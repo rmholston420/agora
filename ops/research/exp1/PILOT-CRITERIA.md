@@ -185,6 +185,22 @@ ballast a small affirmative one-line task, so the gate is:
   the remaining 8 cells. Any FAIL → STOP, surface to operator, do NOT fire
   the rest.
 
+### F5 attempt-2 record (run 01a25422, STOPPED by operator at 11 min / 17
+model calls, A2 driver on the wire): **F5a FAIL again** — observer-1 posted
+a full 6,719-char "**Synthesizer — Round 1 Position**" (twice), verbatim
+grabbing the synthesizer's role, ignoring both the C-3 seat block and its
+own `[TO observer-1]` one-line standing-by task. **Conclusion: the CR
+baseline is not achievable on the current platform.** Agora rooms are
+open/symmetric forums — every woken member acts in the visible role; there
+is no per-member mute (`RoomMember` has no flag, `RoomMemberIn` is
+extra=forbid) and instruction (two independent mechanisms: role block,
+per-seat addressing) did not override role-grabbing. This is the same
+failure class as C-3 (instruction cannot reliably constrain a forum
+member's role identity) but C-3 was fixable because seat ASSIGNMENT is a
+driver-known mapping, whereas silencing a woken member is a platform
+capability that does not exist. A trustworthy 1-working-seat room
+requires per-member mute as product work (own ADR; the same class as
+sealed_platform's visibility scoping).
 ### F5 attempt-1 record (run 01a25414, STOPPED by operator at 8.4 min / 14
 model calls): **F5a FAIL** — observer-1 posted 2 substantive posts
 claiming the synthesizer role; observer-2 activated ×1. Mechanism flaw:

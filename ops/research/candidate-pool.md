@@ -124,6 +124,21 @@ Rules:
  (see below); the 5 non-baseline cells (default/independent_briefs ×
  B-5/IE-2/A-5) remain runnable and their content value does not depend
  on the baseline.
+ **ATTEMPT 2 (A2 per-seat driver, run `01a25422`, 2026-12-08 05:30 UTC,
+ STOPPED at 11 min / 17 calls): F5a FAIL AGAIN** — observer-1 posted a
+ 6,719-char "Synthesizer — Round 1 Position" (×2), verbatim role-grab,
+ ignoring the seat block AND its own `[TO observer-1]` task. **Root cause
+ is a platform capability gap, not prompt weakness:** Agora rooms are
+ open/symmetric forums — a woken member acts in the visible role; there
+ is no per-member mute (`RoomMember` has no flag; `RoomMemberIn`
+ extra=forbid), and two independent instruction mechanisms (C-3 role
+ block, A2 per-seat addressing) both failed to override role-grabbing.
+ Same failure class as C-3, but where C-3 was fixable (seat assignment is
+ a driver-known mapping), silencing a woken member requires product work
+ (per-member mute, own ADR — same class as sealed_platform visibility
+ scoping). **CR baseline is not achievable on the current platform.**
+ Operator decision: run the 5 non-baseline cells (MES+SC, CR dropped as
+ a documented limitation) vs. stop / redesign.
 
 ## Motion candidates
 
