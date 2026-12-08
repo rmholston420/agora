@@ -59,7 +59,16 @@ Rules:
  `ops/research/adjudications/exp1/<MOTION>-arm-<ARM>/`. Pilot charters
  written: `motions/b-5.md`, `motions/ie-2.md`, `motions/a-5.md`.
  **Launch-ready** — fires only after ANE-1 completes and :8090 frees
- (serial, ~9–11 h).
+ (serial, ~9–11 h). **IN FLIGHT (2026-12-08 03:09 UTC): B-5 canary launched
+ as cell 1/9** (`B-5-arm-default`, run `01a253a1`, room "debate B-5 030952").
+ First fire hit a latent driver bug — the API agent-handle pattern is
+ lowercase-only but pilot motion ids are capitalized, so `debate-B-5-defender-…`
+ 422'd on agent create with ZERO GPU burned (pre-flight went 12/12 green, C-3
+ deterministic seat-assignment fix loaded and ran before the failure). Fixed in
+ `debate_session.py` (`91a3864`): lowercase ONLY the handle, keep the original
+ id in state/filename paths (frozen manifest `state_path` is `B-5-state.json`).
+ Canary doubles as the first live C-3 validation. Remaining 8 cells launch
+ serially after it clears.
 
 ## Motion candidates
 
