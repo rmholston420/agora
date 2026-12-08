@@ -92,6 +92,23 @@ Rules:
  a pre-registered manifest amendment question (operator decision), NOT
  post-hoc tuning — no arm content result has been seen yet.
 
+ **RESOLVED via amendment A1 (2026-12-08, operator chose option A):** the
+ frozen `single_agent` baseline is replaced by a `cost_baseline` arm — one
+ WORKING synthesizer running the byte-identical 3 self-rounds + two
+ SILENT-BALLAST seats (the platform has no per-member mute, so
+ "non-voting" is enforced via the driver's authoritative C-3 seat block,
+ re-asserted every round). Manifest re-frozen sha `8fe18872…` (was
+ `38586281…`); amendment block + F5 ballast-compliance gates committed
+ `39de6db`. Residual risk: ballast silence is instruction-enforced, so the
+ **B-5-arm-cost_baseline canary is the field test** — if a ballast seat
+ posts or burns material tokens, the cell is INVALID for CR and the rest
+ STOP until the operator decides.
+ **COST_BASELINE CANARY IN FLIGHT (2026-12-08 05:16 UTC, run
+ `01a25414`, room `01a25414-c2e5`):** 3 seats (synthesizer + observer-1/2
+ ballast), seat block rendered correctly, round 1 active. F5 verdict
+ pending (F5a ballast silent / F5b ballast inert / F5c cost sane vs the
+ 1,806,359 default canary).
+
 ## Motion candidates
 
 - **C-1 — un-snippetable-source provenance** (source: B-1, run
