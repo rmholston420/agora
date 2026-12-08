@@ -486,7 +486,14 @@ async def main() -> int:
     members = []
     author_map: dict[str, str] = {}
     for i, (enum_role, d1_label) in enumerate(seats):
-        handle = f"debate-{motion}-{d1_label}-{i}-{stamp}"
+        # The API agent-handle pattern is lowercase-only
+        # ('^[a-z0-9][a-z0-9-_]{1,63}$'). Pilot motion ids are capitalized
+        # (B-5/IE-2/A-5), so lowercase ONLY the handle — the state/filename
+        # paths keep the original id (the frozen manifest's state_path is
+        # literally 'B-5-state.json'). Every pre-pilot motion was lowercase,
+        # so this latent bug first fired on the B-5 canary (2026-12-07, 422
+        # string_pattern_mismatch, zero GPU burned).
+        handle = f"debate-{motion.lower()}-{d1_label.lower()}-{i}-{stamp}"
         aid = _create_agent(api, handle, enum_role, pvid)
         members.append({"agent_id": aid, "role": enum_role})
         author_map[aid] = d1_label
