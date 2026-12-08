@@ -97,6 +97,7 @@ for i in "${!CELLS[@]}"; do
   status "[$((i+1))/${#CELLS[@]}] $mot/$arm — guard#8=$guard (baseline before launch)"
 
   status "[$((i+1))/${#CELLS[@]}] LAUNCH $mot/$arm (arm=${arm})"
+  mkdir -p "$host_out"   # redirection target MUST exist before the launcher's own mkdir -p runs
   AGORA_DEBATE_ARM="$arm" \
   AGORA_DEBATE_OUT="$cont_out" \
   AGORA_DEBATE_HOST_OUT="$AGORA/$host_out" \
