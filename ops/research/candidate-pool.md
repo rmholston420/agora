@@ -78,6 +78,20 @@ Rules:
  :8090, so a full unattended batch starves the agent — same contention
  decision as before).
 
+ **⚠ CR-BASELINE BLOCK (2026-12-08, discovered by the B-5-arm-single
+ canary):** the frozen manifest `baseline_arm: single_agent` is
+ **platform-impossible** — the `single_agent` arm is a 1-seat room, but
+ every valid room mode requires ≥3 members (`composition.py` §14.2:
+ research 3–6, open_forum 3–6, debate 5–6; `independent` invalid; no
+ duplicate agents). The canary resolved 1 seat, then room-create 422'd
+ (`open_forum requires 3-6 members (got 1)`) with ZERO GPU burned. So the
+ 3 `single_agent` cells (B-5/IE-2/A-5) cannot run, and with no solo
+ baseline **CR is uncomputable → the frozen decision rule
+ (`adopt if MES≥0.20 AND SC≥0.15 AND CR<1.5`) cannot fire.** The 5
+ non-single cells (3 default + 2 independent_briefs) ARE runnable. This is
+ a pre-registered manifest amendment question (operator decision), NOT
+ post-hoc tuning — no arm content result has been seen yet.
+
 ## Motion candidates
 
 - **C-1 — un-snippetable-source provenance** (source: B-1, run
