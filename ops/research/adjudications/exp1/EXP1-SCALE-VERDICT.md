@@ -250,8 +250,44 @@ real premium on this motion — the outlier to report, not average away).
    is the DER-triggered change — **not triggered** here (DER ≈ 0). It remains
    queued post-ADR-0079 as product work, not a pilot finding.
 
+## Bolt second opinion (nemotron-bolt-e4b @ :8092, merged 2026-12-08)
+
+Source: `docs/research/second-opinion/exp1-scale-verdict-bolt.json` (usage
+5,184 prompt / 1,004 completion, finish=stop). The CPU-lane Evidence Auditor, a
+*different model* from the one that ran the forum (:8090 Qwen3.8-27B), audited
+this verdict as an adjunct (never an overwrite).
+
+- **`agrees_with_primary_verdict = true`.**
+- **Claims: 8 supported / 1 unverifiable.** The 1 unverifiable is the
+  "Layer-3 rule applied per `PILOT-CRITERIA.md`" claim — the rubric file was not
+  in the audit input, so Bolt could not independently verify the pre-committed
+  invalidation rule (correct; it is a separate artifact).
+- **MES + SC + pooled-cost math independently re-verified** (Bolt recomputed
+  `1.0 − 0.67 = 0.33`, `1.0 − 0.50 = 0.50`, and `8.44M / 6.22M = 1.36×` — all
+  match).
+- **Dissent (1, methodological):** *"Reliance on pre-committed rules to override
+  the mechanical CR < 1.5 gate. While the rule states invalidation upon band
+  miss, treating CR as 'not dispositive' effectively bypasses a core component of
+  the defined decision-rule, making the verdict reliant on meta-protocol rather
+  than pure mechanical adherence."*
+
+**Response (recorded, not a rebuttal):** accepted as a binding caveat. The verdict
+does not *ignore* the CR gate — it invokes the rubric's own pre-committed
+clause (`PILOT-CRITERIA.md:144-147`: a compute-band miss **invalidates** the CR
+comparison, and the B-5 canary established the 1-seat `cost_baseline` is
+structurally unachievable against a 4-seat debate). So the CR gate is *disarmed
+by the rubric itself*, not overridden ad hoc. But Bolt's framing is the honest
+one: the ADOPT call leans on a meta-protocol step, so it is **not** a pure
+mechanical pass of `MES≥0.20 AND SC≥0.15 AND CR<1.5`. Recorded consequence: the
+verdict should be read as **MES + SC PASS, CR disarmed by pre-committed
+invalidation (not a clean <1.5 pass)** — and the true operational cost (1.36×
+pooled IB-vs-default) is the number that carries the cost decision. This does not
+change the ADOPT call; it sharpens its epistemic footing. (Same dissent class as
+B-5: the second model validates the mechanics and objects to the protocol layer,
+not to the evidence.)
+
 ## Next
-- Bolt second opinion on this scale verdict (:8092, CPU, parallel-safe).
-- Then: per-cell Layer-2 adjudications archived under
+- Per-cell Layer-2 adjudications archived under
   `adjudications/exp1/<MOTION>-arm-<ARM>/`, and the debate series continues
   (C-1/C-2/04/A-2/ANE-2 chartered; motions 4–41 pending).
+- Bolt second opinions on each per-cell content adjudication as they are written.

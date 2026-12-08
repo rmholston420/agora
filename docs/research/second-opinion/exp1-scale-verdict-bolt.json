@@ -1,0 +1,75 @@
+{
+  "motion": "exp1-scale-verdict",
+  "claims": [
+    {
+      "claim": "Layer-3 decision-rule adjudication was applied after all 9 pilot cells completed per PILOT-CRITERIA.md.",
+      "grade": "unverifiable",
+      "note": "PILOT-CRITERIA.md content is referenced but not provided for verification."
+    },
+    {
+      "claim": "All 6 scale cells resulted in driver exit=0 and rooms were archived at teardown.",
+      "grade": "supported",
+      "note": "This operational summary is presented as factual data within the artifact."
+    },
+    {
+      "claim": "MES(IE-2) is calculated as IB - default, resulting in +0.33, which meets the threshold (>= 0.20).",
+      "grade": "supported",
+      "note": "The calculation (1.0 - 0.67) matches the stated result and threshold adherence."
+    },
+    {
+      "claim": "SC(IE-2/IB) is 0.75, meeting the threshold (>= 0.15).",
+      "grade": "supported",
+      "note": "The value 0.75 is explicitly stated and meets the requirement."
+    },
+    {
+      "claim": "The CR comparison is invalidated for IE-2 because the compute spread was 1400.5% (OUT of \u00b110%).",
+      "grade": "supported",
+      "note": "The band miss is stated, and the invalidation rule is cited as pre-committed."
+    },
+    {
+      "claim": "The final verdict for IE-2 is ADOPT independent_briefs based on MES +0.33 and SC 0.75.",
+      "grade": "supported",
+      "note": "The artifact explicitly states this conclusion based on the criteria analysis."
+    },
+    {
+      "claim": "The MES(A-5) is calculated as IB - default, resulting in +0.50, which meets the threshold (>= 0.20).",
+      "grade": "supported",
+      "note": "The calculation (1.0 - 0.50) matches the stated result and threshold adherence."
+    },
+    {
+      "claim": "The final verdict for A-5 is ADOPT independent_briefs based on MES +0.50 and SC 1.00.",
+      "grade": "supported",
+      "note": "The artifact explicitly states this conclusion based on the criteria analysis."
+    },
+    {
+      "claim": "The pooled IB-vs-default cost is approximately 1.36\u00d7.",
+      "grade": "supported",
+      "note": "The calculation using stated token counts (8.44M / 6.22M) yields 1.36x."
+    }
+  ],
+  "confidence_assessment": "The stated confidence in the verdict (ADOPT independent_briefs) is justified given the internal consistency of the mechanical application of the decision rule. However, this confidence is conditional on the acceptance of the pre-committed invalidation rule for CR (band-OUT), which supersedes the literal 'CR < 1.5' requirement. The core metrics (MES and SC) are supported by the provided ledger data.",
+  "strongest_surviving_alternative": "The default arm's convergence to a 'complementary constraint types' closure, rather than a clear rejection or endorsement, suggests the motion itself may be structurally ill-posed, which the IB arm correctly identified as a category error.",
+  "dissent_points": [
+    {
+      "point": "Reliance on pre-committed rules to override the mechanical CR < 1.5 gate.",
+      "why": "While the rule states invalidation upon band miss, treating CR as 'not dispositive' effectively bypasses a core component of the defined decision-rule, making the verdict reliant on meta-protocol rather than pure mechanical adherence."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication mechanically follows the established protocol by prioritizing MES and SC over the invalidated CR metric. The verdict to ADOPT independent_briefs is supported by the evidence showing consistent MES improvement across all motions. The artifact successfully frames the high cost (A-5) as a justifiable premium for higher evidentiary precision, not an arbitrary failure.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/exp1/EXP1-SCALE-VERDICT.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 1004,
+      "prompt_tokens": 5184,
+      "total_tokens": 6188,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}
