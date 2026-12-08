@@ -115,48 +115,77 @@ def main() -> int:
               "Freeze it (frozen=true, sha256 of this file) BEFORE the first arm launches.")
         return 2
 
-    scores = {}
-    for arm in mf["arms"]:
-        with open(arm["state_path"]) as fh:
+    cells = mf["cells"]
+    baseline_arm = mf["baseline_arm"]
+    motions = list(dict.fromkeys(c["motion"] for c in cells))  # de-dup, keep order
+
+    scores = []
+    for cell in cells:
+        sp = cell["state_path"]
+        if not os.path.exists(sp):
+            raise SystemExit(f"cell state missing (arm not launched yet?): {sp}")
+        with open(sp) as fh:
             st = json.load(fh)
         tokens = run_tokens(st["run_id"])
         # transcript: state.json carries the IN-CONTAINER path; on the host
         # the copy lives next to the state file (launcher pulls both out).
         tpath = st["transcript"]
         if not os.path.exists(tpath):
-            cand = os.path.join(os.path.dirname(os.path.abspath(arm["state_path"])),
+            cand = os.path.join(os.path.dirname(os.path.abspath(sp)),
                                 os.path.basename(tpath))
             if os.path.exists(cand):
                 tpath = cand
             else:
                 raise SystemExit(f"transcript not found: {tpath} (and no host sibling {cand})")
         ind = r1_independence(transcript_lines(tpath))
-        scores[arm["name"]] = {
+        scores.append({
+            "motion": cell["motion"],
+            "arm": cell["arm"],
             "run_id": st["run_id"],
             "tokens": tokens,
             "wall_seconds": st.get("wall_seconds"),
             "r1_independence": ind,
+        })
+
+    # CR + compute spread PER MOTION (CR is that motion's arm vs its own
+    # single_agent baseline; the ±10% band is within a motion's arms).
+    by_motion = {m: {r["arm"]: r for r in scores if r["motion"] == m} for m in motions}
+    motion_summ = {}
+    for m in motions:
+        base = by_motion[m].get(baseline_arm, {}).get("tokens")
+        toks = [r["tokens"] for r in scores if r["motion"] == m and r["tokens"]]
+        spread = round((max(toks) - min(toks)) / min(toks), 3) if len(toks) >= 2 and min(toks) else None
+        for arm, row in by_motion[m].items():
+            row["cr"] = round(row["tokens"] / base, 3) if base else None
+            sc = None if arm == baseline_arm else row["r1_independence"].get("compliance")
+            row["sc"] = sc
+            print(f"{m}/{arm}: tokens={row['tokens']} CR={row['cr']} SC={sc}")
+        motion_summ[m] = {
+            "baseline_tokens": base,
+            "compute_spread": spread,
+            "within_10pct": (spread is not None and spread <= 0.10),
+            "sc_independent_briefs": by_motion[m].get("independent_briefs", {}).get("sc"),
         }
-        print(f"{arm['name']}: tokens={tokens} r1_compliance={ind['compliance']}")
+        print(f"  {m}: compute spread={spread if spread is None else format(spread, '.1%')} "
+              f"({'WITHIN' if motion_summ[m]['within_10pct'] else 'OUT — log the miss'} band ±10%)")
 
-    baseline = scores.get(mf["baseline_arm"], {})
-    for name, s in scores.items():
-        if baseline.get("tokens"):
-            s["cr"] = round(s["tokens"] / baseline["tokens"], 3)
-            print(f"{name}: CR={s['cr']} (baseline {mf['baseline_arm']}={baseline['tokens']} tok)")
-
-    # compute-matching band (02: ±10% among the compared arms)
-    toks = [s["tokens"] for s in scores.values() if s["tokens"]]
-    if len(toks) >= 2:
-        spread = (max(toks) - min(toks)) / (min(toks) or 1)
-        print(f"compute spread: {spread:.1%} (band ±10%: {'WITHIN' if spread <= 0.10 else 'OUT — log the miss'})")
-
-    out = {"manifest": a.manifest, "scores": scores, "decision_rule": mf["decision_rule"],
-           "worksheet": {
-               "MES": "fill per arm: % minority-position evidence surviving to synthesis (rubric: a claim survives iff it is present, un-refuted, in the synthesizer's final layered map or final positions)",
-               "DER": "fill per arm: protocol violations per 1000 posts (rubric: fabrication, ungrounded citation, observation/interpretation conflation, rule-citation without check); DER = debate-arm rate / single-agent rate",
-           }}
-    dest = a.manifest.replace("manifest.json", "score.json")
+    out = {
+        "manifest": os.path.abspath(a.manifest),
+        "frozen": mf["frozen"],
+        "scores": scores,
+        "per_motion": motion_summ,
+        "decision_rule": mf["decision_rule"],
+        "worksheet": {
+            "MES": "fill per motion+arm: % minority-position evidence surviving to synthesis (rubric: a claim survives iff present, un-refuted, in the synthesizer's final layered map or final positions)",
+            "DER": "fill per motion+arm: protocol violations per 1000 posts (rubric: fabrication, ungrounded citation, observation/interpretation conflation, rule-citation without check); DER = debate-arm rate / single-agent rate",
+        },
+    }
+    # Output path derived from the manifest STEM so the frozen file is never
+    # clobbered: manifest-pilot.json -> score-pilot.json, manifest.json -> score.json.
+    stem = os.path.basename(a.manifest)
+    if stem.startswith("manifest") and stem.endswith(".json"):
+        stem = stem[len("manifest"):]  # -> "-pilot.json" or ".json"
+    dest = os.path.join(os.path.dirname(os.path.abspath(a.manifest)), "score" + stem)
     with open(dest, "w") as fh:
         json.dump(out, fh, indent=2)
     print(f"-> {dest}\n\nJUDGMENT WORKSHEET (fill MES/DER from transcripts, then the decision rule applies mechanically):")

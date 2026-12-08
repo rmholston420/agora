@@ -128,6 +128,14 @@ note "12. :8090 GPU pid=$GPUPID | ExecStart $BD | $CUDA (restart-safe)"
 
 note "=== pre-flight GREEN — launching debate $MOTION ==="
 
+# Output locations: defaults keep the historical single-motion layout
+# (/tmp/debate-$MOTION -> $OUT/debate-$MOTION). The EXP-1 pilot overrides
+# both per cell (AGORA_DEBATE_OUT / AGORA_DEBATE_HOST_OUT) so each
+# motion x arm lands in ops/research/adjudications/exp1/<MOTION>-arm-<ARM>/
+# exactly where manifest-pilot.json's cells array points the scorer.
+CONT_OUT="${AGORA_DEBATE_OUT:-/tmp/debate-$MOTION}"
+HOST_OUT="${AGORA_DEBATE_HOST_OUT:-$OUT/debate-$MOTION}"
+
 # Copy the motion file + the in-container driver (+ arm module) into the API
 # container.
 docker cp "$AGORA/$MOTION_FILE" agora-app-api:/tmp/debate-$MOTION.md
@@ -144,12 +152,13 @@ if [ -n "${AGORA_DEBATE_ARM:-}" ]; then
   ARM_ENV_ARGS=(-e "AGORA_DEBATE_ARM=${AGORA_DEBATE_ARM}")
   note "EXP-1 arm: ${AGORA_DEBATE_ARM}"
 fi
+mkdir -p "$HOST_OUT"
 docker exec \
   -e AGORA_DEBATE_API="http://127.0.0.1:8400" \
   -e AGORA_DEBATE_PROFILE_VERSION_ID="$PVID" \
   -e AGORA_DEBATE_MOTION="$MOTION" \
   -e AGORA_DEBATE_MOTION_PATH="/tmp/debate-$MOTION.md" \
-  -e AGORA_DEBATE_OUT="/tmp/debate-$MOTION" \
+  -e AGORA_DEBATE_OUT="$CONT_OUT" \
   "${ARM_ENV_ARGS[@]}" \
   agora-app-api python /tmp/debate_session.py
 
@@ -157,7 +166,7 @@ rc=$?
 note "=== driver exit=$rc at $(date '+%Y-%m-%d %H:%M:%S %Z') ==="
 
 # Pull the outputs out.
-docker cp "agora-app-api:/tmp/debate-$MOTION" "$OUT/debate-$MOTION"
-note "=== outputs -> $OUT/debate-$MOTION ==="
-ls -la "$OUT/debate-$MOTION" 2>/dev/null || true
+docker cp "agora-app-api:$CONT_OUT" "$HOST_OUT"
+note "=== outputs -> $HOST_OUT ==="
+ls -la "$HOST_OUT" 2>/dev/null || true
 exit "$rc"

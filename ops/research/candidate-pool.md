@@ -46,7 +46,20 @@ Rules:
  CR + ±10% compute band, MES/DER rubric worksheet; pre-registration
  template `exp1/manifest-template.json` freezes before first arm).
  Remaining: operator picks 3 hidden-profile-shaped motions + freezes the
- manifest, then launch arms.
+ manifest, then launch arms. **DONE (2026-12-08):** operator delegated
+ the pick; pilot motions = **B-5, IE-2, A-5** (each hidden-profile-
+ shaped, domain-diverse, non-circular — A-2 excluded as circular, the
+ hypothesis under test). Frozen manifest `exp1/manifest-pilot.json`
+ (sha256 `385862816770975b46ebc1aef384997c14ab4835c789d829e7216c7a031cbf4b`,
+ 9 cells = 3 motions × 3 ops-runnable arms). Scorer restructured around
+ `cells` (per-motion CR vs that motion's single_agent baseline, per-
+ motion ±10% band, output path derived from manifest stem so the frozen
+ file is never clobbered). Launcher honors `AGORA_DEBATE_OUT` /
+ `AGORA_DEBATE_HOST_OUT` (defaults unchanged) so each cell lands in
+ `ops/research/adjudications/exp1/<MOTION>-arm-<ARM>/`. Pilot charters
+ written: `motions/b-5.md`, `motions/ie-2.md`, `motions/a-5.md`.
+ **Launch-ready** — fires only after ANE-1 completes and :8090 frees
+ (serial, ~9–11 h).
 
 ## Motion candidates
 
