@@ -239,5 +239,59 @@ instruction-enforced R1, not full cognitive isolation.
 
 ## Bolt second opinion
 
-> (pending — `second_opinion_bolt.py --motion b-5.md --artifact
-> B-5-adjudication.md`, :8092 CPU lane, zero-GPU-contention.)
+`second_opinion_bolt.py --motion b-5.md --artifact B-5-adjudication.md`
+(nemotron-bolt-e4b @ :8092 CPU lane, zero-GPU-contention). Output:
+`docs/research/second-opinion/b-5.md-bolt.json`.
+
+**`agrees_with_primary_verdict: False`** — but the dissent is *methodological*,
+not a content rebuttal. Bolt **grades all 5 procedural claims `supported`**
+(4/4 R1; default 2/4; non-vacuous protocol-form verdict; Dharmaguptaka rules
+60–85 search-verified; CR=11.79 ruled unreliable on the 1079% band). It does
+**not** dispute the MES/SC pass, the 4/4 R1, or the substantive verdict — it
+challenges the *confidence* attached to them.
+
+Dissent points (verbatim):
+
+1. **"G1 PASS relies on instruction-enforced compliance, not cognitive
+   independence."** — "The staggered nature of R1 and the lack of platform-level
+   visibility scoping negate a true measure of independence."
+2. **"SC=0.75 only measures explicit-reference compliance, not cognitive
+   contamination prevention."** — "The challenger's convergence reference
+   demonstrates implicit anchoring despite the low explicit violation rate."
+3. **"The initial confidence rating (0.80–0.82) is premature."** — "The core
+   judgment metric (CR) was flagged as unreliable for this specific arm, meaning
+   the judgment rests solely on two partial metrics (MES/SC)."
+
+Bolt strongest-surviving-alternative read: the challenger's register-sufficiency
+position — "which the artifact correctly identifies but potentially overweights
+by framing it solely as the 'strongest surviving alternative' rather than a
+fundamentally different, potentially more robust, epistemological stance."
+
+Bolt overall assessment (verbatim): "The audit confirms procedural success (4/4
+R1, MES/SC pass) but highlights critical methodological fragility. The verdict's
+certainty is undermined by documented caveats—specifically, that independence was
+instructional, not cognitive—and the unreliability of the CR metric. The
+structural process success does not validate the certainty of the substantive
+conclusion."
+
+### Operator response to the dissent
+
+Bolt's points 1 and 2 **agree with and sharpen** the caveats this adjudication
+already carries (see the G1 CAVEAT and the SC load-bearing caveat); I accept
+them in full and they now travel with the metric as binding. Two clarifications:
+
+- **Point 3 conflates two distinct confidences.** The "0.80–0.82" in this
+  document is the **room's confidence in the *content* verdict** (protocol-form
+  correct, non-vacuous) — a Layer-2 number. Bolt is flagging the confidence of
+  the **EXP-1 metric judgment** (MES/SC adoption evidence), which is a separate
+  Layer-3 question. Accepted refinement: the **metric-level** confidence is
+  correctly *lower* than 0.80–0.82, because CR is unreliable and the judgment
+  rests on MES/SC alone under a staggered, instruction-enforced R1. The
+  content-confidence (0.80–0.82) stands on the room's own evidence (3
+  register-verified cases, 0 fabrications); the metric-confidence does not.
+- **Net standing:** B-5 per-motion is **favored on independent_briefs** for MES
+  and SC (both pass), with the cost premium real-but-non-dispositive (band OUT)
+  and the R1-independence claim **downgraded from "cognitive isolation" to
+  "explicit-reference compliance under instruction-enforced, staggered R1."**
+  This is exactly the fragility the pilot is built to surface; it is a
+  per-motion result and does not make the pilot-level adoption decision.

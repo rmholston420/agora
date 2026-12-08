@@ -1,0 +1,63 @@
+{
+  "motion": "ops/research/motions/b-5.md",
+  "claims": [
+    {
+      "claim": "The independent_briefs arm achieved substantive R1 briefs from all four seats.",
+      "grade": "supported",
+      "note": "Supported by per-seat post counts and G1 PASS declaration."
+    },
+    {
+      "claim": "The default arm failed Round-1 independence because only two seats posted R1 briefs.",
+      "grade": "supported",
+      "note": "Supported by the G1 comparison section detailing 2/4 contribution."
+    },
+    {
+      "claim": "The final verdict was that the evidence-weighting protocol was correct and the motion was not vacuous.",
+      "grade": "supported",
+      "note": "Supported by the arm's verdict summary."
+    },
+    {
+      "claim": "The Dharmaguptaka correction (rules 60\u201385) was confirmed through search verification.",
+      "grade": "supported",
+      "note": "Supported by G3 stating the correction was 'search-verified' from post 01a254eb."
+    },
+    {
+      "claim": "The CR metric (11.79) was ruled unreliable because the compute band exceeded 1079.2%.",
+      "grade": "supported",
+      "note": "Supported by Layer 3 Mechanical section regarding the compute band OUT."
+    }
+  ],
+  "confidence_assessment": "The stated confidence of 0.80\u20130.82 is not fully justified. While MES and SC pass, the audit notes significant methodological caveats regarding staggered/instruction-enforced R1 (not cognitive isolation) and the CR metric being explicitly unreliable, weakening the certainty of the final synthesis.",
+  "strongest_surviving_alternative": "The challenger's 'register-sufficiency' position, which the artifact correctly identifies but potentially overweights by framing it solely as the 'strongest surviving alternative' rather than a fundamentally different, potentially more robust, epistemological stance.",
+  "dissent_points": [
+    {
+      "point": "G1 PASS relies on instruction-enforced compliance, not cognitive independence.",
+      "why": "The staggered nature of R1 and the lack of platform-level visibility scoping negate a true measure of independence."
+    },
+    {
+      "point": "SC=0.75 only measures explicit-reference compliance, not cognitive contamination prevention.",
+      "why": "The challenger's convergence reference demonstrates implicit anchoring despite the low explicit violation rate."
+    },
+    {
+      "point": "The initial confidence rating (0.80-0.82) is premature.",
+      "why": "The core judgment metric (CR) was flagged as unreliable for this specific arm, meaning the judgment rests solely on two partial metrics (MES/SC)."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The audit confirms procedural success (4/4 R1, MES/SC pass) but highlights critical methodological fragility. The verdict's certainty is undermined by documented caveats\u2014specifically, that independence was instructional, not cognitive\u2014and the unreliability of the CR metric. The structural process success does not validate the certainty of the substantive conclusion.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/exp1/B-5-arm-independent_briefs/B-5-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 1806,
+      "prompt_tokens": 4383,
+      "total_tokens": 6189,
+      "prompt_tokens_details": {
+        "cached_tokens": 1
+      }
+    },
+    "finish": "stop"
+  }
+}
