@@ -241,6 +241,21 @@ gate tuning); the low-side miscalibration is recorded here and will be
 re-verified empirically on the next cost_baseline cell (IE-2). Operator chose
 to complete motion B-5 (fire B-5 independent_briefs) before scaling to the
 remaining cells.
+
+**Scorer dry-run note (2026-12-08, 2-cell partial manifest, zero GPU):**
+`score_exp1.py` consumes the A3 manifest correctly (CR math verified:
+default = 1,806,359 / 245,763 = 7.35x cost_baseline, as expected for a
+4-seat debate vs a 1-seat room). One pre-registered criterion is logged
+as NOT APPLICABLE to this arm set (NOT re-tuned): `compute_band`
+(tokens across a motion's 3 arms within 10%) assumes structurally
+comparable arms (equal seat count), but `cost_baseline` is a deliberate
+cost experiment (1 working seat + muted ballast), so the B-5 spread is
+structurally 635% OUT. The CR ratio is the correct cross-arm cost metric
+for this pilot. Also confirmed: the scorer's `SC` metric
+(r1_independence.compliance = fraction of R1 briefs that do NOT reference
+another seat's R1 post; synthesizer exempt) is a distinct check from the
+adjudication's G1 gate (independence *form* = counterargument + stated
+confidence) — both are reported per arm, neither substitutes for the other.
 ### F5 attempt-2 record (run 01a25422, STOPPED by operator at 11 min / 17
 model calls, A2 driver on the wire): **F5a FAIL again** — observer-1 posted
 a full 6,719-char "**Synthesizer — Round 1 Position**" (twice), verbatim
