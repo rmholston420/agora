@@ -411,8 +411,16 @@ def _nudge(api: _Api, room_id: str, message: str) -> None:
 
 def _stop(api: _Api, room_id: str) -> None:
     st, body = api._req("POST", f"/api/rooms/{room_id}/commands/stop", {})
-    if st != 200:
-        raise SystemExit(f"stop failed (room={room_id}): {st} {body}")
+    if st == 200:
+        return
+    if st == 422 and "archived" in str(body.get("message", "")):
+        # Attempt-2 lesson (2026-12-08, run 01a25422): the operator may
+        # archive the room mid-run (or a prior stop already landed), in which
+        # case the run is terminal and only the extraction below is left.
+        # The old code SystemExit'd HERE and lost the transcript/state.
+        _log("  stop skipped: room already archived (run terminal) — extracting anyway")
+        return
+    raise SystemExit(f"stop failed (room={room_id}): {st} {body}")
 
 
 async def _extract_transcript(
