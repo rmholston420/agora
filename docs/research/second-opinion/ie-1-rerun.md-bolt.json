@@ -1,0 +1,55 @@
+{
+  "motion": "The Caucasus\u2013Lower Volga model is currently the best explanation of the common origin of Anatolian and the other Indo-European branches.",
+  "claims": [
+    {
+      "claim": "Yamnaya ancestry from CLV and Anatolian ancestry from CLV are verified by primary sources (PubMed/PMC/bioRxiv).",
+      "grade": "supported",
+      "note": "Confirmed against PubMed PMID 39910300, PMC11042377, bioRxiv 2024.04.17.589597v1."
+    },
+    {
+      "claim": "The CLV\u2192Anatolia mixture date (4382 \u00b1 63 BCE) predates the Yamnaya expansion (~3750\u20133350 BCE).",
+      "grade": "supported",
+      "note": "Dated 4382 \u00b1 63 BCE by DATES in PMC11042377 (Extended Data Fig. 2f)."
+    },
+    {
+      "claim": "The EHG-absence in Anatolian samples argues against a Yamnaya-mediated route.",
+      "grade": "unverifiable",
+      "note": "Primary confirmation of EHG absence is only secondary source (ExploreYourDNA/Kossina substack), not confirmed in PMC snippets."
+    },
+    {
+      "claim": "CLV is the only model genetically connecting both Anatolian and non-Anatolian IE in the debate.",
+      "grade": "supported",
+      "note": "The Steppe-centric model was noted as being silent on Anatolian in the comparison class."
+    },
+    {
+      "claim": "The linguistic inference step is the precise epistemic gap, countered by Heggarty's threshold argument and the paper's own hedge.",
+      "grade": "supported",
+      "note": "Heggarty's counterweight and the paper's 'except for' hedge are cited in PMC11042377."
+    }
+  ],
+  "confidence_assessment": "The stated confidence (~0.58 for the motion as a whole) is justified because the audit correctly isolates the finding into a precise split: genetic support is strongly evidenced (0.70), while the linguistic superlative is demonstrably contested by expert counterweights (0.45). The uncertainty is not smeared across unverified claims but confined to the specific, named epistemic gap.",
+  "strongest_surviving_alternative": "The CLV model correctly identifies the common genetic source population, but the linguistic inference from genetic connection to language-carrying migration is underdetermined.",
+  "dissent_points": [
+    {
+      "point": "The motion should be deemed supported overall, not split.",
+      "why": "The core of 'common origin' is genetically established and verified, and the linguistic caveat is noted as a *limitation* of the paper's scope, not a refutation of the shared genetic source."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication accurately identifies the material strengthening from verifiable search results, particularly the restoration of the timing pillar. However, the primary verdict overstates the motion's support by collapsing the genetic and linguistic layers into a single judgment. The evidence supports a precise split, not a monolithic 'supported' verdict.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "../ops/research/adjudications/debate-ie-1-rerun/ie-1-rerun-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 767,
+      "prompt_tokens": 4196,
+      "total_tokens": 4963,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

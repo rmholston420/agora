@@ -37,10 +37,16 @@ Rules:
   arm parameterization (single-agent / independent-briefs /
   debate-from-start / per-seat private evidence shards) + pre-registered
   hidden-profile motion manifest + compute-matching (±10% from
-  `model_calls`) + scorer. Pilot: 3 arms × 3 motions ≈ 9 h :8090; full
-  pre-registered set ≈ 40 h. The sealed-via-platform-change arm is
-  separate product work (context-loader visibility scoping, own ADR).
-  Status: `designed` (harness not yet built).
+  `model_calls`) + scorer. pilot: 3 arms × 3 motions ≈ 9 h :8090; full pre-registered set ≈ 40 h.
+ The sealed-via-platform-change arm is separate product work
+ (context-loader visibility scoping, own ADR). Status: `harness-built`
+ (2026-12-07, commit `bc58d5c`: `debate_arms.py` arm registry with
+ fail-closed `resolve_arm`, driver/launcher wiring, `exp1/score_exp1.py`
+ scorer — tokens from `resource_budget_scopes` meter, R1 independence,
+ CR + ±10% compute band, MES/DER rubric worksheet; pre-registration
+ template `exp1/manifest-template.json` freezes before first arm).
+ Remaining: operator picks 3 hidden-profile-shaped motions + freezes the
+ manifest, then launch arms.
 
 ## Motion candidates
 
@@ -72,7 +78,20 @@ Rules:
   search, with results cross-checked in G5). Compute: ~1 h. Status:
   `candidate`.
 
-- **C-3** — (next: IE-1 re-run closing section, when it lands.)
+- **C-3 — D1 seat-claim race (protocol hardening)** (source: IE-1 re-run,
+  run `01a252ab`). Statement: "The D1 open self-claim seat protocol
+  races when agents wake near-simultaneously — seats get double-claimed
+  before claims are mutually visible; assign seats by agent handle at
+  creation instead." Trigger: re-run round 1 — each of challenger /
+  evidence-auditor / synthesizer was claimed by two posts; the room
+  flagged it itself and resolved via first-claim-valid + unseated
+  contributors, so all four perspectives argued to completion. Scope
+  boundary: a protocol-strength motion (charter/driver fix), not a
+  content motion; the fix is a driver change (deterministic seat
+  assignment) more than a debate topic. Load-bearing gate: G1 (independence
+  requires unambiguous seat identity). Compute: ~1 h. Status: `candidate`
+  (charter fix can also just be applied directly — debating it is
+  optional; cheap either way).
 
 ## Queue interaction
 

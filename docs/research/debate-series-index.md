@@ -97,12 +97,23 @@ source). Residual: verbatim-from-unsnippetable-books provenance risk
 (Anālayo 2010 rule quotes not in snippets; confidence downgraded in
 cross-exam). Artifacts in `adjudications/debate-b-1/`.
 
-**IN FLIGHT: IE-1 re-run** (run `01a252ab`, room `debate ie-1-rerun
-224121`, launched 22:41 UTC) — attempt 2's verdict was earned under the
-broken search lane; re-run tests whether "Caucasus–Lower Volga best
-explains" survives with working searches. Charter `ie-1-rerun.md`
-(pre-committed G1–G5 + mandatory delta-vs-attempt-2 section). Next after:
-**ANE-1** (charter drafted, `ane-1.md`), then 04 → A-2 per series order.
+**COMPLETE: IE-1 re-run** (run `01a252ab`, room `debate ie-1-rerun
+224121`, 22:41–23:42 UTC, 36 posts, 9 web_search: 8 ok + 1 failed→retried)
+— **ADR-0080 field test PASS**. Split verdict: genetic layer
+SUPPORTED (~0.70), linguistic layer CONTESTED (~0.45); motion as stated
+~0.58, best read as a genetic-layer claim in linguistic-historical
+language. Net **STRENGTHENED** vs attempt 2: observation layer
+primary-verified (PubMed/PMC/bioRxiv), 4382±63 BCE DATES estimate
+primary-anchored (ED Fig 2f) with the room's own P-value-conflation
+correction, chief genetic competitor (Steppe-primary + secondary
+contact) weakened; Heggarty's peer-linguist counterweight *discovered
+via search* (not in charter) and verified primary. 0 fabrications.
+Process finding: round-1 seat-claim race → candidate C-3. Bolt second
+opinion: disagrees with primary (leans "supported overall"). Artifacts
+in `adjudications/debate-ie-1-rerun/`.
+
+**NEXT: ANE-1** (charter drafted, `ane-1.md`), then 04 → A-2 per series
+order.
 Two superseded debate rooms (ie-1 attempt-1 071614, i-2 round-1 093117)
 archived to clear the launcher's ≤5-tick-rooms guard; the 4 canonical
 rooms (ie-1 073242, i-2 105236, 02 124745, b-1 210704) remain visible in
