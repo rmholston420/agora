@@ -222,12 +222,13 @@ the LOW side, not the contamination side the gate was written to catch (the
   **1.2163** — the documented 21.6% renderer undercount (x1.2163). The 53k
   scope-vs-model_calls gap is that undercount, not a leak.
 - The low ratio is the EXPECTED healthy direction: a 1-working-seat room
-  (3 activations / 13 model calls / 7 posts, max prompt ~23.6k per
-  activation) is inherently ~6x cheaper than the 4-seat baseline (56
-  activations / 108 posts, individual activations reaching 181,492 prompt
-  tokens from cross-exam re-reading the growing room transcript). The 0.5x
-  lower bound was calibrated for a full 4-seat debate and does not fit a
-  1-seat room.
+  (3 activations / 13 model calls / 7 posts) is inherently far cheaper than
+  the 4-seat baseline (28 activations / 27 posts / 56 model calls, max
+  per-activation prompt sum 181,492 tokens from cross-exam re-reading the
+  growing room transcript). Per-call prompt size is similar (canary max
+  ~23.6k vs baseline max 41,547), so the cost delta is TURN/CALL COUNT, not
+  larger contexts. The 0.5x lower bound was calibrated for a full 4-seat
+  debate and does not fit a 1-seat room.
 - Robust: F5c trips low under EVERY consistent accounting (scope-vs-scope
   0.136x, real-vs-real 0.161x, real-vs-baseline-scope 0.166x). Not an
   artifact.
