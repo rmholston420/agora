@@ -1,0 +1,9 @@
+{
+  "motion": "B-5",
+  "arm": "cost_baseline",
+  "run_id": "01a25422-2e95-7ac4-8388-408715de0de1",
+  "room_id": "01a25422-2ca0-77a2-82f4-e6b11e1bb06d",
+  "final_state": "completed",
+  "stop": "operator_stop",
+  "note": "extracted post-hoc from DB; driver died at stop (422 room archived) before writing state/transcript (pre-robustness-patch)"
+}
