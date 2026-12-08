@@ -449,6 +449,11 @@ class RoomMember(Base):
         SAEnum(ProtocolRole, name="protocol_role"), nullable=False
     )
     initial_stance: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    #: ADR-0081: a muted member is present (counts toward composition / the
+    #: ≥3 floor) but is excluded from social wake eligibility — never woken,
+    #: never posts, never grabs a role. Opt-in default FALSE (existing rows /
+    #: callers byte-identical to pre-ADR-0081).
+    muted: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

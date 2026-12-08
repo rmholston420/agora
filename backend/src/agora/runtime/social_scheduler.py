@@ -51,6 +51,7 @@ from agora.db.models import (
     OutboxState,
     Post,
     Room,
+    RoomMember,
     RoomMode,
     RoomStatus,
     Run,
@@ -602,6 +603,24 @@ class SocialAttentionScheduler:
         agent = (await session.execute(select(Agent).where(Agent.id == agent_id))).scalar_one_or_none()
         if agent is None or not agent.enabled:
             return False, "agent_disabled"
+        # ADR-0081: a muted member (room-level) is present but excluded from
+        # social wake eligibility — never woken, never posts, never grabs a
+        # role. Room-level analog of the agent-level `enabled` gate above, so
+        # it precedes cooldown/breaker accounting (a muted seat must not
+        # consume or be affected by it). Opt-in: `muted` defaults FALSE, so an
+        # unmuted seat returns exactly the pre-ADR-0081 behavior.
+        if (
+            (
+                await session.execute(
+                    select(RoomMember.muted).where(
+                        RoomMember.room_id == room.id, RoomMember.agent_id == agent_id
+                    )
+                )
+            )
+            .scalar_one_or_none()
+            is True
+        ):
+            return False, "member_muted"
         # §8.3: a nonterminal independent-run investigator defers ALL its
         # social activations across rooms.
         if await self._independent_run_excluded(session, agent_id):

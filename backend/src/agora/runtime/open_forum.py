@@ -40,6 +40,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from agora.db.models import (
     Activation,
     Room,
+    RoomMember,
     RoomMode,
     RoomStatus,
     Run,
@@ -112,7 +113,25 @@ class OpenForumScheduler:
                         .scalars()
                         .all()
                     )
+                    # ADR-0081: skip muted members at the CREATE side so they
+                    # do not accumulate orphan pending cadence wakes. The
+                    # scheduler's universal gate (scheduler._create_activation)
+                    # is the authoritative enforcement; this is hygiene — a
+                    # muted seat never even gets a cadence wake to begin with.
+                    muted_ids = (
+                        (
+                            await session.execute(
+                                select(RoomMember.agent_id).where(
+                                    RoomMember.room_id == room.id, RoomMember.muted.is_(True)
+                                )
+                            )
+                        )
+                        .scalars()
+                        .all()
+                    )
                     for m in members:
+                        if m.agent_id in muted_ids:
+                            continue
                         if await self._maybe_wake(session, run, m.agent_id, now=now):
                             report.scheduled += 1
                 await session.commit()

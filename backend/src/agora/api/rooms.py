@@ -283,7 +283,7 @@ async def create_room(body: RoomCreate, request: Request) -> Any:
     # §14.2: validate BEFORE touching the DB (cheap, stable issues list).
     try:
         specs = [
-            MemberSpec(agent_id=m.agent_id, role=normalize_role(m.role), stance=m.stance)
+            MemberSpec(agent_id=m.agent_id, role=normalize_role(m.role), stance=m.stance, muted=m.muted)
             for m in body.members
         ]
     except ValueError as exc:
@@ -315,7 +315,11 @@ async def create_room(body: RoomCreate, request: Request) -> Any:
         for sp in specs:
             session.add(
                 RoomMember(
-                    room_id=room.id, agent_id=sp.agent_id, protocol_role=sp.role, initial_stance=sp.stance
+                    room_id=room.id,
+                    agent_id=sp.agent_id,
+                    protocol_role=sp.role,
+                    initial_stance=sp.stance,
+                    muted=sp.muted,
                 )
             )
         await session.flush()
@@ -389,6 +393,7 @@ async def get_room(room_id: str, request: Request) -> Any:
                     protocol_role=m.protocol_role,
                     initial_stance=m.initial_stance,
                     handle=a.handle if a else None,
+                    muted=m.muted,
                 )
             )
         frame = None
@@ -546,7 +551,11 @@ async def add_member(room_id: str, body: RoomMemberIn, request: Request) -> Any:
             raise validation_error("member is already in the room", details={"agent_id": body.agent_id})
         session.add(
             RoomMember(
-                room_id=room_id, agent_id=body.agent_id, protocol_role=role, initial_stance=body.stance
+                room_id=room_id,
+                agent_id=body.agent_id,
+                protocol_role=role,
+                initial_stance=body.stance,
+                muted=body.muted,
             )
         )
         await session.flush()

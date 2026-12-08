@@ -29,6 +29,9 @@ class MemberSpec:
     agent_id: str
     role: ProtocolRole
     stance: str | None = None
+    #: ADR-0081: carried like `stance` for persistence; composition validation
+    #: is role/stance-based and does not inspect mute.
+    muted: bool = False
 
 
 def _counts(members: list[MemberSpec]) -> dict[ProtocolRole, int]:

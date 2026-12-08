@@ -50,6 +50,7 @@ from agora.db.models import (
     Event,
     Outbox,
     Room,
+    RoomMember,
     RoomStatus,
     Run,
     RunMember,
@@ -452,6 +453,26 @@ class Scheduler:
         ).scalar_one_or_none()
         if member is None:
             return None  # no run membership: stay pending, no activation
+        # ADR-0081: a muted room member is present (counts toward composition
+        # / the >=3 floor) but is excluded from EVERY activation path — this
+        # is the universal wake->activation chokepoint, so the mute covers all
+        # wake reasons (scheduled cadence, phase_entry, operator nudge, mention
+        # ...), not just social-attention wakes. A muted seat is never woken,
+        # never posts, never grabs a role. Opt-in: `muted` defaults FALSE, so
+        # an unmuted member takes exactly the pre-ADR-0081 path. (The wakes
+        # stay pending; the room proceeds on its remaining active members.)
+        if (
+            (
+                await session.execute(
+                    select(RoomMember.muted).where(
+                        RoomMember.room_id == room.id, RoomMember.agent_id == agent_id
+                    )
+                )
+            )
+            .scalar_one_or_none()
+            is True
+        ):
+            return None
         wake_ids = [w.id for w in wakes]
         activation_id = new_id()
         activation = Activation(

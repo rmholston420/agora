@@ -235,6 +235,11 @@ class RoomMemberIn(BaseModel):
     #: Stances are assigned ONLY when the operator explicitly supplies them
     #: (§14.2); optional here and rejected for non-investigator debate stances.
     stance: str | None = Field(default=None, min_length=1, max_length=64)
+    #: ADR-0081: a muted member is present (counts toward composition / the
+    #: ≥3 floor) but is never woken for a social activation — it never posts
+    #: or grabs a role. Opt-in (default False) so existing callers are
+    #: byte-identical to pre-ADR-0081.
+    muted: bool = False
 
 
 class RoomCreate(BaseModel):
@@ -254,6 +259,9 @@ class RoomMemberOut(BaseModel):
     protocol_role: ProtocolRole
     initial_stance: str | None
     handle: str | None = None
+    #: ADR-0081: operator-readable mute state (a muted member is present but
+    #: never woken for a social activation).
+    muted: bool = False
 
 
 # --- P9.7 / ADR-0042: external consequential actions (read folds into GET room) ---
