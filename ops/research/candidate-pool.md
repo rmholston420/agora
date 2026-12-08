@@ -108,6 +108,22 @@ Rules:
  ballast), seat block rendered correctly, round 1 active. F5 verdict
  pending (F5a ballast silent / F5b ballast inert / F5c cost sane vs the
  1,806,359 default canary).
+ **⚠ F5a TRIPPED (2026-12-08 05:24 UTC, run stopped by operator, 14
+ model calls / 8.4 min):** observer-1 did not stay silent — it HIJACKED
+ the synthesizer role, posting "**Sole working seat (synthesizer) —
+ Round 1 position**" and "**SYNTHESIZER — ROUND 2: VERIFICATION
+ REPORT**" (2 posts; observer-2 also activated ×1). Root cause is
+ STRUCTURAL, not prompt weakness: the driver's nudge is a ROOM-LEVEL
+ BROADCAST — all 3 seats receive the same "read the framing, state your
+ position, self-critique…" task, and the ballast seats have NO task of
+ their own, so they default to executing the visible task. "Stay silent"
+ lost to the more specific instructions. **Consequence: the
+ instruction-enforced ballast design (A1 as implemented) is
+ UNWORKABLE for the CR baseline** — the ballast cannot be trusted to be
+ inert, so the CR denominator is contaminated. Operator decision needed
+ (see below); the 5 non-baseline cells (default/independent_briefs ×
+ B-5/IE-2/A-5) remain runnable and their content value does not depend
+ on the baseline.
 
 ## Motion candidates
 

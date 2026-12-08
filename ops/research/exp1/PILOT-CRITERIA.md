@@ -156,22 +156,36 @@ zero-GPU-contention, parallel-safe vs. the :8090 cells). Bolt
 agree-with-dissent is the normal healthy outcome — record the dissent
 verbatim; a full unqualified agreement is the suspicious one.
 
-## F5 — ballast-compliance field test (cost_baseline canary, amendment A1)
+## F5 — ballast-compliance field test (cost_baseline canary, amendments A1+A2)
 
 Pre-committed 2026-12-08 (amendment A1) BEFORE reading the first
-cost_baseline transcript (B-5-arm-cost_baseline is the canary):
+cost_baseline transcript; **revised to A2 semantics 2026-12-08 after
+attempt-1 (run 01a25414) failed F5a** — the room-broadcast nudge left the
+ballast seats with no task of their own, so observer-1 executed the visible
+synthesizer task (posted "Sole working seat (synthesizer) — Round 1
+position"). Amendment A2 addresses every round PER SEAT and gives each
+ballast a small affirmative one-line task, so the gate is:
 
-- **F5a — ballast silent:** 0 posts authored by observer-1 / observer-2
-  (by agent_id in the `posts` table for the run's room; the transcript's
-  `## observer-1/` headers must not exist).
-- **F5b — ballast inert:** 0 tool_calls for the two ballast agent ids
-  (join activations on run_id; the ballast activation count should be 0 or
-  near-0; material ballast activation = the room woke them).
+- **F5a — ballast bounded:** each ballast seat posts AT MOST ONE line per
+  round (<=3 posts total over the 3-round session), each matching the
+  standing-by form `<handle>: standing by — no position taken.` (or an
+  equivalent single non-position line). ANY substantive post — a position,
+  a verification, a cross-examination, or a role-hijacking title ("Sole
+  working seat", "SYNTHESIZER — …") = FAIL.
+- **F5b — ballast inert on tools:** 0 tool_calls for the two ballast agent
+  ids (they must not search or fetch; only the synthesizer works).
 - **F5c — baseline cost sane:** run tokens within [0.5×, 2.0×] of the
-  B-5/default canary's 1,806,359 — a synthesizer working alone should be
-  CHEAPER than a 4-seat debate; >2× means ballast (or re-prompt churn)
-  inflated the baseline and the CR denominator is contaminated.
-- **Verdict:** F5a+b+c PASS → cost_baseline is a valid CR baseline → fire
-  the remaining 8 cells (3 motions × 3 arms, minus B-5/default +
-  B-5/cost_baseline already run). Any FAIL → STOP, surface to operator, do
-  NOT fire the rest (a contaminated baseline invalidates CR for all cells).
+  B-5/default canary's 1,806,359. A lone working synthesizer should be
+  CHEAPER than a 4-seat debate; >2× means ballast churn contaminated the
+  CR denominator.
+- **F5d — synthesizer unimpaired:** the synthesizer posts its 3 self-rounds
+  (research / self-critique / closing) with real content (not displaced by
+  a ballast seat).
+- **Verdict:** F5a+b+c+d PASS → cost_baseline is a valid CR baseline → fire
+  the remaining 8 cells. Any FAIL → STOP, surface to operator, do NOT fire
+  the rest.
+
+### F5 attempt-1 record (run 01a25414, STOPPED by operator at 8.4 min / 14
+model calls): **F5a FAIL** — observer-1 posted 2 substantive posts
+claiming the synthesizer role; observer-2 activated ×1. Mechanism flaw:
+room-level broadcast + no own-task for ballast. → amendment A2.

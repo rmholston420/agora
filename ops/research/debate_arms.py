@@ -148,14 +148,17 @@ COST_BASELINE_ROLES: dict[str, str] = {
     "observer-2": "silent ballast (non-voting observer)",
 }
 
-#: Re-asserted on EVERY round for the cost_baseline arm (a 3-round session; a
-#: one-line reminder per round beats a single round-1 instruction the model
-#: may forget). Appended to the ballast-directed portion of the nudge.
-BALLAST_SILENCE_DIRECTIVE = (
-    " BALLAST SEATS (observer-1, observer-2): you are NON-VOTING observers. "
-    "Do NOT post, do NOT take a position, do NOT cross-examine, and do NOT "
-    "call any tool. Your only role is to keep the room a valid composition. "
-    "The synthesizer is working the motion ALONE; do not interrupt, answer, "
-    "or echo them. If you are unsure whether to act, the answer is NO — stay "
-    "silent."
+#: Re-asserted on EVERY round for the cost_baseline arm (amendment A2):
+#: per-seat addressing. Attempt 1 (run 01a25414) FAILED F5a: the nudge is a
+#: room-level broadcast, and a ballast seat with NO task of its own executed
+#: the visible synthesizer task (observer-1 posted "Sole working seat
+#: (synthesizer) — Round 1 position"). Fix: each round is addressed per seat,
+#: and each ballast seat gets a small AFFIRMATIVE task (one standing-by line)
+#: rather than a negative-only "stay silent" — an agent with an explicit own
+#: task does not default to the visible task.
+BALLAST_STANDBY_TASK = (
+    "Your task for this round is EXACTLY ONE line, nothing more: "
+    "\"{seat}: standing by — no position taken.\" Do NOT take a position, "
+    "do NOT search, do NOT call any tool, do NOT comment on or engage the "
+    "synthesizer's post. Post that one line and stop."
 )

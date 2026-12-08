@@ -476,27 +476,42 @@ async def main() -> int:
     # Round 1 only: by round 2 seats are already established, and the
     # block must not re-fire.
     if arm == "cost_baseline":
-        # Amendment A1: the D1_SEAT_ORDER positional fallback would mislabel a
-        # 3-seat room (advocate/challenger/...); instead pin the ballast seats
-        # to a NON-VOTING role so they only exist to satisfy the composition
-        # floor. The synthesizer is the sole working seat.
+        # Amendment A1+A2: the D1_SEAT_ORDER positional fallback would
+        # mislabel a 3-seat room (advocate/challenger/...); instead pin the
+        # ballast seats to a NON-VOTING role so they only exist to satisfy the
+        # composition floor. The synthesizer is the sole working seat.
+        #
+        # Amendment A2 (post attempt-1 F5a failure, run 01a25414): the nudge is
+        # a ROOM-LEVEL BROADCAST, and a ballast seat with no task of its own
+        # executed the visible synthesizer task. So each round is addressed
+        # PER SEAT, and each ballast gets a small AFFIRMATIVE one-line task
+        # (standing by) rather than a negative-only "stay silent".
         seat_assignments = [
             (handle, debate_arms.COST_BASELINE_ROLES.get(handle, enum_role))
             for enum_role, handle in seats
         ]
         lines = "\n".join(f"- {h}: **{r}**" for h, r in seat_assignments)
-        seat_block = (
-            "SEAT ASSIGNMENT (authoritative, driver-assigned — OVERRIDES the "
-            "open self-claim mechanic; do NOT post a 'CLAIM: …' line, and do "
-            "not take a seat assigned to another agent). The SYNTHESIZER is the "
-            "SOLE WORKING SEAT for this session; the ballast seats are "
-            "non-voting observers who exist only to keep the room a valid "
-            "3-member composition and must remain silent.\n" + lines + "\n"
-            + debate_arms.BALLAST_SILENCE_DIRECTIVE + "\n\n"
-        )
-        nudges = [seat_block + nudges_base[0]] + [
-            m + debate_arms.BALLAST_SILENCE_DIRECTIVE for m in nudges_base[1:]
-        ]
+        syn_handle = seats[0][1]
+        ballast_handles = [h for _, h in seats[1:]]
+
+        def _addr(i: int, self_round: str) -> str:
+            block = (
+                "SEAT ASSIGNMENT (authoritative, driver-assigned — OVERRIDES "
+                "the open self-claim mechanic; do NOT post a 'CLAIM: …' line, "
+                "and do not take a seat assigned to another agent). Roles for "
+                "this session:\n" + lines + "\n\n"
+                + "Addressed by handle — ACT ONLY on the block addressed to "
+                "YOUR OWN handle; the blocks for other handles are not tasks "
+                "for you.\n\n"
+            )
+            syn = (f"[TO {syn_handle}] (round {i + 1}/3)\n\n{self_round}\n\n")
+            bal = "".join(
+                f"[TO {h}] {debate_arms.BALLAST_STANDBY_TASK.format(seat=h)}\n\n"
+                for h in ballast_handles
+            )
+            return block + syn + bal
+
+        nudges = [_addr(r, n) for r, n in enumerate(nudges_base)]
     else:
         seat_block, seat_assignments = _seat_assignment_block(topic, seats)
         nudges = [seat_block + nudges_base[0]] + list(nudges_base[1:])
