@@ -63,8 +63,11 @@ Rules:
   Two candidate levers to debate: (a) charter note for book-heavy
   motions (verbatim-from-book = medium confidence unless
   snippet-retrieved), (b) deeper retrieval (the ARIRIAB full text WAS on
-  archive.org in B-1's results — a fetch-behind-snippet step). Compute:
-  ~1 h (D1, 4 seats, 3 rounds). Status: `candidate`.
+ archive.org in B-1's results — a fetch-behind-snippet step). Compute:
+ ~1 h (D1, 4 seats, 3 rounds). Status: `chartered` (2026-12-08,
+ `motions/c-1.md` — two-lever debate: confidence-note (a) vs
+ fetch-behind-snippet (b), G5 requires the auditor to live-verify the
+ fetch lever is mechanically possible with the room's tools).
 
 - **C-2 — room self-constructed falsification probes as a standing D1
   norm** (source: B-1). Statement: "D1 rooms should be required to
@@ -76,7 +79,9 @@ Rules:
   protocol-strength motion (like 02's D3), not a content motion.
   Load-bearing gate: G1/G3 (the probe must actually be RUN with live
   search, with results cross-checked in G5). Compute: ~1 h. Status:
-  `candidate`.
+  `chartered` (2026-12-08, `motions/c-2.md` — three-part probe definition
+  falsifiable/live/falsifying, G4 handles the non-falsifiable-claim edge,
+  G5 requires the auditor to re-run the refutable check live).
 
 - **C-3 — D1 seat-claim race (protocol hardening)** (source: IE-1 re-run,
   run `01a252ab`). Statement: "The D1 open self-claim seat protocol
