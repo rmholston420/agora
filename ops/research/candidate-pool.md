@@ -184,3 +184,9 @@ Rules:
 The pool does NOT reorder the pre-registered series order (IE-1 →
 B-1 → ANE-1 → 04 → A-2 …). Operator may insert a chartered candidate at
 any point; insertions are logged here with the date and the slot taken.
+
+**Coverage + rank decision (2026-12-08):** full 41-motion charter coverage
+audit + the explicit "keep the pre-registered order as THE rank, no
+competing ROI ranking" decision + per-candidate compute/why-now live in
+`ops/research/charter-coverage.md` (single source of truth for coverage
+state; this pool file carries only the room-generated candidates).
