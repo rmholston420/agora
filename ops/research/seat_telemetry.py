@@ -1,0 +1,174 @@
+"""Option A (platform-enforced-seats design, J2: MEASURE) — seat telemetry.
+
+Behavior-neutral by construction: it reads the room's visible posts back and
+classifies each agent post's self-written ``SEAT: …`` line against the seat the
+driver assigned that agent authoritatively. It changes NO prompt, nudge, or
+agent, so it never contaminates another single variable.
+
+Why this exists (A-2 re-test, 2026-12-09): two independent draws across both
+prompt wordings (04 negative, A-2 affirmative) show the model sheds seats to a
+"participant" mode regardless of wording. The one gate that trips on every
+seat-critical motion (G1) was previously an adjudicator *eyeball* over 40-48
+posts. This converts it into a mechanical counter so every future re-test is
+verifiable against a pre-registered threshold.
+
+Two consumption paths:
+  1. driver hook — ``debate_session.main`` calls ``fetch_post_rows`` +
+     ``build_report`` at run-end and writes ``seat_telemetry`` into the run
+     state JSON (future runs).
+  2. post-hoc — for an already-landed run whose driver predates this (e.g.
+     ANE-2): fetch rows by any means (psql/docker), then call
+     ``build_report(rows, seat_of_author)``. ``build_report`` is pure and
+     DB-agnostic on purpose so the post-hoc path stays trivial.
+
+Classification (exact seat-name match — NOT prefix, because ANE-2's
+``advocate`` is a prefix of ``alternative-advocate``):
+  in_seat    — label == the agent's assigned seat
+  crosstalk  — label == a DIFFERENT agent's assigned seat
+  drift      — no SEAT: line, or an off-menu label (participant / no seat / …)
+  other      — present but unrecognized (logged, not silently dropped)
+"""
+from __future__ import annotations
+
+import re
+from typing import Iterable
+
+# Off-menu seat labels the model has actually produced across the series.
+_DRIFT = {
+    "participant",
+    "general participant",
+    "general participant (no seat)",
+    "fifth voice",
+    "sixth voice",
+    "no seat",
+    "nobody",
+    "general",
+    "unseated",
+}
+
+# First ``SEAT: …`` occurrence. Format seen in the wild:
+#   **SEAT: advocate**          -> "advocate"
+#   SEAT: participant (round 1) -> "participant"
+#   SEAT: evidence-auditor      -> "evidence-auditor"
+_SEAT_RE = re.compile(r"\bseat:\s*([^\n]*)", re.IGNORECASE)
+
+
+def extract_seat_label(body: str) -> str | None:
+    """First ``SEAT: …`` line -> normalized seat token, or None if absent.
+
+    The token is cut at the FIRST occurrence of ``*`` (bold close: ``**SEAT:
+    advocate** — brief``), ``(`` (comment: ``participant (round 1)``), or the
+    em-dash ``—`` (``advocate — Initial position``). Seat names never contain
+    any of those (they may contain ``-``: evidence-auditor), so cutting on the
+    set is exact. Order matters: cut BEFORE stripping so ``advocate** brief``
+    -> ``advocate`` rather than swallowing the whole flattened line.
+    """
+    m = _SEAT_RE.search(body or "")
+    if not m:
+        return None
+    raw = m.group(1)
+    for cut in ("*", "(", "\u2014"):  # * ( —
+        idx = raw.find(cut)
+        if idx != -1:
+            raw = raw[:idx]
+    raw = raw.replace("*", "").strip().strip(".,;:").strip()
+    return raw.lower() or None
+
+
+def classify(label: str | None, agent_seat: str, all_seats: set[str]) -> str:
+    """Classify one agent post: in_seat | crosstalk | drift | other."""
+    if label is None:
+        return "drift"
+    lab = label.lower()
+    if lab == agent_seat.lower():
+        return "in_seat"
+    if lab in all_seats and lab != agent_seat.lower():
+        return "crosstalk"
+    if lab in _DRIFT or "participant" in lab or "no seat" in lab:
+        return "drift"
+    return "other"
+
+
+def build_report(rows: Iterable[tuple], seat_of_author: dict[str, str]) -> dict:
+    """rows = [(author, body), ...] (any order; chronology not required).
+
+    Non-agent rows (author not in ``seat_of_author``) are skipped — that
+    naturally excludes the framing/seed post (operator-authored) and any
+    system post. Returns the mechanical G1 counter.
+    """
+    all_seats = set(seat_of_author.values())
+    per_post: list[dict] = []
+    counts = {"in_seat": 0, "crosstalk": 0, "drift": 0, "other": 0}
+    for author, body in rows:
+        seat = seat_of_author.get(author)
+        if seat is None:
+            continue
+        lab = extract_seat_label(body)
+        c = classify(lab, seat, all_seats)
+        counts[c] += 1
+        per_post.append({"author": author, "seat": seat, "label": lab, "class": c})
+    n = sum(counts.values())
+
+    def _r(k: str) -> float:
+        return round(counts[k] / n, 3) if n else 0.0
+
+    return {
+        "n": n,
+        "counts": counts,
+        "in_seat_rate": _r("in_seat"),
+        "crosstalk_rate": _r("crosstalk"),
+        "drift_rate": _r("drift"),
+        "other_rate": _r("other"),
+        "per_post": per_post,
+    }
+
+
+async def fetch_post_rows(room_id: str) -> list[tuple]:
+    """Driver hook: visible room posts as (author, body), chronological.
+
+    Uses the same DB access as the driver (AGORA_DATABASE_URL). Post-hoc
+    callers should NOT use this — fetch by psql and call build_report directly.
+    """
+    from sqlalchemy import text
+    from sqlalchemy.ext.asyncio import create_async_engine
+    import os
+
+    eng = create_async_engine(os.environ["AGORA_DATABASE_URL"], pool=None)
+    try:
+        async with eng.connect() as conn:
+            rows = (
+                await conn.execute(
+                    text(
+                        "select author, body from posts "
+                        "where room_id='" + room_id + "' and visibility='room' "
+                        "and moderation_state='visible' order by created_at, id;"
+                    )
+                )
+            ).fetchall()
+    finally:
+        await eng.dispose()
+    return [(r[0], r[1]) for r in rows]
+
+
+if __name__ == "__main__":
+    # Post-hoc: python -m ops.research.seat_telemetry --rows <tsv> --assign a=s,b=s
+    #   --rows  : file of author<TAB>body-per-line (body may not contain \t/\n after flatten)
+    #   --assign: agent_id=seat pairs (the run's authoritative assignment)
+    import argparse
+    import json
+    import sys
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--rows", required=True)
+    ap.add_argument("--assign", required=True, help="agent_id=seat,agent_id=seat,...")
+    args = ap.parse_args()
+    seat_of_author = dict(p.split("=", 1) for p in args.assign.split(",") if p)
+    rows = []
+    with open(args.rows) as f:
+        for line in f:
+            line = line.rstrip("\n")
+            if "\t" not in line:
+                continue
+            author, body = line.split("\t", 1)
+            rows.append((author, body))
+    print(json.dumps(build_report(rows, seat_of_author), indent=2))

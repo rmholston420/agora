@@ -40,6 +40,7 @@ import uuid
 # launch_debate.sh). The default run (arm=default) is byte-identical to the
 # pre-arms driver; arms differ only in seats + round-1 independence.
 import debate_arms
+import seat_telemetry
 
 # --- D1 role seats ----------------------------------------------------------
 #: The four non-architecture D1 seats, mapped 1:1 onto the 6-value
@@ -561,6 +562,7 @@ async def main() -> int:
     _log("  global_social day scope reset")
 
     members = []
+    agent_ids: list[str] = []
     author_map: dict[str, str] = {}
     # ADR-0081 (pilot v2): the cost_baseline ballast seats are muted at the
     # PLATFORM level at room create — the scheduler never activates a muted
@@ -576,6 +578,7 @@ async def main() -> int:
         # string_pattern_mismatch, zero GPU burned).
         handle = f"debate-{motion.lower()}-{d1_label.lower()}-{i}-{stamp}"
         aid = _create_agent(api, handle, enum_role, pvid)
+        agent_ids.append(aid)
         members.append(
             {"agent_id": aid, "role": enum_role, **({"muted": True} if d1_label in muted else {})}
         )
@@ -618,6 +621,33 @@ async def main() -> int:
 
     transcript = await _extract_transcript(room_id, motion, out_dir, author_map)
 
+    # Option A (platform-enforced-seats design, J2: measure) — behavior-neutral
+    # seat telemetry. Reads the room's visible posts back and classifies each
+    # agent's self-written ``SEAT: …`` line against the seat the driver assigned
+    # it. No prompt/nudge/agent change, so it never contaminates another single
+    # variable. Fail-open: a DB hiccup at teardown must not lose the transcript
+    # (the attempt-2 lesson, 2026-12-08). Only the four-working-seat arms
+    # (default, independent_briefs) carry resolvable seat assignments; the
+    # single_agent / cost_baseline arms use non-working ballast seats and get
+    # an explicit not_applicable marker instead of garbage counts.
+    if arm in ("default", "independent_briefs"):
+        try:
+            _seat_rows = await seat_telemetry.fetch_post_rows(room_id)
+            _seat_of_agent = {
+                aid: role for aid, role in zip(agent_ids, (r for _, r in seat_assignments))
+            }
+            seat_report = seat_telemetry.build_report(_seat_rows, _seat_of_agent)
+            _log(
+                f"  seat telemetry: in_seat={seat_report['in_seat_rate']} "
+                f"crosstalk={seat_report['crosstalk_rate']} drift={seat_report['drift_rate']} "
+                f"(n={seat_report['n']})"
+            )
+        except Exception as e:  # fail-open at teardown
+            seat_report = {"error": str(e)}
+            _log(f"  seat telemetry skipped (fail-open): {e}")
+    else:
+        seat_report = {"not_applicable": f"arm={arm} (non-working ballast seats)"}
+
     state_path = os.path.join(out_dir, f"{motion}-state.json")
     with open(state_path, "w") as f:
         json.dump(
@@ -634,6 +664,7 @@ async def main() -> int:
                 "wall_seconds": round(time.time() - t_launch, 1),
                 "ceiling_tokens": SESSION_TOKENS,
                 "transcript": transcript,
+                "seat_telemetry": seat_report,
             },
             f,
             indent=2,

@@ -159,6 +159,7 @@ HOST_OUT="${AGORA_DEBATE_HOST_OUT:-$OUT/debate-$MOTION}"
 docker cp "$AGORA/$MOTION_FILE" agora-app-api:/tmp/debate-$MOTION.md
 docker cp "$AGORA/ops/research/debate_session.py" agora-app-api:/tmp/debate_session.py
 docker cp "$AGORA/ops/research/debate_arms.py" agora-app-api:/tmp/debate_arms.py
+docker cp "$AGORA/ops/research/seat_telemetry.py" agora-app-api:/tmp/seat_telemetry.py
 
 # Fire in the background (the debate is a 1-2h live-model run). The operator
 # starts this line with background=true + notify; here we just launch it and
