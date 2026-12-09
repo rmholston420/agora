@@ -79,4 +79,18 @@ The trip is the driver's round-3 mechanic (all seats get "final position" nudges
 
 ## Bolt second opinion (nemotron-bolt-e4b, :8092)
 
-_(pending — running on the CPU lane; result appended below)_
+`docs/research/second-opinion/04-bolt.json` — **agrees_with_primary=True**,
+7/7 load-bearing claims graded **supported**.
+
+**Dissent (recorded, adopted as a calibration note):** the adjudication
+"overweighs the model's *choice* to shed seats over the *system's* initial
+correct resolution, potentially mischaracterizing the core problem as prompt
+wording when it is behavioral/emergent." Fair — the seats resolved
+correctly, so the negative-wording contradiction is a *hypothesized*
+contributor, not a proven cause (single draw). Re-framed: v2's affirmative
+wording is a **hypothesis under test by A-2**, not a confirmed fix; if A-2
+drifts under v2, the correct read is that seat-holding is an *emergent*
+property of this model at this context size, and the only reliable lever is
+platform enforcement (ADR-0081 mute/permission pattern) — which is where
+the escalation ladder ends either way. The verdict is unaffected (PASS
+protocol stands on G2+G4+G5+G3-substantive).

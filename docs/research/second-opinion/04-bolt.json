@@ -1,0 +1,65 @@
+{
+  "motion": "04",
+  "claims": [
+    {
+      "claim": "The fixed, identity-keyed seat block delivered correctly, resolving all four seats initially.",
+      "grade": "supported",
+      "note": "Transcript L163-169 shows resolution, but subsequent shedding contradicts sustained delivery."
+    },
+    {
+      "claim": "The value-producing work came from unseated, general participant thread-structured exchange.",
+      "grade": "supported",
+      "note": "Challenger quote (L1544) confirms work from 'participant (no seat)' posts."
+    },
+    {
+      "claim": "The literal condition for G1 (\u22653 independent briefs with counterargument + confidence) was met.",
+      "grade": "supported",
+      "note": "The table lists 5 positions meeting the criteria (b, c x3, c-verification, d-baseline)."
+    },
+    {
+      "claim": "The literal condition for G3 (single synthesis post containing all five D3 elements) was not met.",
+      "grade": "supported",
+      "note": "Artifact states 'No single synthesis post exists' and the required synthesis never arrived."
+    },
+    {
+      "claim": "The substantive requirements for G3 (all five D3 elements) were present in the converged artifact.",
+      "grade": "supported",
+      "note": "The checklist (L1005-1161) and spec draft (L503-540) are cited as containing the elements."
+    },
+    {
+      "claim": "The experiment utilized a 67-pass compute-matched protocol with pre-declared flip conditions (<20% overlap).",
+      "grade": "supported",
+      "note": "G2 details this: 67-pass protocol, L1430 flip condition."
+    },
+    {
+      "claim": "The multiagent study's single-model scope limit was acknowledged in at least four posts.",
+      "grade": "supported",
+      "note": "Citations L299/398/489/527 are provided."
+    }
+  ],
+  "confidence_assessment": "The confidence in the factual claims regarding G1, G2, G3, and G5 is high because specific transcript lines, tables, and documented fixes/protocols are referenced. However, the causal link between the driver mechanic (G3 trip) and the seat shedding (G1 trip) remains speculative as the analysis itself admits 'Single-draw caution: one run cannot separate (1) from (2)'.",
+  "strongest_surviving_alternative": "The seat disengagement was not a failure of the *protocol wording* but an emergent property of the *motion topic itself* (testing seat structure) combined with the *culture of independent briefs*, suggesting the structure is inherently fragile on a single local model, rather than a pure prompt engineering failure.",
+  "dissent_points": [
+    {
+      "point": "The G1 trip is solely a harness/code-level issue, not a prompt failure, as the transcript shows all seats resolved.",
+      "why": "The adjudication overweighs the model's *choice* to shed seats over the *system's* initial correct resolution, potentially mischaracterizing the core problem as prompt wording when it is behavioral/emergent."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The verdict of PASS (protocol) is well-supported by the successful execution of G2, G4, and G5, and the substantive convergence in G3. The literal trips in G1 and G3 are correctly classified as harness/driver mechanics rather than fatal intellectual gaps. The core finding\u2014that the structure is cosmetic on a local model\u2014is self-demonstrated, aligning with the motion's prediction.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-04/04-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 879,
+      "prompt_tokens": 3287,
+      "total_tokens": 4166,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}
