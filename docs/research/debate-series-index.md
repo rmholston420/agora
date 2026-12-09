@@ -282,10 +282,18 @@ qualifier NOT earned by overlapping CIs (25-20 vs 22-18.1ka, overlap 22-20ka);
 strongest alternative = structured-source (the 2020 preprint's Amur component
 in USR1 is the single strongest evidence for it, conditional on peer review);
 next research task = single-α vs per-α model comparison + Amur component free
-parameter, Δχ²/Bayes factor, no new sequencing. Bolt: running. **ESCALATION
-LADDER CLOSED (4 draws, 3 prompt-only, both seat paths, annotation WORSE):
-prompt wording is definitively not a reliable seat-binding lever → platform
-enforcement (Option B identity-binding) is the only remaining lever.**
+parameter, Δχ²/Bayes factor, no new sequencing. Bolt: **agrees=FALSE** (2nd
+series dissent; 5 supported) — two accepted corrections: (1) G1 severity now
+carries the DELIVERABLE-LOSS cost explicitly (structural in cause ≠ costless in
+effect); (2) ladder claim retrenched. **LADDER NOT FORMALLY CLOSED** (Bolt:
+3 prompt-only draws differ in 3 vars at once — motion/seat-path/wording — so
+they are suggestive, NOT a controlled proof of prompt-exhaustion). Strong
+evidence prompt wording is not reliable (both seat paths, annotation WORSE:
+crosstalk 0.278 vs 0.091) → platform enforcement (Option B identity-binding,
+Option A counter = pre-registered gate ≤10% crosstalk AND ≤10% drift) is the
+strongest-supported NEXT lever = the controlled single-var re-test that tests
+the prompt-exhaustion hypothesis; exhaustion claim earned only if Option B also
+fails.
 Two superseded debate rooms (ie-1 attempt-1 071614, i-2 round-1 093117)
 archived to clear the launcher's ≤5-tick-rooms guard; the 4 canonical
 rooms (ie-1 073242, i-2 105236, 02 124745, b-1 210704) remain visible in

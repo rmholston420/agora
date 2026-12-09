@@ -1,0 +1,59 @@
+{
+  "motion": "ane-2",
+  "claims": [
+    {
+      "claim": "The run used the D2 ANNOTATION path, not the D1-fallback path.",
+      "grade": "supported",
+      "note": "The run header explicitly lists the 'annotation path' arm."
+    },
+    {
+      "claim": "Two non-packet preprints (Ning 2020, Flegontov 2023) were independently live-verified as real.",
+      "grade": "supported",
+      "note": "G5 confirms independent live verification of both DOIs at adjudication time."
+    },
+    {
+      "claim": "The telemetry showed a drift rate of 0.611 and a crosstalk rate of 0.278 for ANE-2.",
+      "grade": "supported",
+      "note": "The 'seat telemetry' table provides these precise counts and rates."
+    },
+    {
+      "claim": "The failure was due to two working agents using open self-claim, not a driver bug.",
+      "grade": "supported",
+      "note": "The artifact states the v2 block was delivered correctly, ruling out a driver bug."
+    },
+    {
+      "claim": "The round-3 synthesis (layered map) never occurred because the synthesizer seat was wiped out.",
+      "grade": "supported",
+      "note": "The headline and G1 section confirm the synthesis step was missed due to seat allocation."
+    }
+  ],
+  "confidence_assessment": "The artifact presents high confidence based on mechanical telemetry and transcript references, which are verifiable. However, the confidence overstates the deterministic nature of the failure; it interprets a structural failure as a definitive, closed lesson ('ladder is closed') without sufficient longitudinal data beyond the three prompt-only draws.",
+  "strongest_surviving_alternative": "The procedural failure (seat wipeout) critically impacted the *epistemic quality* of the deliverable (missing layered map), not just the structure. The uncertainty introduced by the preprint evidence, even if verified, should weigh equally against the procedural flaw.",
+  "dissent_points": [
+    {
+      "point": "The verdict minimizes the severity of the G1 literal trip.",
+      "why": "A structural failure that *caused* the deletion of a critical scientific deliverable (synthesis map) is not merely 'purely structural'; it has direct scientific cost."
+    },
+    {
+      "point": "The conclusion that the annotation path is definitively worse is premature.",
+      "why": "This assessment relies on only three prompt-only draws, which is insufficient data to close a series-level 'escalation ladder'."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The factual claims regarding telemetry and source verification are supported by the evidence. However, the verdict overstates the conclusiveness of the structural failure, downplaying how that failure directly resulted in an incomplete and consequential scientific deliverable. The verdict should reflect the severity of the deliverable gap alongside the protocol PASS.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-ane-2/ane-2-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 1664,
+      "prompt_tokens": 4110,
+      "total_tokens": 5774,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}
