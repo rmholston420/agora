@@ -147,9 +147,21 @@ CR disarmed by the pre-committed band-OUT invalidation, DER ≈ 0; pooled cost
 (`4e02c9a` / `cbd32ae` / merge `12f0bd1`). `independent_briefs` is now the
 default arm for the series.
 
-**NOW: C-1 live** (un-snippetable-source provenance — B-1's structural
-residual), run `01a258d0`, `independent_briefs` arm, ~1 h on :8090. After
-C-1: C-2 → 04 → A-2 → ANE-2 per series order.
+**C-1 — COMPLETE (PASS full, 2026-12-08).** Un-snippetable-source
+provenance (B-1's structural residual), run `01a258d0`, `independent_briefs`
+arm, 52 min / 28 posts / 1.53M tokens. All five pre-committed gates PASS.
+**Key empirical finding (new platform fact):** the evidence-auditor ran a
+live `fetch_url` on the Anālayo 2010 PDF and the tool REJECTED it
+(`fetch_url` is HTML-only — binary/PDF types are rejected). This inverts
+the motion's provisional hypothesis: the **confidence-note is the
+load-bearing lever** (100% coverage, zero failure modes); fetch-behind-
+snippet is a narrow HTML-only optimization. A 5-sentence provenance policy
+was consolidated in-room (adopted) + 3 candidate follow-up motions emitted.
+Adjudication `adjudications/debate-c-1/c-1-adjudication.md` (commit
+`4495d65`); Bolt second opinion in flight.
+
+After C-1: C-2 → 04 → A-2 → ANE-2 per series order (operator check-in
+requested before the next fire).
 Two superseded debate rooms (ie-1 attempt-1 071614, i-2 round-1 093117)
 archived to clear the launcher's ≤5-tick-rooms guard; the 4 canonical
 rooms (ie-1 073242, i-2 105236, 02 124745, b-1 210704) remain visible in
