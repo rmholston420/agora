@@ -218,6 +218,31 @@ G3 literal trip = no single synthesis post (driver lacks a round-3
 single variable). Design recommendation (A-2's input): option (c) — 2-3
 protocol labels + ONE diagnostic-dependent structural axis, tested via the
 67-pass protocol; ADR status = experiment required.
+
+**A-2 — CLOSED 2026-12-09: PASS (protocol).** Science motion (evidence-
+acquisition diversity vs. persona diversity for *useful* disagreement).
+69 min / 48 posts, run `01a25a1d-fc24-7bfa-809d-83c746d36f53`, room
+`01a25a1d-fa36-7a45-8497-19d738df0572` (archived). Adjudication
+`ops/research/adjudications/debate-a-2/a-2-adjudication.md`. Gates: G2
+scope PASS (science not deployment; EXP-1 scoped as proxy), G3 PASS (all
+five decisive tests worked; BDQT 6-step + 7-arm factorial + decision matrix
+specified; a real round-3 synthesis post exists — 04's G3 trip NOT repeated),
+G4 PASS (axes distinct; two-axis→causal-pathway reframing preserved the
+distinction), G5 PASS (0 fabricated; Smit/Anthropic scope limits ack'd; room
+policed its own Smit ~15% citation provenance → follow-up candidate). G1
+literal TRIP = **2nd draw of the v2 re-test**. **Re-test verdict: v2 is NOT
+a full fix** — affirmative wording got 100% `SEAT:`-label compliance + 3/4
+in-seat openings (vs. 04's 0 + 1/4), but identity crosstalk on open
+persisted AND the whole run still drifted to `SEAT: participant (…)` across
+BOTH wordings (2 draws). Confirms Bolt's 04 dissent: seat binding is
+emergent at this model/context — prompt wording is not a reliable lever.
+**Escalation ladder now ends: platform-enforced seats** (ADR-0081 class:
+identity binding via display_name=seat, or driver post-validation of the
+SEAT: label — design to be decided with operator; not a prompt patch).
+Science result: motion supported as workload-qualified causal-pathway working
+hypothesis (conf 0.68–0.72); strongest surviving alternative = engine-artifact
+(SearXNG ranking) — Jaccard pilot is the cheapest disambiguator. NEXT: ANE-2
+(D2, annotation path — the seat path neither 04 nor A-2 isolated).
 Two superseded debate rooms (ie-1 attempt-1 071614, i-2 round-1 093117)
 archived to clear the launcher's ≤5-tick-rooms guard; the 4 canonical
 rooms (ie-1 073242, i-2 105236, 02 124745, b-1 210704) remain visible in

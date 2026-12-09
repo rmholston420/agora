@@ -1,0 +1,31 @@
+{
+  "motion": "a-2",
+  "arm": "default",
+  "role_seats": [
+    {
+      "enum_role": "investigator",
+      "seat": "defender"
+    },
+    {
+      "enum_role": "critic",
+      "seat": "challenger"
+    },
+    {
+      "enum_role": "auditor",
+      "seat": "evidence-auditor"
+    },
+    {
+      "enum_role": "synthesizer",
+      "seat": "synthesizer"
+    }
+  ],
+  "room_id": "01a25a1d-fa36-7a45-8497-19d738df0572",
+  "run_id": "01a25a1d-fc24-7bfa-809d-83c746d36f53",
+  "profile_version_id": "01a2077f-c474-76b9-81a6-f3fae7bbf0f3",
+  "final_state": "completed",
+  "t_launch": 1796808244.2878466,
+  "t_end": 1796812401.4609203,
+  "wall_seconds": 4157.2,
+  "ceiling_tokens": 5000000,
+  "transcript": "/tmp/debate-a-2/a-2-transcript.md"
+}
