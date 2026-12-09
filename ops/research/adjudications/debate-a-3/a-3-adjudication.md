@@ -132,4 +132,53 @@ free :8090 window, not a forum artifact.
 
 ## Bolt second opinion (nemotron-bolt-e4b, :8092)
 
-*[pending — appended after the Bolt run completes]*
+**`agrees_with_primary_verdict = FALSE`** (landed 12:38 EST, exit 0) —
+first substantive dissent on a D1 motion. Claims graded: **3 supported,
+2 unsupported**. The two "unsupported" items are *misreads of explicit
+negations*, not actual errors in this adjudication:
+
+- "The injected-failure experiment was run to confirm the boundary" —
+  FALSE in the transcript and FALSE here; the decision-artifact section
+  states it verbatim: "**Research-program task (NOT run in-room)**."
+- "The final seat confidences were high because the falsification suite
+  had run completely" — the *opposite* of the record; the synthesis
+  says the confidences (0.75–0.80) were held back **"because the
+  injected-failure suite has not run."**
+
+So neither unsupported claim survives contact with the artifact; both
+reflect a reading of "PASS (FULL)" as a substantive-settlement verdict.
+That is exactly the ambiguity Bolt's single dissent targets, and it is
+a **fair reader-communication flag**, addressed by the clarification
+below rather than dismissed.
+
+- **Dissent (accepted, clarified):** "The final verdict is PASS (FULL)
+  based only on in-room discipline… prematurely treats a 'PROPOSED
+  boundary, pending confirmation' as a settled conclusion." Bolt's
+  confidence note itself concedes the point: "The confidence is in the
+  *process* (G1–G5 pass), not in the final *substantive conclusion*
+  pending experiment execution."
+- **Strongest surviving alternative:** "a workload-conditional gradient
+  rather than a fixed, hard partition" — this is the *same*
+  unresolved disagreement the synthesis honestly kept open (G4:
+  "workload-conditional gradient vs. fixed partition: UNRESOLVED"), so
+  Bolt's surviving-alternative is not a refutation but an echo of the
+  run's own recorded open question.
+- **Overall (Bolt):** "The process adherence (G1–G5) is rigorously
+  documented, but the verdict is overstated. The artifact itself
+  qualifies the conclusion as 'pending confirmation.'"
+
+### Clarification (adopted from the dissent — the series' first
+protocol-vs-substantive label note)
+
+**"PASS (FULL)" here is the charter's GATE verdict, not a motion
+settlement.** The D1 verdict scale is defined purely by gates: "G2+G3+G5
+= D1 protocol PASS. +G1+G4 = PASS (full)." All five passed, so the
+*debate was conducted to standard* — that is what "PASS (FULL)"
+asserts. It does **not** assert that the authority/strategy boundary is
+*located*; the decision artifact's own epistemic status is
+**"PROPOSED boundary, pending confirmation by the injected-failure
+suite,"** and all four seats capped their confidences at 0.75–0.80 for
+that reason. The ADR-0083 confirmation attached to this run is the
+*seat-discipline telemetry* (the third 0/0), which is a separate
+measurement from the motion's substantive status. Recorded so a cold
+reader of "PASS (FULL)" does not read "the boundary is settled."

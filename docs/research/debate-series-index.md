@@ -375,7 +375,13 @@ measurement) both independently re-verified. Decision artifact: Authority
 Matrix v2 (3 columns) with the injected-failure experiment as the
 falsification protocol — epistemic status "PROPOSED, pending test,"
 final seat confidences 0.75–0.80 held back by the unrun suite (the run's
-strongest quality signal). Bolt: pending.
+strongest quality signal). Bolt: agrees=FALSE (3 supported / 2
+unsupported — both unsupported = misreads of the adjudication's explicit
+"NOT run in-room" / "held back because suite had not run" negations; the
+valid kernel = protocol-vs-substantive label ambiguity → adopted as the
+series' first "PASS (FULL) = gate verdict, not motion settlement"
+clarification; surviving-alt = the run's own recorded UNRESOLVED
+workload-gradient question).
 
 Series note from 02's artifact: the compute-matched ablation
 (advisory-independence vs debate-from-start) is queued as a follow-up

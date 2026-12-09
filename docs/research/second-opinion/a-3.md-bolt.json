@@ -1,0 +1,55 @@
+{
+  "motion": "Inquiry strategy belongs to the agent; authority and external effects belong to deterministic infrastructure",
+  "claims": [
+    {
+      "claim": "MAST failure-rate data is weak boundary evidence because it was conceded and disciplined back to scope.",
+      "grade": "supported",
+      "note": "The G1 pass notes the auditor conceded this and disciplined it back to scope."
+    },
+    {
+      "claim": "The distinction between agent-decides and infra-decides was maintained in every audit.",
+      "grade": "supported",
+      "note": "G4 PASS states the 3-column structure resolved the seam and the distinction was maintained."
+    },
+    {
+      "claim": "Both external anchors, MAST and Anthropic's work, were independently re-verified.",
+      "grade": "supported",
+      "note": "G5 PASS confirms both were re-verified and matched in-transcript claims."
+    },
+    {
+      "claim": "The injected-failure experiment was run to confirm the boundary drawn in the matrix.",
+      "grade": "unsupported",
+      "note": "The decision artifact states this experiment is the 'next step' and 'NOT run in-room'."
+    },
+    {
+      "claim": "The final seat confidences were high because the falsification suite had run completely.",
+      "grade": "unsupported",
+      "note": "The decision artifact explicitly states confidences were held back *because* the falsification suite has not run."
+    }
+  ],
+  "confidence_assessment": "The stated confidence levels (0.75-0.80) are justified by the artifact itself, as all participants explicitly held back from higher scores due to the incomplete falsification suite. The confidence is in the *process* (G1-G5 pass), not in the final *substantive conclusion* pending experiment execution.",
+  "strongest_surviving_alternative": "The necessity of a workload-conditional gradient rather than a fixed, hard partition, as noted in G4, suggests the motion's binary framing is an oversimplification.",
+  "dissent_points": [
+    {
+      "point": "The final verdict is PASS (FULL) based only on in-room discipline.",
+      "why": "This verdict prematurely treats a 'PROPOSED boundary, pending confirmation' as a settled conclusion, overstating the certainty derived from non-falsified data."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The process adherence (G1-G5) is rigorously documented, but the verdict is overstated. The artifact itself qualifies the conclusion as 'pending confirmation,' meaning the motion's status is provisional, not definitive.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-a-3/a-3-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 621,
+      "prompt_tokens": 2280,
+      "total_tokens": 2901,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}
