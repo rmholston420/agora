@@ -246,8 +246,46 @@ hypothesis (conf 0.68–0.72); strongest surviving alternative = engine-artifact
 unverifiable) — "protocol PASS" understates G1 severity (seat binding IS the
 object under test on this motion); adopted as severity ANNOTATION, not verdict
 change (frozen scale, no post-hoc rescaling); dissent lands on the same next
-action (platform enforcement). NEXT: ANE-2
-(D2, annotation path — the seat path neither 04 nor A-2 isolated).
+action (platform enforcement).
+
+**ANE-2 — CLOSED 2026-12-09: PASS (protocol).** D2 science motion (shared
+pre-divergence ANE-related admixture episode: pulse vs continuous-flow vs
+structured source). 56 min / 22 posts, run `01a25a6c-0165-72b1-832b-4411ed15e346`,
+room `01a25a6b-ff6e-7cbc-865f-16ea5f6a5b99` (archived). Adjudication
+`ops/research/adjudications/debate-ane-2/ane-2-adjudication.md`. **First use of
+the mechanical G1 counter (Option A seat_telemetry, post-hoc):** in_seat
+0.111 / crosstalk 0.278 / drift 0.611 / other 0 (the `advocate` ⊂
+`alternative-advocate` prefix case held). **NEW WORST-SEAT-DRAW + escalation
+ladder CLOSED on 3 prompt-only draws:** the D2 ANNOTATION path is WORSE than
+D1-fallback (crosstalk 0.278 vs A-2's 0.091) — the two working agents
+(investigator, critic) ran the open self-claim mechanic anyway and claimed ALL
+four seats, **wiping out the auditor + synthesizer** (posted as `participant`
+all run) — the **ANE-1 wipeout resurfacing** at 2-of-4 scale. The v2 block WAS
+delivered correctly (transcript L207-213), so this is not a driver bug:
+**"TAKE that seat" does not suppress the model's self-claim prior** — it reads
+it as "claim a seat." The wipeout **killed the round-3 synthesis deliverable**
+(no layered OBS/INT/SPEC map, no candidate follow-ups — the deliverable is
+GONE, not just messy). Gates: G2 PASS (scope exemplary; model-specific
+estimates cited as model outputs never fixed values); G3 substantive PASS
+(T1/T2/T3/T5 explicitly worked, T4 by content not name-drop, synthesis
+deliverable missing = round-3, not a test); G4 substantive PASS (scenarios stay
+distinct, CIs-overlap≠equivalence, baseline modesty preserved — synthesis
+consolidation missing, same root cause); **G5 PASS above the gate** (0
+fabricated; the 4 packet DOIs real; the room INDEPENDENTLY LIVE-VERIFIED 2
+NON-PACKET preprints — Ning 2020 10.1101/2020.10.12.336628 USR1 Amur-River-
+Basin + Flegontov 2023 10.1101/2023.10.01.560332 181 NE-Eurasian foragers —
+both verified real at adjudication, cited as preprints with caveats). G1 literal
+TRIP (worst: 2-of-4 wipeout that broke the deliverable). Science result:
+shared-episode baseline RETAINED on parsimony grounds but scenario
+UNDERDETERMINED (continuous-flow vs structured-source); "pre-divergence"
+qualifier NOT earned by overlapping CIs (25-20 vs 22-18.1ka, overlap 22-20ka);
+strongest alternative = structured-source (the 2020 preprint's Amur component
+in USR1 is the single strongest evidence for it, conditional on peer review);
+next research task = single-α vs per-α model comparison + Amur component free
+parameter, Δχ²/Bayes factor, no new sequencing. Bolt: running. **ESCALATION
+LADDER CLOSED (4 draws, 3 prompt-only, both seat paths, annotation WORSE):
+prompt wording is definitively not a reliable seat-binding lever → platform
+enforcement (Option B identity-binding) is the only remaining lever.**
 Two superseded debate rooms (ie-1 attempt-1 071614, i-2 round-1 093117)
 archived to clear the launcher's ≤5-tick-rooms guard; the 4 canonical
 rooms (ie-1 073242, i-2 105236, 02 124745, b-1 210704) remain visible in

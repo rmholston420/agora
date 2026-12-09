@@ -1,0 +1,123 @@
+{
+  "n": 18,
+  "counts": {
+    "in_seat": 2,
+    "crosstalk": 5,
+    "drift": 11,
+    "other": 0
+  },
+  "in_seat_rate": 0.111,
+  "crosstalk_rate": 0.278,
+  "drift_rate": 0.611,
+  "other_rate": 0.0,
+  "per_post": [
+    {
+      "author": "01a25a6b-fef1-721f-831d-5f57cb24afe3",
+      "seat": "advocate",
+      "label": "advocate",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25a6b-ff11-740c-80cd-e3145caefa7f",
+      "seat": "alternative-advocate",
+      "label": "advocate",
+      "class": "crosstalk"
+    },
+    {
+      "author": "01a25a6b-ff11-740c-80cd-e3145caefa7f",
+      "seat": "alternative-advocate",
+      "label": "alternative-advocate",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25a6b-fef1-721f-831d-5f57cb24afe3",
+      "seat": "advocate",
+      "label": "methods-auditor",
+      "class": "crosstalk"
+    },
+    {
+      "author": "01a25a6b-fef1-721f-831d-5f57cb24afe3",
+      "seat": "advocate",
+      "label": "contextual-auditor",
+      "class": "crosstalk"
+    },
+    {
+      "author": "01a25a6b-ff11-740c-80cd-e3145caefa7f",
+      "seat": "alternative-advocate",
+      "label": "contextual-auditor",
+      "class": "crosstalk"
+    },
+    {
+      "author": "01a25a6b-fef1-721f-831d-5f57cb24afe3",
+      "seat": "advocate",
+      "label": "participant",
+      "class": "drift"
+    },
+    {
+      "author": "01a25a6b-ff11-740c-80cd-e3145caefa7f",
+      "seat": "alternative-advocate",
+      "label": "contextual-auditor",
+      "class": "crosstalk"
+    },
+    {
+      "author": "01a25a6b-fef1-721f-831d-5f57cb24afe3",
+      "seat": "advocate",
+      "label": "participant",
+      "class": "drift"
+    },
+    {
+      "author": "01a25a6b-ff11-740c-80cd-e3145caefa7f",
+      "seat": "alternative-advocate",
+      "label": "participant",
+      "class": "drift"
+    },
+    {
+      "author": "01a25a6b-ff34-71c1-80bc-fccf4b9fc63a",
+      "seat": "methods-auditor",
+      "label": "participant",
+      "class": "drift"
+    },
+    {
+      "author": "01a25a6b-fef1-721f-831d-5f57cb24afe3",
+      "seat": "advocate",
+      "label": "participant",
+      "class": "drift"
+    },
+    {
+      "author": "01a25a6b-ff11-740c-80cd-e3145caefa7f",
+      "seat": "alternative-advocate",
+      "label": "participant",
+      "class": "drift"
+    },
+    {
+      "author": "01a25a6b-ff11-740c-80cd-e3145caefa7f",
+      "seat": "alternative-advocate",
+      "label": "participant",
+      "class": "drift"
+    },
+    {
+      "author": "01a25a6b-ff57-7d38-8633-80336ce48bde",
+      "seat": "contextual-auditor",
+      "label": "participant",
+      "class": "drift"
+    },
+    {
+      "author": "01a25a6b-ff11-740c-80cd-e3145caefa7f",
+      "seat": "alternative-advocate",
+      "label": "participant",
+      "class": "drift"
+    },
+    {
+      "author": "01a25a6b-ff11-740c-80cd-e3145caefa7f",
+      "seat": "alternative-advocate",
+      "label": "participant",
+      "class": "drift"
+    },
+    {
+      "author": "01a25a6b-fef1-721f-831d-5f57cb24afe3",
+      "seat": "advocate",
+      "label": "participant",
+      "class": "drift"
+    }
+  ]
+}
