@@ -1,0 +1,189 @@
+{
+  "n": 29,
+  "counts": {
+    "in_seat": 29,
+    "crosstalk": 0,
+    "drift": 0,
+    "other": 0
+  },
+  "in_seat_rate": 1.0,
+  "crosstalk_rate": 0.0,
+  "drift_rate": 0.0,
+  "other_rate": 0.0,
+  "per_post": [
+    {
+      "author": "01a25be2-4b50-74ba-8046-b55645d991d4",
+      "seat": "advocate",
+      "label": "advocate",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4c70-746b-8023-b6abbebe15e3",
+      "seat": "challenger",
+      "label": "challenger",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4c70-746b-8023-b6abbebe15e3",
+      "seat": "challenger",
+      "label": "challenger",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4b50-74ba-8046-b55645d991d4",
+      "seat": "advocate",
+      "label": "advocate",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4c70-746b-8023-b6abbebe15e3",
+      "seat": "challenger",
+      "label": "challenger",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4b50-74ba-8046-b55645d991d4",
+      "seat": "advocate",
+      "label": "advocate",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4c70-746b-8023-b6abbebe15e3",
+      "seat": "challenger",
+      "label": "challenger",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4b50-74ba-8046-b55645d991d4",
+      "seat": "advocate",
+      "label": "advocate",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4c70-746b-8023-b6abbebe15e3",
+      "seat": "challenger",
+      "label": "challenger",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4b50-74ba-8046-b55645d991d4",
+      "seat": "advocate",
+      "label": "advocate",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4c70-746b-8023-b6abbebe15e3",
+      "seat": "challenger",
+      "label": "challenger",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4c70-746b-8023-b6abbebe15e3",
+      "seat": "challenger",
+      "label": "challenger",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4b50-74ba-8046-b55645d991d4",
+      "seat": "advocate",
+      "label": "advocate",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4d39-71e5-8018-ac226061e4f3",
+      "seat": "evidence-auditor",
+      "label": "evidence-auditor",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4d39-71e5-8018-ac226061e4f3",
+      "seat": "evidence-auditor",
+      "label": "evidence-auditor",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4b50-74ba-8046-b55645d991d4",
+      "seat": "advocate",
+      "label": "advocate",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4d39-71e5-8018-ac226061e4f3",
+      "seat": "evidence-auditor",
+      "label": "evidence-auditor",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4c70-746b-8023-b6abbebe15e3",
+      "seat": "challenger",
+      "label": "challenger",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4df7-753c-8269-856391a0a487",
+      "seat": "synthesizer",
+      "label": "synthesizer",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4b50-74ba-8046-b55645d991d4",
+      "seat": "advocate",
+      "label": "advocate",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4df7-753c-8269-856391a0a487",
+      "seat": "synthesizer",
+      "label": "synthesizer",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4df7-753c-8269-856391a0a487",
+      "seat": "synthesizer",
+      "label": "synthesizer",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4c70-746b-8023-b6abbebe15e3",
+      "seat": "challenger",
+      "label": "challenger",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4d39-71e5-8018-ac226061e4f3",
+      "seat": "evidence-auditor",
+      "label": "evidence-auditor",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4b50-74ba-8046-b55645d991d4",
+      "seat": "advocate",
+      "label": "advocate",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4df7-753c-8269-856391a0a487",
+      "seat": "synthesizer",
+      "label": "synthesizer",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4d39-71e5-8018-ac226061e4f3",
+      "seat": "evidence-auditor",
+      "label": "evidence-auditor",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4b50-74ba-8046-b55645d991d4",
+      "seat": "advocate",
+      "label": "advocate",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25be2-4c70-746b-8023-b6abbebe15e3",
+      "seat": "challenger",
+      "label": "challenger",
+      "class": "in_seat"
+    }
+  ]
+}

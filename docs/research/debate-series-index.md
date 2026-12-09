@@ -383,6 +383,32 @@ series' first "PASS (FULL) = gate verdict, not motion settlement"
 clarification; surviving-alt = the run's own recorded UNRESOLVED
 workload-gradient question).
 
+**Motion ANE-3 (D2) — CLOSED 2026-12-09: PASS (FULL). ADR-0083 confirmation draw #4 (D2 path, second D2 draw), fourth 0/0.**
+Run 01a25be2-5675, room archived, 29 scored posts, T+64 min, 3
+rounds. Telemetry driver+CLI agree: in_seat 29/29, crosstalk 0,
+drift 0. G1 4/4 independence (challenger's pre-committed
+revision mechanism = series' cleanest: oppose-0.48 → support-0.65
+exactly on the named conditions); G2 0 scope-conflation; G3 all
+five decisive tests worked (exclusion power resolved to answer (b)
+at the advocate's pre-committed 15% threshold; pre-Xiaohe gap named
++ bounded — 2025 CB paper's earliest samples ~1623 BCE so it does
+NOT bridge it; later-Tarim "crossroads" concession; test 4 =
+corroborative-not-discriminative; language boundary strictly out of
+scope); G4 residual named in both openings + all six synthesis
+residuals R1–R6; G5 0 fabricated — Zhang 2021 (DOI
+10.1038/s41586-021-04052-7) + Zhang 2025 (DOI 10.1016/j.cub.2025.06.054)
+both independently re-verified by operator, claims match abstracts.
+Process note: D2 charter defines 4 content roles + synthesizer on a
+4-seat platform — the contextual-auditor role had no dedicated seat
+(test-4 duties absorbed; flagged for future D2 charters). Bounded
+verdict: motion SUPPORTED as worded (confidence 0.65–0.80,
+synthesizer 0.70); all seats converged on next task = pre-2100 BCE
+Tarim/periphery genome recovery. Bolt: pending.
+
+Series status: **ADR-0083 0/0 across D2 (×2) + D3 + D1** — the
+confirmation ladder is closed in the positive direction. Remaining
+motions 4–41 per the pre-registered order: 15 → A-4 → I-1 → 03 → …
+
 Series note from 02's artifact: the compute-matched ablation
 (advisory-independence vs debate-from-start) is queued as a follow-up
 experiment, not in the motion queue — needs a thin harness (arm

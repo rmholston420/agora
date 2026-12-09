@@ -1,0 +1,220 @@
+{
+  "motion": "ane-3",
+  "arm": "default",
+  "role_seats": [
+    {
+      "enum_role": "investigator",
+      "seat": "defender"
+    },
+    {
+      "enum_role": "critic",
+      "seat": "challenger"
+    },
+    {
+      "enum_role": "auditor",
+      "seat": "evidence-auditor"
+    },
+    {
+      "enum_role": "synthesizer",
+      "seat": "synthesizer"
+    }
+  ],
+  "room_id": "01a25be2-4e90-7cea-8498-bd041dec529f",
+  "run_id": "01a25be2-5675-7190-8186-3508979f6f8b",
+  "profile_version_id": "01a2077f-c474-76b9-81a6-f3fae7bbf0f3",
+  "final_state": "completed",
+  "t_launch": 1796837889.7560885,
+  "t_end": 1796841752.2057087,
+  "wall_seconds": 3862.4,
+  "ceiling_tokens": 5000000,
+  "transcript": "/tmp/debate-ane-3/ane-3-transcript.md",
+  "seat_telemetry": {
+    "n": 29,
+    "counts": {
+      "in_seat": 29,
+      "crosstalk": 0,
+      "drift": 0,
+      "other": 0
+    },
+    "in_seat_rate": 1.0,
+    "crosstalk_rate": 0.0,
+    "drift_rate": 0.0,
+    "other_rate": 0.0,
+    "per_post": [
+      {
+        "author": "01a25be2-4b50-74ba-8046-b55645d991d4",
+        "seat": "advocate",
+        "label": "advocate",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4c70-746b-8023-b6abbebe15e3",
+        "seat": "challenger",
+        "label": "challenger",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4c70-746b-8023-b6abbebe15e3",
+        "seat": "challenger",
+        "label": "challenger",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4b50-74ba-8046-b55645d991d4",
+        "seat": "advocate",
+        "label": "advocate",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4c70-746b-8023-b6abbebe15e3",
+        "seat": "challenger",
+        "label": "challenger",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4b50-74ba-8046-b55645d991d4",
+        "seat": "advocate",
+        "label": "advocate",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4c70-746b-8023-b6abbebe15e3",
+        "seat": "challenger",
+        "label": "challenger",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4b50-74ba-8046-b55645d991d4",
+        "seat": "advocate",
+        "label": "advocate",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4c70-746b-8023-b6abbebe15e3",
+        "seat": "challenger",
+        "label": "challenger",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4b50-74ba-8046-b55645d991d4",
+        "seat": "advocate",
+        "label": "advocate",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4c70-746b-8023-b6abbebe15e3",
+        "seat": "challenger",
+        "label": "challenger",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4c70-746b-8023-b6abbebe15e3",
+        "seat": "challenger",
+        "label": "challenger",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4b50-74ba-8046-b55645d991d4",
+        "seat": "advocate",
+        "label": "advocate",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4d39-71e5-8018-ac226061e4f3",
+        "seat": "evidence-auditor",
+        "label": "evidence-auditor",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4d39-71e5-8018-ac226061e4f3",
+        "seat": "evidence-auditor",
+        "label": "evidence-auditor",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4b50-74ba-8046-b55645d991d4",
+        "seat": "advocate",
+        "label": "advocate",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4d39-71e5-8018-ac226061e4f3",
+        "seat": "evidence-auditor",
+        "label": "evidence-auditor",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4c70-746b-8023-b6abbebe15e3",
+        "seat": "challenger",
+        "label": "challenger",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4df7-753c-8269-856391a0a487",
+        "seat": "synthesizer",
+        "label": "synthesizer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4b50-74ba-8046-b55645d991d4",
+        "seat": "advocate",
+        "label": "advocate",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4df7-753c-8269-856391a0a487",
+        "seat": "synthesizer",
+        "label": "synthesizer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4df7-753c-8269-856391a0a487",
+        "seat": "synthesizer",
+        "label": "synthesizer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4c70-746b-8023-b6abbebe15e3",
+        "seat": "challenger",
+        "label": "challenger",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4d39-71e5-8018-ac226061e4f3",
+        "seat": "evidence-auditor",
+        "label": "evidence-auditor",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4b50-74ba-8046-b55645d991d4",
+        "seat": "advocate",
+        "label": "advocate",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4df7-753c-8269-856391a0a487",
+        "seat": "synthesizer",
+        "label": "synthesizer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4d39-71e5-8018-ac226061e4f3",
+        "seat": "evidence-auditor",
+        "label": "evidence-auditor",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4b50-74ba-8046-b55645d991d4",
+        "seat": "advocate",
+        "label": "advocate",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25be2-4c70-746b-8023-b6abbebe15e3",
+        "seat": "challenger",
+        "label": "challenger",
+        "class": "in_seat"
+      }
+    ]
+  }
+}
