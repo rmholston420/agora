@@ -7,15 +7,18 @@ is chartered, what is complete, what is still open" — the series index
 (`docs/research/debate-series-index.md`) carries the *narrative* progress;
 this carries the *coverage* state.
 
-**Tally (41 dossier motions):** 5 COMPLETE · 6 chartered (pending run) ·
-30 unchartered.
+**Tally (41 dossier motions):** 8 COMPLETE · 3 chartered (pending run) ·
+30 unchartered. (Updated 2026-12-08: EXP-1 **closed** — B-5/IE-2/A-5 all
+complete; `independent_briefs` ADOPTED as the default debate protocol, so the
+remaining chartered dossier debates (04/A-2/ANE-2) run on that arm. Room-generated
+C-1/C-2 are queued ahead per series order — C-1 is live.)
 
 ## D1 — `agora-research-debate-topics.md` (15)
 
 | Motion | Topic (short) | Charter | State |
 |--------|---------------|---------|-------|
 | IE-1 | Caucasus–Lower Volga deepest-origin model | `ie-1.md` (+`ie-1-rerun.md`) | **COMPLETE** (att.2 + rerun, ADR-0080 PASS) |
-| IE-2 | Tech vocabulary vs computational dates | `ie-2.md` | **chartered** (EXP-1 pilot) |
+| IE-2 | Tech vocabulary vs computational dates | `ie-2.md` | **COMPLETE** (EXP-1; ADOPT-IB) |
 | IE-3 | Anatolian branch reach | — | unchartered |
 | IE-4 | Indo-Iranian spread into South Asia | — | unchartered |
 | IE-5 | Tree or network | — | unchartered |
@@ -23,14 +26,14 @@ this carries the *coverage* state.
 | B-2 | One origin of Mahāyāna? | — | unchartered |
 | B-3 | Does cognition require reflexive awareness? | — | unchartered |
 | B-4 | Sudden vs gradual misleading? | — | unchartered |
-| B-5 | Which evidence governs practice reconstructions? | `b-5.md` | **chartered** (EXP-1 pilot, canary live) |
+| B-5 | Which evidence governs practice reconstructions? | `b-5.md` | **COMPLETE** (EXP-1 canary + scale) |
 | A-1 | Should multi-agent debate be the default? | — | unchartered |
 | A-2 | What diversity matters? | `a-2.md` | **chartered** (pre-staged `96d1f0d`) |
 | A-3 | Where should autonomy end? | — | unchartered |
 | A-4 | Better memory or larger context? | — | unchartered |
-| A-5 | More deliberation or stronger verification? | `a-5.md` | **chartered** (EXP-1 pilot) |
+| A-5 | More deliberation or stronger verification? | `a-5.md` | **COMPLETE** (EXP-1; ADOPT-IB) |
 
-**D1: 2 COMPLETE · 3 chartered · 10 unchartered.**
+**D1: 5 COMPLETE · 1 chartered · 9 unchartered.**
 
 ## D2 — `agora-ane-i1-debate-dossier.md` (6)
 
@@ -129,15 +132,19 @@ option, made explicit rather than left ambiguous.
 
 ## What this means for the queue right now
 
-1. **EXP-1 pilot** — canary (B-5/default, cell 1/9) live; 8 cells remain,
-   serial on :8090. Head of queue.
-2. **C-1 → C-2** — chartered, ~1 h each, next after EXP-1 (protocol
-   hardening, directly from B-1/ANE-1).
-3. **04 → A-2** — chartered, ~1 h each, after C-1/C-2 per series order.
-4. **ANe-1c** — candidate; formalize + operator-pick to insert (debatable
-   in-series, ~1 h).
-5. **30 unchartered dossier motions** — pre-staging the *next* in series
-   order (05, A-3, ANE-3, 15, A-4, I-1, 03, I-3, 13, …) is the
-   standing lane-safe task as each slot approaches; pre-stage ~1 ahead, not
-   the whole tail (avoid speculative chartering of motions whose framing the
-   preceding debate may change). (ANE-2 chartered 2026-12-08.)
+1. **EXP-1 pilot — CLOSED (2026-12-08).** All 9 cells ran (B-5 + IE-2 + A-5,
+   3 arms each); pooled verdict **ADOPT independent_briefs** (MES ≥ 0.20 all
+   three motions, SC 0.75/0.75/1.00, CR disarmed by band-OUT, DER ≈ 0; pooled
+   cost 1.36× IB-vs-default). Verdict + Bolt second opinion committed and
+   pushed (`4e02c9a` / `cbd32ae` / merge `12f0bd1`). `independent_briefs` is
+   now the default arm for the series.
+2. **C-1 (un-snippetable-source provenance)** — LIVE (run `01a258d0`,
+   `independent_briefs` arm, ~1 h). Head of queue; B-1's structural residual.
+3. **C-2 (self-constructed falsification probes as a D1 norm)** — chartered,
+   ~1 h, next after C-1 (depends on C-1's provenance posture).
+4. **04 → A-2 — chartered pair:** 04 ~1 h (D3, design), A-2 ~1 h (D1,
+   science). 04 runs first so A-2 can test 04's agent-profile recommendation +
+   the EXP-1 isolation result.
+5. **ANE-2** — chartered (pre-staged); after 04→A-2 per series order.
+6. **30 unchartered dossier motions** — pre-stage ~1 ahead as each slot
+   approaches (05, A-3, ANE-3, …); do NOT pre-stage the whole tail.

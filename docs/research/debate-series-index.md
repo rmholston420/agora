@@ -139,11 +139,17 @@ correctly labeled candidates, no auto-run). Bolt second opinion in
 `adjudications/debate-ane-1/ane-1.md-bolt.json` (pending). Artifacts in
 `adjudications/debate-ane-1/`.
 
-**NEXT: EXP-1 pilot** (9 cells = B-5 × IE-2 × A-5 × {default,
-independent_briefs, single_agent}; frozen manifest `exp1/manifest-pilot.json`
-sha256 `38586281…`) — **BLOCKED on the C-3 driver fix** (deterministic seat
-assignment must land first), then serial ~9–11 h on :8090. After EXP-1:
-C-1 → C-2 → 04 → A-2 per series order.
+**NEXT: EXP-1 pilot — CLOSED (2026-12-08).** All 9 cells ran (B-5 × IE-2 ×
+A-5 × {default, independent_briefs, cost_baseline}); pooled verdict
+**ADOPT independent_briefs** (MES ≥ 0.20 all three motions, SC 0.75/0.75/1.00,
+CR disarmed by the pre-committed band-OUT invalidation, DER ≈ 0; pooled cost
+1.36× IB-vs-default). Verdict + Bolt second opinion committed and pushed
+(`4e02c9a` / `cbd32ae` / merge `12f0bd1`). `independent_briefs` is now the
+default arm for the series.
+
+**NOW: C-1 live** (un-snippetable-source provenance — B-1's structural
+residual), run `01a258d0`, `independent_briefs` arm, ~1 h on :8090. After
+C-1: C-2 → 04 → A-2 → ANE-2 per series order.
 Two superseded debate rooms (ie-1 attempt-1 071614, i-2 round-1 093117)
 archived to clear the launcher's ≤5-tick-rooms guard; the 4 canonical
 rooms (ie-1 073242, i-2 105236, 02 124745, b-1 210704) remain visible in
