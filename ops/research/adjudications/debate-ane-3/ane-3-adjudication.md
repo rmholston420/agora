@@ -180,4 +180,26 @@ the 5th role or be explicit that it is consolidated.
 
 ## Bolt second opinion (nemotron-bolt-e4b, :8092)
 
-*[pending — appended after the Bolt run completes]*
+`agrees_with_primary=False` — claims graded: supported 3,
+unverifiable 1. DISSENT: "The verdict claims the motion is
+'supported' based on best explanation/parsimony, not positive
+demonstration… the 'PASS (FULL)' verdict implies a high degree of
+settled status, which conflicts with the documented residual that
+'local' is only a parsimony inference." Overall: G4 epistemic
+discipline and the G5 citation verification are praised; the
+dissent is that the gate verdict reads as settled motion status
+while the open genomic gap keeps the substantive claim
+provisional.
+
+**Disposal: label-ambiguity class (same as A-3), not a substance
+dispute.** Bolt itself concedes the artifact "correctly notes this
+limitation" — it objects to how much settled-status the gate
+verdict *implies*, not to any finding in the adjudication. The
+standing note (line 95: *PASS (FULL) is the charter's gate
+verdict, not motion settlement*) already encodes exactly the
+qualification Bolt asks for, and the adjudication's residual
+section keeps 'local ancestry' scoped as best-explanation. No
+re-test required; ADR-0083 confirmation draw #4 stands.
+
+usage: 3856 tokens (completion 636, prompt 3220, cached 141).
+JSON: `docs/research/second-opinion/ane-3-bolt.json`.

@@ -1,0 +1,50 @@
+{
+  "motion": "The sampled early Xiaohe-horizon population (13 Tarim individuals, ~2100\u20131700 BCE) is best explained by local demographic persistence and cultural adoption, rather than substantial immigration by neighbouring pastoralists.",
+  "claims": [
+    {
+      "claim": "The early Xiaohe-horizon sample consisted of 13 Tarim individuals dated between ~2100\u20131700 BCE.",
+      "grade": "supported",
+      "note": "Supported by G5 verification of Zhang et al. 2021."
+    },
+    {
+      "claim": "The published record shows no genome from the Tarim Basin predating 2100 BCE.",
+      "grade": "supported",
+      "note": "Confirmed by Evidence-auditor under G3 (Test 1) citing the 2025 paper's earliest samples being ~1623 BCE."
+    },
+    {
+      "claim": "The qpAdm analysis excluded >15% Afanasievo-related contribution from the Tarim sample.",
+      "grade": "unverifiable",
+      "note": "The exact f-statistic thresholds were flagged as unverified from supplementary tables."
+    },
+    {
+      "claim": "Proteomic dental-calculus milk proteins suggest cultural adoption 'since its founding' for the population.",
+      "grade": "supported",
+      "note": "Corroborated by G5 verification matching abstract claims."
+    }
+  ],
+  "confidence_assessment": "The stated confidence range (0.65\u20130.80) is justified because the primary evidence relies on model outputs (72/28 decomposition, qpAdm) and comparative proxy data (Dzungaria contrast), not direct, unambiguous demonstration of continuity. The key uncertainty remains the open pre-2100 BCE genomic gap.",
+  "strongest_surviving_alternative": "The possibility of substantial immigration from *untested* neighboring pastoralist groups, as the premise only tests the Afanasievo-related source.",
+  "dissent_points": [
+    {
+      "point": "The verdict claims the motion is 'supported' based on best explanation/parsimony, not positive demonstration.",
+      "why": "The artifact itself correctly notes this limitation, but the 'PASS (FULL)' verdict implies a high degree of settled status, which conflicts with the documented residual that 'local' is only a parsimony inference."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication successfully verified key factual claims (G5) and maintained strict epistemic discipline (G4). However, the verdict overstates the certainty, framing a parsimony-based 'best explanation' as a 'supported' conclusion, given the critical open genomic gap.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-ane-3/ane-3-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 636,
+      "prompt_tokens": 3220,
+      "total_tokens": 3856,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

@@ -403,7 +403,12 @@ Process note: D2 charter defines 4 content roles + synthesizer on a
 (test-4 duties absorbed; flagged for future D2 charters). Bounded
 verdict: motion SUPPORTED as worded (confidence 0.65–0.80,
 synthesizer 0.70); all seats converged on next task = pre-2100 BCE
-Tarim/periphery genome recovery. Bolt: pending.
+Tarim/periphery genome recovery. Bolt: agrees=False, 3 supported /
+1 unverifiable — dissent = the same label-ambiguity class as A-3
+("PASS (FULL) implies settled status" while the adjudication itself
+scopes 'local' as parsimony); Bolt concedes the artifact notes the
+limitation → disposal: standing gate-verdict note already encodes
+its ask, no re-test (see adjudication §Bolt).
 
 Series status: **ADR-0083 0/0 across D2 (×2) + D3 + D1** — the
 confirmation ladder is closed in the positive direction. Remaining
