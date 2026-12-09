@@ -1,0 +1,60 @@
+{
+  "motion": "/home/rmholston/dev/agora/ops/research/motions/ane-2.md",
+  "claims": [
+    {
+      "claim": "ANE-2-B\u2032 changed only one variable: AGORA_DEBATE_SEAT_ENFORCE=1, binding seats to standing identity.",
+      "grade": "supported",
+      "note": "The text explicitly states this was the 'only change' from the baseline."
+    },
+    {
+      "claim": "The baseline run (ANE-2) showed 0.111 in_seat, 0.278 crosstalk, and 0.611 drift.",
+      "grade": "supported",
+      "note": "These rates are present in the comparison table derived from the baseline run."
+    },
+    {
+      "claim": "The ANE-2-B\u2032 run showed 1.000 in_seat, 0.000 crosstalk, and 0.000 drift.",
+      "grade": "supported",
+      "note": "These rates are present in the seat telemetry table for ANE-2-B\u2032."
+    },
+    {
+      "claim": "The pre-registered gate required crosstalk \u2264 10% and drift \u2264 10% to PASS.",
+      "grade": "supported",
+      "note": "The text explicitly states: 'Gate (pre-registered, S70h): PASS iff crosstalk \u2264 10% AND drift \u2264 10%.'"
+    },
+    {
+      "claim": "The G1 literal was met by all four seats containing a counterargument against their own position.",
+      "grade": "supported",
+      "note": "The table under G1 confirms '\u2713' for counterarg against own position for all four seats."
+    },
+    {
+      "claim": "The synthesis deliverable (layered OBS/INT/SPEC map) was produced in ANE-2-B\u2032, but was absent in the baseline.",
+      "grade": "supported",
+      "note": "G3 states: 'Unlike the baseline (whose synthesis... was wiped out), ANE-2-B\u2032 produces the full round-3 synthesis deliverable.'"
+    }
+  ],
+  "confidence_assessment": "The confidence in the quantitative results (crosstalk/drift rates, G1/G3 status) is high because the artifact provides both run-end hook telemetry and post-hoc CLI verification confirming identical class counts. However, confidence in the *substantive* claim that the lever is 'general' or that the 'escalation ladder is closed' is lower as these are interpretive conclusions, not directly measured telemetry.",
+  "strongest_surviving_alternative": "The observed perfect seat discipline (0/0) might be an artifact of the specific, small set of four agents interacting under the specific motion context, rather than a universally generalizable fix for *all* future seat-critical motions.",
+  "dissent_points": [
+    {
+      "point": "The claim that the fix applies to 'every future debate on this path' is overstated.",
+      "why": "The evidence only confirms the fix works for the identical ANE-2 motion and D2 annotation path; generalizing to 'every future debate' lacks evidence."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication is strongly supported by the provided telemetry, which confirms the single-variable change resulted in a perfect gate pass (0/0). The verdict of PASS (full) is justified based on the measured outcomes and the intact synthesis deliverable.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-ane-2-bprime/ane-2-bprime-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 815,
+      "prompt_tokens": 4603,
+      "total_tokens": 5418,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

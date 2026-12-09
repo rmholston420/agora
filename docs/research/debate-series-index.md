@@ -294,6 +294,28 @@ Option A counter = pre-registered gate ≤10% crosstalk AND ≤10% drift) is the
 strongest-supported NEXT lever = the controlled single-var re-test that tests
 the prompt-exhaustion hypothesis; exhaustion claim earned only if Option B also
 fails.
+
+**ANE-2-B′ — CLOSED 2026-12-09: PASS (FULL). THE LADDER IS CLOSED (positive direction).**
+ADR-0083 B′-platform single-variable re-test: the ANE-2 worst-draw baseline
+re-fired with ONLY `AGORA_DEBATE_SEAT_ENFORCE=1` changed (seat bound into the
+member's frozen standing identity `role_instructions` at every activation,
+migration b9c7a2e4d1f0, deployed to packaged stack). Same motion, same D2
+annotation path, same v2 wording. Run 01a25b0d-259a, 55 min, 23 posts, exit 0.
+**Seat telemetry (driver hook AND independent CLI agree): in_seat=1.000,
+crosstalk=0.000, drift=0.000 (n=23)** vs baseline 0.111/0.278/0.611 — gate PASS
+(≤10% AND ≤10%) at the FLOOR. Synthesis INTACT (OBS/INT/SPEC layered map + 3
+candidate follow-up motions, post 01a25b27 — the exact deliverable the baseline
+wipeout deleted). The two agents that raced the self-claim mechanic in the
+baseline open and hold their seats from post 1. All six gates pass, no literal
+trips — the FIRST full PASS in the series. Bolt: **agrees=TRUE** (6/6 supported,
+first Bolt agreement in the ANE-series) + one accepted dissent (generalization
+scope: confirmed on the ANE-2 worst case, NOT every future debate — 05/A-3/
+ANE-3 are the confirmation draws). **Verdict: ADR-0083 CONFIRMED; the reliable
+seat-binding lever for the series is platform standing-identity enforcement;
+motions 4–41 fire with AGORA_DEBATE_SEAT_ENFORCE=1 as standing default for
+seat-critical D1/annotation motions.** Artifacts:
+ops/research/adjudications/debate-ane-2-bprime/ (adjudication + telemetry +
+transcript + state), Bolt: docs/research/second-opinion/ane-2-bprime-bolt.json.
 Two superseded debate rooms (ie-1 attempt-1 071614, i-2 round-1 093117)
 archived to clear the launcher's ≤5-tick-rooms guard; the 4 canonical
 rooms (ie-1 073242, i-2 105236, 02 124745, b-1 210704) remain visible in
