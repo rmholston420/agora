@@ -34,15 +34,35 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from agora.db.models import Passage, Source, SourceVersion
 from agora.services.visibility import make_grant
+from agora.tools.doc_extract import (
+    DocFailure,
+    classify_document,
+    extract_docx_text,
+    extract_epub_text,
+)
 from agora.tools.extract import (
     NORMALIZATION_VERSION,
     Extraction,
+    extract_document,
     hash_normalized,
     normalize_text,
     segment,
 )
 from agora.tools.pdf_extract import PdfFailure
-from agora.tools.transport import PDF_CONTENT_TYPE, FetchOutcome, FetchResult
+from agora.tools.transport import (
+    BINARY_CATCHALL_CONTENT_TYPES,
+    DOCX_CONTENT_TYPE,
+    EPUB_CONTENT_TYPE,
+    PDF_CONTENT_TYPE,
+    FetchOutcome,
+    FetchResult,
+)
+
+#: ADR-0082: the content types a document body may arrive under. The two
+#: canonical document types AND the binary catch-alls (octet-stream / zip) —
+#: servers routinely misdeclare EPUB/DOCX as a catch-all, so all four must
+#: route to magic-byte classification, not the declared type.
+_DOCUMENT_CONTENT_TYPES = BINARY_CATCHALL_CONTENT_TYPES | {EPUB_CONTENT_TYPE, DOCX_CONTENT_TYPE}
 
 
 @dataclass(frozen=True)
@@ -89,6 +109,7 @@ async def record_fetch_result(
     scope: str = "room",
     fetching_activation_id: str | None = None,
     pdf_max_pages: int = 200,
+    doc_max_chapters: int = 200,
 ) -> EvidenceResult:
     """Persist one fetch result as a (possibly reused) source version.
 
@@ -102,29 +123,79 @@ async def record_fetch_result(
             code=fetch.code or fetch.outcome.value,
             detail=fetch.detail,
         )
-    is_pdf = fetch.content_type == PDF_CONTENT_TYPE
     # ADR-0040 (P9.5): the rendering class is visible in the source read. A
     # browser-produced body is recorded as fetch_type="browser" (never
-    # masquerading as a plain HTTP fetch); a raw fetch is "http" or "pdf".
-    fetch_type = "browser" if fetch.browser else ("pdf" if is_pdf else "http")
-    if is_pdf:
-        from agora.tools.pdf_extract import extract_pdf_text  # local: pypdf import
-
-        pdf = extract_pdf_text(fetch.body, max_pages=pdf_max_pages)
-        if isinstance(pdf, PdfFailure):
-            # §12.3(13)/(14): unparseable / encrypted / empty-body PDFs are a
-            # TYPED refusal — never a crash, never a silent text index.
+    # masquerading as a plain HTTP fetch).
+    # ADR-0082: a raw fetch is "http" (text), or "pdf"/"epub"/"docx" by the
+    # body's content class — the class is visible in the source read (§12.3
+    # (13) "not silently indexed as text" survives as the fetch_type).
+    if fetch.browser:
+        fetch_type = "browser"
+        is_binary = False
+    elif fetch.content_type in _DOCUMENT_CONTENT_TYPES:
+        # ADR-0082: a document body may arrive under a canonical doc type OR
+        # a binary catch-all (servers misdeclare EPUB/DOCX as octet-stream /
+        # zip). Either way the body's magic bytes are the dispatch authority
+        # (the declared type is untrusted). An unrecognized binary is a TYPED
+        # refusal, never a silent text index (§12.3(13)).
+        is_binary = True
+        doc_class = classify_document(fetch.body)
+        if doc_class is None:
             src = await _source_row(session, canonical_url, fetch, title=None)
             return EvidenceResult(
-                outcome="pdf_error",
-                code=pdf.kind,
-                detail=pdf.detail,
+                outcome="unsupported",
+                code="unsupported_content_type",
+                detail=fetch.content_type,
                 source_id=src.id,
             )
-        extraction: Extraction = pdf
+        fetch_type = doc_class
     else:
-        from agora.tools.extract import extract_document  # local: trafilatura import
+        # A text class (html/xhtml/plain) or a canonical PDF: dispatch on
+        # the declared type (canonical PDF is declared reliably; a body that
+        # arrives as a catch-all type is already routed above).
+        is_binary = fetch.content_type == PDF_CONTENT_TYPE
+        fetch_type = "pdf" if is_binary else "http"
+        doc_class = "pdf" if is_binary else None
+    if is_binary:
+        # §12.3(13)/(14): an unparseable PDF/EPUB/DOCX is a TYPED refusal —
+        # never a crash, never a silent text index. Each class maps its own
+        # failure shape (the PDF outcome name is preserved from P9.3).
+        if doc_class == "pdf":
+            from agora.tools.pdf_extract import extract_pdf_text  # local: pypdf import
 
+            pdf = extract_pdf_text(fetch.body, max_pages=pdf_max_pages)
+            if isinstance(pdf, PdfFailure):
+                src = await _source_row(session, canonical_url, fetch, title=None)
+                return EvidenceResult(
+                    outcome="pdf_error",
+                    code=pdf.kind,
+                    detail=pdf.detail,
+                    source_id=src.id,
+                )
+            extraction: Extraction = pdf
+        elif doc_class == "epub":
+            doc = extract_epub_text(fetch.body, max_chapters=doc_max_chapters)
+            if isinstance(doc, DocFailure):
+                src = await _source_row(session, canonical_url, fetch, title=None)
+                return EvidenceResult(
+                    outcome="doc_error",
+                    code=doc.kind,
+                    detail=doc.detail,
+                    source_id=src.id,
+                )
+            extraction = doc
+        else:  # "docx"
+            doc = extract_docx_text(fetch.body)
+            if isinstance(doc, DocFailure):
+                src = await _source_row(session, canonical_url, fetch, title=None)
+                return EvidenceResult(
+                    outcome="doc_error",
+                    code=doc.kind,
+                    detail=doc.detail,
+                    source_id=src.id,
+                )
+            extraction = doc
+    else:
         html = extract_document(_decode(fetch.body))
         if html is None:
             src = await _source_row(session, canonical_url, fetch, title=None)
@@ -181,7 +252,7 @@ async def record_fetch_result(
         # A PDF body is binary: its honest "original length" is the byte
         # length (decoding it to text would count garbage). HTML keeps the
         # decoded character length (T5.2 semantics).
-        original_length=len(fetch.body) if is_pdf else len(_decode(fetch.body)),
+        original_length=len(fetch.body) if is_binary else len(_decode(fetch.body)),
         normalized_length=len(normalized),
         raw_body_hash=hashlib.sha256(fetch.body).hexdigest(),
         fetching_activation_id=fetching_activation_id,

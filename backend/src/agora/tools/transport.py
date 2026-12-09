@@ -53,19 +53,50 @@ ALLOWED_CONTENT_TYPES: frozenset[str] = frozenset(
 #: web-extraction fetcher into PDF extraction.
 PDF_CONTENT_TYPE = "application/pdf"
 
+#: ADR-0082: the canonical content types for the EPUB / DOCX document
+#: extraction path (the P9.3 PDF's sibling).
+EPUB_CONTENT_TYPE = "application/epub+zip"
+DOCX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+DOCUMENT_CONTENT_TYPES: frozenset[str] = frozenset(
+    {EPUB_CONTENT_TYPE, DOCX_CONTENT_TYPE}
+)
 
-def web_extract_content_types(*, allow_pdf: bool = False) -> frozenset[str]:
+#: ADR-0082: the binary "catch-all" content types admitted ONLY when a
+#: document gate is on. Servers routinely misdeclare EPUB/DOCX (and even
+#: PDF) as one of these, so the transport admits them and the evidence seam
+#: then classifies the RETAINED body by magic bytes (`doc_extract.
+#: classify_document`) as the dispatch authority: a body that is actually
+#: an EPUB/DOCX/PDF is indexed, and any OTHER binary is a typed
+#: `unsupported` refusal (§12.3(13) "not silently indexed as text") — the
+#: admission here never relaxes that guarantee.
+BINARY_CATCHALL_CONTENT_TYPES: frozenset[str] = frozenset(
+    {"application/octet-stream", "application/zip"}
+)
+
+
+def web_extract_content_types(
+    *, allow_pdf: bool = False, allow_documents: bool = False
+) -> frozenset[str]:
     """The §12.3(12) admission set for the web-extraction fetcher.
 
     `allow_pdf` (ADR-0038, operator-gated via `AGORA_FETCH_ALLOW_PDF`) adds
-    `application/pdf`; the default set is the §12.3(13) baseline and is
-    returned unchanged when the flag is off. The search-service fetcher
-    (`tools/search.py`) uses its own `application/json`-only set and never
-    this helper.
+    `application/pdf`. `allow_documents` (ADR-0082, operator-gated via
+    `AGORA_FETCH_ALLOW_DOCUMENTS`) adds the EPUB/DOCX canonical types plus
+    the binary catch-alls (so misdeclared documents reach the magic-byte
+    classifier in the evidence seam rather than being refused at the
+    transport). With BOTH flags off the set is the §12.3(13) baseline,
+    returned unchanged. The search-service fetcher (`tools/search.py`) uses
+    its own `application/json`-only set and never this helper.
     """
+    if not allow_pdf and not allow_documents:
+        return ALLOWED_CONTENT_TYPES
+    types = set(ALLOWED_CONTENT_TYPES)
     if allow_pdf:
-        return ALLOWED_CONTENT_TYPES | frozenset({PDF_CONTENT_TYPE})
-    return ALLOWED_CONTENT_TYPES
+        types.add(PDF_CONTENT_TYPE)
+    if allow_documents:
+        types.update(DOCUMENT_CONTENT_TYPES)
+        types.update(BINARY_CATCHALL_CONTENT_TYPES)
+    return frozenset(types)
 
 
 _REDIRECT_STATUSES = {301, 302, 303, 307, 308}

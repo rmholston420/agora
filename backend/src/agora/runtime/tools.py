@@ -257,7 +257,10 @@ async def execute_tool_step(
         # selection point so the tool path and inject-evidence cannot drift.
         fetcher=build_web_fetcher(
             settings,
-            content_types=web_extract_content_types(allow_pdf=settings.AGORA_FETCH_ALLOW_PDF),
+            content_types=web_extract_content_types(
+                allow_pdf=settings.AGORA_FETCH_ALLOW_PDF,
+                allow_documents=settings.AGORA_FETCH_ALLOW_DOCUMENTS,
+            ),
         ),
         # P9.1 / ADR-0036: the effective library-search mode is operator
         # config (never a model argument); the embedder is None when
@@ -265,6 +268,7 @@ async def execute_tool_step(
         embedder=make_embedder(settings),
         search_mode=settings.AGORA_LIBRARY_SEARCH_MODE,
         pdf_max_pages=settings.AGORA_FETCH_PDF_MAX_PAGES,
+        doc_max_chapters=settings.AGORA_FETCH_EPUB_MAX_CHAPTERS,
     )
 
     # --- execute + persist (one transaction under the tool slot) -----------

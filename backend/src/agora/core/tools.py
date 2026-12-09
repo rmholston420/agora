@@ -151,8 +151,12 @@ def tool_failure_feedback(tool: str, code: str) -> dict[str, Any]:
         guidance = "Unknown tool name — use one of the permitted tools in your context."
     elif code == "unsupported_content_type":
         guidance = (
-            "That URL's content type is not fetchable (e.g. a .pdf or binary). "
-            "Fetch the page's HTML abstract/landing page instead, or choose a "
+            "That URL is a content type this fetcher can't extract "
+            "(e.g. an image, archive, or a document the operator hasn't "
+            "enabled). PDF/EPUB/DOCX are fetchable when the operator has "
+            "enabled document extraction — if this is one of those, the "
+            "fetch was refused for another reason; otherwise fetch the "
+            "page's HTML abstract/landing page instead, or choose a "
             "different source."
         )
     elif code == "http_error":

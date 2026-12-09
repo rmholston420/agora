@@ -174,6 +174,23 @@ class AgoraSettings(BaseSettings):
     #: linear in pages parsed; the decoded body cap (§12.3(10)) bounds the
     #: memory. Documents with more pages are indexed for their first N.
     AGORA_FETCH_PDF_MAX_PAGES: int = Field(default=200, ge=1)
+    #: ADR-0082: operator-gated EPUB/DOCX admission for the web-extraction
+    #: fetcher (the P9.3 PDF's sibling — same SEC-4 posture). False
+    #: (default) = the §12.3(13) baseline: EPUB/DOCX and the binary
+    #: catch-all types are `unsupported_content_type`. True admits the
+    #: EPUB/DOCX canonical content types AND the binary catch-alls
+    #: (`application/octet-stream`, `application/zip`) — a body's magic
+    #: bytes (`doc_extract.classify_document`) are then the dispatch
+    #: authority, and any OTHER binary is a typed `unsupported` refusal, so
+    #: the "not silently indexed as text" guarantee is preserved. The body
+    #: still obeys the §12.3(10) caps and extraction is bounded by
+    #: AGORA_FETCH_EPUB_MAX_CHAPTERS + the per-entry decompression cap.
+    AGORA_FETCH_ALLOW_DOCUMENTS: bool = False
+    #: ADR-0082: §12.3(14) chapter budget for EPUB extraction — the maximum
+    #: number of spine items ever read (work linear in chapters; DOCX reads
+    #: a single part so needs no budget). The per-entry decompression cap in
+    #: `tools/doc_extract.py` independently guards against zip bombs.
+    AGORA_FETCH_EPUB_MAX_CHAPTERS: int = Field(default=200, ge=1)
     #: ADR-0040 (P9.5): operator-gated isolated-browser rendering for the
     #: web-extraction fetcher. False (default) = the raw ``HardenedFetcher``
     #: path is unchanged and no Chromium is ever launched. True routes

@@ -186,6 +186,21 @@ services:
       # keeps every normal run byte-identical to pre-039; the attempt-15
       # boundary exports "true" (the round's single lever).
       AGORA_FORUM_TRUNCATE_SALVAGE: ${AGORA_FORUM_TRUNCATE_SALVAGE:-false}
+      # ADR-0038 (P9.3) / ADR-0082: operator-gated document fetching for the
+      # web-extraction fetcher (fetch_url + inject-evidence + the evidence
+      # injection processor share this admission). A standing capability, not
+      # a per-round lever — so the inline default is "true" (a plain recreate
+      # keeps the gate OPEN) and the operator opts OUT by setting the var to
+      # false (per-deploy shell export or .env.local). Closes the C-1 field
+      # finding (a LIVE fetch_url on a .pdf was rejected). With these on the
+      # fetcher admits application/pdf + EPUB/DOCX, classifying the retained
+      # body by magic bytes (the declared type is untrusted) and extracting
+      # through the SAME §12.4 pipeline as HTML (fetch_type = pdf|epub|docx).
+      # The §12.3 SSRF gate + byte caps are UNCHANGED; an unrecognized binary
+      # stays a typed `unsupported` refusal. .env.deploy carries the same
+      # values as the durable fallback (inline + env_file, both on).
+      AGORA_FETCH_ALLOW_PDF: ${AGORA_FETCH_ALLOW_PDF:-true}
+      AGORA_FETCH_ALLOW_DOCUMENTS: ${AGORA_FETCH_ALLOW_DOCUMENTS:-true}
       AGORA_MODEL_FAKE: "false"
       AGORA_MODEL_BASE_URL: http://host.docker.internal:8090/v1
       AGORA_MODEL_API_KEY: EMPTY

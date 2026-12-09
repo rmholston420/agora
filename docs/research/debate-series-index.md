@@ -160,6 +160,15 @@ was consolidated in-room (adopted) + 3 candidate follow-up motions emitted.
 Adjudication `adjudications/debate-c-1/c-1-adjudication.md` (commit
 `4495d65`); Bolt second opinion in flight.
 
+> **Postscript (2026-12-09):** the "HTML-only" platform fact above was true
+> for that run and drove the C-1 verdict (the confidence-note remains the
+> load-bearing provenance lever). It has since been **superseded**: ADR-0082
+> built the PDF/EPUB/DOCX fetch capability and enabled it in production
+> (PDF was built-but-gated-off in C-1's run; EPUB+DOCX were not built at all).
+> `fetch_url` now admits PDF + EPUB + DOCX under the operator gate, classifies
+> the retained body by magic bytes, and indexes it through the §12.4 pipeline
+> (`fetch_type` = pdf|epub|docx). See `docs/adr/0082-epub-docx-document-fetching.md`.
+
 After C-1: C-2 → 04 → A-2 → ANE-2 per series order (operator check-in
 requested before the next fire).
 Two superseded debate rooms (ie-1 attempt-1 071614, i-2 round-1 093117)

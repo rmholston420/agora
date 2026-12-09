@@ -827,15 +827,22 @@ async def _worker_main() -> None:
         fetcher=(
             HardenedFetcher.from_settings(
                 settings,
-                content_types=web_extract_content_types(allow_pdf=settings.AGORA_FETCH_ALLOW_PDF),
+                content_types=web_extract_content_types(
+                    allow_pdf=settings.AGORA_FETCH_ALLOW_PDF,
+                    allow_documents=settings.AGORA_FETCH_ALLOW_DOCUMENTS,
+                ),
             )
             if settings.AGORA_MODEL_FAKE
             else build_web_fetcher(
                 settings,
-                content_types=web_extract_content_types(allow_pdf=settings.AGORA_FETCH_ALLOW_PDF),
+                content_types=web_extract_content_types(
+                    allow_pdf=settings.AGORA_FETCH_ALLOW_PDF,
+                    allow_documents=settings.AGORA_FETCH_ALLOW_DOCUMENTS,
+                ),
             )
         ),
         pdf_max_pages=settings.AGORA_FETCH_PDF_MAX_PAGES,
+        doc_max_chapters=settings.AGORA_FETCH_EPUB_MAX_CHAPTERS,
     )
     # T7.1 / §21.5: authorized asynchronous capability runs. The processor
     # terminal-denies unless the worker runs with AGORA_LIVE=1 +

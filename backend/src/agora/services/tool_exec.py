@@ -71,6 +71,9 @@ class ToolDeps:
     # P9.3 / ADR-0038: §12.3(14) page budget for PDF extraction when the
     # operator-gated fetcher admitted an application/pdf body.
     pdf_max_pages: int = 200
+    # ADR-0082: §12.3(14) chapter budget for EPUB extraction when the
+    # operator-gated fetcher admitted an EPUB/DOCX body (magic-byte classed).
+    doc_max_chapters: int = 200
 
 
 async def execute_tool(
@@ -134,6 +137,7 @@ async def _fetch_url(
         scope="room",
         fetching_activation_id=principal.activation_id,
         pdf_max_pages=deps.pdf_max_pages,
+        doc_max_chapters=deps.doc_max_chapters,
     )
     if ev.outcome == "ok":
         return ToolExecResult(

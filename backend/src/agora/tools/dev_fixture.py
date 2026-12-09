@@ -28,10 +28,14 @@ Guarantees:
 
 from __future__ import annotations
 
+import io
 import logging
 import socket
 import threading
+import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from agora.tools.transport import DOCX_CONTENT_TYPE, EPUB_CONTENT_TYPE
 
 log = logging.getLogger("agora.dev_fixture")
 
@@ -99,6 +103,140 @@ FIXTURE_PDF_BYTES = (
     b"%%EOF\n"
 )
 
+#: ADR-0082: the EPUB / DOCX twins of the HTML + PDF fixtures (§16.6
+#: "fixtures cover normal documents"). Hand-rolled with the stdlib
+#: `zipfile` (EPUB is an Open Container Format = ZIP + XHTML; DOCX is an
+#: OOXML package = ZIP + XML) at a FIXED entry date, so the bytes are
+#: deterministic across runs — exactly like the PDF fixture, which makes
+#: the extraction (and every passage offset) reproducible. Served under
+#: their canonical content types so the operator-gated document admission
+#: (`AGORA_FETCH_ALLOW_DOCUMENTS`) can be exercised end to end via
+#: `inject-evidence` in fake mode. A fixed date_time is REQUIRED for
+#: determinism: zipfile stamps each entry's mtime, and a varying stamp
+#: would vary the bytes (and thus the raw_body_hash) on every start.
+_FIXED_ZIP_DATE = (2026, 1, 1, 0, 0, 0)
+
+
+def _zip_bytes(entries: list[tuple[str, bytes | str]]) -> bytes:
+    """A deterministic ZIP: entries in order, each at `_FIXED_ZIP_DATE`.
+
+    The OCF `mimetype` entry (when present as the first entry) is STORED
+    (uncompressed) with no trailing-slash path — the Open Container
+    Format's hard requirement, enforced by `extract_epub_text`. `str`
+    entries are UTF-8 encoded.
+    """
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, data in entries:
+            zi = zipfile.ZipInfo(name, date_time=_FIXED_ZIP_DATE)
+            if name == "mimetype":
+                zi.compress_type = zipfile.ZIP_STORED
+            if isinstance(data, str):
+                data = data.encode("utf-8")
+            z.writestr(zi, data)
+    return buf.getvalue()
+
+
+EPUB_FIXTURE_PATH = "/dev-evidence.epub"
+FIXTURE_EPUB_TEXT = "Dev Evidence EPUB"
+FIXTURE_EPUB_BYTES = _zip_bytes(
+    [
+        ("mimetype", b"application/epub+zip"),
+        (
+            "META-INF/container.xml",
+            '<?xml version="1.0"?>'
+            '<container version="1.0" '
+            'xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+            '<rootfiles><rootfile full-path="OEBPS/book.opf" '
+            'media-type="application/oebps-package+xml"/></rootfiles></container>',
+        ),
+        (
+            "OEBPS/book.opf",
+            '<?xml version="1.0" encoding="utf-8"?>'
+            '<package xmlns="http://www.idpf.org/2007/opf" version="2.0">'
+            '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
+            '<dc:identifier>urn:uuid:agora-dev-epub</dc:identifier>'
+            "<dc:title>Dev Evidence EPUB</dc:title>"
+            "</metadata>"
+            '<manifest><item id="c1" href="content.html" '
+            'media-type="application/xhtml+xml"/></manifest>'
+            '<spine><itemref idref="c1"/></spine>'
+            "</package>",
+        ),
+        (
+            "OEBPS/content.html",
+            "<html xmlns='http://www.w3.org/1999/xhtml'>"
+            "<head><title>Dev Evidence EPUB</title></head>"
+            "<body><h1>On Reading Order</h1>"
+            "<p>This is the first chapter of the development evidence EPUB. "
+            "It is served over loopback by the dev fixture so the document "
+            "extraction path can be exercised end to end in fake mode.</p>"
+            "<p>The second paragraph of the chapter exists so that the "
+            "extraction has more than one block to work with, and so the "
+            "segmentation has something real to cut on.</p>"
+            "</body></html>",
+        ),
+    ]
+)
+
+DOCX_FIXTURE_PATH = "/dev-evidence.docx"
+FIXTURE_DOCX_TEXT = "Dev Evidence DOCX"
+FIXTURE_DOCX_BYTES = _zip_bytes(
+    [
+        (
+            "[Content_Types].xml",
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            '<Default Extension="rels" '
+            'ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            '<Default Extension="xml" ContentType="application/xml"/>'
+            '<Override PartName="/word/document.xml" '
+            'ContentType="application/vnd.openxmlformats-officedocument'
+            '.wordprocessingml.document.main+xml"/>'
+            '<Override PartName="/docProps/core.xml" '
+            'ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
+            "</Types>",
+        ),
+        (
+            "_rels/.rels",
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" '
+            'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" '
+            'Target="word/document.xml"/>'
+            "</Relationships>",
+        ),
+        (
+            "word/_rels/document.xml.rels",
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            "</Relationships>",
+        ),
+        (
+            "word/document.xml",
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            "<w:body>"
+            '<w:p><w:r><w:t>Dev Evidence DOCX</w:t></w:r></w:p>'
+            "<w:p><w:r><w:t>This is the body of the development evidence "
+            "DOCX. It is served over loopback by the dev fixture so the "
+            "document extraction path can be exercised end to end in fake "
+            "mode.</w:t></w:r></w:p>"
+            "<w:p><w:r><w:t>Second paragraph</w:t></w:r></w:p>"
+            "</w:body></w:document>",
+        ),
+        (
+            "docProps/core.xml",
+            '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<cp:coreProperties '
+            'xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
+            'xmlns:dc="http://purl.org/dc/elements/1.1/">'
+            "<dc:title>Dev Evidence DOCX</dc:title>"
+            "</cp:coreProperties>",
+        ),
+    ]
+)
+
 
 class _Handler(BaseHTTPRequestHandler):
     """Serve the fixture document (200 text/html) or a stable 404."""
@@ -117,6 +255,25 @@ class _Handler(BaseHTTPRequestHandler):
             body = FIXTURE_PDF_BYTES
             self.send_response(200)
             self.send_header("Content-Type", "application/pdf")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(body)
+        elif self.path.split("?", 1)[0] == EPUB_FIXTURE_PATH:
+            # ADR-0082: the EPUB twin of the HTML + PDF fixtures, served
+            # under its canonical content type.
+            body = FIXTURE_EPUB_BYTES
+            self.send_response(200)
+            self.send_header("Content-Type", EPUB_CONTENT_TYPE)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(body)
+        elif self.path.split("?", 1)[0] == DOCX_FIXTURE_PATH:
+            # ADR-0082: the DOCX twin, served under its canonical type.
+            body = FIXTURE_DOCX_BYTES
+            self.send_response(200)
+            self.send_header("Content-Type", DOCX_CONTENT_TYPE)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Connection", "close")
             self.end_headers()
