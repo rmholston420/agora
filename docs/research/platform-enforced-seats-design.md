@@ -1,6 +1,21 @@
 # Design spec — platform-enforced seats (ADR-0081 class)
 
-**Status:** DESIGN (not implemented). Operator decision required before code.
+**Status:** **RESOLVED → ADR-0083 (2026-12-09).** Option A (telemetry) is
+**IMPLEMENTED + committed** (`b40c033`, `ops/research/seat_telemetry.py` + driver hook).
+The **original Option B (`display_name` → seat) is a PROVEN NO-OP** — the model's prompt
+(`context_loader.py`) has zero `display_name` references; its standing role line is the
+hardcoded `"participant"` (`forum_sessions.py:475`) and its only seat signal is the round-1
+nudge. Firing `display_name` would guarantee a drift reproduction misread as "exhaustion
+earned." The **implemented correction is B′-platform** (ADR-0083): the seat is bound at
+room-create, frozen into the member's standing `forum_participation`, and rendered into the
+`role_instructions` line at every activation (gated on presence; non-debate forums
+byte-identical). The driver's single variable is `AGORA_DEBATE_SEAT_ENFORCE`. Verified
+3/3 integration + 5/5 ADR-0081 regression; live single-variable re-test pending operator GO
+(pre-registered gate: PASS iff crosstalk ≤ 10% AND drift ≤ 10%). See
+`docs/adr/0083-platform-enforced-debate-seats-standing-identity.md` for the full record.
+
+_Original design note below (superseded on the display_name lever; kept for the A/B
+telemetry-first discipline and the pre-registered gate).
 **Trigger:** A-2 re-test (2026-12-09) closed the escalation ladder. Two independent
 draws across both prompt wordings (04 = negative, A-2 = affirmative) show seat
 binding is **emergent** at this model/context — the model sheds seats to a

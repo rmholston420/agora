@@ -239,7 +239,9 @@ async def _members_specs(session: AsyncSession, room_id: str) -> list[MemberSpec
         agent = agents.get(m.agent_id)
         if agent is None:
             raise not_found("room member agent")
-        specs.append(MemberSpec(agent_id=m.agent_id, role=m.protocol_role, stance=m.initial_stance))
+        specs.append(
+            MemberSpec(agent_id=m.agent_id, role=m.protocol_role, stance=m.initial_stance, muted=m.muted, seat=m.seat)
+        )
     return specs
 
 
@@ -283,7 +285,9 @@ async def create_room(body: RoomCreate, request: Request) -> Any:
     # §14.2: validate BEFORE touching the DB (cheap, stable issues list).
     try:
         specs = [
-            MemberSpec(agent_id=m.agent_id, role=normalize_role(m.role), stance=m.stance, muted=m.muted)
+            MemberSpec(
+                agent_id=m.agent_id, role=normalize_role(m.role), stance=m.stance, muted=m.muted, seat=m.seat
+            )
             for m in body.members
         ]
     except ValueError as exc:
@@ -320,6 +324,7 @@ async def create_room(body: RoomCreate, request: Request) -> Any:
                     protocol_role=sp.role,
                     initial_stance=sp.stance,
                     muted=sp.muted,
+                    seat=sp.seat,
                 )
             )
         await session.flush()
@@ -394,6 +399,7 @@ async def get_room(room_id: str, request: Request) -> Any:
                     initial_stance=m.initial_stance,
                     handle=a.handle if a else None,
                     muted=m.muted,
+                    seat=m.seat,
                 )
             )
         frame = None
@@ -556,6 +562,7 @@ async def add_member(room_id: str, body: RoomMemberIn, request: Request) -> Any:
                 protocol_role=role,
                 initial_stance=body.stance,
                 muted=body.muted,
+                seat=body.seat,
             )
         )
         await session.flush()

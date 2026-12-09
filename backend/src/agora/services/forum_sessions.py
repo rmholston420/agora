@@ -476,6 +476,16 @@ class ForumSessionService:
                     "role": soc.ForumRole.PARTICIPANT.value,
                     "permissions": permissions,
                 }
+                # ADR-0083 (B′-platform): freeze the room's per-member debate
+                # seat into the member's STANDING participation. It is gated on
+                # presence: a non-debate member (m.seat is NULL) gets a
+                # participation dict byte-identical to pre-ADR-0083, so every
+                # non-debate forum is unaffected. The context loader renders a
+                # present seat into the model's role-instructions line at every
+                # activation (frozen standing identity, not an overridable
+                # round-1 nudge).
+                if m.seat is not None:
+                    participation["seat"] = m.seat
                 session.add(
                     RunMember(
                         run_id=run.id,

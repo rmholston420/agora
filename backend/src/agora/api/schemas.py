@@ -240,6 +240,13 @@ class RoomMemberIn(BaseModel):
     #: or grabs a role. Opt-in (default False) so existing callers are
     #: byte-identical to pre-ADR-0081.
     muted: bool = False
+    #: ADR-0083 (B′-platform): OPTIONAL per-member debate seat label
+    #: (e.g. "advocate", "evidence-auditor"). When present, the session freezes
+    #: it into the member's standing participation and the context loader
+    #: renders it into the model's role-instructions line at every activation
+    #: (frozen standing identity, not an overridable nudge). NULL for
+    #: non-debate rooms (byte-identical to pre-ADR-0083).
+    seat: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class RoomCreate(BaseModel):
@@ -262,6 +269,9 @@ class RoomMemberOut(BaseModel):
     #: ADR-0081: operator-readable mute state (a muted member is present but
     #: never woken for a social activation).
     muted: bool = False
+    #: ADR-0083 (B′-platform): operator-readable seat label (NULL for
+    #: non-debate rooms).
+    seat: str | None = None
 
 
 # --- P9.7 / ADR-0042: external consequential actions (read folds into GET room) ---

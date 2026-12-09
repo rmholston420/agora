@@ -279,10 +279,15 @@ async def test_orm_roundtrip_room_run_event() -> None:
 
 
 def test_make_migrate_idempotent() -> None:
-    """`make migrate` (alembic upgrade head) succeeds when already at head."""
+    """`make migrate` (alembic upgrade head) succeeds when already at head.
+
+    The head-pin must track the LATEST migration: every new head migration
+    advances it (ADR-0079 -> sdx_0013, ADR-0081 -> a8f1c0081, ADR-0083 ->
+    b9c7a2e4d1f0). A stale pin here means a migration landed without updating
+    this assertion — advance it to the new head in the same commit."""
     _alembic("upgrade", "head")
     cur = _alembic("current")
-    assert "sdx_0013" in cur  # SDX head (ADR-0079: sampling-control verification records)
+    assert "b9c7a2e4d1f0" in cur  # ADR-0083 head: room_members.seat (B′-platform)
     assert "head" in cur
 
 

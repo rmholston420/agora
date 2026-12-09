@@ -454,6 +454,17 @@ class RoomMember(Base):
     #: never posts, never grabs a role. Opt-in default FALSE (existing rows /
     #: callers byte-identical to pre-ADR-0081).
     muted: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    #: ADR-0083 (platform-enforced seats, B′-platform): an OPTIONAL per-member
+    #: debate seat label (e.g. "advocate", "evidence-auditor") that the driver
+    #: binds to a member at room-create. When present, the session freezes it
+    #: into the member's standing participation and the context loader renders
+    #: it into the model's ROLE-INSTRUCTIONS line at EVERY activation — the
+    #: seat becomes the agent's frozen standing identity, not an overridable
+    #: round-1 nudge (the prompt-only lever the C-2/04/A-2/ANE-2 draws showed
+    #: is unreliable). NULL for every non-debate room: the render is gated on
+    #: presence, so non-debate forums are byte-identical to pre-ADR-0083.
+    #: Opt-in (nullable) — existing rows / callers carry NULL (no default).
+    seat: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

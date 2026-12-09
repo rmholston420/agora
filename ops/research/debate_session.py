@@ -568,6 +568,21 @@ async def main() -> int:
     # PLATFORM level at room create — the scheduler never activates a muted
     # seat, so they post 0 / burn 0 tokens (permission-enforced silence).
     muted = debate_arms.muted_for(arm)
+    # B′-platform (ADR-0083, 2026-12-09): the single-variable platform
+    # re-test of the prompt-exhaustion hypothesis. When AGORA_DEBATE_SEAT_ENFORCE
+    # is on, bind each working-seat member's seat into the member's STANDING
+    # identity at room-create. The platform (context_loader) then renders that
+    # seat into the model's role-instructions line at EVERY activation, so
+    # "sign your seat" = "sign your own name" — the seat is who you ARE, not a
+    # round-1 broadcast. The bound value is seat_assignments[i][1] — the EXACT
+    # seat name the round-1 nudge assigns (the resolved D1/annotation role:
+    # advocate/challenger/… — NOT the d1 label, NOT the enum_role) — so the
+    # standing identity and the nudge can never name different seats. OFF
+    # (default): the driver sends no seat → the run is byte-identical to the
+    # prompt-only ANE-2 baseline; the single variable is this flag alone.
+    seat_enforce = (
+        os.environ.get("AGORA_DEBATE_SEAT_ENFORCE", "").strip().lower() in ("1", "true", "yes", "on")
+    )
     for i, (enum_role, d1_label) in enumerate(seats):
         # The API agent-handle pattern is lowercase-only
         # ('^[a-z0-9][a-z0-9-_]{1,63}$'). Pilot motion ids are capitalized
@@ -579,13 +594,15 @@ async def main() -> int:
         handle = f"debate-{motion.lower()}-{d1_label.lower()}-{i}-{stamp}"
         aid = _create_agent(api, handle, enum_role, pvid)
         agent_ids.append(aid)
-        members.append(
-            {"agent_id": aid, "role": enum_role, **({"muted": True} if d1_label in muted else {})}
-        )
+        member = {"agent_id": aid, "role": enum_role, **({"muted": True} if d1_label in muted else {})}
+        if seat_enforce and arm in ("default", "independent_briefs"):
+            member["seat"] = seat_assignments[i][1]
+        members.append(member)
         author_map[aid] = d1_label
     _log(
         f"  agents created: {len(members)} seats={[a for _, a in seats]}"
         + (f" MUTED={[h for h in muted]}" if muted else "")
+        + (f" SEAT-ENFORCE={[seat_assignments[i][1] for i in range(len(seats))]}" if seat_enforce else "")
     )
 
     room_id = _create_room(api, motion, topic, members, stamp)

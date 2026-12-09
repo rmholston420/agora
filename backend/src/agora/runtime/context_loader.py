@@ -1014,6 +1014,24 @@ async def load_context_inputs(
             )[0]
         )
         role_instructions = forum_role.value
+        # ADR-0083 (B′-platform): a bound debate seat is this member's STANDING
+        # identity — rendered into the role-instructions line at EVERY
+        # activation (frozen in the member's participation dict, never an
+        # overridable round-1 broadcast). "Your seat" becomes who you ARE, so
+        # "sign your seat" = "sign your own name". Gated on presence: a
+        # non-debate member (no ``seat`` in participation) keeps the
+        # byte-identical "participant" line — zero blast radius on every other
+        # forum (no flag, no compose-env, no schema default).
+        seat = participation.get("seat")
+        if seat:
+            role_instructions = (
+                f"{forum_role.value}\n"
+                f"Your assigned debate seat is: {seat}. You ARE the {seat} on this "
+                f"forum. Sign every contribution as the {seat}, hold that seat for "
+                f"the whole session, and do NOT post from any other seat or as a "
+                f"general participant — {seat} is your identity here, not a claim "
+                f"to make."
+            )
         # Surface the forum's ACTIONABLE structure (IDs + state only — full
         # content is read via ``forum_read``) into the trusted run frame so the
         # model knows which threads/proposals/ballots exist without a new

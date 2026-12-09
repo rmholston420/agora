@@ -32,6 +32,10 @@ class MemberSpec:
     #: ADR-0081: carried like `stance` for persistence; composition validation
     #: is role/stance-based and does not inspect mute.
     muted: bool = False
+    #: ADR-0083 (B′-platform): carried like `stance` for persistence;
+    #: composition validation is role/stance-based and does not inspect the
+    #: seat label (the seat is a per-member debate identity, not a role).
+    seat: str | None = None
 
 
 def _counts(members: list[MemberSpec]) -> dict[ProtocolRole, int]:
