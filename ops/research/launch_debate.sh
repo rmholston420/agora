@@ -15,6 +15,15 @@
 # ~1-2h, so it is launched in the BACKGROUND by the operator (not this
 # script); this script is the fail-closed GATE — a RED pre-flight aborts
 # before a single GPU minute is spent.
+#
+# ADR-0083 (2026-12-09): platform-enforced debate seats (B′-platform). The
+# "no backend/src change" premise (point 11) now means "no change since the
+# ADR-0083 SURGICAL docker-cp deploy" (6 src files + migration b9c7a2e4d1f0
+# cp'd into /app/src + site-packages of both containers; the entrypoint
+# auto-ran the migration on restart — DB head is now b9c7a2e4d1f0). No image
+# rebuild. Set AGORA_DEBATE_SEAT_ENFORCE=1 to fire the single-variable
+# platform re-test (the driver binds each member's seat into the frozen
+# standing identity); unset = the prompt-only baseline (byte-identical).
 
 set -euo pipefail
 
@@ -146,6 +155,16 @@ note "12. :8090 GPU pid=$GPUPID | ExecStart $BD | $CUDA (restart-safe)"
 
 note "=== pre-flight GREEN — launching debate $MOTION ==="
 
+# Dry-run gate (PRE_FLIGHT_ONLY=1): the 12-point pre-flight is the canonical
+# fail-closed boundary before ANY >=1h :8090 burn (operator rule: clear every
+# red before firing). PRE_FLIGHT_ONLY runs all 12 checks and exits 0 WITHOUT
+# copying/firing, so the same script is both the read-only double-check and the
+# launcher. The operator fires by re-running WITHOUT the flag (all-green).
+if [ "${PRE_FLIGHT_ONLY:-0}" = "1" ]; then
+  note "PRE_FLIGHT_ONLY=1 — all 12 checks GREEN, NOT firing (dry-run exit 0)"
+  exit 0
+fi
+
 # Output locations: defaults keep the historical single-motion layout
 # (/tmp/debate-$MOTION -> $OUT/debate-$MOTION). The EXP-1 pilot overrides
 # both per cell (AGORA_DEBATE_OUT / AGORA_DEBATE_HOST_OUT) so each
@@ -171,6 +190,14 @@ if [ -n "${AGORA_DEBATE_ARM:-}" ]; then
   ARM_ENV_ARGS=(-e "AGORA_DEBATE_ARM=${AGORA_DEBATE_ARM}")
   note "EXP-1 arm: ${AGORA_DEBATE_ARM}"
 fi
+# ADR-0083 passthrough: AGORA_DEBATE_SEAT_ENFORCE=1 binds each member's seat
+# into the frozen standing identity (the single-variable platform re-test).
+# Unset (default) = the prompt-only baseline, byte-identical pre-ADR-0083.
+SEAT_ENV_ARGS=()
+if [ -n "${AGORA_DEBATE_SEAT_ENFORCE:-}" ]; then
+  SEAT_ENV_ARGS=(-e "AGORA_DEBATE_SEAT_ENFORCE=${AGORA_DEBATE_SEAT_ENFORCE}")
+  note "ADR-0083 seat-enforce: ${AGORA_DEBATE_SEAT_ENFORCE}"
+fi
 mkdir -p "$HOST_OUT"
 docker exec \
   -e AGORA_DEBATE_API="http://127.0.0.1:8400" \
@@ -179,6 +206,7 @@ docker exec \
   -e AGORA_DEBATE_MOTION_PATH="/tmp/debate-$MOTION.md" \
   -e AGORA_DEBATE_OUT="$CONT_OUT" \
   "${ARM_ENV_ARGS[@]}" \
+  "${SEAT_ENV_ARGS[@]}" \
   agora-app-api python /tmp/debate_session.py
 
 rc=$?
