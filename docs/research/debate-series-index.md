@@ -169,8 +169,18 @@ Adjudication `adjudications/debate-c-1/c-1-adjudication.md` (commit
 > the retained body by magic bytes, and indexes it through the §12.4 pipeline
 > (`fetch_type` = pdf|epub|docx). See `docs/adr/0082-epub-docx-document-fetching.md`.
 
-After C-1: C-2 → 04 → A-2 → ANE-2 per series order (operator check-in
-requested before the next fire).
+After C-1: C-2 → 04 → A-2 → ANE-2 per series order.
+
+**C-2 — IN FLIGHT (fired 2026-12-09 01:20 EST).** Protocol-strength motion
+("D1 rooms should be *required* to run ≥1 live falsification probe of the
+load-bearing claim"), room `01a25976-12a6-7fba-8557-8f18a762d455`, run
+`01a25976-14b4-7227-80c4-ccbed3b57b76`, driver proc_3e2cc727988b. 12-point
+pre-flight GREEN (launcher's point-3 cgroup check cleared the container
+worker as legitimate; C-1's 1.6M day-scope residue reset). Verdict scale:
+G2+G3+G5 = protocol PASS, +G1+G4 = PASS full. On landing: archive the room
+(guard #8 back to 3), adjudicate vs the pre-committed gates, Bolt 2nd
+opinion, commit — then 04 is fire-ready (its packet treats EXP-1's FINAL
+independent_briefs result as the evidence-isolation proxy).
 Two superseded debate rooms (ie-1 attempt-1 071614, i-2 round-1 093117)
 archived to clear the launcher's ≤5-tick-rooms guard; the 4 canonical
 rooms (ie-1 073242, i-2 105236, 02 124745, b-1 210704) remain visible in
