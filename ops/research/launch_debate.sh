@@ -197,6 +197,15 @@ SEAT_ENV_ARGS=()
 if [ -n "${AGORA_DEBATE_SEAT_ENFORCE:-}" ]; then
   SEAT_ENV_ARGS=(-e "AGORA_DEBATE_SEAT_ENFORCE=${AGORA_DEBATE_SEAT_ENFORCE}")
   note "ADR-0083 seat-enforce: ${AGORA_DEBATE_SEAT_ENFORCE}"
+else
+  # Fail-closed (post motion-15 flag-drop, 2026-12-10): in the B'-platform
+  # standing-default era a bare launch silently produces a prompt-only
+  # baseline draw (seats NULL, self-claim collapse). A baseline draw now
+  # requires an explicit PROMPT_ONLY_OK=1 acknowledgement.
+  if [ -z "${PROMPT_ONLY_OK:-}" ]; then
+    fail "AGORA_DEBATE_SEAT_ENFORCE unset — this would launch a PROMPT-ONLY baseline draw. Fire with AGORA_DEBATE_SEAT_ENFORCE=1 (standing default since ADR-0083), or set PROMPT_ONLY_OK=1 to deliberately run the baseline."
+  fi
+  note "RED: PROMPT-ONLY baseline draw (PROMPT_ONLY_OK=1) — seats will be NULL in room_members; drift expected. NOT a B'-platform confirmation draw."
 fi
 mkdir -p "$HOST_OUT"
 docker exec \
