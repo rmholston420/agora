@@ -1,0 +1,60 @@
+{
+  "motion": "05.md",
+  "claims": [
+    {
+      "claim": "G1 passed because 3 out of 4 seats had an explicit strongest counterargument and stated confidence.",
+      "grade": "supported",
+      "note": "The artifact explicitly states G1 PASS and lists the confidence scores (0.55/0.55/0.60/0.65) meeting the >=3-of-4 requirement."
+    },
+    {
+      "claim": "G2 passed because the experimental-reviewer defined a falsifiable test involving 90% source-supported accuracy and queueing delay thresholds.",
+      "grade": "supported",
+      "note": "The artifact quotes the specific ARA condition including 90% accuracy and >25% queueing delay."
+    },
+    {
+      "claim": "G3 passed, establishing option (c) adaptive routing with specific losing-alternative conditions and ADR status = experiment required.",
+      "grade": "supported",
+      "note": "The artifact details option (c), the losing alternatives, and confirms ADR status = experiment required."
+    },
+    {
+      "claim": "G4 passed because the 'cloud evidence does not transfer to the local slot' was named across all four seats with a local cost anchor.",
+      "grade": "supported",
+      "note": "The artifact claims 131 mentions of the phrase and specifies the local calibration anchor (5k/15k/30k/50k tokens on the 5090)."
+    },
+    {
+      "claim": "G5 passed because no sources were fabricated, and the cited papers (Li et al. 2024, LaRA, Liu et al.) were independently re-verified.",
+      "grade": "unverifiable",
+      "note": "Independent re-verification of external arXiv/ICML papers cannot be confirmed from the provided text."
+    },
+    {
+      "claim": "The opposition misremembered the Li et al. citation ID but self-corrected in transcript, thus not fabricating a source.",
+      "grade": "supported",
+      "note": "The artifact notes the opposition's citation error and the subsequent self-correction in transcript."
+    }
+  ],
+  "confidence_assessment": "The confidence rating of 'PASS (FULL)' appears justified based on the internal metrics (G1-G5) provided within the artifact, especially the clear documentation of the specific criteria met for each gate. However, the overall certainty is limited by the unverifiability of external source checks (G5).",
+  "strongest_surviving_alternative": "A fixed default (option a or b) is theoretically possible but is dominated by the conditional nature of option (c) due to the convergence finding that local cost (prefill wall-clock on a shared resource) is the key local variable, not cloud cost.",
+  "dissent_points": [
+    {
+      "point": "G1 scored exactly at the floor requirement (3/4 explicit) rather than comfortably exceeding it.",
+      "why": "While meeting the minimum, scoring exactly at the floor suggests structural weakness in independence, which the adjudication notes but does not mitigate against."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication is internally consistent, detailing how specific criteria (G1-G5) were met to reach the PASS verdict. The reliance on empirical local cost anchors rather than cloud cost successfully navigates the transferability issue. The verdict is robust provided the cited external papers are authentic.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-05/05-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 802,
+      "prompt_tokens": 2444,
+      "total_tokens": 3246,
+      "prompt_tokens_details": {
+        "cached_tokens": 1
+      }
+    },
+    "finish": "stop"
+  }
+}

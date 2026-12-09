@@ -349,7 +349,9 @@ nothing." Search economy: 3 total (2 ok) — D3 argues about *transfer*,
 not evidence-gathering. Decision artifact: option (c) provisional
 default + ARA as the research-program experiment (not run in-room).
 Artifacts: ops/research/adjudications/debate-05/ (adjudication +
-telemetry + transcript + state); Bolt pending.
+telemetry + transcript + state); Bolt: agrees=TRUE (5 supported, 1
+unverifiable = external checks, independently re-verified here; 1 mild
+dissent on G1 floor-scoring = known visible-room D3 limit, accepted).
 
 Series note from 02's artifact: the compute-matched ablation
 (advisory-independence vs debate-from-start) is queued as a follow-up

@@ -121,4 +121,34 @@ D2 annotation path (ANE-2-B′); two paths, two 0/0 draws.
 
 ## Bolt second opinion (nemotron-bolt-e4b, :8092)
 
-*[pending — appended after the Bolt run completes]*
+**`agrees_with_primary_verdict = TRUE`** (landed 11:18 EST, exit 0).
+Claims graded: **5 supported, 1 unverifiable**. The unverifiable item
+(G5's external-source checks) is an information-availability limit on
+Bolt's side, not a dispute — this adjudication independently re-verified
+all three sources (Li et al. 2407.16833, LaRA 2502.09977, Lost-in-the-
+Middle 2307.03172) with live searches before scoring G5.
+
+- **Confidence:** "PASS (FULL) appears justified based on the internal
+  metrics (G1–G5); overall certainty limited by the unverifiability of
+  external source checks."
+- **Strongest surviving alternative:** "A fixed default (option a or b)
+  is theoretically possible but is dominated by the conditional nature
+  of option (c) due to the convergence finding that local cost (prefill
+  wall-clock on a shared resource) is the key local variable, not cloud
+  cost." — i.e. Bolt found no live alternative to the synthesis.
+- **Dissent (mild, accepted as noted):** "G1 scored exactly at the floor
+  requirement (3/4 explicit) rather than comfortably exceeding it…
+  suggests structural weakness in independence, which the adjudication
+  notes but does not mitigate against." Engagement: this is the
+  visible-room structural limit of D3 protocol (round 1 is
+  disciplinary, not sealed — the charter's G1 text already says so).
+  It is a *known, accepted* property of the D3 shape, not a miss; the
+  sealed-brief independence question is what EXP-1's
+  `independent_briefs` arm tests (separate product work). Recorded, no
+  retrenchment needed — the verdict does not lean on G1 exceeding the
+  floor.
+- **Overall (Bolt):** "The adjudication is internally consistent… the
+  reliance on empirical local cost anchors rather than cloud cost
+  successfully navigates the transferability issue. The verdict is
+  robust provided the cited external papers are authentic." (They are —
+  see G5.)
