@@ -321,6 +321,36 @@ archived to clear the launcher's ≤5-tick-rooms guard; the 4 canonical
 rooms (ie-1 073242, i-2 105236, 02 124745, b-1 210704) remain visible in
 the GUI. ANE-1's room archived post-adjudication.
 
+**Motion 05 (D3) — CLOSED 2026-12-09: PASS (FULL). ADR-0083 confirmation draw #1 (D3 path), second 0/0.**
+Retrieval-first routing vs long-context fill — the series' first D3
+meta-motion about Agora's own context pipeline. Charter drafted in D3
+house format (02.md precedent) the same morning (commit 02c9361); 12-pt
+pre-flight all-green (dry-run); fired 10:12 EST with the standing
+`AGORA_DEBATE_SEAT_ENFORCE=1` default. Run 01a25b5d-146d, ~54 min, 23
+posts, 3 rounds, exit 0. **Seat telemetry (driver hook AND independent
+CLI agree): in_seat=1.000, crosstalk=0.000, drift=0.000 (n=23)** — gate
+PASS at the floor, same pattern as ANE-2-B′ (D2 annotation path); two
+paths, two 0/0 draws, n≥3 still pending (A-3, ANE-3). All five D3 gates
+pass, no literal trips: G1 independence 3/4 explicit (visible-room
+floor); G2 the experimental-reviewer produced a FALSIFIABLE decisive
+test — the "Agora Routing Ablation" (named flip observation, four
+dossier case types, prefill/decode-separated cost accounting); G3
+synthesis has all five elements incl. ADR status = EXPERIMENT REQUIRED;
+G4 the cloud-doesn't-transfer-to-the-local-slot tension named across all
+four seats (131 local-slot/prefill mentions), recommendation scoped to
+option (c) adaptive routing with a LOCAL calibration anchor (prefill/
+decode split at 5k/15k/30k/50k on the 5090), confidence 0.60. G5: 0
+fabricated sources (Li et al. 2407.16833 + LaRA 2502.09977 +
+Lost-in-the-Middle 2307.03172 all independently re-verified); one
+seat-misremembered arXiv ID (2410.03978) SELF-CORRECTED in-transcript
+with explicit gate flagging (error correction, not fabrication); one
+transient search failure recovered 32 s later, no undisclosed "found
+nothing." Search economy: 3 total (2 ok) — D3 argues about *transfer*,
+not evidence-gathering. Decision artifact: option (c) provisional
+default + ARA as the research-program experiment (not run in-room).
+Artifacts: ops/research/adjudications/debate-05/ (adjudication +
+telemetry + transcript + state); Bolt pending.
+
 Series note from 02's artifact: the compute-matched ablation
 (advisory-independence vs debate-from-start) is queued as a follow-up
 experiment, not in the motion queue — needs a thin harness (arm
