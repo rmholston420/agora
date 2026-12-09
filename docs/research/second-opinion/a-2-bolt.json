@@ -1,0 +1,65 @@
+{
+  "motion": "a-2",
+  "claims": [
+    {
+      "claim": "The format instruction to sign every post 'SEAT: \u2026' was followed 100% in A-2.",
+      "grade": "supported",
+      "note": "The adjudication explicitly states: 'posts carrying a SEAT: label ... 100% (v2 format instruction followed)'."
+    },
+    {
+      "claim": "Three seats were opened in-seat in round 1 of A-2, compared to one in 04.",
+      "grade": "supported",
+      "note": "The comparison table states: 'seats opened in-seat in round 1: 3 (advocate, challenger, evidence-auditor)' for A-2."
+    },
+    {
+      "claim": "Crosstalk on open included synthesizer\u2192evidence-auditor and investigator\u2192challenger in A-2.",
+      "grade": "supported",
+      "note": "The comparison table lists: 'critic\u2192advocate, synthesizer\u2192evidence-auditor, investigator\u2192challenger' for A-2."
+    },
+    {
+      "claim": "The model shed seats to a 'participant' mode once round-1 cross-examination started.",
+      "grade": "supported",
+      "note": "The conclusion states: '...and (b) shed seats to a \"participant\" mode once round-1 cross-examination started.'"
+    },
+    {
+      "claim": "The format instruction reliability confirms Bolt's 04 dissent regarding emergent, not prompt-wording, reading.",
+      "grade": "supported",
+      "note": "The conclusion states: 'This confirms Bolt's 04 dissent (the \"emergent, not prompt-wording\" reading)'."
+    },
+    {
+      "claim": "The substantive independence criteria were met and exceeded, with 5 distinct positions.",
+      "grade": "supported",
+      "note": "The table lists 5 posts with associated stances (support/oppose/uncertain) and confidence."
+    },
+    {
+      "claim": "The science recommendation is a workload-qualified causal-pathway hypothesis (confidence 0.68\u20130.72).",
+      "grade": "unverifiable",
+      "note": "The confidence rating (0.68\u20130.72) is an internal projection by the adjudicator, not validated by the provided evidence."
+    }
+  ],
+  "confidence_assessment": "The adjudication is highly confident in its structural findings regarding format adherence (100% label usage) and behavioral drift (shedding seats), as these are directly reported from the run logs. However, the confidence rating (0.68\u20130.72) attached to the scientific recommendation is not supported by external validation in the provided artifact; it is an internal conclusion drawn from the debate data.",
+  "strongest_surviving_alternative": "The engine-artifact hypothesis, suggesting the seat-binding failure is due to a SearXNG-ranking artifact rather than a fundamental epistemic limitation of the model.",
+  "dissent_points": [
+    {
+      "point": "The primary verdict declares a 'protocol PASS' despite the G1 literal trip.",
+      "why": "The G1 literal trip involves mapping assigned seats to agents via crosstalk and drifting to 'participant' mode, which undermines the integrity of the assigned seats, suggesting a functional failure beyond mere 'harness/emergent' class."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The artifact accurately documents the structural failures (G1 trip, seat shedding) which falsify v2 as a complete fix, aligning with the 04 dissent. However, the primary verdict overweights the 'protocol PASS' while understating the severity of the G1 trip. The structural failure necessitates platform enforcement (ADR-0081) as the only reliable lever, not merely a 'protocol' success.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-a-2/a-2-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 896,
+      "prompt_tokens": 2694,
+      "total_tokens": 3590,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

@@ -241,7 +241,12 @@ identity binding via display_name=seat, or driver post-validation of the
 SEAT: label — design to be decided with operator; not a prompt patch).
 Science result: motion supported as workload-qualified causal-pathway working
 hypothesis (conf 0.68–0.72); strongest surviving alternative = engine-artifact
-(SearXNG ranking) — Jaccard pilot is the cheapest disambiguator. NEXT: ANE-2
+(SearXNG ranking) — Jaccard pilot is the cheapest disambiguator. Bolt:
+**agrees_with_primary=FALSE** (first Bolt dissent in series; 6 supported / 1
+unverifiable) — "protocol PASS" understates G1 severity (seat binding IS the
+object under test on this motion); adopted as severity ANNOTATION, not verdict
+change (frozen scale, no post-hoc rescaling); dissent lands on the same next
+action (platform enforcement). NEXT: ANE-2
 (D2, annotation path — the seat path neither 04 nor A-2 isolated).
 Two superseded debate rooms (ie-1 attempt-1 071614, i-2 round-1 093117)
 archived to clear the launcher's ≤5-tick-rooms guard; the 4 canonical
