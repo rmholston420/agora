@@ -171,16 +171,29 @@ Adjudication `adjudications/debate-c-1/c-1-adjudication.md` (commit
 
 After C-1: C-2 → 04 → A-2 → ANE-2 per series order.
 
-**C-2 — IN FLIGHT (fired 2026-12-09 01:20 EST).** Protocol-strength motion
+**C-2 — CLOSED 2026-12-09: PASS (protocol).** Protocol-strength motion
 ("D1 rooms should be *required* to run ≥1 live falsification probe of the
-load-bearing claim"), room `01a25976-12a6-7fba-8557-8f18a762d455`, run
-`01a25976-14b4-7227-80c4-ccbed3b57b76`, driver proc_3e2cc727988b. 12-point
-pre-flight GREEN (launcher's point-3 cgroup check cleared the container
-worker as legitimate; C-1's 1.6M day-scope residue reset). Verdict scale:
-G2+G3+G5 = protocol PASS, +G1+G4 = PASS full. On landing: archive the room
-(guard #8 back to 3), adjudicate vs the pre-committed gates, Bolt 2nd
-opinion, commit — then 04 is fire-ready (its packet treats EXP-1's FINAL
-independent_briefs result as the evidence-isolation proxy).
+load-bearing claim"). 43 min / 27 posts / ~2.0M tokens, run `01a25976-14b4-
+7227-80c4-ccbed3b57b76`, room `01a25976-12a6-7fba-8557-8f18a762d455`
+(archived). Adjudication `ops/research/adjudications/debate-c-2/c-2-
+adjudication.md`. Gates: G2 scope PASS (0 re-adjudications), G3 all-five-
+tests PASS, G4 definition+edge-case PASS, G5 PASS (0 fabrication; post-hoc
+live re-run of both B-1 probes + temporal-order check 21:20:39 post →
+21:23:12 search). **G1 TRIP (literal, harness-attributed):** seat table was
+keyed on d1 labels no agent could map to its own identity → critic opened as
+"advocate", investigator posted BOTH participant briefs, auditor+synthesizer
+never opened. Bolt agrees_with_primary=True (6/6 supported), dissent adopted
+as calibration rule (harness trip needs code attribution + committed fix +
+named re-test — all done). Ruling: integrated norm (7 fixes, two mechanical
+gates) ADOPTED at RECOMMENDED strength + justification tax; MUST-flip staged
+on the next two D1 rooms. TWO durable ops incidents: (1) `web_search` dead
+all run (`no_api_key`) — ADR-0082 recreate dropped the Tavily key (no
+compose default); fixed via `.env.local`-sourced recreate + launcher point
+5b (fail-closed key check); (2) the G1 seat-crosstalk — fixed in
+`debate_session._seat_assignment_block` (rows now keyed on agent identity +
+all-four-seats-must-open line). NEXT: 04 (its packet treats EXP-1's FINAL
+independent_briefs result as the evidence-isolation proxy; G1 re-test lands
+there under the fixed driver).
 Two superseded debate rooms (ie-1 attempt-1 071614, i-2 round-1 093117)
 archived to clear the launcher's ≤5-tick-rooms guard; the 4 canonical
 rooms (ie-1 073242, i-2 105236, 02 124745, b-1 210704) remain visible in

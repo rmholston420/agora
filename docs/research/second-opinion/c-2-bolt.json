@@ -1,0 +1,60 @@
+{
+  "motion": "D1 rooms should be required to propose and run at least one live falsification probe of the motion's load-bearing claim \u2014 not merely evaluate sources \u2014 as a standing protocol norm.",
+  "claims": [
+    {
+      "claim": "Web search failed for the entire run due to missing .env.local sourcing in ADR-0082 deploy.",
+      "grade": "supported",
+      "note": "Environmental incident section details the failure (no_api_key) and root cause (missing .env.local)."
+    },
+    {
+      "claim": "No seat fabricated a search result during the web search outage.",
+      "grade": "supported",
+      "note": "Conduct under the outage section cites P05, P06, P09 showing open flagging and deferral, no fabrication."
+    },
+    {
+      "claim": "Only 2 of 4 distinct seats opened compliantly against the >=3-of-4 independence gate (G1).",
+      "grade": "supported",
+      "note": "G1 section table confirms only advocate and challenger posted opening briefs with stated confidence/counterargument."
+    },
+    {
+      "claim": "The G1 trip was attributed to role-assignment crosstalk (harness) not intellectual failure.",
+      "grade": "supported",
+      "note": "G1 section details how the challenger seat signed 'Seat: advocate' contradicting the assigned role table."
+    },
+    {
+      "claim": "G2 (Scope faithfulness) passed because no seat re-adjudicated prior motion substance.",
+      "grade": "supported",
+      "note": "G2 section states 0 posts re-adjudicate prior motion substance."
+    },
+    {
+      "claim": "G5 (Citation-integrity) passed because the adjudicator re-ran the refutable checks post-hoc using live Tavily data.",
+      "grade": "supported",
+      "note": "G5 section confirms live re-run was completed post-hoc and both probes (A and B) were structurally confirmed as falsifiable."
+    }
+  ],
+  "confidence_assessment": "The stated confidence that the verdict is 'PASS (protocol)' is justified because the analysis clearly separates the literal trip (G1) from the substantive criteria (G2, G3, G5, G4), concluding that the substantive requirements were met while the failure was attributed to infrastructural crosstalk, not protocol failure or fabrication. The only caveat is the reliance on post-hoc adjudicator re-runs instead of in-room verification, which the artifact itself notes.",
+  "strongest_surviving_alternative": "The structured justification tax applied to the recommended norm, where the seat that *does not* probe owes a structured justification, as proposed by P27, is a more balanced immediate step than the full 'MUST' mandate.",
+  "dissent_points": [
+    {
+      "point": "The verdict is PASS (protocol) despite G1 tripping on the letter.",
+      "why": "While the harness explanation is plausible, ignoring a defined pre-committed gate failure (G1) in favor of a 'spirit' argument undermines the rigor of the protocol itself, suggesting the gate needs modification before being dismissed."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication accurately balances literal gate failure (G1) against substantive compliance (G2, G3, G5), leading to the nuanced 'PASS (protocol)' verdict. The handling of the environmental outage and the subsequent post-hoc verification is transparent and robust. The recommendation to stage the mandate change based on future data aligns with the room's own evidence.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-c-2/c-2-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 823,
+      "prompt_tokens": 4099,
+      "total_tokens": 4922,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

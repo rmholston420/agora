@@ -79,6 +79,24 @@ SC=$(docker exec agora-app-worker sh -c 'curl -s -o /dev/null -w "%{http_code}" 
 [ "$SC" = "200" ] || fail "in-worker SearXNG sidecar returned $SC (need 200)"
 note "5. SearXNG sidecar 200"
 
+# 5b. search-provider CREDENTIAL: the primary provider's key must be present in
+#     the worker env. The Tavily key rides on the creation-time shell env (it is
+#     ${AGORA_TAVILY_API_KEY} in compose, sourced from .env.local by the launch
+#     scripts); a `docker compose up -d` that does NOT source .env.local resolves
+#     it to empty, and EVERY seat's live web_search then fails no_api_key while
+#     the sidecar (point 5) still 200s — the whole live-evidence foundation
+#     silently dies while pre-flight stays green. C-2 2026-12-09.
+PROV=$(docker exec agora-app-worker sh -c 'echo "${AGORA_SEARCH_PROVIDER:-}"' 2>/dev/null)
+if [ "$PROV" = "tavily" ]; then
+  KLEN=$(docker exec agora-app-worker sh -c 'echo "${#AGORA_TAVILY_API_KEY}"' 2>/dev/null || echo 0)
+  [ "${KLEN:-0}" -ge 1 ] || fail "AGORA_TAVILY_API_KEY empty in worker (recreate that didn't source .env.local — source it, re-export, recreate worker)"
+  note "5b. search provider=tavily, key present (len=$KLEN)"
+elif [ "$PROV" = "searxng" ]; then
+  note "5b. search provider=searxng (covered by point 5)"
+else
+  fail "unknown/empty AGORA_SEARCH_PROVIDER='$PROV'"
+fi
+
 # 6. :8090 serving.
 H=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8090/health 2>/dev/null || echo 000)
 [ "$H" = "200" ] || fail ":8090 health $H (need 200)"

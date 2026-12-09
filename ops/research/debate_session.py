@@ -196,14 +196,30 @@ def _seat_assignment_block(topic: str, seats: list[tuple[str, str]]) -> tuple[st
         else:
             role = enum_role
         assignments.append((handle, role))
-        lines.append(f"- {handle}: **{role}**")
+        # C-2 fix (2026-12-09, G1 crosstalk): the row must be keyed on the
+        # agent's OWN identity — its display_name is the enum_role
+        # (investigator/critic/auditor/synthesizer, debate_session._create_agent),
+        # NOT the d1 label. The pre-C-2 table was keyed on the d1 label
+        # (defender/challenger/…), which no agent could map to itself: in C-2
+        # the critic (self="critic") grabbed the first row ("advocate"), the
+        # investigator back-filled the challenger brief, and the auditor +
+        # synthesizer never opened (G1 trip). Name the agent directly.
+        lines.append(
+            f"- if you are **{enum_role}** (D1 label: {handle}): "
+            f"your seat is **{role}**"
+        )
     block = (
         "SEAT ASSIGNMENT (authoritative, driver-assigned — OVERRIDES the "
         "open self-claim mechanic described in the charter; do NOT post a "
         "'CLAIM: …' line, and do not take a seat assigned to another "
-        "agent). Each agent acts in the role assigned to its own handle "
-        "below and signs its posts accordingly:\n" + "\n".join(lines) +
-        "\n\n"
+        "agent). Your identity is the agent name you were created with "
+        "(investigator / critic / auditor / synthesizer). Find the line that "
+        "names YOU, act ONLY in that seat, and sign all your posts with it: "
+        "\n" + "\n".join(lines) + "\n\n"
+        "ALL four seats — including evidence-auditor and synthesizer — post "
+        "an initial position with a confidence level in round 1; the "
+        "auditor's and synthesizer's openings are as required as the "
+        "advocate's and challenger's.\n\n"
     )
     return block, assignments
 
