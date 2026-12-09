@@ -1,0 +1,60 @@
+{
+  "motion": "15",
+  "claims": [
+    {
+      "claim": "All four seats posted exclusively in-seat (affirmative 6 / opposition 6 / experimental-reviewer 5 / synthesizer 4).",
+      "grade": "supported",
+      "note": "Telemetry data in ADR-0083 section confirms n (self-seating posts) = 21, and the distribution breakdown is provided."
+    },
+    {
+      "claim": "The experimental-reviewer produced a compute-matched ablation (Conditions A/B/C) with five judge metrics and a named flip threshold.",
+      "grade": "supported",
+      "note": "G2 section explicitly details the ablation conditions and the specific threshold: 'Condition A achieves < 5% accepted-but-wrong rate...'"
+    },
+    {
+      "claim": "Metric 5 was revised mid-run to include the bounce-loop cost after the opposition's cost challenge.",
+      "grade": "supported",
+      "note": "G2 states: 'Metric 5 was revised mid-run to include the bounce-loop cost... after the opposition's cost challenge.'"
+    },
+    {
+      "claim": "The structural tension ('external evidence doesn't settle the local shared-slot cost, and a second opinion \u2260 independence') was named in at least two posts.",
+      "grade": "supported",
+      "note": "G4 lists instances: 'experimental-reviewer Round 1/2/3, opposition Round 2, synthesis \u00a71.'"
+    },
+    {
+      "claim": "The citation SWE-bench+ weak-test 31.08% is supported by Aleithan et al., arXiv:2410.06992.",
+      "grade": "supported",
+      "note": "G5 table lists this as 'exact' and the citation is provided."
+    },
+    {
+      "claim": "The citation 0.899 MBPP+ generator-judge is supported by arXiv:2504.03846.",
+      "grade": "supported",
+      "note": "G5 table lists this as 'exact' with the specific arXiv identifier."
+    }
+  ],
+  "confidence_assessment": "The confidence rating of 'PASS (full)' is highly justified based on the internal consistency checks (telemetry, G1-G5 criteria fulfillment) and the rigorous citation gate (G5). The only minor flag concerns internal author attribution inconsistency on a real source, which the adjudication correctly dismissed as not compromising the G5 gate.",
+  "strongest_surviving_alternative": "The debate underweighted the possibility that the high-risk line (HIGH) is not a settled policy but a temporary, provisional decision pending the local measurement (calibration anchor), rather than a structural commitment.",
+  "dissent_points": [
+    {
+      "point": "The verdict implies full settlement of the structural design.",
+      "why": "The adjudication itself qualifies this by noting: 'PASS (full) = gate verdict, not motion settlement,' meaning the structural design is settled, but the calibration remains an 'experiment required.'"
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication is robust, meeting all specified criteria (G1-G5) and accurately documenting the procedural success (ADR-0083). The verdict of 'PASS (full)' is appropriately qualified to distinguish structural design settlement from calibration certainty.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "../ops/research/adjudications/debate-15/15-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 785,
+      "prompt_tokens": 2924,
+      "total_tokens": 3709,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

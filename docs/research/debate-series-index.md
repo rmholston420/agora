@@ -410,25 +410,33 @@ scopes 'local' as parsimony); Bolt concedes the artifact notes the
 limitation → disposal: standing gate-verdict note already encodes
 its ask, no re-test (see adjudication §Bolt).
 
-**Motion 15 (D3) — IN FLIGHT; baseline draw #5 recorded 2026-12-10 (flag-drop incident).**
-First fire silently ran as a **prompt-only baseline** (the re-fire
-after a path slip dropped AGORA_DEBATE_SEAT_ENFORCE=1): drift
-0.864 / in_seat 0.091 (n=22), synthesizer 0 posts, seats NULL — the
-third full-collapse signature (ladder: C-2 crosstalk / 04·A-2
-disengagement / ANE-2 self-claim wipeout). ADR-0083 4×0/0 streak
-UNTOUCHED (control query: only the four B′ draws are 4/4 seat-bound).
-Per the calibration rule: attributed (flag line absent from launcher
-log) + committed fix 07fd975 (launcher now fail-closed: bare launch
-aborts without AGORA_DEBATE_SEAT_ENFORCE=1 or explicit
-PROMPT_ONLY_OK=1) + named re-test = 15 with seat-enforce (run
-01a25cc4-6196, 4/4 seats bound at launch — verification gate
-satisfied). Retained as baseline #5 (negative control for ADR-0083:
-collapse reproduces without the platform binding).
+**Motion 15 (D3) — CLOSED 2026-12-09: PASS (full). ADR-0083 confirmation draw #5 (D3, second D3 draw), fifth 0/0.**
+Baseline draw #5 recorded 2026-12-10 (flag-drop incident): first fire
+silently ran as a **prompt-only baseline** (the re-fire after a path slip
+dropped AGORA_DEBATE_SEAT_ENFORCE=1): drift 0.864 / in_seat 0.091 (n=22),
+synthesizer 0 posts, seats NULL — the third full-collapse signature
+(ladder: C-2 crosstalk / 04·A-2 disengagement / ANE-2 self-claim wipeout).
+Per the calibration rule: attributed (flag line absent from launcher log) +
+committed fix 07fd975 (launcher now fail-closed: bare launch aborts without
+AGORA_DEBATE_SEAT_ENFORCE=1 or explicit PROMPT_ONLY_OK=1) + named re-test =
+15 with seat-enforce (run 01a25cc4-6196, 4/4 seats bound at launch —
+verification gate satisfied).
+**Retest draw #5: in_seat 1.000 / crosstalk 0.000 / drift 0.000 (n=21),
+driver + host CLI agree.** All five D3 gates PASS. All five load-bearing
+citations live-verified exact (SWE-bench+ 31.08% arXiv:2410.06992; OpenAI
+audit 68.3%/93 devs; METR 3.7% 27-issue 2026-03-10; 0.899 MBPP+
+arXiv:2504.03846; Zylos 3-of-19 libfuse 2026-07-24) — 0 fabricated.
+Minor flag (not a G5 trip): 0.899 author cited as "Tay" (internally
+inconsistent year) — secondary sources say Chen et al.; figure+benchmark
+exact, source real. Decision: option (c) risk-tiered four-status gates,
+line HIGH, `independently-verified` carries the same-model/modality-shifted
+qualifier, ADR status = experiment required; smallest experiment = the
+A/B/C compute-matched ablation (next "Experiment Required" harness
+candidate). Baseline #5 retained as the flag-drop negative control.
 
-Series status: **ADR-0083 0/0 across D2 (×2) + D3 + D1** — the
-confirmation ladder is closed in the positive direction. Remaining
-motions 4–41 per the pre-registered order: 15(retest) → A-4 → I-1 →
-03 → …
+Series status: **ADR-0083 0/0 across D2 (×2) + D3 (×2) + D1** — the
+confirmation ladder is closed in the positive direction (5/5). Remaining
+motions 4–41 per the pre-registered order: **A-4** → I-1 → 03 → …
 
 Series note from 02's artifact: the compute-matched ablation
 (advisory-independence vs debate-from-start) is queued as a follow-up
