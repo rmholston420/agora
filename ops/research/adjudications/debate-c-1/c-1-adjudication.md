@@ -189,6 +189,22 @@ binary string match, eliminating the fetch's hardest failure mode
    self-labeling. No action needed for this run; note for the
    driver-protocol record.
 
+## Bolt second opinion (nemotron-bolt-e4b, :8092)
+
+**Agrees with primary verdict: TRUE** (usage 631/3077/3708, finish=stop).
+
+Claims graded (4/4 **supported**):
+1. Gap is structural (front-matter, not interior passages) — supported (T1+T3, PDF fetch-eligible ≈ 0%).
+2. `fetch_url` cannot fetch dominant book-length formats (PDF) — supported (T3 live rejection).
+3. Confidence-note (a) is the load-bearing lever for coverage; fetch (b) is a narrow HTML optimization — supported (G3 T4 + Verdict).
+4. The motion's packet claim that archive.org full text proves fetch "possible" was refuted by live testing — supported (G5).
+
+Confidence assessment: *"The stated high confidence is justified because the verdict hinges not on advocacy but on verifiable empirical tests (T3: live tool rejection) and consistent process adherence (G1, G2), which moved the debate from hypothesis to adjudicated fact."*
+
+**Strongest surviving alternative:** the debate under-weighted Sentence 5 (the 10-word identifier) — it is not a procedural convenience but the critical component that collapses the AMBIGUOUS outcome, making the policy robust even when fetching fails. *Accepted:* correct — the adjudication already lists the identifier as the structural simplification of the fetch path; the "under-weighted" reading is fair and reinforces (not revises) the adopted policy.
+
+**Dissent (1):** *"The primary verdict assumes the structural gap is closed by policy adoption."* — *Response (accepted as honest footing, no verdict change):* the adjudication states the opposite in two places — the gap "cannot close for PDF-only sources until a `pdf_extract`-class tool exists" and the durable lessons name it a tooling change, not a policy change. Bolt's own "why" quotes that sentence. The dissent is therefore a framing reminder, not a factual correction: **the policy manages risk; it does not fix the structural gap for the PDF majority.** That distinction is preserved verbatim in the Verdict ("CONFIRMED and strengthened") and the adopted policy's sentence-3 tag ("not fetchable with current tools"). No change to the PASS (full) verdict.
+
 ## Artifacts
 
 - Transcript: `ops/research/adjudications/debate-c-1/c-1-transcript.md`

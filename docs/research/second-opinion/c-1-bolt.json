@@ -1,0 +1,50 @@
+{
+  "motion": "Verbatim quotations from book-length sources that SearXNG cannot snippet are an internal-knowledge risk that the room's rule-4 discipline surfaces but cannot close \u2014 and a provenance policy (charter confidence-note vs. fetch-behind-snippet) is the fix the series should adopt.",
+  "claims": [
+    {
+      "claim": "The snippet-vs-passage gap for book-length sources is structural because search engines return front matter, not interior passages.",
+      "grade": "supported",
+      "note": "T1 and T3 evidence supports the finding that the fetch-eligible subset for PDFs is ~0%."
+    },
+    {
+      "claim": "The room's tooling (`fetch_url`) cannot fetch dominant book-length formats like PDFs.",
+      "grade": "supported",
+      "note": "T3 shows the tool explicitly rejects binary types like .pdf."
+    },
+    {
+      "claim": "The confidence-note (a) is the load-bearing lever for coverage/robustness, while fetch (b) is a narrow optimization for HTML.",
+      "grade": "supported",
+      "note": "G3 T4 and the Verdict section explicitly adopt this inverted load-bearing assignment."
+    },
+    {
+      "claim": "The motion's original evidence packet claim that archive.org full text proves 'fetch-behind-snippet is *possible*' was refuted by live testing.",
+      "grade": "supported",
+      "note": "G5 details the live attempt refuting this premise for the dominant format."
+    }
+  ],
+  "confidence_assessment": "The stated high confidence is justified because the verdict hinges not on advocacy but on verifiable empirical tests (T3: live tool rejection) and consistent process adherence (G1, G2), which moved the debate from hypothesis to adjudicated fact.",
+  "strongest_surviving_alternative": "The debate underweighted the necessity of the 10-word identifier (Sentence 5), which is not merely a procedural convenience but the critical component that collapses the AMBIGUOUS outcome, making the policy robust even when fetching fails.",
+  "dissent_points": [
+    {
+      "point": "The primary verdict assumes the structural gap is closed by policy adoption.",
+      "why": "The verdict states the gap 'cannot close' for PDF-only sources until a `pdf_extract`-class tool exists; therefore, the policy only manages risk, it doesn't fundamentally 'fix' the structural issue for all sources."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication successfully converted an advocacy claim into an empirically grounded policy by using tool failure as decisive evidence. The core structural risk is confirmed, and the derived policy is highly constrained by real-world tooling limitations.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-c-1/c-1-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 631,
+      "prompt_tokens": 3077,
+      "total_tokens": 3708,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}
