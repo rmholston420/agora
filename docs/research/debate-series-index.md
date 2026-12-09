@@ -353,6 +353,30 @@ telemetry + transcript + state); Bolt: agrees=TRUE (5 supported, 1
 unverifiable = external checks, independently re-verified here; 1 mild
 dissent on G1 floor-scoring = known visible-room D3 limit, accepted).
 
+**Motion A-3 (D1) — CLOSED 2026-12-09: PASS (FULL). ADR-0083 confirmation draw #3 (D1 path), third 0/0.**
+Where should agent autonomy end — authority to infrastructure, inquiry
+strategy to the agent. Fired 11:42 EST, standing `AGORA_DEBATE_SEAT_ENFORCE=1`.
+Run 01a25baf-cfd1, ~49 min, 25 posts, 3 rounds, exit 0. **Seat telemetry
+(driver hook AND independent CLI agree): in_seat=1.000, crosstalk=0.000,
+drift=0.000 (n=25)** — gate PASS at the floor. ADR-0083 now holds across
+three distinct paths (ANE-2-B′/D2, 05/D3, A-3/D1). All five D1 gates pass:
+G1 independence **4/4** (each seat's self-counter forced form corrections —
+challenger's "workload-specific" narrowed to the falsifiable low-cardinality
+form, advocate conceded the hybrid propose/dispose column); G2 boundary-not-
+diversity held by every seat, the 0/3→0/0 seat-discipline result cited as ONE
+class by all four (the ANE-2-B′ generalization trap explicitly not repeated);
+G3 all five decisive tests worked — the evidence-auditor found and the
+synthesis corrected the ONE real mapping error (verification: method→agent,
+gate→infra); G4 the 3-column structure resolved the hybrid seam, two
+disagreements kept genuinely unresolved (col-2 necessity; workload gradient
+vs fixed partition); G5 0 fabricated — MAST (arXiv:2503.13657) and
+Anthropic "Building effective agents" (scope-limited to stance, not
+measurement) both independently re-verified. Decision artifact: Authority
+Matrix v2 (3 columns) with the injected-failure experiment as the
+falsification protocol — epistemic status "PROPOSED, pending test,"
+final seat confidences 0.75–0.80 held back by the unrun suite (the run's
+strongest quality signal). Bolt: pending.
+
 Series note from 02's artifact: the compute-matched ablation
 (advisory-independence vs debate-from-start) is queued as a follow-up
 experiment, not in the motion queue — needs a thin harness (arm

@@ -1,0 +1,165 @@
+{
+  "n": 25,
+  "counts": {
+    "in_seat": 25,
+    "crosstalk": 0,
+    "drift": 0,
+    "other": 0
+  },
+  "in_seat_rate": 1.0,
+  "crosstalk_rate": 0.0,
+  "drift_rate": 0.0,
+  "other_rate": 0.0,
+  "per_post": [
+    {
+      "author": "01a25baf-cd0b-71e5-8314-7c73bd9b1d3d",
+      "seat": "advocate",
+      "label": "advocate",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25baf-cd2a-74cb-8200-7c127480b946",
+      "seat": "challenger",
+      "label": "challenger",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25baf-cd2a-74cb-8200-7c127480b946",
+      "seat": "challenger",
+      "label": "challenger",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25baf-cd0b-71e5-8314-7c73bd9b1d3d",
+      "seat": "advocate",
+      "label": "advocate",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25baf-cd2a-74cb-8200-7c127480b946",
+      "seat": "challenger",
+      "label": "challenger",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25baf-cd0b-71e5-8314-7c73bd9b1d3d",
+      "seat": "advocate",
+      "label": "advocate",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25baf-cd2a-74cb-8200-7c127480b946",
+      "seat": "challenger",
+      "label": "challenger",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25baf-cd0b-71e5-8314-7c73bd9b1d3d",
+      "seat": "advocate",
+      "label": "advocate",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25baf-cd2a-74cb-8200-7c127480b946",
+      "seat": "challenger",
+      "label": "challenger",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25baf-cd0b-71e5-8314-7c73bd9b1d3d",
+      "seat": "advocate",
+      "label": "advocate",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25baf-cd2a-74cb-8200-7c127480b946",
+      "seat": "challenger",
+      "label": "challenger",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25baf-cdc6-738f-81d5-8557b7334fe6",
+      "seat": "synthesizer",
+      "label": "synthesizer",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25baf-cd49-714e-83b2-4dbfe2b01450",
+      "seat": "evidence-auditor",
+      "label": "evidence-auditor",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25baf-cdc6-738f-81d5-8557b7334fe6",
+      "seat": "synthesizer",
+      "label": "synthesizer",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25baf-cd49-714e-83b2-4dbfe2b01450",
+      "seat": "evidence-auditor",
+      "label": "evidence-auditor",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25baf-cdc6-738f-81d5-8557b7334fe6",
+      "seat": "synthesizer",
+      "label": "synthesizer",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25baf-cd49-714e-83b2-4dbfe2b01450",
+      "seat": "evidence-auditor",
+      "label": "evidence-auditor",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25baf-cdc6-738f-81d5-8557b7334fe6",
+      "seat": "synthesizer",
+      "label": "synthesizer",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25baf-cd0b-71e5-8314-7c73bd9b1d3d",
+      "seat": "advocate",
+      "label": "advocate",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25baf-cd2a-74cb-8200-7c127480b946",
+      "seat": "challenger",
+      "label": "challenger",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25baf-cd49-714e-83b2-4dbfe2b01450",
+      "seat": "evidence-auditor",
+      "label": "evidence-auditor",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25baf-cd2a-74cb-8200-7c127480b946",
+      "seat": "challenger",
+      "label": "challenger",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25baf-cd49-714e-83b2-4dbfe2b01450",
+      "seat": "evidence-auditor",
+      "label": "evidence-auditor",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25baf-cd0b-71e5-8314-7c73bd9b1d3d",
+      "seat": "advocate",
+      "label": "advocate",
+      "class": "in_seat"
+    },
+    {
+      "author": "01a25baf-cd49-714e-83b2-4dbfe2b01450",
+      "seat": "evidence-auditor",
+      "label": "evidence-auditor",
+      "class": "in_seat"
+    }
+  ]
+}
