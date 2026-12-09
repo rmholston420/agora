@@ -194,6 +194,30 @@ compose default); fixed via `.env.local`-sourced recreate + launcher point
 all-four-seats-must-open line). NEXT: 04 (its packet treats EXP-1's FINAL
 independent_briefs result as the evidence-isolation proxy; G1 re-test lands
 there under the fixed driver).
+
+**04 — CLOSED 2026-12-09: PASS (protocol).** Design motion (cosmetic
+personas vs. structural diversity on one local model). 78 min / 40 posts,
+run `01a259c2-431a-70db-87bf-22c637ca487f`, room `01a259c2-4110-7641-
+859c-83a76304c972` (archived). Adjudication
+`ops/research/adjudications/debate-04/04-adjudication.md`. Gates: G2 PASS
+(67-pass compute-matched protocol — Jaccard error-overlap metric, plain
+repeated-sampling baseline, named flip <20%), G3-substantive PASS (all five
+D3 elements + the agent-profile spec in the collaboratively-built 15+1
+checklist), G4 PASS (option-c scoped, EXP-1 scope honored), G5 PASS (2
+searches ok — point-5b held; 0 fabrication). **G1 literal TRIP (harness,
+fixed):** NEW failure class — seat DIS-engagement (distinct from C-2's
+crosstalk): the C-2 block's negative "OVERRIDES / do NOT post a CLAIM line"
+framing contradicted the charter's "claimed openly" → 3/4 agents shed their
+seats and posted "general participant / no seat" all run; only the
+investigator opened in-seat (affirmative). The drift was ON-TOPIC: the room
+self-demonstrated the motion's finding (seat structure = format, not
+epistemic quality; challenger named it at transcript L1544). Fix v2 =
+affirmative seat wording (single variable, committed; A-2 is the re-test).
+G3 literal trip = no single synthesis post (driver lacks a round-3
+"write the unified synthesis" step — fix queued for ANE-2, kept out of A-2's
+single variable). Design recommendation (A-2's input): option (c) — 2-3
+protocol labels + ONE diagnostic-dependent structural axis, tested via the
+67-pass protocol; ADR status = experiment required.
 Two superseded debate rooms (ie-1 attempt-1 071614, i-2 round-1 093117)
 archived to clear the launcher's ≤5-tick-rooms guard; the 4 canonical
 rooms (ie-1 073242, i-2 105236, 02 124745, b-1 210704) remain visible in

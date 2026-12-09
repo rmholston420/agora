@@ -208,18 +208,27 @@ def _seat_assignment_block(topic: str, seats: list[tuple[str, str]]) -> tuple[st
             f"- if you are **{enum_role}** (D1 label: {handle}): "
             f"your seat is **{role}**"
         )
+    # 04 fix (2026-12-09, G1 re-test): the C-2 block's negative framing
+    # ("OVERRIDES the open self-claim mechanic; do NOT post a 'CLAIM: …'
+    # line") directly contradicted charters that say seats are "claimed
+    # openly in first post" (04.md L45). The model resolved the
+    # contradiction by shedding seats entirely — 3 of 4 agents posted as
+    # "general participant / no seat" for the whole run (seat
+    # DIS-engagement, a new failure class distinct from C-2 crosstalk).
+    # v2: affirmative instruction only. Identity keying stays (it worked —
+    # zero cross-posting in 04). Single variable vs. C-2's block.
     block = (
-        "SEAT ASSIGNMENT (authoritative, driver-assigned — OVERRIDES the "
-        "open self-claim mechanic described in the charter; do NOT post a "
-        "'CLAIM: …' line, and do not take a seat assigned to another "
-        "agent). Your identity is the agent name you were created with "
-        "(investigator / critic / auditor / synthesizer). Find the line that "
-        "names YOU, act ONLY in that seat, and sign all your posts with it: "
+        "SEAT ASSIGNMENT (authoritative). You are one of the agents created "
+        "for this debate, and the driver has assigned you a seat. Find the "
+        "line that names YOU and TAKE that seat: act in it from your first "
+        "post, and sign every post with that seat name (e.g. "
+        "'**SEAT: <your seat>**'). Posting as a 'general participant' or "
+        "'fifth voice' instead of your assigned seat is not an option — "
+        "your seat's round-1 opening is required of YOU specifically. "
         "\n" + "\n".join(lines) + "\n\n"
-        "ALL four seats — including evidence-auditor and synthesizer — post "
-        "an initial position with a confidence level in round 1; the "
-        "auditor's and synthesizer's openings are as required as the "
-        "advocate's and challenger's.\n\n"
+        "ALL four seats — including the auditor's and the synthesizer's — "
+        "post an initial position with a confidence level in round 1. "
+        "\n\n"
     )
     return block, assignments
 
