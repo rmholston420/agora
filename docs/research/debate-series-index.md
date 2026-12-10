@@ -721,7 +721,22 @@ Next motion per the pre-registered order: **19** (fire-ready, G5
 pre-verified: DBOS exactly-once vs explicit idempotency). 18 room archived,
 guard #8 = 4. All 20 numbered charters (01–20) drafted + verified (motion
 strings verbatim vs dossier; 06 en-dash corrected to match dossier exactly)
-+ committed.
++ committed. **G5 pre-verification (2026-12-10, pre-fire, lane-safe):**
+20 and 01 web-verifiable evidence items all resolve to **primary sources**
+— 01 item 1: Anthropic *Building effective agents* (anthropic.com/research/
+building-effective-agents; workflows = "LLMs and tools orchestrated through
+predefined code paths" vs agents = dynamic model-directed); 20 item 1:
+Hypothesis *Stateful tests* docs (hypothesis.readthedocs.io/en/latest/
+stateful.html; rule-based state machines / `RuleBasedStateMachine` generate
+action *sequences* with minimized reproductions); 20 item 2: DBOS *How to
+test the reliability of durable execution* (dbos.dev/blog/how-to-test-
+durable-execution; "heavily rely on chaos testing" for Postgres-backed
+workflows); 01 item 2 prescriptive-workflow framing = interpretive (already
+confound-hedged in the packet, not a hard primary claim). Items 3–4 in both
+charters are repo-self-referential (17–19 declarations; live execution core)
+= no web dependency. **Both 20 + 01: G5 pre-verified, 0 fabricated** at
+pre-fire; remaining evidence items are live-code ground-truth (the room's
+job, per the ADR-0080 search rule).
 
 Series note from 02's artifact: the compute-matched ablation
 (advisory-independence vs debate-from-start) is queued as a follow-up
