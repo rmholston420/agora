@@ -1,0 +1,50 @@
+{
+  "motion": "Long-running research agents need provenance-aware, contradiction-preserving memory more urgently than larger context windows.",
+  "claims": [
+    {
+      "claim": "The motion is supported as a well-motivated prior, not demonstrated as a finding.",
+      "grade": "supported",
+      "note": "The adjudication states the consensus was a well-motivated prior (confidence ~0.65), not a finding."
+    },
+    {
+      "claim": "The decision artifact is an axis-neutral record schema distinguishing observation, interpretation, hypothesis, and conclusion.",
+      "grade": "supported",
+      "note": "The text specifies the schema has four tiers: observations / interpretations / hypotheses / provisional conclusions."
+    },
+    {
+      "claim": "The named falsifier requires retrieval over immutable originals, full source attribution, and temporal context (no typed edges).",
+      "grade": "supported",
+      "note": "The intermediate condition is explicitly defined as retrieval over immutable originals with full source attribution and temporal context."
+    },
+    {
+      "claim": "The primary evidence cited (Wu et al. and Zhang et al.) is exact and not fabricated.",
+      "grade": "supported",
+      "note": "G5 confirms both load-bearing citations live-verified exactly against primaries."
+    }
+  ],
+  "confidence_assessment": "The stated confidence of ~0.65 is justified because the room consensus explicitly settled on it as a 'well-motivated prior' rather than a demonstrated finding, acknowledging limitations like the unpublished per-category LongMemEval data.",
+  "strongest_surviving_alternative": "The possibility that a large context window, coupled with robust presentation (as mentioned in G4), could suffice for the stated workload at a lower total cost, if the extraction error rate for provenance stores exceeds 12%.",
+  "dissent_points": [
+    {
+      "point": "The verdict states the motion is 'supported as a well-motivated prior' but implies this is the final state.",
+      "why": "The artifact heavily emphasizes that the ranking is *not demonstrated* and relies on a falsifiable condition, making 'supported' misleading if interpreted as definitive proof."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication is internally consistent, accurately tracking the distinction between a motivated prior and a demonstrated finding. The structural and evidentiary checks (G5) are sound based on the provided transcript context.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-a-4/a-4-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 560,
+      "prompt_tokens": 2904,
+      "total_tokens": 3464,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

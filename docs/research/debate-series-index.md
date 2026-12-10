@@ -434,9 +434,33 @@ qualifier, ADR status = experiment required; smallest experiment = the
 A/B/C compute-matched ablation (next "Experiment Required" harness
 candidate). Baseline #5 retained as the flag-drop negative control.
 
-Series status: **ADR-0083 0/0 across D2 (×2) + D3 (×2) + D1** — the
-confirmation ladder is closed in the positive direction (5/5). Remaining
-motions 4–41 per the pre-registered order: **A-4** → I-1 → 03 → …
+**Motion A-4 (D1) — CLOSED 2026-12-09: PASS (FULL). ADR-0083 confirmation draw #6 (D1, second D1 draw), sixth 0/0.**
+Run `01a25d06-3c3e`, room `01a25d06-3a48`, 4/4 seats bound
+(advocate/challenger/evidence-auditor/synthesizer, D1 format), seat-enforce
+on, 35 posts / 57 min. **Telemetry (driver hook AND independent CLI agree):
+in_seat 1.000 / crosstalk 0.000 / drift 0.000 (n=31)** — sixth 0/0, second D1
+path (after A-3). All five D1 gates PASS. G5: both load-bearing citations
+live-verified exact against primaries (LongMemEval GPT-4o 0.870→0.606,
+arXiv:2410.10813 ICLR 2025; Multi-Agent Memory Inconsistency,
+arXiv:2611.22245 — detection 16.2%→13.2%, pair recall 68.7%→24.4% at the
+worker-to-lead handoff = the truncation-not-missing-links causation) —
+0 fabricated. Strongest synthesis in the series to date: **axis-neutral
+record schema** as the decision artifact (observations/interpretations/
+hypotheses/provisional-conclusions × provenance/temporal-scope/confidence/
+contradiction-links/retraction/competing-interpretation), with the
+**intermediate condition** (retrieval over immutable originals + full
+attribution, no typed edges) independently identified by all three
+non-synthesizer seats as the named falsifier (flip: matches/exceeds the typed
+store on all four target metrics at lower total cost, corpus ≥20 updates + ≥5
+retractions). Verdict: motion SUPPORTED as a well-motivated prior (~0.65,
+room consensus), NOT demonstrated as a finding; robustness condition named
+(extraction error <12%); cheapest next measurement = per-category LongMemEval
+penalty. Artifacts in `adjudications/debate-a-4/`.
+
+Series status: **ADR-0083 0/0 across D2 (×2) + D3 (×2) + D1 (×2)** — the
+confirmation ladder remains closed in the positive direction (6/6). Remaining
+motions 4–41 per the pre-registered order: **I-1** → 03 → A-5 → I-3 → 13 → …
+(I-1, 03, A-5, I-3 charters all committed and pre-flight GREEN.)
 
 Series note from 02's artifact: the compute-matched ablation
 (advisory-independence vs debate-from-start) is queued as a follow-up
