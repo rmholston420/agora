@@ -479,11 +479,35 @@ walked 0.78→0.72 with itemized reasons; 3 candidate follow-up motions produced
 The weighting rule is a direct instance of A-4's record schema (cross-validated)
 and is the fixed input I-2 consumes. Artifacts in `adjudications/debate-i-1/`.
 
-Series status: **ADR-0083 0/0 across D2 (×3) + D3 (×2) + D1 (×2)** — the
-confirmation ladder remains closed in the positive direction (7/7). Remaining
-motions 4–41 per the pre-registered order: **03 IN FLIGHT** (run
-`01a25d7a-0166`, room `01a25d79-ff7f`, 4/4 seats, seat-enforce) → A-5 → I-3 →
-13 → … (A-5, I-3, 13 charters all committed and pre-flight GREEN.)
+**Motion 03 (D3) — CLOSED 2026-12-10: PASS (full). ADR-0083 confirmation draw #8 (D3, third D3 draw), eighth 0/0.**
+Run `01a25d7a-0166`, room `01a25d79-ff7f`, 4/4 seats bound
+(affirmative/opposition/experimental-reviewer/synthesizer), seat-enforce on,
+26 posts / ~43 min. **Telemetry (driver hook AND independent CLI agree):
+in_seat 1.000 / crosstalk 0.000 / drift 0.000 (n=22)** — eighth 0/0, third D3
+path. All five D3 gates PASS. Decision artifact: state-ownership map,
+**option (c) hybrid with stated reconciliation rule for Tiers 2-3, ADR status
+= experiment required** (F6-config-c minimum viable test is the gate). G2:
+falsifiable FLIP/CONFIRM conditions + 7x3=21-run failure battery (F1-F7) +
+five judge metrics w/ sub-metrics + pre-registered F6 control spec. G5: 0
+fabricated — both load-bearing external claims live-verified (DBOS
+MAX_RECOVERY_ATTEMPTS_EXCEEDED = docs.dbos.dev default 100 + resumable;
+Anthropic session/harness/sandbox = anthropic.com "Scaling Managed Agents").
+Key room findings: (1) the debate **self-narrowed** from "store vs transcript"
+to the reconciliation rule's operational cost + mechanicality; (2)
+**MAX_RECOVERY_ATTEMPTS_EXCEEDED reclassified** by the auditor as a
+display-layer/query-procedure defect, NOT an authority failure (changed the
+metric design: 4a operator-visible vs 4b internal-field); (3) **liveness/
+authority orthogonality** — stuck-ENQUEUED has two independent problems,
+auditor's R1 conflation self-corrected in R2; (4) trust-decision count (5c)
+isolated as the cognitive-burden dimension (calibration anchor: ~15 min
+stuck-ENQUEUED trust decision vs ~2 min transcript re-run). 3 candidate
+follow-up motions produced (`docs/research/03-candidate-followups.md`).
+Artifacts in `adjudications/debate-03/`.
+
+Series status: **ADR-0083 0/0 across D2 (x3) + D3 (x3) + D1 (x2)** — the
+confirmation ladder remains closed in the positive direction (8/8). Remaining
+motions 4-41 per the pre-registered order: **A-5 (NEXT)** → I-3 → 13 → 14 → …
+(A-5, I-3, 13, 14 charters all committed; 03 room archived, guard #8 = 4.)
 
 Series note from 02's artifact: the compute-matched ablation
 (advisory-independence vs debate-from-start) is queued as a follow-up
