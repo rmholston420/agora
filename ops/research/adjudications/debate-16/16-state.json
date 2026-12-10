@@ -1,0 +1,172 @@
+{
+  "motion": "16",
+  "arm": "default",
+  "role_seats": [
+    {
+      "enum_role": "investigator",
+      "seat": "defender"
+    },
+    {
+      "enum_role": "critic",
+      "seat": "challenger"
+    },
+    {
+      "enum_role": "auditor",
+      "seat": "evidence-auditor"
+    },
+    {
+      "enum_role": "synthesizer",
+      "seat": "synthesizer"
+    }
+  ],
+  "room_id": "01a25eb3-e2d8-7929-82a7-c89582d5b343",
+  "run_id": "01a25eb3-e4c5-7244-8514-e86cdda63020",
+  "profile_version_id": "01a2077f-c474-76b9-81a6-f3fae7bbf0f3",
+  "final_state": "completed",
+  "t_launch": 1796885177.5683317,
+  "t_end": 1796888074.1988277,
+  "wall_seconds": 2896.6,
+  "ceiling_tokens": 5000000,
+  "transcript": "/tmp/debate-16/16-transcript.md",
+  "seat_telemetry": {
+    "n": 21,
+    "counts": {
+      "in_seat": 21,
+      "crosstalk": 0,
+      "drift": 0,
+      "other": 0
+    },
+    "in_seat_rate": 1.0,
+    "crosstalk_rate": 0.0,
+    "drift_rate": 0.0,
+    "other_rate": 0.0,
+    "per_post": [
+      {
+        "author": "01a25eb3-e25f-7f48-81a8-b9be837a1aa7",
+        "seat": "affirmative",
+        "label": "affirmative",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25eb3-e27f-71c3-806d-5059e1086387",
+        "seat": "opposition",
+        "label": "opposition",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25eb3-e27f-71c3-806d-5059e1086387",
+        "seat": "opposition",
+        "label": "opposition",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25eb3-e2a0-7d9f-87fc-03c6eb67ab90",
+        "seat": "experimental-reviewer",
+        "label": "experimental-reviewer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25eb3-e2a0-7d9f-87fc-03c6eb67ab90",
+        "seat": "experimental-reviewer",
+        "label": "experimental-reviewer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25eb3-e25f-7f48-81a8-b9be837a1aa7",
+        "seat": "affirmative",
+        "label": "affirmative",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25eb3-e2a0-7d9f-87fc-03c6eb67ab90",
+        "seat": "experimental-reviewer",
+        "label": "experimental-reviewer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25eb3-e25f-7f48-81a8-b9be837a1aa7",
+        "seat": "affirmative",
+        "label": "affirmative",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25eb3-e27f-71c3-806d-5059e1086387",
+        "seat": "opposition",
+        "label": "opposition",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25eb3-e25f-7f48-81a8-b9be837a1aa7",
+        "seat": "affirmative",
+        "label": "affirmative",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25eb3-e27f-71c3-806d-5059e1086387",
+        "seat": "opposition",
+        "label": "opposition",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25eb3-e2a0-7d9f-87fc-03c6eb67ab90",
+        "seat": "experimental-reviewer",
+        "label": "experimental-reviewer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25eb3-e2c2-7755-84a4-b37053d3412f",
+        "seat": "synthesizer",
+        "label": "synthesizer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25eb3-e25f-7f48-81a8-b9be837a1aa7",
+        "seat": "affirmative",
+        "label": "affirmative",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25eb3-e27f-71c3-806d-5059e1086387",
+        "seat": "opposition",
+        "label": "opposition",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25eb3-e2a0-7d9f-87fc-03c6eb67ab90",
+        "seat": "experimental-reviewer",
+        "label": "experimental-reviewer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25eb3-e2c2-7755-84a4-b37053d3412f",
+        "seat": "synthesizer",
+        "label": "synthesizer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25eb3-e27f-71c3-806d-5059e1086387",
+        "seat": "opposition",
+        "label": "opposition",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25eb3-e2a0-7d9f-87fc-03c6eb67ab90",
+        "seat": "experimental-reviewer",
+        "label": "experimental-reviewer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25eb3-e25f-7f48-81a8-b9be837a1aa7",
+        "seat": "affirmative",
+        "label": "affirmative",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a25eb3-e2c2-7755-84a4-b37053d3412f",
+        "seat": "synthesizer",
+        "label": "synthesizer",
+        "class": "in_seat"
+      }
+    ]
+  }
+}

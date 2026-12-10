@@ -603,10 +603,47 @@ compute-matched battery = the ADR prerequisite / ≥1h-GPU item, **C3 framing-ax
 operational protocol** ← Bolt-flagged as the right next step) →
 `docs/research/14-candidate-followups.md`. Artifacts in `adjudications/debate-14/`.
 
-Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x5) + D1 (x3)** — the
-confirmation ladder remains closed in the positive direction (12/12). Remaining
-motions 4-41 per the pre-registered order: **15 (NEXT)** → 16 → … (15, 16
-charters committed; 14 room archived, guard #8 = 4.)
+### Motion 16 — CLOSED (2026-12-10) — D3, draw #13 (0/0)
+
+Motion 16 (D3, local-AI agenda): "Agora should choose coding-agent
+configurations primarily from repeated tests on representative local repos under
+controlled resource budgets, using public benchmarks as external checks rather
+than the sole ranking." **PASS (full)** — all 5 gates. Run `01a25eb3-e4c5`,
+room `01a25eb3-e2d8`, **48.3 min / 25 posts / 21 seat-bearing**. Seat telemetry
+(draw #13, D3×7): in_seat 21/21 = 1.000, crosstalk 0.000, drift 0.000 (n=21),
+driver+CLI agree. **Decision (unanimous in substance): option (c) hybrid with
+selection-overfit guard, two-step structure** — (1) public benchmark = family-
+level prior (coarse filter, n=2,294 SWE-bench), (2) local repeated suite =
+config-level ranking signal (n=30–50, workload-representative); guard = 5
+non-negotiable components (held-out reservation sealed to final read, compute-
+matching ±10%, disclosed selection cost, infra/valid/task-failure buckets,
+first+multi-attempt success). Decision artifact = **versioned evaluation
+manifest + workload-specific Pareto frontier** (7-field schema, two-step
+structure, 6 judge metrics). **ADR status: experiment required** — acceptance
+criterion = **Spearman's ρ** between local-30 and SWE-bench-500 rankings,
+three-threshold tree (ρ > 0.80 → option b; 0.50–0.80 → option c; ρ < 0.50 →
+option a/c), default ρ = 0.7 until measured. Key analytical move: dispute
+collapsed from "local vs public" to "which parameter is the estimand"; the
+ρ test is the single decisive observation. G5: 0 fabricated — the one external
+cite beyond the pre-verified Anthropic analysis (SWE-bench, Jimenez et al.,
+arXiv:2310.06770, ICLR 2024, 2,294 tasks, 12 Python repos) is REAL and as
+cited; both scope limits (system-property = mechanism not design-conclusion;
+platform history = single-operator non-replicated) conceded in-transcript.
+Preserved dissent (non-blocking): ρ default (opposition expects 0.85–0.95 →
+option b for coding-agent workloads); (a)-vs-(c) low-ρ semantics (labeling,
+two-step manifest structure accepted); mcl-lab category (ranking decision made
+with inadequate power). Bolt: PENDING. 3 candidate follow-ups (M1 maintenance-
+cost justification threshold, M2 workload-drift re-validation trigger,
+M3 held-out sufficiency conditions) → adjudication. **Section IV
+(local-AI coding-agent dossier) closes here as the "operator's decision
+procedure" capstone** — 14 = work unit, 15 = success criterion, 16 = selection
+rule; first debate to make "experiment required" fully operational via a
+quantitative decision tree.
+
+Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x7) + D1 (x3)** — the
+confirmation ladder remains closed in the positive direction (13/13). Remaining
+motions per the pre-registered order: **17 (NEXT)** → 18 → 19 → … (17, 18
+charters committed; 16 room archived, guard #8 = 4.)
 
 Series note from 02's artifact: the compute-matched ablation
 (advisory-independence vs debate-from-start) is queued as a follow-up
