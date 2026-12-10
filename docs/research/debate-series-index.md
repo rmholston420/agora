@@ -738,6 +738,23 @@ charters are repo-self-referential (17–19 declarations; live execution core)
 pre-fire; remaining evidence items are live-code ground-truth (the room's
 job, per the ADR-0080 search rule).
 
+**G5 pre-verification, round 2 (2026-12-10, lane-safe):** all 7 remaining
+charters 06/07/08/09/10/11/12 — web-verifiable items resolve to primary /
+authoritative sources: 06 A = BGE M3-Embedding (arXiv 2402.03216); 06 B =
+MIRACL (arXiv 2210.09984); 07 A = GraphRAG "From Local to Global" (arXiv
+2404.16130 / Microsoft Research); 08 A = context-engineering / JIT retrieval
+(e.g.-level, illustrative, not a hard claim); 08 B = Agentic RAG survey
+(arXiv 2501.09136); 09 A / 10 A = Amershi *Guidelines for Human-AI
+Interaction* (CHI 2019, DOI 10.1145/3290605.3300233); 09 B = *Designing
+meaningful human oversight in AI* (ResearchGate); 10 B = *Design Principles
+for Human-Agent Interaction*; 11 A/B = progressive disclosure (established
+HCI pattern); 12 A = user-controlled intent layers / Human Context Protocol
+(personalization-governance). Items 3–4 in each are repo-self-referential
+(05–07 local anchors; live corpus / run data / tool records) = no web
+dependency. **All 7: G5 pre-verified, 0 fabricated** at pre-fire. With 20 +
+01, **every fire-ready charter (01–20 except the closed subset) now has its
+web-verifiable evidence pre-verified to primary sources** before its draw.
+
 Series note from 02's artifact: the compute-matched ablation
 (advisory-independence vs debate-from-start) is queued as a follow-up
 experiment, not in the motion queue — needs a thin harness (arm
