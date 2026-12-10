@@ -481,8 +481,9 @@ and is the fixed input I-2 consumes. Artifacts in `adjudications/debate-i-1/`.
 
 Series status: **ADR-0083 0/0 across D2 (×3) + D3 (×2) + D1 (×2)** — the
 confirmation ladder remains closed in the positive direction (7/7). Remaining
-motions 4–41 per the pre-registered order: **03** → A-5 → I-3 → 13 → … (03,
-A-5, I-3, 13 charters all committed and pre-flight GREEN.)
+motions 4–41 per the pre-registered order: **03 IN FLIGHT** (run
+`01a25d7a-0166`, room `01a25d79-ff7f`, 4/4 seats, seat-enforce) → A-5 → I-3 →
+13 → … (A-5, I-3, 13 charters all committed and pre-flight GREEN.)
 
 Series note from 02's artifact: the compute-matched ablation
 (advisory-independence vs debate-from-start) is queued as a follow-up
