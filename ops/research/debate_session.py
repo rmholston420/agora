@@ -351,6 +351,22 @@ def _frame(api: _Api, room_id: str, motion_text: str) -> None:
 
 
 def _create_room(api: _Api, motion: str, topic: str, members: list[dict], stamp: str) -> str:
+    # Room.topic is capped at 20,000 chars (schemas RoomCreate.topic) and is
+    # DECORATIVE — the full charter reaches the seats via the kind=framing
+    # post (see _frame below), never via this column (rooms.py:143 only uses
+    # it for the operator search filter; agents never read it). The charter
+    # file is read in full for the frame, so oversized charters (the
+    # subagent-drafted 08/10/12/20 are 20.6k-21.9k chars) must not be sent
+    # verbatim here or room-create 422s. Guard: truncate ONLY the decorative
+    # room topic to the cap; the frame path is untouched and carries the full
+    # charter, so seats still see the complete motion. Under-20k charters
+    # (17/18/19 etc.) are unchanged by this branch.
+    if len(topic) > 20_000:
+        topic = (
+            topic[:19_500]
+            + "\n\n[…room.topic truncated to the 20,000-char cap — decorative column; "
+            "the full charter is delivered via the framing post, which agents read.]"
+        )
     st, body = api._req(
         "POST",
         "/api/rooms",
