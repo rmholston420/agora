@@ -1,0 +1,50 @@
+{
+  "motion": "GraphRAG (entity/relation graph over the corpus) vs. plain dense RAG for a single-operator local knowledge base",
+  "claims": [
+    {
+      "claim": "The ADR status for Draw #20 is explicitly EXPERIMENT REQUIRED, not a motion settlement.",
+      "grade": "supported",
+      "note": "The artifact explicitly states: 'The ADR status is explicitly EXPERIMENT REQUIRED'."
+    },
+    {
+      "claim": "The opposition self-retracted a deflection regarding using 'operator's own notes' as a graph alternative mid-run.",
+      "grade": "supported",
+      "note": "G5 states: 'The opposition self-retracted a deflection mid-run...'"
+    },
+    {
+      "claim": "The decision choice (a) vs (c) is not resolvable by the debate and is gated by the calibration anchor.",
+      "grade": "supported",
+      "note": "The 'Note for the operator' section confirms this: 'The design choice (a) vs (c) is not resolvable by the debate \u2014 it is gated on the calibration anchor'."
+    },
+    {
+      "claim": "The corpus scale sensitivity band for the full experiment is defined as 80K\u2013120K tokens.",
+      "grade": "supported",
+      "note": "The text states: 'Corpus-scale sensitivity band 80K\u2013120K named as the gate input.'"
+    }
+  ],
+  "confidence_assessment": "The stated confidence (0.85 by the synthesizer) is reasonably high given the detailed structural accounting of the experiment requirements, metric definitions (seven metrics), and pre-registered falsification conditions. However, this confidence is confined to the *faithfulness of the record*, not the *correctness of the underlying technical choice*, which remains conditional on the unmeasured calibration anchor.",
+  "strongest_surviving_alternative": "The policy judgment aspect: in the convergence regime (>35\u201340% relational query mix), the choice becomes a policy judgment (simplicity vs auditability), meaning the debate cannot resolve it, even if the calibration anchor is measured, unless one policy is deemed superior a priori.",
+  "dissent_points": [
+    {
+      "point": "The verdict PASS (full, GATE) implies a resolution, yet the artifact concludes EXPERIMENT REQUIRED.",
+      "why": "The verdict 'PASS' is explicitly qualified as 'not a motion settlement' and is tied to a 'conservative provisional' status, meaning the motion is not substantively settled yet."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication correctly identifies that the motion is currently unresolvable by debate structure, deferring to an experiment defined by the calibration anchor. The 'PASS' verdict is appropriately qualified as a procedural gate status rather than a substantive outcome.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-07/07-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 651,
+      "prompt_tokens": 2690,
+      "total_tokens": 3341,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

@@ -741,8 +741,59 @@ read PROVISIONALLY ACCEPTED — ADOPTED as the A-3/A-18 note, 3rd application;
 no patch, note reinforced). **Python sub-arc:** 17 → 18 → **19** → 20
 testing (**LAST of the 20 numbered motions**).
 
-Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x13) + D1 (x3)** — the
-confirmation ladder remains closed in the positive direction (**19/19**).
+Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x14) + D1 (x3)** — the
+confirmation ladder remains closed in the positive direction (**20/20**).
+
+### Motion 07 — CLOSED (2026-12-10) — D3, draw #20 (0/0)
+
+Motion 07 (D3, retrieval II.2): **GraphRAG (entity/relation graph over the
+corpus) vs. plain dense RAG** for a single-operator local KB — and where
+the graph sits vs. the 06 hybrid principal. Run `01a2606d-cfc3`.
+**PASS (full, GATE).**
+
+**Draw #20 = 0/0 (n=22, in_seat 22/22)** — driver + CLI agree.
+**34.3 min / 26 posts / 53 calls / ~1.52M tok.**
+
+**Verdict (conservative provisional, gated):** two candidate design
+answers — **(a) graph-by-default** vs **(c) specialist adoption gate** —
+collapsed by a **single decisive unmeasured variable: the calibration
+anchor** (freeze corpus + stratify 100+ queries by *structural* properties,
+NOT by graph outcome — the tautology fix). (c) is the **conservative
+provisional** (lower evidence burden: only needs the graph to clear the 06
+baseline on strata 3–4; the 06 hybrid stays the default passage retriever,
+graph triggered for multi-hop/corpus-wide strata + operator browsing,
+two-stage fallback bounds misroute to one extra pass, source-span
+preservation mandatory). **Framing correction accepted:** (c) is
+provisional because it is lower-evidence-burden, *not* because it is
+preferred; in the convergence regime (query mix >35–40% relational) the
+choice reduces to a **policy judgment** (simplicity vs auditability) — (a)
+is the supported answer there, not a fallback. Decision rules: corpus
+<80K → specialist a priori; 80K–120K+ → full stratified comparison;
+>70% precise-lookup → specialist a priori; 35–40%+ relational →
+convergence regime. **Seven metrics** (claim support, relation accuracy,
+global coverage, indexing cost, update latency, unsupported inferences,
+escalation rate). **Workspace/discovery value = out-of-scope for retrieval,
+separate usability study** (claim currently a SPECULATION). **ADR =
+EXPERIMENT REQUIRED** (all 4 seats).
+
+**G5: 0 fabricated.** GraphRAG (arXiv:2404.16130) pre-verified; opposition
+**self-retracted a deflection** ("operator's own notes" as a graph
+alternative → credited the workspace value as a reason to *build/maintain*
+the graph, not make it the default path). **Bolt FALSE 4/4** (label-
+semantics, A-3 class 6th application — PASS gate vs EXPERIMENT REQUIRED;
+adopted, the header already separates them). **Cheapest first step:**
+calibration anchor (Candidate 1) + **pre-register the full protocol before
+measuring** (experimental-reviewer's guard → decisive, not descriptive).
+**Sub-arc holds:** 05→06→07→08; 08 (autonomy-bounding) fires next and must
+report gain vs both the 06 principal and the dense-only floor.
+
+**07 room archived, guard #8 = 4.** Next per the pre-registered order:
+**08** (autonomy-bounding; G5 pre-verified, **21,562 chars — first
+oversized charter, live-tests the `topic`-truncation driver fix**
+`4900b74`). 5 remaining (08–12); the other 2 oversized (10/12) also
+protected by the fix.
+
+
 
 ### Motion 06 — CLOSED (2026-12-10) — D3, draw #19 (0/0)
 
