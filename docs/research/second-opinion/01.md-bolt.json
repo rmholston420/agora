@@ -1,0 +1,55 @@
+{
+  "motion": "01.md",
+  "claims": [
+    {
+      "claim": "The system uses a single substrate with per-mode configuration, not two named architectures.",
+      "grade": "supported",
+      "note": "Settled by all seats; ADR specifies one substrate + dial configuration."
+    },
+    {
+      "claim": "The default for exploratory research modes is 'thin' (agent-loop default).",
+      "grade": "supported",
+      "note": "ADR specifies thin as the default unconditionally (01a2602a)."
+    },
+    {
+      "claim": "Thick (gated replan) is an opt-in for structured meta-tasks, such as the D3 debate format.",
+      "grade": "supported",
+      "note": "ADR explicitly defines thick as opt-in for structured meta-tasks."
+    },
+    {
+      "claim": "The sole external source cited, Anthropic's 'Building effective agents,' was verified as real and correctly characterized by the experimental-reviewer.",
+      "grade": "supported",
+      "note": "Experimental-reviewer confirmed the source and taxonomy in-run."
+    },
+    {
+      "claim": "The experiment to measure operator audit cost was pre-registered with four conditions and an absolute ceiling of \u226430 min daily for 10 runs.",
+      "grade": "supported",
+      "note": "Opposition (01a26027) accepted the 4 conditions and the \u226430 min ceiling."
+    }
+  ],
+  "confidence_assessment": "The confidence rating ('PASS (full)') is justified for the architectural settlement, as seat consensus (all 3 substantive seats) is cited for the core configuration. However, the confidence in the *completeness* of the settlement is reduced because the 'one open empirical question' remains unrun.",
+  "strongest_surviving_alternative": "Candidate 1 (Audit-cost A/B) should be prioritized over Candidate 3 because it directly addresses the pre-registered, agreed-upon empirical question regarding audit cost reduction, rather than just adding a new measurement.",
+  "dissent_points": [
+    {
+      "point": "The final verdict is 'PASS (full)' based on the gate verdict, not a motion settlement.",
+      "why": "While true, this framing minimizes the substantive settlement on the architecture, which the ADR explicitly concludes is settled."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication accurately reflects the settled architectural configuration (single substrate, thin default) and the integrity of the evidence presented. The primary verdict is sound regarding the *decision* reached, but the emphasis on the gate verdict obscures the substantive technical settlement.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-01/01-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 627,
+      "prompt_tokens": 1933,
+      "total_tokens": 2560,
+      "prompt_tokens_details": {
+        "cached_tokens": 1
+      }
+    },
+    "finish": "stop"
+  }
+}

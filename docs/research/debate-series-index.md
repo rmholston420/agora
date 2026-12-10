@@ -741,8 +741,62 @@ read PROVISIONALLY ACCEPTED — ADOPTED as the A-3/A-18 note, 3rd application;
 no patch, note reinforced). **Python sub-arc:** 17 → 18 → **19** → 20
 testing (**LAST of the 20 numbered motions**).
 
-Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x11) + D1 (x3)** — the
-confirmation ladder remains closed in the positive direction (**17/17**).
+Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x12) + D1 (x3)** — the
+confirmation ladder remains closed in the positive direction (**18/18**).
+
+### Motion 01 — CLOSED (2026-12-10) — D3, draw #18 (0/0)
+
+Motion 01 (D3, agentic-architecture I.1, *first of the remaining letters*):
+one shared substrate with per-mode configuration ("one substrate, per-mode
+configuration") vs. two named architectures; thin (agent-loop default) vs.
+thick (gated replan = the D3 format) for exploratory research modes. Run
+`01a26008-e273`. **PASS (full, GATE).**
+
+**Draw #18 = 0/0 (n=26, in_seat 26/26)** — driver + CLI agree.
+**55.6 min / 30 posts / 56 calls / ~1.92M tok.**
+
+**Verdict (settled):** the codebase is **one substrate, per-mode
+configuration** — a *dial* of "how much structure the code imposes on the
+plan," not a binary thick/thin choice. Operational rule: **thin is the
+default for exploratory research modes** (structured termination event +
+fire-and-forget replan log with category tag); **thick is opt-in for
+structured meta-tasks** (the D3 debate format sits at the thick end).
+Completion predicate at thin = a log statement, not a layer. The ADR
+specifies thin **unconditionally**, with the audit-cost experiment as a
+*note* (future work), not a gate (the affirmative revised its "conditional"
+framing → "unconditional + note"; same operational outcome, lower cognitive
+load).
+
+**One open empirical question** (pre-registered, 4 conditions, NOT run):
+does the thin operational surface reduce operator audit cost by a
+measurable, sustainable margin vs. the untagged transcript? Conditions:
+(1) per-run delta measured, (2) sustainable ≥5 days, (3) thick
+step-count overhead quantified, (4) **absolute ceiling ≤30 min/10 runs**
+(opposition 01a26027, accepted). One-week A/B, no new infrastructure.
+
+**G5: 0 fabricated.** The sole cited external source — Anthropic *Building
+effective agents* (workflow/agent taxonomy) — was verified in-run by the
+experimental-reviewer (confounds acknowledged: single provider, not a
+local-stack ablation). **Bolt TRUE 5/5** (1 non-blocking label-semantics
+dissent, A-3 class — the gate framing minimizes the *substantive*
+settlement; adopted: the architecture is recorded as settled, the
+configuration A/B left open).
+
+**Cheapest candidate follow-up (synthesizer, ordered by tractability):**
+**Candidate 3 — the new-mode cost metric** (add a 4th task family, count
+the lines; ≤50 + self-contained = "one substrate" empirically confirmed)
+is a one-afternoon code change. Same class as the 18 orphan_ratio pre-gate:
+the pre-declared rule is in the ADR; execution is an operator choice.
+Candidates 1 (audit-cost A/B, one week) and 2 (volume-dependence, 20+
+runs/day) are the other two.
+
+**01 room archived, guard #8 = 4.** Next per the pre-registered order:
+**06** (fire-ready, G5 pre-verified: retrieval/BGE-M3 vs dense RAG).
+All 8 remaining charters (06–12) verified + G5 pre-verified; the 4
+oversized ones (08/10/12) safe under the `topic`-truncation driver fix
+`4900b74` (20 was the live proof).
+
+
 
 ### Motion 20 — CLOSED (2026-12-10) — D3, draw #17 (0/0) — CAPSTONE
 
