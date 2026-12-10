@@ -676,14 +676,17 @@ operator topology-dependent "social guard" all conceded in-transcript.
 Candidate follow-ups (from carried-forward items; run ended at the Round-3
 operator nudge before a formal candidates post): (1) stub-coverage
 sufficiency, (2) the social guard's topology dependence, (3) partial-edit
-rate. Bolt: PENDING. **Python sub-arc:** 17 = the *boundary* declaration
-(18 = lifetime, 19 = recovery, 20 = testing — all drafted + committed).
+rate. Bolt: **agrees=TRUE** (4/4 supported; 1 non-blocking dissent =
+guard-sufficiency-alone, which is the pre-committed probe's job). **Python
+sub-arc:** 17 = the *boundary* declaration (18 = lifetime, 19 = recovery,
+20 = testing — all drafted + committed).
 
 Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x8) + D1 (x3)** — the
 confirmation ladder remains closed in the positive direction (14/14). Next
-motion per the pre-registered order: **18** (fire-ready, G5 pre-verified:
-CPython TaskGroup). 17 room archived, guard #8 = 4. Charters 17–20 committed;
-01/06/07/08/09/10/11/12/20 in background drafting.
+motion per the pre-registered order: **18** (IN FLIGHT, G5 pre-verified:
+CPython TaskGroup). 17 room archived, guard #8 = 4. All 20 numbered charters
+(01–20) drafted + verified (motion strings verbatim vs dossier; 06 en-dash
+corrected to match dossier exactly) + committed.
 
 Series note from 02's artifact: the compute-matched ablation
 (advisory-independence vs debate-from-start) is queued as a follow-up

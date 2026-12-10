@@ -120,7 +120,18 @@ would shrink the typed boundary's edit-time-catch value below assumed?
 
 ## Bolt second opinion
 
-PENDING — running on :8092.
+Bolt-E4B (:8092 CPU) second opinion — `docs/research/second-opinion/17.md-bolt.json`:
+
+- **agrees_with_primary_verdict: TRUE**
+- Claims graded: 4/4 supported.
+- Dissent (non-blocking, 1): the two-rule `Any`-erosion guard (cast-lint) is
+  not proven sufficient *alone* — the artifact itself concedes the social
+  guard is topology-dependent and the compute-matched 3-arm probe is the
+  thing that converts "provisionally accepted" to "accepted." That is the
+  ADR's own split (design provisionally accepted / migration rule
+  experiment-required), not a counter-finding.
+- Net: **Bolt confirms.** The guard-sufficiency point is already the
+  pre-committed probe's job; no verdict change.
 
 ## Commit
 

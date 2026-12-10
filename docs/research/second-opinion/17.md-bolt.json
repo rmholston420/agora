@@ -1,0 +1,50 @@
+{
+  "motion": "Typed module boundaries over validation-everywhere.",
+  "claims": [
+    {
+      "claim": "Seat telemetry confirms 22/22 seats were in session with zero crosstalk or drift.",
+      "grade": "supported",
+      "note": "Driver hook AND independent CLI agree on 1.000 in_seat, 0.000 crosstalk/drift."
+    },
+    {
+      "claim": "G2 passed because the ER produced a compute-matched 3-arm migration probe with 7 pre-registered metrics and a primacy resolver.",
+      "grade": "supported",
+      "note": "The artifact explicitly lists the probe, 7 metrics, primacy resolver, and acceptance criteria."
+    },
+    {
+      "claim": "The decision adopted option (c), partitioning by edge class with primacy based on dominant failure mode.",
+      "grade": "supported",
+      "note": "The decision table shows option (c) and the rationale (agent-causes-structural / world-causes-value asymmetry)."
+    },
+    {
+      "claim": "mypy#9153 verifies that cast() allows bypassing typed boundaries because it is a type assertion not flagged by --disallow-any-expr.",
+      "grade": "supported",
+      "note": "The artifact cites mypy#9153 to confirm this tool behavior."
+    }
+  ],
+  "confidence_assessment": "The high confidence in the PASS verdict is justified based on the detailed gate confirmations (G1-G5) and the specific ADR status tracking. However, the confidence in the *final* state is constrained by the 'Experiment required' status for migration sequencing, meaning the decision is provisionally robust but not fully realized.",
+  "strongest_surviving_alternative": "Prioritizing runtime validation universally, thereby eliminating the design-time error catching offered by typed boundaries for state-transition and internal-trust edges, which the motion sought to balance.",
+  "dissent_points": [
+    {
+      "point": "The load-bearing nature of the two-rule guard (cast-lint) is not proven sufficient alone.",
+      "why": "The artifact acknowledges the social guard's topology dependence and requires the probe to fully convert 'provisionally accepted' to 'accepted,' suggesting the guard alone is insufficient without empirical validation."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication successfully mapped the motion's complexity into concrete, testable gates, resulting in a nuanced 'option c' rather than a binary pass/fail. The verdict is supported by the structural evidence, but the final acceptance hinges on the required empirical probe results.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-17/17-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 606,
+      "prompt_tokens": 2420,
+      "total_tokens": 3026,
+      "prompt_tokens_details": {
+        "cached_tokens": 1
+      }
+    },
+    "finish": "stop"
+  }
+}
