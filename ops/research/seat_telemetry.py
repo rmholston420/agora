@@ -150,6 +150,79 @@ async def fetch_post_rows(room_id: str) -> list[tuple]:
     return [(r[0], r[1]) for r in rows]
 
 
+async def fetch_close_metrics(run_id: str, room_id: str) -> dict:
+    """Driver hook: the close bundle for one debate run — wall, post count,
+    model-call token sums, and the seat map. Written to ``<motion>-metrics.json``
+    at teardown so the close pipeline reads ONE file instead of re-querying the
+    DB (which keeps re-discovering schema: ``runs`` links via ``room_id``, not a
+    ``logical_key`` column; ``model_calls`` join is via ``logical_key =
+    'act:<activation_id>:dN'``).
+
+    Returns a plain dict; callers wrap in try/except (fail-open at teardown).
+    """
+    import os
+
+    from sqlalchemy import text
+    from sqlalchemy.ext.asyncio import create_async_engine
+
+    eng = create_async_engine(os.environ["AGORA_DATABASE_URL"], pool=None)
+    try:
+        async with eng.connect() as conn:
+            run_row = (
+                await conn.execute(
+                    text(
+                        "select state, wall_elapsed_seconds from runs "
+                        "where id='" + run_id + "';"
+                    )
+                )
+            ).first()
+            post_row = (
+                await conn.execute(
+                    text(
+                        "select count(*) from posts where room_id='" + room_id + "';"
+                    )
+                )
+            ).first()
+            tok_row = (
+                await conn.execute(
+                    text(
+                        "select count(*), "
+                        "coalesce(sum((mc.usage->>'prompt_tokens')::int),0), "
+                        "coalesce(sum((mc.usage->>'completion_tokens')::int),0) "
+                        "from model_calls mc where exists (select 1 from activations a "
+                        "where a.run_id='" + run_id + "' "
+                        "and mc.logical_key like 'act:'||a.id::text||':%');"
+                    )
+                )
+            ).first()
+            seat_rows = (
+                await conn.execute(
+                    text(
+                        "select agent_id, coalesce(seat,'') from room_members "
+                        "where room_id='" + room_id + "' order by created_at;"
+                    )
+                )
+            ).fetchall()
+    finally:
+        await eng.dispose()
+
+    return {
+        "run_id": run_id,
+        "room_id": room_id,
+        "final_state": run_row[0] if run_row else None,
+        "wall_seconds": round(float(run_row[1]), 1) if run_row and run_row[1] is not None else None,
+        "wall_minutes": round(float(run_row[1]) / 60.0, 1) if run_row and run_row[1] is not None else None,
+        "post_count": post_row[0] if post_row else None,
+        "model_calls": {
+            "count": tok_row[0] if tok_row else 0,
+            "prompt_tokens": int(tok_row[1] or 0) if tok_row else 0,
+            "completion_tokens": int(tok_row[2] or 0) if tok_row else 0,
+            "total_tokens": int((tok_row[1] or 0) + (tok_row[2] or 0)) if tok_row else 0,
+        },
+        "seat_map": {str(r[0]): (str(r[1]) if r[1] is not None else "") for r in seat_rows},
+    }
+
+
 if __name__ == "__main__":
     # Post-hoc: python -m ops.research.seat_telemetry --rows <tsv> --assign a=s,b=s
     #   --rows  : file of author<TAB>body-per-line (body may not contain \t/\n after flatten)

@@ -703,6 +703,27 @@ async def main() -> int:
             indent=2,
         )
     _log(f"  state: {state_path}")
+
+    # Close bundle (proposal 2): a single <motion>-metrics.json the close
+    # pipeline reads instead of re-querying the DB (which keeps re-discovering
+    # schema: runs links via room_id, model_calls join is via
+    # logical_key='act:<id>:dN'). Fail-open: a DB hiccup at teardown must not
+    # lose the transcript/state (the attempt-2 lesson, 2026-12-08).
+    metrics_path = os.path.join(out_dir, f"{motion}-metrics.json")
+    try:
+        _close_metrics = await seat_telemetry.fetch_close_metrics(run_id, room_id)
+        with open(metrics_path, "w") as f:
+            json.dump(_close_metrics, f, indent=2)
+        _log(
+            f"  close metrics: {metrics_path} "
+            f"(wall={_close_metrics.get('wall_minutes')}min "
+            f"posts={_close_metrics.get('post_count')} "
+            f"calls={_close_metrics.get('model_calls', {}).get('count')} "
+            f"tok={_close_metrics.get('model_calls', {}).get('total_tokens')})"
+        )
+    except Exception as e:  # fail-open at teardown
+        _log(f"  close-metrics skipped (fail-open): {e}")
+
     _log("debate done")
     return 0
 
