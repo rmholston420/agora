@@ -1,0 +1,60 @@
+{
+  "motion": "Verification should receive more engineering effort than additional planning or discussion agents",
+  "claims": [
+    {
+      "claim": "G1 passed because all briefs had confidence and a strongest counterargument.",
+      "grade": "supported",
+      "note": "Artifact states G1 PASS and details confidence tracking and counterarguments."
+    },
+    {
+      "claim": "G2 passed because seats focused on marginal budget allocation, not reframing to A-2.",
+      "grade": "supported",
+      "note": "Artifact confirms 0 posts reframed A-5 as A-2 and matched-budget comparison was maintained."
+    },
+    {
+      "claim": "G3 passed because all five decisive tests received substantive cross-examination.",
+      "grade": "supported",
+      "note": "Artifact confirms G3 PASS and details cross-examination for all five tests."
+    },
+    {
+      "claim": "G4 classified failure modes as 3 detectable, 4 partially detectable, and 7 upstream.",
+      "grade": "supported",
+      "note": "Artifact explicitly lists the post-audit classification (3/4/7) and the reason for FM-2.6 reclassification."
+    },
+    {
+      "claim": "G5 confirmed no fabricated sources, and MAST (arXiv:2503.13657) figures were reconciled to v3 (23.5%).",
+      "grade": "supported",
+      "note": "Artifact confirms 0 fabricated sources and verifies the v3 figure (6.2+8.2+9.1 = 23.5%)."
+    },
+    {
+      "claim": "The verdict is conditional on the 'detectable + high-cost regime,' not universal.",
+      "grade": "supported",
+      "note": "The Decision artifact explicitly states 'Regime-conditional verdict \u2014 NOT a universal claim.'"
+    }
+  ],
+  "confidence_assessment": "The stated high confidence (0.80 for the detectable+high-cost regime) is reasonably justified by the successful navigation of G1, G3, and G5, which addressed internal rigor and external evidence verification. However, the 0.55 confidence in the no-oracle regime remains low, reflecting genuine uncertainty in that area, not an overstatement of certainty.",
+  "strongest_surviving_alternative": "The infrastructure lever (FM-1.3), which is addressable but not strictly caught by post-hoc verification, represents a significant underweighted alternative to pure verification-first.",
+  "dissent_points": [
+    {
+      "point": "The verdict implies verification is superior in the high-cost regime, but the marginal cost measurement (A-5b) is not completed.",
+      "why": "The verdict is based on a regime split, but the artifact notes A-5b (the specific cost-weighted measurement) is a *candidate follow-up*, not a settled fact, leaving the core marginal claim unquantified."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication rigorously verified the internal process (G1-G5) leading to a conditional verdict, correctly identifying the scope limitation. However, the primary verdict overweights the detectable/high-cost regime without finalizing the required cost-weighted measurement (A-5b), making the claim less definitive than presented.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-a-5/a-5-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 764,
+      "prompt_tokens": 2531,
+      "total_tokens": 3295,
+      "prompt_tokens_details": {
+        "cached_tokens": 2530
+      }
+    },
+    "finish": "stop"
+  }
+}

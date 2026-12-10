@@ -124,6 +124,24 @@ telemetry (draw #9, streak 9/9). 0 fabricated citations.
    ≥2:1 the degenerate-output failures, with ≥3 run IDs per category — both
    flagged the in-repo run-ID gap the four seats failed to fill).
 
-## Bolt second opinion
+## Bolt second opinion (nemotron-bolt-e4b, :8092 CPU lane)
 
-[appended after Bolt lands]
+**agrees_with_primary_verdict = FALSE. Claims: 6/6 supported, 1 dissent.**
+Dissent: "The verdict implies verification is superior in the high-cost regime,
+but the marginal cost measurement (A-5b) is not completed — the core marginal
+claim is unquantified."
+
+**Disposition: calibration note, verdict stands.** Bolt's dissent is a
+*scope-of-claim* objection, not a gate trip, and the artifact already carries
+the answer in its own layered map: the regime assignment ("verification-first
+in detectable+high-cost") is explicitly labeled **INTERPRETATION — structural
+inference from task concreteness, no measurement**, and "no cost-weighted
+measurement exists for our task class (all four confirmed)" is in the
+OBSERVATIONS layer. The confidence 0.80 is the synthesizer's *seat prior*, not
+a measured edge — Bolt correctly reads it as stronger than the evidence, and
+this note records that: **until A-5b (the cost-weighted regime-split
+measurement, candidate follow-up #1) runs, the regime assignment is a
+structural inference, not a quantified advantage.** No gate is affected
+(D1's G2-G5 concern protocol fidelity and citation integrity, not claim
+strength); the dissent is logged as the standing calibration on the 0.80
+figure. JSON: `docs/research/second-opinion/a-5.md-bolt.json`.
