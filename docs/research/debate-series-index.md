@@ -504,10 +504,30 @@ stuck-ENQUEUED trust decision vs ~2 min transcript re-run). 3 candidate
 follow-up motions produced (`docs/research/03-candidate-followups.md`).
 Artifacts in `adjudications/debate-03/`.
 
-Series status: **ADR-0083 0/0 across D2 (x3) + D3 (x3) + D1 (x2)** — the
-confirmation ladder remains closed in the positive direction (8/8). Remaining
-motions 4-41 per the pre-registered order: **A-5 (NEXT)** → I-3 → 13 → 14 → …
-(A-5, I-3, 13, 14 charters all committed; 03 room archived, guard #8 = 4.)
+**Motion A-5 (D1) — CLOSED 2026-12-10: PASS (full). ADR-0083 confirmation draw #9 (D1, third D1 draw), ninth 0/0.**
+Run `01a25daf-5cb1`, room `01a25daf-553b`, 4/4 seats bound
+(advocate/challenger/evidence-auditor/synthesizer), seat-enforce on,
+38 posts / ~61 min. **Telemetry (driver hook AND independent CLI agree):
+in_seat 1.000 / crosstalk 0.000 / drift 0.000 (n=34)** — ninth 0/0, third D1
+path. All five D1 gates PASS. Decision artifact: **regime-conditional verdict**
+— verification-first in the detectable + high-cost regime (confidence 0.80);
+deliberation/infrastructure-first in the no-oracle regime (0.55); infrastructure
+= genuine third lever (FM-1.3 step repetition is infrastructure-addressable,
+not verification-catchable). G2: 0 A-2 reframings; matched-budget framing held.
+G4: post-audit partition 3/4/7 (FM-2.6 moved to "partially detectable" = second
+LLM reasoning pass). G5: 0 fabricated — MAST (arXiv:2503.13657) FC1=41.77%
+exact; FC3 6.2+8.2+9.1=23.5% = v3 figure (room's in-session correction of the
+21.3% secondary-source figure, advocate self-acknowledged); Anthropic "Effective
+harnesses for long-running agents" (initializer/coding-agent + git + progress
+file + feature_list.json checkpoints) verified exact. Synthesizer self-conceded
+"it depends is not actionable" as own strongest counterargument. 2 candidate
+follow-up motions (A-5b regime-split measurement; A-5c in-repo evidence) →
+`docs/research/a-5-candidate-followups.md`. Artifacts in `adjudications/debate-a-5/`.
+
+Series status: **ADR-0083 0/0 across D2 (x3) + D3 (x3) + D1 (x3)** — the
+confirmation ladder remains closed in the positive direction (9/9). Remaining
+motions 4-41 per the pre-registered order: **I-3 (NEXT)** → 13 → 14 → 15 → 16
+→ … (I-3, 13, 14, 16 charters all committed; A-5 room archived, guard #8 = 4.)
 
 Series note from 02's artifact: the compute-matched ablation
 (advisory-independence vs debate-from-start) is queued as a follow-up
