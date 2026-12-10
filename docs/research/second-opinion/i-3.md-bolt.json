@@ -1,0 +1,50 @@
+{
+  "motion": "/home/rmholston/dev/agora/ops/research/motions/i-3.md",
+  "claims": [
+    {
+      "claim": "A distinct population entered Sweden from the Baltic/northeast by ~4000 BP, carrying a distinct autosomal signature (elevated EHG).",
+      "grade": "supported",
+      "note": "Supported by McColl et al. 2026 citation within the artifact."
+    },
+    {
+      "claim": "No major admixture was reported at the Palaeo to Proto transition.",
+      "grade": "supported",
+      "note": "This finding was consistently treated as a field constraint, not an explanation (G4)."
+    },
+    {
+      "claim": "The Celtic companion paper (Nature 659:1031\u20131040, 2026) was correctly cited by the room despite not being in the charter's evidence packet.",
+      "grade": "supported",
+      "note": "The artifact confirms verification via Nature, EuropePMC, and Crossref."
+    },
+    {
+      "claim": "The Synthesizer's statement that 'shared 4,587-imputed-genome dataset = linked parallel analysis, NOT independent replication' was correctly applied as a caveat.",
+      "grade": "supported",
+      "note": "This application was noted as part of the G5 citation verification."
+    }
+  ],
+  "confidence_assessment": "The confidence rating in the adjudication artifact appears high regarding procedural compliance (G1-G5) and established observations (e.g., the 4000 BP migration). However, the confidence regarding the ultimate 'Favored' conclusion is overstated because critical verification TODOs (Test 2 ablation, powered-null parameters) remain unresolved, meaning the scientific robustness of the 'reframe' is provisional, not settled.",
+  "strongest_surviving_alternative": "The possibility that the Corded Ware substrate vector is not definitively excluded because its exclusion rests solely on linguistic timing, not on direct genetic evidence, remains a significant, underweighted alternative.",
+  "dissent_points": [
+    {
+      "point": "The final synthesis asserts the motion is defensible, but the 'demographic' qualifier understates the composite nature of the evidence.",
+      "why": "The artifact itself notes the motion's qualifier 'understates' the evidential basis, suggesting the final verdict oversimplifies the finding rather than fully embracing the composite nature."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication successfully verifies procedural integrity (G1-G5) and accurately identifies critical open verification items. However, the primary verdict overstates the certainty of the 'Favored' reframe by treating unresolved statistical/ablation tests as settled observational facts. The conclusion remains a strong composite hypothesis, not a definitive proof.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-i-3/i-3-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 656,
+      "prompt_tokens": 2335,
+      "total_tokens": 2991,
+      "prompt_tokens_details": {
+        "cached_tokens": 1
+      }
+    },
+    "finish": "stop"
+  }
+}

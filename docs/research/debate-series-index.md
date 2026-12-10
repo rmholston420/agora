@@ -524,10 +524,10 @@ file + feature_list.json checkpoints) verified exact. Synthesizer self-conceded
 follow-up motions (A-5b regime-split measurement; A-5c in-repo evidence) →
 `docs/research/a-5-candidate-followups.md`. Artifacts in `adjudications/debate-a-5/`.
 
-Series status: **ADR-0083 0/0 across D2 (x3) + D3 (x3) + D1 (x3)** — the
-confirmation ladder remains closed in the positive direction (9/9). Remaining
-motions 4-41 per the pre-registered order: **I-3 (NEXT)** → 13 → 14 → 15 → 16
-→ … (I-3, 13, 14, 16 charters all committed; A-5 room archived, guard #8 = 4.)
+Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x3) + D1 (x3)** — the
+confirmation ladder remains closed in the positive direction (10/10). Remaining
+motions 4-41 per the pre-registered order: **13 (NEXT)** → 14 → 15 → 16 → …
+(13, 14, 16 charters all committed; I-3 room archived, guard #8 = 4.)
 
 Series note from 02's artifact: the compute-matched ablation
 (advisory-independence vs debate-from-start) is queued as a follow-up
