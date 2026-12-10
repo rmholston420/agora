@@ -1,0 +1,60 @@
+{
+  "motion": "/home/rmholston/dev/agora/ops/research/motions/06.md",
+  "claims": [
+    {
+      "claim": "The ADR status for this draw is explicitly EXPERIMENT REQUIRED, not a motion settlement.",
+      "grade": "supported",
+      "note": "Verdict section explicitly states: 'ADR status is explicitly EXPERIMENT REQUIRED.'"
+    },
+    {
+      "claim": "Cited external sources BGE-M3 and MIRACL are pre-verified primary sources.",
+      "grade": "unverifiable",
+      "note": "Verification of 'pre-verified' status requires access to external verification logs not provided."
+    },
+    {
+      "claim": "The BGE-M3 claim about sparse weights having no additional cost was verified via search in-run.",
+      "grade": "unverifiable",
+      "note": "The evidence only states it was verified via search in-run, not providing the search result."
+    },
+    {
+      "claim": "The opposition self-retracted two over-claims: 'three co-equal artifacts' and 'ongoing maintenance tax'.",
+      "grade": "supported",
+      "note": "The adjudication explicitly documents the opposition's self-retractions."
+    },
+    {
+      "claim": "RRF fusion (k=60) is the provisional default, while dense-only is the ablation floor.",
+      "grade": "supported",
+      "note": "Decision artifact states: 'RRF fusion (k=60) is the *provisional* default' and 'Dense-only is the ablation floor'."
+    },
+    {
+      "claim": "No reranker is the default before measurement, with both sides assigning 0.50 confidence on its threshold clearance.",
+      "grade": "supported",
+      "note": "Decision artifact states: 'no reranker is the default before measurement' and 'both affirmative and opposition assigned confidence 0.50'."
+    }
+  ],
+  "confidence_assessment": "The stated confidence of 0.92 in faithful consolidation seems high given that the ADR itself explicitly mandates an 'EXPERIMENT REQUIRED' status and hinges on a prerequisite feasibility check (Candidate 1) that has not been completed. The consolidation is conditional, not absolute.",
+  "strongest_surviving_alternative": "The infeasibility fallback becoming the permanent state if the corpus remains <1000 docs or lacks required query strata, preventing the 'EXPERIMENT REQUIRED' from ever being resolved.",
+  "dissent_points": [
+    {
+      "point": "The primary verdict is PASS (full, GATE), but the ADR status is EXPERIMENT REQUIRED.",
+      "why": "A 'PASS' verdict implies resolution of the motion, which contradicts the explicit 'EXPERIMENT REQUIRED' status, suggesting the motion was not fully settled but provisionally accepted for testing."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication correctly identifies the provisional nature of the solution (two-gate) and the dependency on further experimentation. However, equating a 'PASS' verdict with a settled motion is misleading when the ADR itself is explicitly contingent on future data, making the verdict conditional rather than conclusive.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-06/06-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 732,
+      "prompt_tokens": 2462,
+      "total_tokens": 3194,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

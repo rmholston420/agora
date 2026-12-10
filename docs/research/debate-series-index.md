@@ -741,8 +741,54 @@ read PROVISIONALLY ACCEPTED — ADOPTED as the A-3/A-18 note, 3rd application;
 no patch, note reinforced). **Python sub-arc:** 17 → 18 → **19** → 20
 testing (**LAST of the 20 numbered motions**).
 
-Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x12) + D1 (x3)** — the
-confirmation ladder remains closed in the positive direction (**18/18**).
+Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x13) + D1 (x3)** — the
+confirmation ladder remains closed in the positive direction (**19/19**).
+
+### Motion 06 — CLOSED (2026-12-10) — D3, draw #19 (0/0)
+
+Motion 06 (D3, retrieval II.1): **BGE-M3 multilingual hybrid retrieval
+(dense + sparse, RRF fusion, optional cross-encoder rerank) vs. dense-only
+RAG** as the principal retrieval sub-architecture + comparator floor for
+the downstream sub-arc (05 → 06 → 07 → 08). Run `01a26041-f571`.
+**PASS (full, GATE).**
+
+**Draw #19 = 0/0 (n=21, in_seat 21/21)** — driver + CLI agree.
+**42.3 min / 25 posts / 54 calls / ~1.78M tok.**
+
+**Verdict (two-gate provisional default, gated):** the room converged on a
+**two-gate** decision structure — Gate 1 (fusion vs dense-only): **RRF
+fusion (k=60) is the *provisional* default** (negligible cost, structural
+lexical-stratum gap), **dense-only is the ablation floor** + automatic
+fallback; Gate 2 (reranker add-on, bge-reranker-v2-m3 ~1.1 GB FP16): **no
+reranker default before measurement** (confidence 0.50 both sides).
+Metrics: F1a exact-hit rate S1 (exact-token)/S2 (romanization); Recall@50
+S3–S5; F1b/F2/F3 thresholds pre-registered. **Infeasibility fallback**
+(corpus <1000 or no S1/S2 in query log) activates *immediately without
+further debate*. Per-stratum win/tie/fail map required; named knobs: RRF k,
+reranker K, fusion method. **ADR = EXPERIMENT REQUIRED** (150-query
+battery).
+
+**G5: 0 fabricated.** BGE-M3 (arXiv:2402.03216) + MIRACL (arXiv:2210.09984)
+pre-verified; the "sparse weights = no additional cost" model-card claim
+verified in-run. Opposition **self-retracted 2 over-claims** ("three
+artifacts" → two; "ongoing maintenance tax" → rare RRF-k re-tune).
+
+**Bolt FALSE 4/6** (label-semantics, A-3 class 5th application — PASS gate
+vs EXPERIMENT REQUIRED; adopted, the adjudication header already separates
+the two). **Cheapest first step:** the 10-minute feasibility check
+(corpus ≥1000 + ≥5 S1 + ≥5 S2) — the design's own escape hatch; if it
+fails, the fallback activates immediately and the sub-arc floor is
+dense-only. **Sub-arc dependency now explicit:** 07 (GraphRAG) + 08
+(autonomy-bounding) must report gain vs **both** the 06 principal and the
+dense-only floor (comparator-floor candidate, one-sentence ADR addition).
+
+**06 room archived, guard #8 = 4.** Next per the pre-registered order:
+**07** (GraphRAG vs plain RAG for local knowledge bases; G5 pre-verified,
+20,920 chars — under cap, no truncation needed). All 7 remaining charters
+(07–12) verified + G5 pre-verified; the 3 oversized ones (08/10/12) safe
+under the `topic`-truncation driver fix `4900b74`.
+
+
 
 ### Motion 01 — CLOSED (2026-12-10) — D3, draw #18 (0/0)
 
