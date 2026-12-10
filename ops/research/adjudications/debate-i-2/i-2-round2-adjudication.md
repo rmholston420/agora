@@ -116,3 +116,20 @@ content and it holds.
 - [x] Adjudication doc (this file)
 - [ ] Bolt second opinion (auditor lane) on this adjudication
 - [ ] ADR-0080 updated with the field-test verdict → then series continues to motion 02
+
+## Addendum (2026-12-10, post-close) — citation correction
+
+A live re-verification of the charter's evidence item 1 (triggered by an
+external frontier-model council review of this closed motion) found the
+I1 / LNBA phase III / Falköping-NEO220 / stone-cist /
+eastern–northeastern-influx findings were misattributed to the sibling
+paper *Population genomics of post-glacial western Eurasia* (DOI
+10.1038/s41586-023-06865-0). They are in the **Denmark companion paper**
+*100 ancient genomes show repeated population turnovers in Neolithic
+Denmark* (DOI 10.1038/s41586-023-06862-3). Full-text of the post-glacial
+paper has zero "I1"/"Falköping"/"NEO220"/"cist"/"phase III" tokens; the
+Denmark paper's "Later Neolithic and Bronze Age" section contains all of
+them verbatim. The charter item 1 is re-pointed to the correct DOI (see
+the 2026-12-10 citation-correction note in `motions/i-2.md`). **This is a
+source-labeling fix only; the closed verdict — "leading hypothesis at the
+zone level; needs_more_evidence at the center level" — stands unchanged.**
