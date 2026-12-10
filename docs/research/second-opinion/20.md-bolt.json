@@ -1,0 +1,55 @@
+{
+  "motion": "/home/rmholston/dev/agora/ops/research/motions/20.md",
+  "claims": [
+    {
+      "claim": "The debate concluded that state-machine invariants and failure-sequence tests should be prioritized over line-coverage maximization.",
+      "grade": "supported",
+      "note": "G4 states coverage is a floor, not the objective, and the final decision artifact prioritizes invariants and generated tests."
+    },
+    {
+      "claim": "The experimental-reviewer produced a final, execution-ready ablation design involving 10 seeded faults across specific classes.",
+      "grade": "supported",
+      "note": "G2 details the 10 seeded faults (D1, D2, unauthorized-action, etc.) and the ablation design."
+    },
+    {
+      "claim": "The fidelity check is defined as invariant \u2190 18/19 declaration, not derived from the implementation.",
+      "grade": "supported",
+      "note": "G4 explicitly states the fidelity check constraint is (invariant \u2190 18/19 declaration, not \u2190 implementation)."
+    },
+    {
+      "claim": "The opposition conceded its bug-class-B category error regarding its minimal sufficient idempotency test.",
+      "grade": "supported",
+      "note": "Disagreement split section states the opposition conceded its bug-class-B category error."
+    },
+    {
+      "claim": "One citation flagged-unverified was the opposition's dbos-transact-rust ARCHITECTURE.md passage about gated chaos test restarts in Postgres.",
+      "grade": "supported",
+      "note": "G5 identifies this specific citation and notes it was not live-verifiable in-session."
+    }
+  ],
+  "confidence_assessment": "The stated confidence range (0.80\u20130.82) is somewhat conservative given the 'FINAL' confirmation from the experimental-reviewer (0.86) and the clear resolution on the core architecture (4/4 agree). The uncertainty is correctly identified as the 'fidelity-enforceability' calibration, not the core structural agreement.",
+  "strongest_surviving_alternative": "Hand-written multi-step regressions being the *primary* discovery instrument versus generated sequence testing as the primary instrument, though the architecture remains layered.",
+  "dissent_points": [
+    {
+      "point": "The verdict is 'PASS (full, gate)' not that the primary label is settled.",
+      "why": "The artifact clarifies that PASS is gated by the pre-registered ablation, not a settled claim, which is a nuanced distinction from a definitive conclusion."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication successfully gates the motion based on a pre-registered ablation, confirming the priority of state invariants over coverage. The artifact is internally consistent regarding the architectural components (18/19 contracts, real persistence tier) and correctly flags the unverified citation without compromising the core claim.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-20/20-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 681,
+      "prompt_tokens": 2387,
+      "total_tokens": 3068,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

@@ -741,12 +741,45 @@ read PROVISIONALLY ACCEPTED — ADOPTED as the A-3/A-18 note, 3rd application;
 no patch, note reinforced). **Python sub-arc:** 17 → 18 → **19** → 20
 testing (**LAST of the 20 numbered motions**).
 
-Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x10) + D1 (x3)** — the
-confirmation ladder remains closed in the positive direction (**16/16**).
-Next motion per the pre-registered order: **20** (fire-ready, G5
-pre-verified: Hypothesis stateful property testing vs line-coverage
-confidence; last numbered motion). 19 room archived, guard #8 = 4. All 20
-numbered charters (01–20) drafted + verified (motion
+Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x11) + D1 (x3)** — the
+confirmation ladder remains closed in the positive direction (**17/17**).
+
+### Motion 20 — CLOSED (2026-12-10) — D3, draw #17 (0/0) — CAPSTONE
+
+Motion 20 (D3, Python sub-arc — **testing**, capstone of section V.1):
+state-machine invariants + failure-sequence tests over line-coverage
+maximization. **PASS (full, GATE).** **55.1 min / 25 posts / 41 calls /
+~1.12M tok.** First draw on the fixed driver (oversized-charter topic guard,
+`4900b74`). **Decision artifact (4/4 on the layered-scheme architecture):**
+invariants ← 18/19 **declared contracts** (fidelity-checked, NOT
+implementation-derived); generated transition tests as the discovery
+instrument for pause/restart/retry/cancel interleavings; every found fault
+locked as a deterministic regression; scheduled crash-recovery against the
+**real** Postgres persistence substrate (co-equal tier); **coverage = floor
+metric, never the objective**; calibration anchor = this stack's 5-state
+lifecycle machine + DBOS persistence layer. **Opposition conceded its
+bug-class-B category error** (strongest structural argument off the table).
+**UNRESOLVED (narrowed to a label, not a shape):** generated sequence testing
+vs hand-written multi-step regressions as *primary* for the current 5-state
+machine — adjudicated by the pre-registered **compute-matched ablation** (10
+seeded faults, 40h/arm equal time, 5 judge metrics NOT coverage%, pre-
+registered falsification conditions). Refinement adopted (outcome b): fidelity
+check necessary-but-not-sufficient (generation can still catch guard-level
+bugs the implementation-derived invariant misses); derivation-source record
+logs *which layer* caught each fault. G5: **0 fabricated** (Hypothesis / DBOS
+durable-exec / architecture / 17–19 all auditor-CONFIRMED; 1 citation
+`dbos-transact-rust` ARCHITECTURE.md flagged-unverified, severity low, claim
+survives via independent DBOS architecture doc = the gate working).
+**ADR status = EXPERIMENT REQUIRED.** **Bolt: agrees=TRUE** (5/5 supported; 1
+non-blocking label-semantics dissent, already handled by the A-3/A-18/A-19
+note — **first Bolt TRUE since 16**).
+
+**PYTHON SUB-ARC COMPLETE:** 17 boundary → 18 lifetime → 19 recovery → 20
+testing. **THE 20 NUMBERED MOTIONS (01–20) ARE NOW ALL FIRED + CLOSED.**
+Next = the agentic-architecture / RAG / GUI group charters (01/06/07/08/09/
+10/11/12 — all drafted + G5-pre-verified + verbatim-audited + fire-ready) and
+the lettered dossiers. 20 room archived, guard #8 = 4. All 20 numbered
+charters (01–20) drafted + verified (motion
 strings verbatim vs dossier; 06 en-dash corrected to match dossier exactly)
 + committed. **Verbatim integrity audit (2026-12-10, full, lane-safe):**
 all 20 charter `## Motion` strings re-checked against the dossier
