@@ -741,8 +741,55 @@ read PROVISIONALLY ACCEPTED — ADOPTED as the A-3/A-18 note, 3rd application;
 no patch, note reinforced). **Python sub-arc:** 17 → 18 → **19** → 20
 testing (**LAST of the 20 numbered motions**).
 
-Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x14) + D1 (x3)** — the
-confirmation ladder remains closed in the positive direction (**20/20**).
+Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x15) + D1 (x3)** — the
+confirmation ladder remains closed in the positive direction (**21/21**).
+
+### Motion 08 — CLOSED (2026-12-10) — D3, draw #21 (0/0)
+
+Motion 08 (D3, retrieval II — **capstone of the retrieval sub-arc
+05 → 06 → 07 → 08**): **agentic retrieval under explicit stopping /
+coverage / provenance / freshness policies vs. search-until-satisfied.**
+Run `01a26104-f308`. **PASS (full, GATE).** **First oversized charter
+(21,562 chars) — the driver's topic-truncation fix (`4900b74`) is live-
+proven:** room topic = 19,640 (truncated, decorative), frame objective =
+21,562 (full charter, what the agents read).
+
+**Draw #21 = 0/0 (n=24, in_seat 24/24)** — driver + CLI agree.
+**65.6 min / 28 posts / 66 calls / ~2.18M tok.**
+
+**Verdict (bounded adaptive controller, gated):** all 4 seats converge on
+**option (c) bounded adaptive controller** as the provisional default —
+**primary trigger = mechanical** (novelty: embedding sim >0.92 + source-
+independence: URL/domain/citation-graph dedup, both *recomputable without
+re-running the model* = the fallible-signal fix); **coverage/confidence =
+advisory, non-triggering** (a rigid threshold could stop a correct search);
+**abstention = first-class result** (RETURN-UNRESOLVED); **escalation path
+per 05** (long-context reading, logged/bounded); **contradiction-detection
+= response policy, not stopping trigger**; **four-family log vocabulary**;
+**false-stop (correctness) weighted 2× false-continue (resource).**
+**Strongest surviving alternative (all 3 non-synth seats independently):**
+**arm 2 + source-independence check** (minimal two-check mechanical policy)
+— a *live threat*, not a strawman (predeclared falsification: if arm 2
+matches/exceeds 3a on all metrics, the controller adds cost without benefit).
+**Decisive experiment:** 4 arms × 7 strata × 7 metrics, predeclared
+falsification (D3 step 6, not the forum's deliverable). **Calibration
+prerequisite (cheapest first step, opposition + exp-reviewer converge):**
+ground the trigger params (0.92 / <2 / N=3) in the actual 06 corpus
+(pairwise-sim distribution + source landscape + 20–30 query novelty-
+exhaustion pilot) BEFORE the experiment, or the results may be threshold
+artifacts, not arm differences. **ADR = EXPERIMENT REQUIRED** (all 4).
+**Next: 09.**
+
+**G5: 0 fabricated.** All load-bearing works verified real: arXiv:2506.00054
+(Sharma RAG survey, packet source), arXiv:2610.27702 (*Beyond Calibration:
+Temporal LLM Confidence*), Xiong et al. ICLR 2024, AbstentionBench NeurIPS
+2025 (24% figure confirmed verbatim), Li et al. IJCAI 2026 (*Double-
+Calibration*). Live-search-discovered (ADR-0080 `web_search`), all verified.
+Both required *limits* acknowledged where cited (survey "motivates control
+points, not which policy"; coverage/confidence signals fallible). 13 self-
+corrections, all healthy. **Bolt FALSE 5/5** (label-semantics, A-3 class 7th
+application — "PASS too strong for a provisional design pending external
+measurement"; adopted, header already separates gate verdict from settlement).
 
 ### Motion 07 — CLOSED (2026-12-10) — D3, draw #20 (0/0)
 

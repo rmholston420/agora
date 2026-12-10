@@ -1,0 +1,55 @@
+{
+  "motion": "/home/rmholston/dev/agora/ops/research/motions/08.md",
+  "claims": [
+    {
+      "claim": "The debate run used a full charter of 21,562 characters, not the truncated 19,640.",
+      "grade": "supported",
+      "note": "The artifact explicitly states: 'frame objective = 21,562 (full charter, what the agents read).'"
+    },
+    {
+      "claim": "Seat discipline was perfect: 24/24 in-seat, 0 crosstalk, 0 drift.",
+      "grade": "supported",
+      "note": "The metrics table and driver CLI agreement confirm: 'in_seat 24/24, crosstalk 0, drift 0'."
+    },
+    {
+      "claim": "The adjudication verdict was PASS (full), but this is a procedural gate status, not a motion settlement.",
+      "grade": "supported",
+      "note": "The artifact states: 'PASS (full) = the gate verdict, not a motion settlement.' and 'The ADR status is explicitly EXPERIMENT REQUIRED'."
+    },
+    {
+      "claim": "The synthesis incorporates four policy families: stopping, coverage, provenance, and freshness.",
+      "grade": "supported",
+      "note": "G3 states the synthesis carries 'four policy families (stopping/coverage/provenance/freshness)'."
+    },
+    {
+      "claim": "Five specific external academic works were cited and verified as not fabricated.",
+      "grade": "supported",
+      "note": "G5 lists five specific arXiv/ICLR/NeurIPS references and asserts: '0 fabricated net.'"
+    }
+  ],
+  "confidence_assessment": "The stated synthesis confidence (0.85) is reasonably justified by the overwhelming procedural compliance (perfect seat discipline, 0 fabricated citations, clear articulation of experiment requirements). However, the confidence in the *substance* of the resolution (bounded adaptive controller) is correctly flagged as provisional, pending the external compute-matched comparison, thus maintaining necessary epistemic humility.",
+  "strongest_surviving_alternative": "Arm 2 + source-independence check, a minimal two-check mechanical policy, was independently named by three non-synthesizer seats as a live threat.",
+  "dissent_points": [
+    {
+      "point": "The verdict of PASS is too strong for a provisional design pending external measurement.",
+      "why": "While the text clarifies PASS is a gate, framing it as a 'PASS' risks implying substantive approval rather than mere procedural readiness for the required experiment."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication correctly identifies the procedural success (PASS as a gate) but overstates the substantive resolution of the motion. The verdict should reflect provisional design status rather than a definitive 'PASS' on the motion itself, given the explicit EXPERIMENT REQUIRED status.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-08/08-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 678,
+      "prompt_tokens": 2894,
+      "total_tokens": 3572,
+      "prompt_tokens_details": {
+        "cached_tokens": 1
+      }
+    },
+    "finish": "stop"
+  }
+}

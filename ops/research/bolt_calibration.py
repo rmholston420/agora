@@ -40,27 +40,31 @@ import re
 import sys
 from pathlib import Path
 
-# The A-3 label-semantics dissent: "PASS (full, GATE)" implies resolution,
-# but the artifact is "EXPERIMENT REQUIRED" / "not a motion settlement" /
-# "provisional" / "gate verdict, not a substantive outcome".
-A3_PATTERN = re.compile(
-    r"""
-    PASS\s*\(full.*?(?:GATE|gate)            # the gate verdict label
-    .*?
-    (
-        EXPERIMENT\s+REQUIRED                # ADR status is open
-        | not\s+a\s+motion\s+settlement
-        | provisional
-        | conservative\s+provisional
-        | gate\s+verdict
-        | procedural\s+gate
-        | not\s+(?:substantively|fully)\s+settled
-        | motion\s+was\s+not\s+(?:fully\s+)?settled
-        | not\s+(?:yet)\s+resolved
-    )
-    """,
-    re.IGNORECASE | re.VERBOSE,
+# The A-3 label-semantics dissent (6+ applications: A-3, 18, 19, 20, 06, 07, 08):
+# Bolt accepts the content but objects that the "PASS" (gate) label reads as a
+# *substantive resolution*, when the artifact's real status is a provisional
+# design / EXPERIMENT REQUIRED. The surface phrasing varies, so the test is
+# two-part, not a single literal string:
+#   (a) a reference to the verdict label — "PASS" / "verdict" / "the gate";
+#   (b) a strength/resolution qualifier — "too strong", "overstates",
+#       "implies (a) resolution", "definitive", "provisional", "EXPERIMENT
+#       REQUIRED", "pending ... measurement", "not (yet/substantively)
+#       settled/resolved", "procedural".
+# Both must appear in a dissent point's text for that point to be A-3 class.
+A3_LABEL = re.compile(r"\bPASS\b|\bverdict\b|\bthe\s+gate\b|\bgate\s+verdict\b", re.IGNORECASE)
+A3_STRENGTH = re.compile(
+    r"too\s+strong|overstat\w+|imply(ing)?\s+(?:a\s+)?(?:substantive\s+)?(?:resolution|approval|settle)"
+    r"|definitive|resolution|resolv\w+|settl\w+|provisional"
+    r"|experiment\s+required|pending[^.]{0,25}measurement"
+    r"|not[^.]{0,20}(?:substantively|fully|yet)[^.]{0,20}(?:settled|resolved)"
+    r"|procedural",
+    re.IGNORECASE,
 )
+
+
+def _is_a3(text: str) -> bool:
+    """True if a dissent point is the A-3 label-semantics class (both parts)."""
+    return bool(A3_LABEL.search(text) and A3_STRENGTH.search(text))
 
 
 def _all_dissents_match_a3(dissent_points: list[dict]) -> tuple[bool, list[str]]:
@@ -68,9 +72,18 @@ def _all_dissents_match_a3(dissent_points: list[dict]) -> tuple[bool, list[str]]
     non_matching: list[str] = []
     for d in dissent_points:
         text = f"{d.get('point','')} {d.get('why','')}"
-        if not A3_PATTERN.search(text):
+        if not _is_a3(text):
             non_matching.append(d.get("point", "")[:200])
     return (len(non_matching) == 0), non_matching
+
+
+def _all_claims_supported(claims: list[dict]) -> bool:
+    """A-3 dissents accept ALL content claims and object only to the label.
+    If any claim is graded other than 'supported', the dissent is substantive
+    (out-of-class) — do not auto-note."""
+    if not claims:
+        return True
+    return all(c.get("grade") == "supported" for c in claims)
 
 
 def classify(bolt: dict) -> tuple[str, str, list[dict], list[str]]:
@@ -79,16 +92,19 @@ def classify(bolt: dict) -> tuple[str, str, list[dict], list[str]]:
     'mixed_or_other'."""
     agrees = bolt.get("agrees_with_primary_verdict")
     dissent = bolt.get("dissent_points") or []
+    claims = bolt.get("claims") or []
     if agrees is True and not dissent:
         return "TRUE", "agree", dissent, []
     all_match, non_matching = _all_dissents_match_a3(dissent)
-    if all_match and dissent:
-        # A false verdict whose *only* dissent is the A-3 class.
+    if all_match and dissent and _all_claims_supported(claims):
+        # A false verdict whose *only* dissent is the A-3 class AND which
+        # accepts every content claim → label semantics, non-blocking.
         return ("TRUE" if agrees else "FALSE"), "a3_label_semantics", dissent, non_matching
     if not dissent:
         return ("TRUE" if agrees else "FALSE"), "agree", dissent, []
-    # Dissent exists but at least one point is OUTSIDE the A-3 class → do not
-    # auto-note. Return the non-matching points so the operator can see them.
+    # Dissent exists but a point is out-of-class (or a content claim is
+    # contested) → do NOT auto-note. Return the non-matching points so the
+    # operator can see them.
     return ("TRUE" if agrees else "FALSE"), "mixed_or_other", dissent, non_matching
 
 
