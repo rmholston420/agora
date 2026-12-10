@@ -1,0 +1,60 @@
+{
+  "motion": "local-AI agenda, GUI/UX section III \u2014 second of the 09 \u2192 10 \u2192 11 \u2192 12 UX sub-arc",
+  "claims": [
+    {
+      "claim": "The debate focused on autonomy for a single end-user where approval fatigue is a real cost.",
+      "grade": "supported",
+      "note": "Motion description specifies 'single end-user' and 'approval fatigue is a real single-operator cost'."
+    },
+    {
+      "claim": "The recommended autonomy mechanism is risk, reversibility, and scope, not universal approval or unrestricted use.",
+      "grade": "supported",
+      "note": "Motion text states: 'Agora should grant autonomy by action risk, reversibility, and scope rather than either approving every action or granting unrestricted tool use.'"
+    },
+    {
+      "claim": "The ADR status is explicitly EXPERIMENT REQUIRED.",
+      "grade": "supported",
+      "note": "The verdict states: 'The ADR status is explicitly EXPERIMENT REQUIRED'."
+    },
+    {
+      "claim": "The scope tracker is the architecture-neutral primary control, supported by a 0.95 confidence.",
+      "grade": "supported",
+      "note": "Decision artifact states: 'The scope tracker is the architecture-neutral primary control (all 4 seats, conf 0.95)'."
+    },
+    {
+      "claim": "Amershi et al. and arXiv:2606.20630 are the only load-bearing external sources verified as real.",
+      "grade": "supported",
+      "note": "G5 states: 'Both load-bearing external sources verified real: Amershi et al., ... and arXiv:2606.20630'."
+    },
+    {
+      "claim": "The risk/reversibility/scope tier trusts the tool's own metadata to classify routine actions.",
+      "grade": "supported",
+      "note": "G4 states: 'the tier *trusts the tool's own metadata* to classify, and a misclassified routine action proceeds without a prompt'."
+    }
+  ],
+  "confidence_assessment": "The stated high confidence (e.g., 0.95) regarding the scope tracker is supported by consensus across all four seats, but the confidence in the *final design* is correctly tempered by the explicit 'EXPERIMENT REQUIRED' status, indicating structural completion without empirical resolution.",
+  "strongest_surviving_alternative": "uniform + log + scope-tracker as primary, tier as tertiary optimization (opposition, 0.80)",
+  "dissent_points": [
+    {
+      "point": "The verdict declares a 'PASS (full)' based on procedural/structural convergence.",
+      "why": "The verdict itself clarifies this PASS is a 'gate verdict, not a motion settlement' because the core empirical question remains unresolved, weakening the weight of the PASS."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication accurately captures the procedural success (structural convergence) but overstates the substantive resolution by labeling it a 'PASS (full)'. The key finding is not a settled motion, but a requirement for empirical validation (sandbox test) before the tier mechanism is truly adopted.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-10/10-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 765,
+      "prompt_tokens": 2685,
+      "total_tokens": 3450,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

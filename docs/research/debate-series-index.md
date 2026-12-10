@@ -741,8 +741,57 @@ read PROVISIONALLY ACCEPTED — ADOPTED as the A-3/A-18 note, 3rd application;
 no patch, note reinforced). **Python sub-arc:** 17 → 18 → **19** → 20
 testing (**LAST of the 20 numbered motions**).
 
-Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x16) + D1 (x3)** — the
-confirmation ladder remains closed in the positive direction (**22/22**).
+Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x17) + D1 (x3)** — the
+confirmation ladder remains closed in the positive direction (**23/23**).
+
+### Motion 10 — CLOSED (2026-12-10) — D3, draw #23 (0/0)
+
+Motion 10 (D3, GUI/UX III — **second of the 09 → 10 → 11 → 12 UX sub-arc**,
+autonomy-at-the-tool-level for a **single end-user**): **grant autonomy by action
+risk / reversibility / scope rather than approve-everything or unrestricted.**
+Run `01a2616f-a33f`. **PASS (full, GATE).** **Second oversized charter (21,630
+chars)** — the driver's topic-truncation fix is live-proven again (topic 19,640
+decorative / frame 21,630 full).
+
+**Draw #23 = 0/0 (n=31, in_seat 31/31)** — driver + CLI agree.
+**52.9 min / 35 posts / 74 calls / ~2.32M tok.**
+
+**Verdict (risk/reversibility/scope tier + scope tracker, gated):** all 4 seats
+converge on a **capability/permission matrix + exact-action approval UI** —
+**scope tracker as the architecture-neutral PRIMARY control** (reads action
+metadata directly; valid under any gating policy, conf 0.95), a
+**risk/reversibility/scope tier** gating consequential writes to exact targets
+(routine local reads free; pause/cancel/scope/recovery at the point of action),
+and a **post-hoc log**. The **narrowest unresolved structural gap (all 4 seats)**
+= the **classification-trust escape** — the tier trusts the tool's own metadata to
+classify, so a misclassified routine action proceeds unprompted (affirmative
+conceded 0.55; reviewer confirmed 0.90) — resolved in the UI layer, not the tier.
+**Strongest surviving alternative:** uniform + log + tracker primary, tier tertiary
+(opposition, 0.80 — the tier's routing is redundant with a single operator's
+own file-system knowledge). **Decisive instrument:** the sandbox **3-policy
+comparison** (~35-action battery; approve-everything / unrestricted / risk-tier)
++ a misclassification-injection control, with the **Arm B fatigue calibration**
+as the prerequisite single measurement (record N = the step where the operator
+first fails the policy-bypass metric; pre-registered decision rule
+N>28 confirm / N<25 full / 25–28 boundary). **ADR = EXPERIMENT REQUIRED** (all 4).
+**Residual:** the tier's net-cognitive-value question is *unresolvable by
+structural argument* (both sides symmetric for any tool-mix instantiation) —
+sandbox-only; result is a local optimum for the current tool mix (conf 0.55
+without re-measurement). 3 synthesizer candidate follow-up motions
+(operator-curation only, NOT auto-queued): scope-tracker threshold calibration,
+multi-operator tier (scoped out), preventive classification-trust escape.
+**Next: 11 (19,479 — under cap, no truncation needed).**
+
+**G5: 0 fabricated.** Both load-bearing sources verified real: **Amershi et al.,
+"Guidelines for Human-AI Interaction," CHI 2019** (DOI 10.1145/3290605.3300233 —
+Microsoft Research, 18 guidelines validated across 49 practitioners / 20 products)
+and **arXiv:2606.20630** (Zhu et al., cs.HC 2026). The Amershi guidelines
+(G12/G15/G16) are **correctly limited** to "design goals, not a threshold-policy
+finding." 8 self-corrections, all healthy. **Bolt FALSE 6/6** with a
+non-blocking label-semantics note (A-3 class 10th application — "the key finding
+is a requirement for empirical validation (sandbox test) before the tier
+mechanism is truly adopted, not a settled motion"; adopted, header already
+separates gate verdict from settlement).
 
 ### Motion 09 — CLOSED (2026-12-10) — D3, draw #22 (0/0)
 
