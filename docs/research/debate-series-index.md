@@ -715,11 +715,38 @@ be read as motion settlement — ADOPTED as the A-3 label-semantics note:
 PASS (full) = GATE verdict, primary unresolved pending the pre-gate).
 **Python sub-arc:** 17 boundary → **18 lifetime** → 19 recovery → 20 testing.
 
-Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x9) + D1 (x3)** — the
-confirmation ladder remains closed in the positive direction (**15/15**).
-Next motion per the pre-registered order: **19** (fire-ready, G5
-pre-verified: DBOS exactly-once vs explicit idempotency). 18 room archived,
-guard #8 = 4. All 20 numbered charters (01–20) drafted + verified (motion
+### Motion 19 — CLOSED (2026-12-10) — D3, draw #16 (0/0)
+
+Motion 19 (D3, Python sub-arc — **recovery**): explicit idempotency vs
+assuming durable execution = exactly-once. **PASS (full, GATE)**; ADR
+status = **provisionally accepted with 5 conditions (C1–C5)**, pending two
+pre-ADR measurements. **Decision artifact (4/4):** every retriable
+state-changing op declares a **stable operation identity + named delivery
+mode** (safe-retry / at-most-once / exactly-once-via-idempotency-key /
+manual-resolution); **durability = at-least-once substrate** (DBOS/Postgres
+crash-window re-executes the step — verified, 3+ doc sources); **the
+exactly-once guarantee is a per-tier discipline for the irreversibly-external
+tier only**; no-idempotency-support is a named manual-resolution state (NOT
+silently assumed away); **the "durable = exactly-once" assumption is
+explicitly rejected** (the motion's core win). 17 tie-in scoped to *structural*
+checkability (dedup table present? key generated?), NOT behavioral
+verification. Pre-gates: (1) tool **inventory** (scope — resolves
+required-vs-recommended + the 0.62–0.80 confidence spread); (2) **crash-
+injection battery** (mechanism — double-fire frequency currently an INTERP).
+Self-corrected G5: affirmative's `durare` SDK citation was **unverifiable →
+flagged (exp-reviewer) → retracted (affirmative)**; mechanism stands on DBOS
+docs alone = 0 fabricated net. G5: 0 fabricated. **Bolt: agrees=FALSE**
+(4/4 supported; label-semantics dissent = "PASS (gate)" ≠ settled, should
+read PROVISIONALLY ACCEPTED — ADOPTED as the A-3/A-18 note, 3rd application;
+no patch, note reinforced). **Python sub-arc:** 17 → 18 → **19** → 20
+testing (**LAST of the 20 numbered motions**).
+
+Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x10) + D1 (x3)** — the
+confirmation ladder remains closed in the positive direction (**16/16**).
+Next motion per the pre-registered order: **20** (fire-ready, G5
+pre-verified: Hypothesis stateful property testing vs line-coverage
+confidence; last numbered motion). 19 room archived, guard #8 = 4. All 20
+numbered charters (01–20) drafted + verified (motion
 strings verbatim vs dossier; 06 en-dash corrected to match dossier exactly)
 + committed. **Verbatim integrity audit (2026-12-10, full, lane-safe):**
 all 20 charter `## Motion` strings re-checked against the dossier

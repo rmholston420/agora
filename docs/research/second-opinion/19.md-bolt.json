@@ -1,0 +1,50 @@
+{
+  "motion": "local-AI agenda, Python sub-arc \u2014 recovery",
+  "claims": [
+    {
+      "claim": "DBOS/Postgres durability is at-least-once, meaning a crash between external-effect-success and checkpoint re-executes the step.",
+      "grade": "supported",
+      "note": "Supported by cited docs: dbos.dev/durable-execution, co-locating-workflow-state-with-your-data, background-jobs, the explicit crash-window table."
+    },
+    {
+      "claim": "The room resolved that durable execution does not equal exactly-once.",
+      "grade": "supported",
+      "note": "This was the core resolution captured in G2, rejecting the initial assumption."
+    },
+    {
+      "claim": "No-idempotency-support was named as a contract state (reconcile-before-retry) rather than assumed away.",
+      "grade": "supported",
+      "note": "This was a concrete decision artifact produced in the room, noted in G2 and the final decision artifact summary."
+    },
+    {
+      "claim": "The affirmative's 'durare' SDK citation could not be verified and was retracted.",
+      "grade": "supported",
+      "note": "This is explicitly stated in G5, noting the experimental-reviewer flag and subsequent retraction."
+    }
+  ],
+  "confidence_assessment": "The stated confidence (0.62/0.68/0.74/0.80) is explicitly tied to the 'unmeasured tool inventory' and 'crash-injection battery.' Therefore, the current confidence levels are appropriately low and contingent, not overly inflated, because crucial empirical measurements are pending.",
+  "strongest_surviving_alternative": "The argument that the scope of 'required' vs. 'recommended' for the reversible tier should default to 'required declaration' for audit-trail purposes, even if the default *value* is 'safe-retry,' represents a concrete, actionable interpretation that the primary verdict only provisionally accepted.",
+  "dissent_points": [
+    {
+      "point": "The verdict is 'PASS (full, gate),' but this only means G1-G5 met, not the motion is settled.",
+      "why": "The primary verdict conflates meeting structural gates (G1-G5) with substantive resolution, which is undercut by the noted unresolved point (1) regarding 'required' vs 'recommended' for 90% of operations."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication correctly identifies the core technical win: bounding exactly-once to the irreversible tier and rejecting the global assumption. However, the verdict is prematurely framed as a 'PASS' when it should strictly be 'PROVISIONALLY ACCEPTED' pending the two identified measurements, especially concerning the required/recommended distinction.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-19/19-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 656,
+      "prompt_tokens": 2035,
+      "total_tokens": 2691,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}
