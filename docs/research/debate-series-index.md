@@ -642,10 +642,48 @@ procedure" capstone** — 14 = work unit, 15 = success criterion, 16 = selection
 rule; first debate to make "experiment required" fully operational via a
 quantitative decision tree.
 
-Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x7) + D1 (x3)** — the
-confirmation ladder remains closed in the positive direction (13/13). Remaining
-motions per the pre-registered order: **17 (NEXT)** → 18 → 19 → … (17, 18
-charters committed; 16 room archived, guard #8 = 4.)
+### Motion 17 — CLOSED (2026-12-10) — D3, draw #14 (0/0)
+
+Motion 17 (D3, **first Python-domain motion**, local-AI sub-arc): "Typed
+module boundaries over validation-everywhere." **PASS (full)** — all 6 gates.
+Run `01a25ee6-5a63`, room `01a25ee6-5261`, **66.9 min / 26 posts / 22 seat-
+bearing**. Seat telemetry (draw #14, D3×8): in_seat 22/22 = 1.000, crosstalk
+0.000, drift 0.000 (n=22), driver+CLI agree. **Decision (4/4 in substance):
+option (c) — partition by edge class, primacy by failure mode.** Each edge
+class gets exactly ONE primary defender (NOT layered): state-transition +
+internal-trust → typed boundary; data-entry + dynamic-external + import-
+tainted sub-class → **runtime validation** (the typed model is the *output*
+contract, not the external-edge defender). **The motion is corrected by the
+debate:** the charter's "typed boundaries at trust/data-entry/state-transition
+edges" is refined so data-entry edges get runtime validation primary. Shared
+rationale (adopted cross-seat): **agent-causes-structural / world-causes-
+value asymmetry** — assign each defender to the edge where its catch is most
+valuable AND its fix is most local. Decision artifact = **5-row boundary-class
+taxonomy** (state-transition / internal-trust / data-entry / dynamic-external
+/ import-tainted sub-class) + the **two-rule `Any`-erosion guard**
+(`disallow_any_expr` + `boundary-cast-lint`, per-edge, stub-dependent;
+sequencing stubs → guard → cast-lint). **The cast() loophole is load-bearing
+(from the opposition's emphasis):** `cast()` passes `--disallow-any-expr`
+(mypy#9153), so a typed-primary edge without the cast-lint is a boundary with
+a known unguarded hole *more dangerous* than the hole it closes. **ADR status
+(split):** design = **provisionally accepted** (4/4 convergence); migration
+rule = **experiment required** (compute-matched 3-arm probe: one operator-
+named boundary × {typed+guard / runtime-only / both-layered} × N=20 agent
+edits, 7 pre-registered metrics + flip inequality + primacy resolver). G5:
+0 fabricated — mypy#9153 + astropy#20443-class verified real and as-cited;
+import-tainted sub-class + metric #7 stub-coverage <80% shrinkage + single-
+operator topology-dependent "social guard" all conceded in-transcript.
+Candidate follow-ups (from carried-forward items; run ended at the Round-3
+operator nudge before a formal candidates post): (1) stub-coverage
+sufficiency, (2) the social guard's topology dependence, (3) partial-edit
+rate. Bolt: PENDING. **Python sub-arc:** 17 = the *boundary* declaration
+(18 = lifetime, 19 = recovery, 20 = testing — all drafted + committed).
+
+Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x8) + D1 (x3)** — the
+confirmation ladder remains closed in the positive direction (14/14). Next
+motion per the pre-registered order: **18** (fire-ready, G5 pre-verified:
+CPython TaskGroup). 17 room archived, guard #8 = 4. Charters 17–20 committed;
+01/06/07/08/09/10/11/12/20 in background drafting.
 
 Series note from 02's artifact: the compute-matched ablation
 (advisory-independence vs debate-from-start) is queued as a follow-up
