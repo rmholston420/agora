@@ -632,7 +632,9 @@ platform history = single-operator non-replicated) conceded in-transcript.
 Preserved dissent (non-blocking): ρ default (opposition expects 0.85–0.95 →
 option b for coding-agent workloads); (a)-vs-(c) low-ρ semantics (labeling,
 two-step manifest structure accepted); mcl-lab category (ranking decision made
-with inadequate power). Bolt: PENDING. 3 candidate follow-ups (M1 maintenance-
+with inadequate power). Bolt: **agrees=TRUE** (5/5 supported; 1 non-blocking
+dissent = the preserved ρ-default point; "default ρ slightly weakens immediate
+operational certainty" → ADR stays experiment-required). 3 candidate follow-ups (M1 maintenance-
 cost justification threshold, M2 workload-drift re-validation trigger,
 M3 held-out sufficiency conditions) → adjudication. **Section IV
 (local-AI coding-agent dossier) closes here as the "operator's decision

@@ -1,0 +1,55 @@
+{
+  "motion": "Agora should choose coding-agent configurations primarily from repeated tests on representative local repositories under controlled resource budgets, using public benchmarks as external checks rather than the sole ranking.",
+  "claims": [
+    {
+      "claim": "The decisive test uses Spearman's \u03c1 between local-30 and SWE-bench-500 rankings.",
+      "grade": "supported",
+      "note": "G2 states: 'Spearman's \u03c1 between local-30 and SWE-bench-500 rankings...'"
+    },
+    {
+      "claim": "The decision tree thresholds are \u03c1 > 0.80 (option b); 0.50\u20130.80 (option c); and \u03c1 < 0.50 (option a/c).",
+      "grade": "supported",
+      "note": "G2 explicitly names this three-threshold decision tree."
+    },
+    {
+      "claim": "The final decision is Option (c): hybrid with selection-overfit guard and two-step structure.",
+      "grade": "supported",
+      "note": "The Decision section states: 'Option (c): hybrid with selection-overfit guard, two-step structure.'"
+    },
+    {
+      "claim": "The five-component selection-overfit guard includes held-out reservation, compute-matching, disclosed selection cost, failure-bucket separation, and first+multi-attempt.",
+      "grade": "supported",
+      "note": "G3 names the 'five-component selection-overfit guard' and lists these components."
+    },
+    {
+      "claim": "The only external citation beyond pre-verified Anthropic analysis is SWE-bench (Jimenez et al., arXiv:2310.06770, ICLR 2024).",
+      "grade": "supported",
+      "note": "G5 confirms this specific citation and its verification date."
+    }
+  ],
+  "confidence_assessment": "The stated confidence in the verdict (PASS full) is justified because multiple structural gates (G1-G5) were met, and key elements like the \u03c1 decision tree, the specific option (c), and the required guardrails are documented and cross-verified against the provided artifact. There are no material factual contradictions within the provided adjudication.",
+  "strongest_surviving_alternative": "Option (b) (pure public benchmark reliance) remains a formal possibility under the $\\rho > 0.80$ condition, despite the synthesis favoring (c) as the default path until empirical evidence settles the range.",
+  "dissent_points": [
+    {
+      "point": "The default $\\rho$ used in the synthesis was 0.70.",
+      "why": "Opposition expected a higher threshold (0.85\u20130.95) for a coding-agent workload, suggesting the default choice might be too lenient for the specific domain."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication rigorously confirms the structural requirements (D3 protocol) were met, leading to a PASS verdict. The decision to adopt Option (c) is well-supported by the documented experimental design and necessary guardrails. The primary weakness lies in the unresolved default $\\rho$ value, which slightly weakens the final recommendation's immediate operational certainty.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-16/16-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 753,
+      "prompt_tokens": 2169,
+      "total_tokens": 2922,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

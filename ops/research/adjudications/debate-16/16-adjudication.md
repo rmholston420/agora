@@ -100,7 +100,13 @@ with inadequate power).
 
 ## Bolt second opinion
 
-PENDING — running on :8092.
+**agrees=TRUE** (5/5 claims supported). One dissent (non-blocking): the
+synthesis's default ρ = 0.70 may be too lenient for a coding-agent workload
+(opposition expected 0.85–0.95 → option b) — this is the *preserved* ρ-default
+dissent restated by the second reader, not a new finding. Overall: "the
+unresolved default ρ slightly weakens the final recommendation's immediate
+operational certainty" — i.e., Bolt confirms the ADR correctly stays at
+"experiment required." Verdict stands: PASS (full).
 
 ## Series note
 
