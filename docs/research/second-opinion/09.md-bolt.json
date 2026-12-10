@@ -1,0 +1,60 @@
+{
+  "motion": "Agora's principal research interface should center claims, sources, disagreements, and artifacts, with chat as one interaction channel rather than the organizing structure.",
+  "claims": [
+    {
+      "claim": "The run `01a26149-97ed` produced the `09-metrics.json` close bundle, detailing metrics like 34.9 min wall time and 1.35M tokens.",
+      "grade": "supported",
+      "note": "The adjudication artifact explicitly states this run carried the patched driver and wrote the file, listing the metrics."
+    },
+    {
+      "claim": "Seat discipline was perfectly maintained (21/21 in_seat, 0 crosstalk, 0 drift) as confirmed by both the driver and CLI.",
+      "grade": "supported",
+      "note": "The metrics table and G2 confirm 21/21, 0/0 agreement between driver and CLI."
+    },
+    {
+      "claim": "The verdict PASS is a procedural gate (GATE), not a final motion settlement, requiring further experiment.",
+      "grade": "supported",
+      "note": "The verdict explanation explicitly states: 'PASS (full) = the gate verdict, not a motion settlement.'"
+    },
+    {
+      "claim": "The provisional design is claim-centered with a non-coercive schema, and chat is demoted to one channel for a single end-user.",
+      "grade": "supported",
+      "note": "This configuration is listed as option (c) and detailed in the Decision artifact."
+    },
+    {
+      "claim": "The external source arXiv:2606.20630 was verified real and was correctly treated as structure-agnostic.",
+      "grade": "supported",
+      "note": "G5 confirms verification and notes it is 'explicitly treated as structure-agnostic.'"
+    },
+    {
+      "claim": "The HCI Today citation was flagged as UNVERIFIED by the room and is not considered a fabrication.",
+      "grade": "supported",
+      "note": "G5 confirms the flagging by experimental-reviewer and synthesizer, and names it non-load-bearing."
+    }
+  ],
+  "confidence_assessment": "The stated confidence of 0.75 from the synthesizer appears reasonably grounded given the convergence of all four seats on the provisional design (option c) and the clear articulation of what remains *open* (the default view, cognitive frame), rather than *disputed*. The confidence reflects the procedural success (PASS/GATE) while acknowledging substantive incompleteness (EXPERIMENT REQUIRED).",
+  "strongest_surviving_alternative": "chat-primary-with-claim-lens",
+  "dissent_points": [
+    {
+      "point": "The provisional nature of the design (option c) should not imply a strong endorsement of the claim-centered spine.",
+      "why": "The artifact repeatedly frames the PASS as a procedural gate, not a substantive win, meaning the interim design is explicitly contingent on future study results."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication accurately records the procedural outcome (PASS/GATE) and the provisional nature of the design choice, correctly distinguishing settlement from experiment requirement. All material factual claims regarding the metrics, discipline, and source handling are supported by the provided text.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-09/09-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 767,
+      "prompt_tokens": 2427,
+      "total_tokens": 3194,
+      "prompt_tokens_details": {
+        "cached_tokens": 1
+      }
+    },
+    "finish": "stop"
+  }
+}

@@ -741,8 +741,44 @@ read PROVISIONALLY ACCEPTED — ADOPTED as the A-3/A-18 note, 3rd application;
 no patch, note reinforced). **Python sub-arc:** 17 → 18 → **19** → 20
 testing (**LAST of the 20 numbered motions**).
 
-Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x15) + D1 (x3)** — the
-confirmation ladder remains closed in the positive direction (**21/21**).
+Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x16) + D1 (x3)** — the
+confirmation ladder remains closed in the positive direction (**22/22**).
+
+### Motion 09 — CLOSED (2026-12-10) — D3, draw #22 (0/0)
+
+Motion 09 (D3, GUI/UX III — **opens the 09 → 10 → 11 → 12 UX sub-arc**, the
+organizing-structure question the other three hang off): **interface centers
+claims/sources/disagreements/artifacts with chat as one channel vs chat-primary.**
+Run `01a26149-97ed`. **PASS (full, GATE).** First run to write the
+**`09-metrics.json` close bundle** (proposal 2 live-validated).
+
+**Draw #22 = 0/0 (n=21, in_seat 21/21)** — driver + CLI agree.
+**34.9 min / 25 posts / 44 calls / ~1.35M tok.**
+
+**Verdict (claim-centered spine, gated):** all 4 seats converge on **option (c)**
+— a **claim-centered spine** (claims/sources/disagreements/artifacts = the
+navigation unit) with a **non-coercive claim schema** (structure renders only
+when content supports it — the schema-rigidity fix), **chat demoted to one
+channel**, **density budgeted for a single end-user** (one-person limit, no
+team/role UI). Grounded in the **four genuine oversight tasks** (structural
+lookups, not a dashboard idiom). **Strongest surviving alternative:**
+chat-primary-with-claim-lens (functionally equivalent under c; the study sets
+the default view). **Decisive study:** A/B/A/B counterbalanced, 4 tasks × 5
+metrics, identical versioned extraction pipeline (so A vs B differ only in
+organizing structure), one-person limit, n≥8, pre-registered falsification.
+**Residual (narrow, study-resolved, not a dispute):** default view (claim spine
+0.70 vs conversation 0.55) + cognitive-frame (rendered vs opt-in lens).
+**ADR = EXPERIMENT REQUIRED** (all 4). **Next: 10.**
+
+**G5: 0 fabricated.** arXiv:2606.20630 (Zhu et al., *Design Principles for
+Human-Agent Interaction*, cs.HC 2026) verified real AND treated as
+structure-agnostic (not laundered into validating option c). The **HCI Today
+citation was flagged UNVERIFIED by the room itself** (per ADR-0080) and named
+non-load-bearing — correct behavior, not a fabrication. 32 self-corrections,
+all healthy. **Bolt TRUE 6/6** with a non-blocking label-semantics note (A-3
+class 8th application — "the provisional option (c) should not imply a strong
+endorsement of the claim spine; it is contingent on the study"; adopted, header
+already separates gate verdict from settlement).
 
 ### Motion 08 — CLOSED (2026-12-10) — D3, draw #21 (0/0)
 
