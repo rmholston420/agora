@@ -457,12 +457,32 @@ room consensus), NOT demonstrated as a finding; robustness condition named
 (extraction error <12%); cheapest next measurement = per-category LongMemEval
 penalty. Artifacts in `adjudications/debate-a-4/`.
 
-Series status: **ADR-0083 0/0 across D2 (×2) + D3 (×2) + D1 (×2)** — the
-confirmation ladder remains closed in the positive direction (6/6). Remaining
-motions 4–41 per the pre-registered order: **I-1 IN FLIGHT** (run
-`01a25d43-33a7`, room `01a25d43-31be`, 4/4 seats, seat-enforce) → 03 → A-5 →
-I-3 → 13 → … (I-1, 03, A-5, I-3, 13 charters all committed and pre-flight
-GREEN.)
+**Motion I-1 (D2) — CLOSED 2026-12-10: PASS (full). ADR-0083 confirmation draw #7 (D2, third D2 draw), seventh 0/0.**
+Run `01a25d43-33a7`, room `01a25d43-31be`, 4/4 seats bound
+(advocate/challenger/evidence-auditor/synthesizer), seat-enforce on, 28 posts /
+~55 min. **Telemetry (driver hook AND independent CLI agree): in_seat 1.000 /
+crosstalk 0.000 / drift 0.000 (n=24)** — seventh 0/0, third D2 path. All five
+D2 gates PASS. G5: 0 fabricated — four dossier sources staging-verified + the
+one NEW load-bearing number live-verified (CTS10228 TMRCA 5,100-3,400 YBP on
+YFull YTree; the in-session self-correction of the earlier "~1,800-2,200"
+[= S17250 descendant] is exact, honestly flagged as community phylogeny,
+primary pending; Allentoft 2024 Denmark DOI s41586-023-06862-3 exact). Key room
+findings: (1) **vacuous-domain** — for the LGM refugium cases (I2 Dinaric, I1
+Scandinavian) the ranking has no current instance, so it is a *prospective
+methodological rule*, not a retrospective judgment; (2) the **binary framing is
+the artifact** (advocate's own words) — the conditional integration rule is the
+substance (Stream 1 = subclade-resolved time series HIGH when present,
+INAPPLICABLE not low-weight in dark regions; Stream 2 = modern subclade
+diversity primary wherever Stream 1 is absent); (3) deep-survival vs continuous-
+local-ancestry kept distinct throughout (G4 two-sided rejection holds). Advocate
+walked 0.78→0.72 with itemized reasons; 3 candidate follow-up motions produced.
+The weighting rule is a direct instance of A-4's record schema (cross-validated)
+and is the fixed input I-2 consumes. Artifacts in `adjudications/debate-i-1/`.
+
+Series status: **ADR-0083 0/0 across D2 (×3) + D3 (×2) + D1 (×2)** — the
+confirmation ladder remains closed in the positive direction (7/7). Remaining
+motions 4–41 per the pre-registered order: **03** → A-5 → I-3 → 13 → … (03,
+A-5, I-3, 13 charters all committed and pre-flight GREEN.)
 
 Series note from 02's artifact: the compute-matched ablation
 (advisory-independence vs debate-from-start) is queued as a follow-up
