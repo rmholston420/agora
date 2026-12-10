@@ -106,7 +106,7 @@ REPORT="$ADJ/${ID}-close-report.txt"
   echo '| | |'
   echo '|---|---|'
   echo "| Wall | ${RWALL:-?} s ≈ **${WALLMIN} min** |"
-  echo "| Posts | $(wc -l < "$ROWS" 2>/dev/null | tr -d '[:space:]') seat-bearing rows |"
+  echo "| Posts | $(wc -l < "$ROWS" 2>/dev/null | tr -d '[:space:]') raw 'SEAT:' rows (build_report n below is authoritative — agent-authors only) |"
   echo "| Model calls | ${NCALLS:-?} |"
   echo "| Tokens | ${PROMPT:-?} prompt + ${COMP:-?} completion = **${TOTM}** |"
   echo
