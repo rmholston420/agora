@@ -524,10 +524,36 @@ file + feature_list.json checkpoints) verified exact. Synthesizer self-conceded
 follow-up motions (A-5b regime-split measurement; A-5c in-repo evidence) →
 `docs/research/a-5-candidate-followups.md`. Artifacts in `adjudications/debate-a-5/`.
 
+**Motion I-3 (D2) — CLOSED 2026-12-10: PASS (full). ADR-0083 confirmation draw #10 (D2, fourth D2 draw), tenth 0/0.**
+Run `01a25dfa-64bc`, room `01a25dfa-62d2`, 4/4 seats bound
+(investigator→advocate, critic→challenger, auditor→evidence-auditor, synthesizer),
+seat-enforce on, 21 posts / ~37 min (17 seat-scored; 4 framing/nudge rows excluded).
+**Telemetry (driver hook AND independent CLI agree): in_seat 1.000 / crosstalk 0.000
+/ drift 0.000 (n=17)** — tenth 0/0, fourth D2 path. All five D2 gates PASS. G4:
+advocate's R2 non-sequitur (collapsing the no-admixture finding into "the
+transition is explained") flagged in R3 and RETRACTED — a clean in-session
+correction. G5: **0 fabricated** — McColl 2026 (DOI 10.1038/s41586-025-09064-1)
+re-verified + the room surfaced a load-bearing source the operator's evidence
+packet did NOT list and cited it exactly: the Celtic companion paper, *Tracing the
+spread of Celtic languages using ancient genomics*, Nature 659:1031–1040 (2026),
+DOI 10.1038/s41586-026-11198-9, 4,587 individuals — the "shared genomes ≠
+independent replication" caveat applied un-prompted. Decision artifact: four-part
+synthesis (ESTABLISHED / FAVORED / UNRESOLVED / RANKING-CHANGERS); FAVORED = the
+I1-associated Eastern Scandinavian expansion (~4000 BP, Baltic/NE source) as the
+strongest AVAILABLE demographic candidate, specific linguistic attribution
+**underdetermined**; the "demographic" qualifier understates a
+demographic-linguistic composite. Bolt: **agrees=FALSE** (4/4 supported, 1 dissent
+= the same composite-qualifier point → calibration note, verdict stands, no gate
+affected). 2 candidate follow-ups (Test 2 lexical-prior ablation + powered-null
+parameter read-off, both need McColl 2026 supp.) →
+`docs/research/i-3-candidate-followups.md`. Artifacts in
+`adjudications/debate-i-3/`.
+
 Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x3) + D1 (x3)** — the
 confirmation ladder remains closed in the positive direction (10/10). Remaining
-motions 4-41 per the pre-registered order: **13 (NEXT)** → 14 → 15 → 16 → …
-(13, 14, 16 charters all committed; I-3 room archived, guard #8 = 4.)
+motions 4-41 per the pre-registered order: **13 (IN FLIGHT — run `01a25e27-b975`,
+D3, draw #11, fired 23:13 EST)** → 14 → 15 → 16 → … (13, 14, 16 charters all
+committed; I-3 room archived, guard #8 = 5 = 13's room + the 4 baseline.)
 
 Series note from 02's artifact: the compute-matched ablation
 (advisory-independence vs debate-from-start) is queued as a follow-up
