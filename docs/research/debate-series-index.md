@@ -572,10 +572,35 @@ follow-ups (F1 re-anchoring failure rate, F2 unknown-identifier fraction, F3
 contract-as-convention) → `docs/research/13-candidate-followups.md`. Artifacts
 in `adjudications/debate-13/`.
 
-Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x4) + D1 (x3)** — the
-confirmation ladder remains closed in the positive direction (11/11). Remaining
-motions 4-41 per the pre-registered order: **14 (NEXT)** → 15 → 16 → … (14, 16
-charters committed; 13 room archived, guard #8 = 4.)
+**Motion 14 (D3) — CLOSED 2026-12-10: PASS (full). ADR-0083 confirmation draw
+#12 (D3, fifth D3 draw), twelfth 0/0.** Motion: slice-and-handoff as the default
+unit of work with a completion contract; cross-cutting refactor as a *named
+exception* (not silent absorption). Seats 0/0 (in_seat 1.000, n=23, driver +
+independent CLI agree). All four seats converge on **option (c) hybrid w/
+explicit exceptions policy** (effective policy identical); residual disagreement
+is purely the *framing axis* (default=vertical-slice w/ exception=cross-cutting
+vs default=smallest-executable-unit w/ exception=decomposition) — preserved as
+unresolved, assigned to operator/team-culture (the battery cannot adjudicate
+framing ergonomics). ADR status **unanimous "EXPERIMENT REQUIRED"** (not
+provisionally accepted): the compute-matched battery (5 features, Feature 3
+cross-cutting calibrated to arxiv:2511.04824 modal types, mid-run context-death
+@50% on BOTH arms, 5 judge metrics, falsifiable flip condition) is the smallest
+useful experiment. G4 calibration anchor = local: 30–90 min incident repair vs
+5–10% per-slice premium. G5: 0 fabricated — arxiv:2511.04824 VERIFIED REAL
+("Agentic Refactoring: An Empirical Study of AI Coding Agents," Horikawa et al.,
+51,412 instances; modal types Rename Variable 7.6% + Change Variable Type 6.8%
+match the run's Feature-3 calibration; scope limit = supports class existence,
+does NOT test unit-of-work policy); Anthropic harness + role-structure scope
+limits acknowledged where cited. Bolt: PENDING (appended on completion). 3
+candidate follow-ups (C1 per-slice overhead proportionality <20%, C2 the
+compute-matched battery = the ADR prerequisite / ≥1h-GPU item, C3 framing-axis
+operational protocol) → `docs/research/14-candidate-followups.md`. Artifacts in
+`adjudications/debate-14/`.
+
+Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x5) + D1 (x3)** — the
+confirmation ladder remains closed in the positive direction (12/12). Remaining
+motions 4-41 per the pre-registered order: **15 (NEXT)** → 16 → … (15, 16
+charters committed; 14 room archived, guard #8 = 4.)
 
 Series note from 02's artifact: the compute-matched ablation
 (advisory-independence vs debate-from-start) is queued as a follow-up
