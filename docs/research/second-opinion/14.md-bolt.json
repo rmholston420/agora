@@ -1,0 +1,59 @@
+{
+  "motion": "For long-running agent builds, the default unit of work should be one testable vertical slice with a completion contract, and a cross-cutting refactor should be a *named exception* (not a silent absorption).",
+  "claims": [
+    {
+      "claim": "The default unit of work is one testable vertical slice with a completion contract.",
+      "grade": "supported",
+      "note": "The decision artifact explicitly states: 'Default unit: one testable vertical slice'."
+    },
+    {
+      "claim": "Cross-cutting refactors should be a named exception, not silently absorbed.",
+      "grade": "supported",
+      "note": "The decision artifact defines the exception class and requires an explicit contract/operator sign-off."
+    },
+    {
+      "claim": "The evidence (arxiv:2511.04824) verifies the modal types used in the run.",
+      "grade": "supported",
+      "note": "G5 notes the modal types (Rename Variable, Change Variable Type) match the paper exactly."
+    },
+    {
+      "claim": "The Anthropic work cited is a controlled slice-vs-unconstrained comparison.",
+      "grade": "unsupported",
+      "note": "G5 notes this citation is a harness case study, not a controlled comparison."
+    },
+    {
+      "claim": "The decision is 'EXPERIMENT REQUIRED' unanimously across all four seats.",
+      "grade": "supported",
+      "note": "The decision artifact states: 'ADR status: EXPERIMENT REQUIRED (unanimous \u2014 all four seats)'."
+    }
+  ],
+  "confidence_assessment": "The confidence ratings provided in the seat telemetry (0.95, 0.93, 0.96, 0.95) are generally well-justified by the depth of analysis shown in the artifact (e.g., G2, G3 adherence, specific evidence vetting). However, the confidence in resolving the framing axis dispute is artificially inflated by the convergence on policy content (Option c) while downplaying the operational weight of framing.",
+  "strongest_surviving_alternative": "The opposition's framing of the default as the 'smallest executable unit' rather than a 'vertical slice' remains a structurally significant alternative regarding burden-of-proof, even if the resulting policy content (Option c) is similar.",
+  "dissent_points": [
+    {
+      "point": "The primary verdict implies the framing axis is irrelevant to the policy outcome.",
+      "why": "The dissent explicitly states the framing determines burden-of-proof and primary-risk, which is not merely 'ergonomics' and warrants operational protocol (C3) rather than simple deferral."
+    },
+    {
+      "point": "The 'named exception' is functionally identical to a 'larger bounded unit' under the same contract.",
+      "why": "This semantic distinction is crucial; if the contract is identical, the distinction is purely procedural/cultural (framing), not technical necessity."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication correctly identifies Option (c) as the policy convergence but overstates the resolution of the framing axis. The primary verdict should not treat the framing dispute as purely terminological, as it dictates risk allocation and required proof, necessitating a defined operational protocol (C3) rather than simple deference.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-14/14-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 770,
+      "prompt_tokens": 2985,
+      "total_tokens": 3755,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

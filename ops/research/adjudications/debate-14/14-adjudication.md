@@ -106,5 +106,34 @@ rule). Recorded, not scheduled.
 
 ## Bolt second opinion (:8092 CPU, independent)
 
-PENDING — running in background on `second_opinion_bolt.py`; result appended on
-completion.
+**agrees_with_primary = FALSE** (4 supported, 1 unsupported; 2 dissents).
+
+- **Dissent 1:** "The primary verdict implies the framing axis is irrelevant to
+  the policy outcome." Bolt: the framing determines **burden-of-proof allocation
+  and which failure mode (context-death vs integration-debt) the policy treats as
+  primary risk** — "not merely 'ergonomics' and warrants operational protocol
+  (C3) rather than simple deferral."
+- **Dissent 2:** "The 'named exception' is functionally identical to a 'larger
+  bounded unit' under the same contract." Bolt: if the completion contract is
+  identical, the default/exception distinction is **purely procedural/cultural
+  (framing), not technical necessity** — reinforcing that the split is an
+  operator decision, not a measured one.
+- **Overall:** "The adjudication correctly identifies Option (c) as the policy
+  convergence but overstates the resolution of the framing axis. The primary
+  verdict should not treat the framing dispute as purely terminological, as it
+  dictates risk allocation and required proof, necessitating a defined
+  operational protocol (C3) rather than simple deference."
+
+**Calibration (verdict stands, no gate affected).** The independent second reader
+converges on the *same* point the opposition made in its closing post and that
+this adjudication already preserved: the framing axis has real operational
+consequences (burden-of-proof, primary-risk), is **not merely terminological**,
+and the correct next step is **C3 (the framing-axis operational protocol)**, not
+a bare "operator decides" deferral. The one "unsupported" grade targets the
+synthesis's "team-culture / battery-cannot-adjudicate" framing — which this
+adjudication already flagged the opposition explicitly objecting to, and which
+C3 is the candidate built to resolve. Net: Bolt **strengthens** the preserved
+dissent and the case for prioritizing C3; it does not refute any gate (G1–G5 all
+hold) and does not move the option-(c) convergence. Matches the A-5/I-3/13
+"FALSE → calibration note" pattern (Bolt is a second reader converging on the
+record's own preserved minority finding).

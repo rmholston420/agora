@@ -591,11 +591,17 @@ useful experiment. G4 calibration anchor = local: 30–90 min incident repair vs
 51,412 instances; modal types Rename Variable 7.6% + Change Variable Type 6.8%
 match the run's Feature-3 calibration; scope limit = supports class existence,
 does NOT test unit-of-work policy); Anthropic harness + role-structure scope
-limits acknowledged where cited. Bolt: PENDING (appended on completion). 3
-candidate follow-ups (C1 per-slice overhead proportionality <20%, C2 the
-compute-matched battery = the ADR prerequisite / ≥1h-GPU item, C3 framing-axis
-operational protocol) → `docs/research/14-candidate-followups.md`. Artifacts in
-`adjudications/debate-14/`.
+limits acknowledged where cited. Bolt: **agrees=FALSE** (4 supported / 1
+unsupported, 2 dissents — both converge on the *preserved* opposition finding
+that the framing axis is NOT terminological (determines burden-of-proof +
+primary-risk) and warrants **C3 operational protocol**, not bare deferral; the
+1 unsupported grade targets the synthesis's "team-culture" framing the opposition
+already objected to → **calibration note that strengthens the record, no gate
+affected, option-(c) convergence stands**; matches A-5/I-3/13 FALSE→cal pattern).
+3 candidate follow-ups (C1 per-slice overhead proportionality <20%, C2 the
+compute-matched battery = the ADR prerequisite / ≥1h-GPU item, **C3 framing-axis
+operational protocol** ← Bolt-flagged as the right next step) →
+`docs/research/14-candidate-followups.md`. Artifacts in `adjudications/debate-14/`.
 
 Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x5) + D1 (x3)** — the
 confirmation ladder remains closed in the positive direction (12/12). Remaining
