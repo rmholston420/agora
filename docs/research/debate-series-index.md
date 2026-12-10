@@ -681,12 +681,47 @@ guard-sufficiency-alone, which is the pre-committed probe's job). **Python
 sub-arc:** 17 = the *boundary* declaration (18 = lifetime, 19 = recovery,
 20 = testing — all drafted + committed).
 
-Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x8) + D1 (x3)** — the
-confirmation ladder remains closed in the positive direction (14/14). Next
-motion per the pre-registered order: **18** (IN FLIGHT, G5 pre-verified:
-CPython TaskGroup). 17 room archived, guard #8 = 4. All 20 numbered charters
-(01–20) drafted + verified (motion strings verbatim vs dossier; 06 en-dash
-corrected to match dossier exactly) + committed.
+### Motion 18 — CLOSED (2026-12-10) — D3, draw #15 (0/0)
+
+Motion 18 (D3, Python sub-arc — **lifetime**): structured-concurrency /
+task-lifetime design for the execution core. **PASS (full)** (GATE verdict —
+primary left unresolved by design). Run `01a25f36-c805`, room
+`01a25f36-c255`, **85.6 min / 26 posts / 60 calls / 1.72M tok**. Seat
+telemetry (draw #15, D3×9): **in_seat 22/22 = 1.000, crosstalk 0.000, drift
+0.000 (n=22)**, driver+CLI agree. **Decision artifact (4/4 design):**
+**three-class task-lifetime hierarchy** — Class 1 coupled = `async with
+TaskGroup` (fail-fast sibling cancel, cancel-on-disconnect); Class 2
+independent = `gather(return_exceptions=True)` + per-task `asyncio.timeout`
+(NO sibling cancel, detach-viewer); Class 3 durable = supervisor-decided
+(requeue/handoff, persists past step end). Uncontested ground: bounded
+admission is SEPARATE from task grouping (no TaskGroup `max_concurrency` —
+it doesn't exist; use semaphore/queue); :8090-single-slot / 5-CPU-lane
+failure-urgency asymmetry encoded in the failure policy; "notice-and-kill"
+is a valid residual failure policy. **PRIMARY correctly UNRESOLVED, gated by
+one pre-declared measurement:** 30-trial `debate_session.py` `orphan_ratio`
+(disconnect at t=30%, :8090+CPU reported separately) + orphan-frequency;
+rule pre-declared: `<2% AND freq=0 → (b) untracked-primary`; `>10% OR
+freq>0 → (c) structured-primary`; 2–10% band → (c)-as-design + testability
+argument + full battery. Aff 0.70 / opp 0.65, neither concedes. **ADR status
+= EXPERIMENT REQUIRED** (leak-magnitude unmeasured; single-operator limit).
+Layered map: 10 OBS / 10 INTERP / 6 SPEC (mechanism confirmed, magnitude NOT
+measured; 2%/10% + N≤5 breakpoints labeled SPECULATION; opp 4-arm scenario
+flagged constructed-not-cited). G5: 0 fabricated (API claims = documented
+CPython). **Candidate 1 (orphan_ratio pre-gate) = the series's most
+self-evidently runnable next experiment** (single measurement, actual code,
+predeclared rule). Bolt: **agrees=FALSE** (5/6 supported; 1 unverifiable =
+G5 fabrication-count is artifact-internal; dissent = "PASS (full)" must not
+be read as motion settlement — ADOPTED as the A-3 label-semantics note:
+PASS (full) = GATE verdict, primary unresolved pending the pre-gate).
+**Python sub-arc:** 17 boundary → **18 lifetime** → 19 recovery → 20 testing.
+
+Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x9) + D1 (x3)** — the
+confirmation ladder remains closed in the positive direction (**15/15**).
+Next motion per the pre-registered order: **19** (fire-ready, G5
+pre-verified: DBOS exactly-once vs explicit idempotency). 18 room archived,
+guard #8 = 4. All 20 numbered charters (01–20) drafted + verified (motion
+strings verbatim vs dossier; 06 en-dash corrected to match dossier exactly)
++ committed.
 
 Series note from 02's artifact: the compute-matched ablation
 (advisory-independence vs debate-from-start) is queued as a follow-up

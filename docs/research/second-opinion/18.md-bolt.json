@@ -1,0 +1,60 @@
+{
+  "motion": "/home/rmholston/dev/agora/ops/research/motions/18.md",
+  "claims": [
+    {
+      "claim": "Driver per-post classification showed in_seat 22/22, crosstalk 0.000, and drift 0.000 over 22 posts.",
+      "grade": "supported",
+      "note": "Both seat telemetry and CLI cross-check agree on 22/22 in_seat."
+    },
+    {
+      "claim": "The design features a three-class task-lifetime hierarchy (coupled, independent, durable) with explicit primitives.",
+      "grade": "supported",
+      "note": "The table detailing the three classes and their mechanisms is presented as agreed ground."
+    },
+    {
+      "claim": "Bounded admission is a separate concern from task grouping (not TaskGroup max_concurrency).",
+      "grade": "supported",
+      "note": "This was listed as 'Uncontested shared ground' across all four seats."
+    },
+    {
+      "claim": "The default for a new workflow is gated by a 30-trial orphan_ratio measurement and a pre-declared decision rule.",
+      "grade": "supported",
+      "note": "The specific metrics and the three decision thresholds (2%, 10%) are documented."
+    },
+    {
+      "claim": "The magnitude of the capacity leak is confirmed as a mechanism but not measured by the evidence shown.",
+      "grade": "supported",
+      "note": "The text explicitly separates mechanism confirmation (OBS) from magnitude (SPECULATION)."
+    },
+    {
+      "claim": "G5 confirms zero fabricated claims, with API behavior documented as CPython standard.",
+      "grade": "unverifiable",
+      "note": "Claim of zero fabrication requires external source verification beyond the artifact itself."
+    }
+  ],
+  "confidence_assessment": "The stated confidence in the PASS verdict is highly dependent on accepting the internal consensus claims (e.g., 'Uncontested shared ground') rather than external, verifiable data. The certainty regarding the *design convention* is high, but the certainty regarding the *resolution of the primary disagreement* is gated by an unexecuted measurement, thus preventing a full 'PASS' based on evidence alone.",
+  "strongest_surviving_alternative": "The primary disagreement regarding the default workflow classification remains unresolved without the 30-trial measurement, making a provisional acceptance of (b) untracked-primary (N<=5) equally plausible until the data is collected.",
+  "dissent_points": [
+    {
+      "point": "The verdict is 'PASS (full)' based on met gates.",
+      "why": "The primary, substantive disagreement (default workflow classification) was explicitly gated by an *experiment required* measurement, meaning the gates were not fully met by the evidence presented in the run."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication accurately maps the agreed-upon design conventions but overstates the certainty of the verdict by treating an 'EXPERIMENT REQUIRED' gate as fully cleared. The PASS should be qualified pending the orphan_ratio measurement.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-18/18-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 730,
+      "prompt_tokens": 2102,
+      "total_tokens": 2832,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}
