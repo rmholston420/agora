@@ -549,11 +549,29 @@ parameter read-off, both need McColl 2026 supp.) →
 `docs/research/i-3-candidate-followups.md`. Artifacts in
 `adjudications/debate-i-3/`.
 
-Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x3) + D1 (x3)** — the
-confirmation ladder remains closed in the positive direction (10/10). Remaining
-motions 4-41 per the pre-registered order: **13 (IN FLIGHT — run `01a25e27-b975`,
-D3, draw #11, fired 23:13 EST)** → 14 → 15 → 16 → … (13, 14, 16 charters all
-committed; I-3 room archived, guard #8 = 5 = 13's room + the 4 baseline.)
+**Motion 13 (D3) — CLOSED 2026-12-10: PASS (full). ADR-0083 confirmation draw
+#11 (D3, fourth D3 draw), eleventh 0/0.** Motion: exact worktree inspection as
+initial authority, semantic RAG as augmentation. Seats 0/0 (in_seat 1.000,
+n=20, driver + independent CLI agree). Decision artifact = repository-evidence
+contract: **precedence rule PROVISIONALLY ACCEPTED** (live worktree is sole
+authority, accepted by construction); **routing rule EXPERIMENT REQUIRED**
+(battery v3: 3 arms × 4 confound conditions, 5 judge metrics, falsifiable flip
+criterion; final rec = option (c) framework + exact-first known-identifier
+default). G5: 0 fabricated — SWE-agent (2405.15793) + Agentless (2407.01489)
+both real and scope-limited (interface-bundle / reasoned-grep, wrong axis on the
+RAG-vs-exact question); opposition's three additions (LocAgent acl-long.426,
+colgrep arXiv:2610.05099, Cursor vendor) all verified real + scope-limited.
+Key analytical move: opposition reframed stale-index incidents as
+*authority-step* (trust-without-re-anchor) failures, not retrieval-step — the
+precedence rule settles the safety axis, the battery settles the cost axis for
+the unknown-identifier subset. 3 candidate follow-ups (F1 re-anchoring failure
+rate, F2 unknown-identifier fraction, F3 contract-as-convention) →
+`docs/research/13-candidate-followups.md`. Artifacts in `adjudications/debate-13/`.
+
+Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x4) + D1 (x3)** — the
+confirmation ladder remains closed in the positive direction (11/11). Remaining
+motions 4-41 per the pre-registered order: **14 (NEXT)** → 15 → 16 → … (14, 16
+charters committed; 13 room archived, guard #8 = 4.)
 
 Series note from 02's artifact: the compute-matched ablation
 (advisory-independence vs debate-from-start) is queued as a follow-up
