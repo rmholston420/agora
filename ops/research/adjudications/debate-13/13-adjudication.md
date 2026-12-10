@@ -160,8 +160,32 @@ proof, not merely cited. G5 clean.
 
 ## Bolt second opinion (:8092 CPU, independent)
 
-PENDING — running in background on `second_opinion_bolt.py`; result appended on
-completion.
+**agrees_with_primary = FALSE** (6/6 load-bearing claims graded supported;
+2 dissents).
+
+- **Dissent 1:** the motion's "should *first* inspect" language is
+  operationally incoherent for unknown-identifier tasks; the primary verdict
+  accepts (c) via a charitable reading that incorporates the opposition's
+  concession, potentially overstating the coherence of the original motion.
+- **Dissent 2:** for the known-identifier majority, option (a) is strictly
+  cheaper and zero-maintenance; the verdict treats (c) as the necessary
+  framework, downplaying (a)'s operational cost benefit for the majority case.
+- **Overall:** the adjudication correctly identifies (c) as the necessary
+  framework per the evidence contract, but over-prioritizes formal structure
+  over the operational dissent; insufficiently weights (a)'s cost differential
+  for known-identifier tasks.
+
+**Calibration note (adopted):** both dissents track the *already-preserved*
+opposition/affirmative dissents (specification-clarity objection + cost-
+preference for the known-identifier majority) — Bolt is an independent second
+reader converging on the same two open points, not refuting any gate result.
+The adjudication explicitly records both dissents and defers both to the
+battery (Metric 5 cost measurement + routing-rule result), so the FALSE is a
+weighting disagreement on recorded open questions, not a verdict error. **No
+gate affected; verdict stands (PASS full).** Pattern matches A-5/I-3
+draws (Bolt FALSE = wording/cost nuance → calibration note).
+
+*usage: 855 completion / 3633 prompt tokens @ :8092.*
 
 ---
 

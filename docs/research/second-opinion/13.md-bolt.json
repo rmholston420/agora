@@ -1,0 +1,64 @@
+{
+  "motion": "Coding agents should first inspect the actual revision using search, symbols, tests, and source reads, using semantic code RAG as augmentation rather than the initial authority.",
+  "claims": [
+    {
+      "claim": "The fourth D3 house-format path (affirmative/opposition/experimental-reviewer/synthesizer) confirmed B\u2032-platform seat binding via telemetry.",
+      "grade": "supported",
+      "note": "Seat telemetry shows 0/0 at the floor for both driver hook and independent CLI paths."
+    },
+    {
+      "claim": "A decisive test involved fused >=95% success AND >=40% TTFF reduction in an unknown-id subset, across 3 arms and 4 confound conditions.",
+      "grade": "supported",
+      "note": "Gate G2 PASS cites this specific battery design."
+    },
+    {
+      "claim": "The core policy recommendation is option (c): fused navigation with stated source-of-truth precedence and mandatory re-anchoring.",
+      "grade": "supported",
+      "note": "The Source-of-truth precedence recommendation section explicitly states this."
+    },
+    {
+      "claim": "The live worktree (git status, uncommitted diffs) is the sole authority and requires no re-anchoring for its status.",
+      "grade": "supported",
+      "note": "Half 1 of the Repository-evidence contract states this as a definitional property."
+    },
+    {
+      "claim": "The opposition's key objection was that the motion's 'should first inspect' language is incoherent for the unknown-identifier case.",
+      "grade": "supported",
+      "note": "Dissent 1 preserves the Opposition's specification-clarity objection regarding 'first' language."
+    },
+    {
+      "claim": "The experimental-reviewer identified re-anchoring failure rate as the single most important unknown, unmeasured by current published work.",
+      "grade": "supported",
+      "note": "Dissent 3 maintains this point, supported by the structure of the proposed F1 follow-up motion."
+    }
+  ],
+  "confidence_assessment": "The confidence rating across all seats (5/5) seems justified given the high structural adherence to the D3 protocol (all Gates PASS). The evidence provided is highly structured, relying on internal run telemetry and documented contractual agreements rather than external empirical proof for the *process* success. However, the actual empirical success of the *policy* (e.g., stale rate <2%) remains 'EXPERIMENT REQUIRED'.",
+  "strongest_surviving_alternative": "Affirmative's narrowed stance: for known-identifier tasks (60-80% of workload), the simpler, zero-maintenance default of option (a) is strictly cheaper than the complexity of (c).",
+  "dissent_points": [
+    {
+      "point": "The motion's 'should first inspect' language is operationally incoherent for unknown-identifier tasks.",
+      "why": "The primary verdict accepts (c) based on a charitable reading that incorporates the opposition's concession, potentially overstating the coherence of the original motion."
+    },
+    {
+      "point": "For the known-identifier majority, option (a) is strictly cheaper and requires zero maintenance.",
+      "why": "The verdict treats (c) as the necessary framework, downplaying the operational cost benefit of the simpler (a) for the majority case."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication correctly identifies the necessary framework (c) based on the evidence contract, but over-prioritizes the formal structure over the operational dissent. The verdict insufficiently weights the cost differential of option (a) for the majority of known-identifier tasks.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-13/13-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 855,
+      "prompt_tokens": 3633,
+      "total_tokens": 4488,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

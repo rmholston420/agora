@@ -564,9 +564,13 @@ colgrep arXiv:2610.05099, Cursor vendor) all verified real + scope-limited.
 Key analytical move: opposition reframed stale-index incidents as
 *authority-step* (trust-without-re-anchor) failures, not retrieval-step — the
 precedence rule settles the safety axis, the battery settles the cost axis for
-the unknown-identifier subset. 3 candidate follow-ups (F1 re-anchoring failure
-rate, F2 unknown-identifier fraction, F3 contract-as-convention) →
-`docs/research/13-candidate-followups.md`. Artifacts in `adjudications/debate-13/`.
+the unknown-identifier subset. Bolt: **agrees=FALSE** (6/6 supported, 2
+dissents — both track the already-preserved opposition/affirmative dissents on
+the (a) cost differential + "first"-language coherence → calibration note,
+verdict stands, no gate affected; matches A-5/I-3 pattern). 3 candidate
+follow-ups (F1 re-anchoring failure rate, F2 unknown-identifier fraction, F3
+contract-as-convention) → `docs/research/13-candidate-followups.md`. Artifacts
+in `adjudications/debate-13/`.
 
 Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x4) + D1 (x3)** — the
 confirmation ladder remains closed in the positive direction (11/11). Remaining
