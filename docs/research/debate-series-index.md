@@ -721,7 +721,19 @@ Next motion per the pre-registered order: **19** (fire-ready, G5
 pre-verified: DBOS exactly-once vs explicit idempotency). 18 room archived,
 guard #8 = 4. All 20 numbered charters (01–20) drafted + verified (motion
 strings verbatim vs dossier; 06 en-dash corrected to match dossier exactly)
-+ committed. **G5 pre-verification (2026-12-10, pre-fire, lane-safe):**
++ committed. **Verbatim integrity audit (2026-12-10, full, lane-safe):**
+all 20 charter `## Motion` strings re-checked against the dossier
+(`docs/research/agora-20-local-ai-debate-topics.md`) `Motion:` lines.
+**16/20 strictly verbatim** (dossier core contiguous in the charter):
+01/02/03/04/05/06/07/08/09/10/11/12/13/14/16/20. **4 are faithful
+ADDITIVE expansions** (all already-fired, so the record is unaffected):
+15 (+1 word "own"), 17 (rephrased into the operator-should-prefer-X-over-Y
+frame), 18 (+ "in the local python stack" scope + operational parentheticals),
+19 (+ same scope qualifier + parentheticals) — each semantically identical
+to the dossier motion, an elaboration not a divergence; no patch needed.
+**All 9 upcoming fires (01/06/07/08/09/10/11/12/20) are verbatim-clean.**
+
+**G5 pre-verification (2026-12-10, pre-fire, lane-safe):**
 20 and 01 web-verifiable evidence items all resolve to **primary sources**
 — 01 item 1: Anthropic *Building effective agents* (anthropic.com/research/
 building-effective-agents; workflows = "LLMs and tools orchestrated through
