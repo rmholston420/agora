@@ -151,6 +151,17 @@ telemetry (draw #8, streak 8/8). 0 fabricated citations.
 These are **not** in the pre-registered queue — recorded for operator curation
 (see `docs/research/03-candidate-followups.md` once written).
 
-## Bolt second opinion
+## Bolt second opinion (nemotron-bolt-e4b, :8092 CPU lane)
 
-[appended after Bolt lands]
+**agrees_with_primary_verdict = TRUE. Claims: 5/5 supported, 0 unsupported.**
+1 dissent point: "Reconciliation mechanicality and overhead proportionality
+remain unresolved" — this IS the room's own UNRESOLVED Dissent items 1+2 and
+the exact variable the F6-config-c minimum viable test is pre-registered to
+resolve, so it corroborates rather than challenges (standing
+dissent-calibration rule: dissent that restates the artifact's own open
+measurement = agreement on the verdict). Bolt's confidence note: the PASS-full
+verdict is justified (multiple interlocking gates on verifiable evidence) but
+the verdict itself is correctly conditional ("experiment required"), which
+temper the certainty — i.e., Bolt independently reads the ADR status the same
+way. Strongest-surviving-alternative read: inverted-c for Tiers 1–2 — identical
+to the synthesis. JSON: `docs/research/second-opinion/03.md-bolt.json`.

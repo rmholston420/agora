@@ -1,0 +1,55 @@
+{
+  "motion": "/home/rmholston/dev/agora/ops/research/motions/03.md",
+  "claims": [
+    {
+      "claim": "The durable execution store should own workflow status and recovery, not reconstruct state from transcripts.",
+      "grade": "supported",
+      "note": "Decision artifact confirms store owns status/recovery; transcript is evidence/prerequisite input."
+    },
+    {
+      "claim": "G1 passed because the opposition independently reached a key technical point before the affirmative forced a concession.",
+      "grade": "supported",
+      "note": "Artifact states opposition independently reached 'narrow idempotency keys suffice' before affirmative's argument forced concession."
+    },
+    {
+      "claim": "G2 passed because an experimental-reviewer produced a falsifiable decisive test using a FLIP and CONFIRM condition.",
+      "grade": "supported",
+      "note": "Artifact details the verbatim FLIP and CONFIRM conditions and the 7x3=21-run failure battery."
+    },
+    {
+      "claim": "G5 passed because zero fabricated sources were found, and external claims were verified (DBOS, Anthropic).",
+      "grade": "supported",
+      "note": "Artifact explicitly states '0 fabricated sources' and confirms verification of DBOS and Anthropic claims."
+    },
+    {
+      "claim": "The strongest surviving alternative is inverted-c (transcript-primary + completion-record) for Tiers 1-2.",
+      "grade": "supported",
+      "note": "Decision artifact explicitly names 'inverted-c' as the strongest surviving alternative."
+    }
+  ],
+  "confidence_assessment": "The high confidence in the primary verdict (PASS full) is justified because it is predicated on multiple, interlocking protocol gates (G2, G3, G5) being passed based on verifiable evidence (code spec, external docs, lack of fabrication). However, the verdict itself is conditional ('experiment required'), tempering absolute certainty.",
+  "strongest_surviving_alternative": "inverted-c (transcript-primary + completion-record table scoped to \u22643 non-idempotent tools) for Tiers 1\u20132, which was designated as the losing-alternative condition in synthesis.",
+  "dissent_points": [
+    {
+      "point": "Reconciliation mechanicality and overhead proportionality remain unresolved.",
+      "why": "The artifact lists these as UNRESOLVED items in the Dissent section of G3, despite the provisional acceptance of option (c)."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication is robustly supported by the cited evidence, particularly the successful adherence to the D3 protocol gates (G2, G3, G5). The verdict correctly frames the solution as provisional ('experiment required') based on the identified mechanicality gap. The audit confirms the narrow focus on operational cost is the correct resolution path.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-03/03-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 662,
+      "prompt_tokens": 2968,
+      "total_tokens": 3630,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}
