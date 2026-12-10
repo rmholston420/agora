@@ -1,0 +1,55 @@
+{
+  "motion": "/home/rmholston/dev/agora/ops/research/motions/11.md",
+  "claims": [
+    {
+      "claim": "The debate concluded with a PASS (full) verdict, which is a gate verdict, not a motion settlement.",
+      "grade": "supported",
+      "note": "The artifact explicitly states: 'PASS (full) = the gate verdict, not a motion settlement.'"
+    },
+    {
+      "claim": "The design choice reached was a layered progressive-disclosure run presentation with user-selectable expert views (option c).",
+      "grade": "supported",
+      "note": "The artifact confirms: 'Convergence (all four seats): option (c) \u2014 layered progressive disclosure with user-selectable expert views.'"
+    },
+    {
+      "claim": "The single open question was whether the default layer should be summary-first or stream-first.",
+      "grade": "supported",
+      "note": "The artifact states: 'The debate collapses to a single decision variable \u2014 within option (c), is the default layer summary-first (V3) or stream-first (V1)?'"
+    },
+    {
+      "claim": "The citation Amershi et al., CHI 2019 had a mistyped DOI but the paper is real and was corrected in-round.",
+      "grade": "supported",
+      "note": "G5 confirms: 'The affirmative cited Amershi et al., CHI 2019... the paper is real, the DOI suffix was wrong, caught + fixed in-round.'"
+    },
+    {
+      "claim": "The opposition's Motadata (2024) citation was unverified and directionally misaligned with their argument.",
+      "grade": "supported",
+      "note": "G5 states: 'The opposition's Motadata (2024) citation is unverified AND directionally misaligned... correctly flagged by the synthesizer.'"
+    }
+  ],
+  "confidence_assessment": "The stated confidence levels of 0.73 for both Affirmative and Opposition are derived from the initial stated recommendations (G1). Since the adjudication itself concludes the question is 'empirically undetermined' and passes it to an experiment, these initial confidence scores do not reflect the final state of the debate, making them contextually limited rather than definitively justified by the resolution.",
+  "strongest_surviving_alternative": "Stream-first (V1) as default, with the summary as an opt-in overlay, due to its preservation of the 'anomaly is one drill-down away' auditability.",
+  "dissent_points": [
+    {
+      "point": "The PASS verdict implies substantive resolution, not merely procedural gating.",
+      "why": "While the artifact defines PASS as a gate, the convergence on Option (c) and non-negotiables (R1/R2) suggests a high degree of structural agreement beyond a mere procedural check."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication successfully isolates the debate to a single, empirically-undetermined variable and correctly defers the final decision to a controlled experiment (CMCU-B). The handling of citation integrity (G5) is rigorously documented and internally consistent.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-11/11-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 741,
+      "prompt_tokens": 2594,
+      "total_tokens": 3335,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

@@ -741,8 +741,53 @@ read PROVISIONALLY ACCEPTED — ADOPTED as the A-3/A-18 note, 3rd application;
 no patch, note reinforced). **Python sub-arc:** 17 → 18 → **19** → 20
 testing (**LAST of the 20 numbered motions**).
 
-Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x17) + D1 (x3)** — the
-confirmation ladder remains closed in the positive direction (**23/23**).
+Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x18) + D1 (x3)** — the
+confirmation ladder remains closed in the positive direction (**24/24**).
+
+### Motion 11 — CLOSED (2026-12-10) — D3, draw #24 (0/0)
+
+Motion 11 (D3, GUI/UX III — **third of the 09 → 10 → 11 → 12 UX sub-arc**,
+information-density / progressive-disclosure — refines 09 by asking what is SHOWN
+BY DEFAULT vs on drill-down): **concise run summaries + drill-down evidence vs
+streaming every internal event.** Run `01a261a8-fa26`. **PASS (full, GATE).**
+19,479 chars — under cap, no truncation needed.
+
+**Draw #24 = 0/0 (n=28, in_seat 28/28)** — driver + CLI agree.
+**50.6 min / 32 posts / 62 calls / ~2.15M tok.**
+
+**Verdict (layered progressive disclosure + expert views, gated):** all 4 seats
+converge on **option (c)** — **layered progressive disclosure with user-
+selectable expert views**. Two **non-negotiables** (accepted regardless of
+default-layer outcome): **R1 drill-down integrity** (full tool record always
+reachable, never destroyed; anomaly is one drill-down away) and **R2
+observed/generated split** (tool records = facts; model rationales = labeled
+interpretations; a misleading self-report must not pass through the summary as
+"evidence" — the load-bearing honesty discipline of the sub-arc). Scope
+narrowing (opposition's R1+R2 concession) → **single open variable**: default
+layer **summary-first (V3, aff 0.73) vs stream-first (V1, opp 0.73)** — equal
+confidence = empirically undetermined. **ADR = EXPERIMENT REQUIRED** (all 4) —
+the **CMCU-B** (compute-matched counterbalanced usability battery, design-
+complete): 3 variants, 5 injected anomalies (A1–A5, A5 timing locked), mode-
+conditioned A5 detection, **switch-decision log** as primary behavioral
+instrument, A4 cross-check for the observed/generated split, predeclared
+acceptance criteria + mixed. Pre-specified fixes (parametric, not variant
+eliminations): ticker salience, pinned warnings window, causal-chain view at L1,
+A4 match/mismatch prompt, amber "INTERPRETATION" badge. **Next: 12 (21,896 —
+oversized, LAST of 09→10→11→12).**
+
+**G5: 0 fabricated net — textbook ADR-0080 citation-integrity event.** The
+affirmative cited **Amershi et al. CHI 2019** with a **mistyped DOI**
+(`10.1145/3290605.3300442`); opposition AND experimental-reviewer independently
+caught it (correct `.3300233`, verified real in 10) and the affirmative
+**self-corrected in R2** before synthesis — **citation error, not fabrication**.
+The opposition's **Motadata (2024)** citation is **unverified AND directionally
+misaligned** (supports filtering, not the anti-filtering claim) — correctly
+flagged, not adopted. 16 self-correction markers, all healthy. **Bolt TRUE 5/5**
+with an A-3 label-semantics note of the **inverse flavor (first of this type)** —
+Bolt argues the `PASS (full, GATE)` label *under*-states the option-c + R1/R2
+convergence (usually the note runs strong→weak, PASS overstates; here weak→strong,
+PASS understates); adopted, the body already records the convergence above the
+single open variable (A-3 class 12th application).
 
 ### Motion 10 — CLOSED (2026-12-10) — D3, draw #23 (0/0)
 

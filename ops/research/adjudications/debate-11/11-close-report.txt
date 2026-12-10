@@ -1,0 +1,35 @@
+### pre-filled metrics header (paste into 11-adjudication.md) ###
+
+| | |
+|---|---|
+| Wall | 3036.657933 s ≈ **50.6 min** |
+| Posts | 29 raw 'SEAT:' rows (build_report n below is authoritative — agent-authors only) |
+| Model calls | 62 |
+| Tokens | 2003339 prompt + 150538 completion = **~2.15M** |
+
+### driver telemetry ###  n=28 {"in_seat": 28, "crosstalk": 0, "drift": 0, "other": 0} in_seat_rate=1.0 crosstalk_rate=0.0 drift_rate=0.0
+
+### CLI cross-check (MUST match driver) ###
+  "n": 28,
+    "in_seat": 28,
+    "crosstalk": 0,
+    "drift": 0,
+    "other": 0
+  "in_seat_rate": 1.0,
+  "crosstalk_rate": 0.0,
+  "drift_rate": 0.0,
+  "other_rate": 0.0,
+
+### seat map (agent_id=seat) ###
+01a261a8-f7b7-7be1-82d5-af191573cab5=affirmative
+01a261a8-f7dd-799a-8298-bf1159972790=opposition
+01a261a8-f7fe-71ef-8403-0ee272651dd4=experimental-reviewer
+01a261a8-f81e-737f-8450-1b080d42c2ab=synthesizer
+
+### G5 ###
+unique citations: 10.114/3290605,10.1145/3290605
+self-correction / unverif / retract markers: 16
+
+### guard #8 (pre-archive) ###  5
+
+### run/room ###  run=01a261a8-fa26-76f5-811d-8aa9cc3174b2 room=01a261a8-f835-7e24-846c-2a4ac8cb3741 state=completed
