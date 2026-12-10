@@ -1,0 +1,154 @@
+{
+  "motion": "12",
+  "arm": "default",
+  "role_seats": [
+    {
+      "enum_role": "investigator",
+      "seat": "defender"
+    },
+    {
+      "enum_role": "critic",
+      "seat": "challenger"
+    },
+    {
+      "enum_role": "auditor",
+      "seat": "evidence-auditor"
+    },
+    {
+      "enum_role": "synthesizer",
+      "seat": "synthesizer"
+    }
+  ],
+  "room_id": "01a261dc-5391-77f8-80de-01d9a08f4fbd",
+  "run_id": "01a261dc-5595-744d-828a-489f11bd0e12",
+  "profile_version_id": "01a2077f-c474-76b9-81a6-f3fae7bbf0f3",
+  "final_state": "completed",
+  "t_launch": 1796938159.5367088,
+  "t_end": 1796940295.8555417,
+  "wall_seconds": 2136.3,
+  "ceiling_tokens": 5000000,
+  "transcript": "/tmp/debate-12/12-transcript.md",
+  "seat_telemetry": {
+    "n": 18,
+    "counts": {
+      "in_seat": 18,
+      "crosstalk": 0,
+      "drift": 0,
+      "other": 0
+    },
+    "in_seat_rate": 1.0,
+    "crosstalk_rate": 0.0,
+    "drift_rate": 0.0,
+    "other_rate": 0.0,
+    "per_post": [
+      {
+        "author": "01a261dc-5319-7250-87fa-c6f51cf7624c",
+        "seat": "affirmative",
+        "label": "affirmative",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a261dc-5319-7250-87fa-c6f51cf7624c",
+        "seat": "affirmative",
+        "label": "affirmative",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a261dc-533b-77ea-8432-d1cad826a7ca",
+        "seat": "opposition",
+        "label": "opposition",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a261dc-535b-75cf-853a-4db1c742a5bf",
+        "seat": "experimental-reviewer",
+        "label": "experimental-reviewer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a261dc-535b-75cf-853a-4db1c742a5bf",
+        "seat": "experimental-reviewer",
+        "label": "experimental-reviewer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a261dc-537a-7aa5-865a-500bc25bee91",
+        "seat": "synthesizer",
+        "label": "synthesizer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a261dc-537a-7aa5-865a-500bc25bee91",
+        "seat": "synthesizer",
+        "label": "synthesizer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a261dc-5319-7250-87fa-c6f51cf7624c",
+        "seat": "affirmative",
+        "label": "affirmative",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a261dc-537a-7aa5-865a-500bc25bee91",
+        "seat": "synthesizer",
+        "label": "synthesizer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a261dc-5319-7250-87fa-c6f51cf7624c",
+        "seat": "affirmative",
+        "label": "affirmative",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a261dc-533b-77ea-8432-d1cad826a7ca",
+        "seat": "opposition",
+        "label": "opposition",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a261dc-533b-77ea-8432-d1cad826a7ca",
+        "seat": "opposition",
+        "label": "opposition",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a261dc-5319-7250-87fa-c6f51cf7624c",
+        "seat": "affirmative",
+        "label": "affirmative",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a261dc-537a-7aa5-865a-500bc25bee91",
+        "seat": "synthesizer",
+        "label": "synthesizer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a261dc-5319-7250-87fa-c6f51cf7624c",
+        "seat": "affirmative",
+        "label": "affirmative",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a261dc-533b-77ea-8432-d1cad826a7ca",
+        "seat": "opposition",
+        "label": "opposition",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a261dc-535b-75cf-853a-4db1c742a5bf",
+        "seat": "experimental-reviewer",
+        "label": "experimental-reviewer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a261dc-537a-7aa5-865a-500bc25bee91",
+        "seat": "synthesizer",
+        "label": "synthesizer",
+        "class": "in_seat"
+      }
+    ]
+  }
+}

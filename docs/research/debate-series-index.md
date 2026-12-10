@@ -741,8 +741,57 @@ read PROVISIONALLY ACCEPTED — ADOPTED as the A-3/A-18 note, 3rd application;
 no patch, note reinforced). **Python sub-arc:** 17 → 18 → **19** → 20
 testing (**LAST of the 20 numbered motions**).
 
-Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x18) + D1 (x3)** — the
-confirmation ladder remains closed in the positive direction (**24/24**).
+Series status: **ADR-0083 0/0 across D2 (x4) + D3 (x19) + D1 (x3)** — the
+confirmation ladder remains closed in the positive direction (**25/25**).
+
+### Motion 12 — CLOSED (2026-12-10) — D3, draw #25 (0/0) — **CAPSTONE of the UX sub-arc**
+
+Motion 12 (D3, GUI/UX III — **fourth and capstone of the 09 → 10 → 11 → 12 UX
+sub-arc**; persistence / personalization — how the interface PERSISTS across
+sessions and model/extension upgrades without silently drifting): **make learned
+preferences + interface adaptations inspectable / editable / reversible vs silent
+adaptation.** Run `01a261dc-5595`. **PASS (full, GATE).** **Third oversized
+charter (21,896 chars)** — truncation fix live-proven again (frame 21,896 full /
+topic 19,640 decorative).
+
+**Draw #25 = 0/0 (n=18, in_seat 18/18)** — driver + CLI agree.
+**35.6 min / 22 posts / 45 calls / ~1.34M tok.**
+
+**Verdict (preference-scope governance + undo + stable-layout, gated):** all 4
+seats converge on **option (c)** — a **tiered preference-scope governance model**
+(per-scope governance tiers tax the operator in proportion to stakes). Resolved:
+**boundary batch notification** as the project-policy governance mechanism
+(opposition's R1 = the project-policy tier, R2 convergence); **undo to any prior
+configuration is first-class** (reversibility as a non-negotiable); **stable-
+layout contract = a protection boundary, NOT a freeze** (opposition's "freeze"
+misreading corrected by the reviewer; the 09/10/11 controls survive the
+adaptation); **WCAG 2.1 AA** accessibility pass; **70%/80% threshold
+distinction** (70% remove-rollback / 80% build-persist) + **batched-
+acknowledgment** parameter; **Arm B as the provisional fallback** (if the battery
+can't run in 3 months). **UNRESOLVED (experiment-dependent):** (Var 1) does the
+named scope label add detectability value beyond a flat log + boundary
+notification? (0.55 — near a coin flip); (Var 2) does the global tier require
+per-change acknowledgment or is notification-only sufficient? (0.65); + unmeasured
+scope-classification accuracy + cross-project leakage frequency. **ADR =
+EXPERIMENT REQUIRED** (all 4) — the **three-arm battery** (A = full named-scope
+model / B = flat log + boundary batch notification / C = named scope + boundary
+notification; 6 metrics incl. Metric 6 = raw classification accuracy so both the
+80% build and 70% remove thresholds are testable; predeclared criteria; 15-20
+sessions). **Strongest surviving alternative:** Arm B as the permanent design
+(opposition — if the 3-month leakage count is 0-1 per switch, the full model is
+over-engineered) / Arm B as provisional (affirmative — correct if the battery
+shows Arm B ≥ Arm C on metrics 4-5 AND accuracy < 80%).
+
+**G5: 0 fabricated.** Single load-bearing source: **Amershi et al., CHI 2019**
+(DOI 10.1145/3290605.3300233 — verified real in 10 + 11), **correctly treated as
+normative, not empirical** (the guidelines "leave room for both sides").
+Preference-scoping noted as a mature config-management pattern (Eclipse,
+OpenSearch — engineering precedent, not a load-bearing empirical claim). 5
+self-corrections, all healthy. **Bolt TRUE 4/4** (A-3 class 13th — the `PASS
+(full, GATE)` phrasing "could be misleading to an external reader, conflating
+procedural closure with substantive agreement"; adopted, header already separates
+gate verdict from settlement). **The 09 → 10 → 11 → 12 UX sub-arc is now
+COMPLETE.**
 
 ### Motion 11 — CLOSED (2026-12-10) — D3, draw #24 (0/0)
 
