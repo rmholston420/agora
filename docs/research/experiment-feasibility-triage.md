@@ -14,9 +14,9 @@
 
 ## Class A — run now, zero GPU (lane-safe)
 
-| Motion | Experiment | Why it runs now |
-|---|---|---|
-| **18** | Workflow **inventory** (classify existing workflows; settle the PRIMARY default for a new unclassified workflow) | Pure classification of the existing workflow corpus + the 19 contract. No model calls needed to *enumerate*; at most cheap classification passes. **The cheapest open item in the whole series and it closes a named unresolved question (motion 18's PRIMARY default).** |
+*None.* (The 18 inventory entry previously here was a mislabel — see the
+correction below. Nothing in the 21 is genuinely free; the cheapest GPU item is
+17.)
 
 ## Class B — mechanical agent runs; fire-ready or near, need an exclusive :8090 window
 
@@ -25,6 +25,7 @@ Ranked by cost-effectiveness (GPU-hours ÷ decisive-ness):
 | Motion | Experiment | Rough cost | Readiness |
 |---|---|---|---|
 | **17** | Compute-matched **3-arm migration probe** on one real module | ~3–5h | Reviewer produced the probe; spec the module, fire. **Cheapest decisive B-class.** |
+| **18** | **orphan_ratio 30-trial disconnect-injection** on :8090 (t=30% kill; GPU + CPU lanes; pre-declared rule <2% & freq=0 → (b) untracked-primary / >10% or freq>0 → (c) structured-primary / 2–10% → (c)+mechanism battery) | ~3–5h (30 short trials) | **Protocol now written** (`ops/research/orphan-ratio-ablation-protocol.md`); rule frozen pre-run. Needs the disconnect-injection harness + a validated t=30% timing (dry-run 1 trial first). *Correction: 18 was mislabelled "zero-GPU inventory" — its resolver is a ≥1h GPU burn.* |
 | **15** | Independent-verification vs self-declared success (minimum decisive test) | ~half a day | **Protocol already written** (`motion15-completion-gate-ablation-protocol.md`). |
 | **05** | **ARA** routing ablation (retrieval-first vs long-context fill; 3 arms × 4 confound conditions) | ~half day–1 day | **Protocol already staged** (`ara-routing-ablation-protocol.md`). |
 | **a-1** | **Tier-2-Existence Test** (4 arms, 12 tasks × 3 seeds, matched budget) | **~15–25h, multi-session** | **Protocol now written** (`tier2-existence-ablation-protocol.md`). Highest *value* of the batch: it settles whether the D1 long-tail's use of debate is cost-justified at all. |
@@ -70,11 +71,12 @@ series' standard "evidence injection" pattern), not to re-debate the whole motio
 
 ## Proposed fire order (when :8090 is free and the operator says GO)
 
-1. **18 inventory** — now, zero GPU (closes its own question + unblocks 20).
-2. **17 migration probe** — cheapest decisive burn; also exercises the pre-flight + watcher
+1. **17 migration probe** — cheapest decisive burn; also exercises the pre-flight + watcher
    machinery end-to-end as a warm-up.
-3. **06 retrieval battery** — mostly CPU, low contention.
-4. **15** then **05 ARA** — both protocols already written; same day or consecutive.
+2. **06 retrieval battery** — mostly CPU, low contention.
+3. **15** then **05 ARA** — both protocols already written; same day or consecutive.
+4. **18 orphan_ratio 30-trial** — now staged + rule-frozen; fire after the 1-trial
+   disconnect-injection dry-run validates the t=30% timing (it unblocks 20).
 5. **a-1 Tier-2-Existence Test** — the big one; schedule as a dedicated multi-session window
    (it answers whether tiers 2 exists at all, which re-contextualizes everything else).
 6. **04 (67-pass)**, **13**, **14**, **10**, **08**, **02**, **03**, **07** — remaining
@@ -82,6 +84,6 @@ series' standard "evidence injection" pattern), not to re-debate the whole motio
 7. **16 (ρ vs SWE-bench-500)** — last; heaviest, and its value (config-selection calibration)
    is only needed once the platform choices above have converged.
 
-**Summary counts:** 1 runnable now (zero-GPU) · 15 runnable with a GPU window (4 already
-have written protocols: 15, 05, a-1, and 18's spec pending) · 3 human-dependent (re-scope to
-n=1 pilots or defer) · 2 external-data (watch, don't run).
+**Summary counts:** 0 runnable now (zero-GPU) · 16 runnable with a GPU window (5 already
+have written protocols: 15, 05, a-1, 18, and 17's reviewer probe) · 3 human-dependent
+(re-scope to n=1 pilots or defer) · 2 external-data (watch, don't run).
