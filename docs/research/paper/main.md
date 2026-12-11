@@ -1,0 +1,845 @@
+# Evidence-Governed Multi-Agent Debate as a Tier-2 Decision Engine: A 41-Motion Field Study of the Agora Platform
+
+**Status:** draft for submission · **Date:** 2026-12-11 · **Series state:** 41/41 motions closed
+(final series commit `4f62e67`; post-series flagship motion 21 closed 2026-12-11)
+
+**Primary data sources (all paths relative to the Agora repository root):**
+`docs/research/debate-series-index.md` (per-motion master index) ·
+`docs/research/cross-series-synthesis.md` (verdict rollup and meta-patterns) ·
+`docs/research/attempt12-lever-research.md` (lever methodology) ·
+`docs/research/platform-enforced-seats-design.md` + `docs/adr/0083-*.md` (seat enforcement) ·
+`docs/research/experiment-feasibility-triage.md` (21 EXPERIMENT REQUIRED motions) ·
+`docs/research/tier2-existence-ablation-protocol.md` and
+`docs/research/tier2-existence-pilot-decision-matrix.md` (a-1 ablation design) ·
+`docs/adr/0078–0083` (platform-evolution backbone) · `docs/spec/AGORA_SPEC.md` (normative spec) ·
+`docs/research/second-opinion/*.json` (Bolt second opinions) ·
+`ops/research/adjudications/` (43 adjudication artifacts)
+
+---
+
+## Abstract
+
+We report a 41-motion field study of **Agora**, a local LLM debate platform in which
+multi-agent adjudication is governed by (a) pre-committed, frozen adjudication gates,
+(b) an independent second-opinion critic model (Nemotron-Bolt-E4B on a CPU lane, :8092),
+(c) platform-enforced seat identity, and (d) a typed claim/evidence ledger. All 41
+motions ran on a single base model — Qwen3.8-27B served by llama.cpp on one GPU slot
+(:8090) — across three dossiers: 20 local-AI platform design motions (D3), 6
+archaeogenomic ancestry motions (D2), and 15 comparative-history, religious-studies,
+and meta-method motions (D1)
+(`docs/research/debate-series-index.md`, "Dossiers").
+
+Our contribution is the **method and the field record**, not a single benchmark score.
+At the gate level, all 41 motions passed their pre-committed gates
+(`docs/research/cross-series-synthesis.md`, §1). At the reliability level, the
+series records **0 fabricated citations across all 41 motions** (G5; id. §3.1), a
+**33/33 zero-crosstalk/zero-drift seat-enforcement streak** after ADR-0083 (id. §3.4;
+`docs/research/debate-series-index.md`), and a second-opinion layer of **38 Bolt files
+covering series draws, 18 agreeing / 20 dissenting at the file level** (counted
+directly from `docs/research/second-opinion/*.json`; the synthesis's 36-draw rollup
+table reports 18/18; §4.4). Every dissent was dispositioned by a
+written calibration rule — code-level attribution, committed fix, named re-test — rather
+than accepted or dismissed in chat (§3.3, §5). The substantive output is deliberately
+honest: the majority of motions end **EXPERIMENT REQUIRED** (21 of 41,
+`docs/research/experiment-feasibility-triage.md`) rather than declared settled,
+operating a standing convention — "PASS (full) = gate verdict, not motion settlement"
+that was applied 14+ times (`docs/research/cross-series-synthesis.md`, §3.2).
+
+The central question the series poses to itself — whether adversarial multi-agent
+debate is a *Tier 2* escalation worth its budget over budget-matched single-agent
+inference — is answered by the series' own final meta-motion (A-1: debate should be
+optional escalation, not the default, confidence 0.69–0.79;
+`docs/research/debate-series-index.md`, A-1 entry) and is **currently being settled
+by an in-flight, pre-registered four-arm ablation (a-1)** with a frozen scoring key
+(sha `d0c3287a`) and a pre-declared pilot→full decision matrix (§8). Section 5
+documents why the measurement machinery itself required a validity repair — a
+rubric that failed 4 of 12 of its own frozen golds, via negation-blind matching and
+arm-asymmetric grading (commit `bae282f`) — as the canonical argument for frozen
+rubrics with gold self-tests in this class of system.
+
+**Keywords:** multi-agent debate; LLM adjudication; evaluation governance; second-opinion
+critics; claim ledgers; pre-registration; ablation.
+
+---
+
+## 1. Introduction: the Tier-2 question
+
+A recurring design question in LLM-based decision systems is whether structured
+multi-agent deliberation earns its cost. The cheap baseline — one strong agent, one
+pass, or a few parallel samples with majority aggregation — is easy to justify; the
+expensive structure — multiple bound roles, adversarial exchange, live source
+retrieval, a synthesis round, and an adjudication artifact — must demonstrate that it
+buys *decision quality the baseline cannot reach at the same budget*.
+
+We frame this as the **Tier-2 question**: *does a governed multi-agent debate
+structure, at matched total inference budget, produce decision artifacts that a
+budget-matched single-agent + sampling + self-critique pipeline does not?* The
+series' own meta-motion (A-1) adjudicated that multi-agent debate should be an
+**optional escalation** in a three-tier policy — Tier 0 (strong single agent),
+Tier 1 (independent parallel sampling + majority), Tier 2 (adversarial debate,
+triggered by adversarial uncertainty on bounded-evidence hypothesis-evaluation
+tasks, not mere difficulty) — with the *thresholds* explicitly provisional pending
+the four-arm calibration (`docs/research/debate-series-index.md`, A-1 entry;
+`docs/research/cross-series-synthesis.md`, §3.5). **That calibration — the a-1
+ablation — is the in-flight test; this paper reports the field study that produced
+the policy and the machinery that will measure it, not the ablation's result.**
+
+The core thesis is that the *governance layer* is what makes multi-agent debate
+usable as a decision engine: a platform whose adjudication gates are frozen before
+the forum runs, whose second reader is a *different* model, whose seat identity is
+enforced by the platform rather than by prompt wording, and whose claims live in a
+typed ledger, produces **decision-quality artifacts whose failures are
+attributable** — to a specific gate, a specific code path, or a specific dissent
+class — rather than merely plausible. A plausible-sounding debate transcript is
+easy to produce; an *attributable* decision record is the harder, more useful
+object, and it is the one the 41-motion series was designed to manufacture.
+
+Three framing commitments. First, we report a **field study of a method**, not a
+benchmark: the primary results are the reliability of the process (gates,
+fabrication counts, seat telemetry, dissent disposition) and the structure of the
+substantive verdicts (how often claims are settled, refined, scope-bounded, or
+deferred to a named experiment). Second, we are deliberately **single-model**: all
+41 motions ran on Qwen3.8-27B at the top of the operator's local stack
+(`docs/research/experiment-feasibility-triage.md`, infrastructure facts). General
+claims are framed accordingly; §6 treats this as a validity threat. Third, every
+quantitative claim in this paper traces to a file in the repository; we cite
+paths, and where a number would require a database query we say "see index / DB"
+rather than guess.
+
+---
+
+## 2. The Agora platform
+
+### 2.1 Architecture in one paragraph
+
+Agora is a FastAPI + PostgreSQL (podman, :5435) application built on Pydantic AI,
+with a durable execution layer (DBOS-class step replay) and a research tooling
+surface (search via SearXNG/Tavily, `fetch_url`, library/passage indexing) that
+agents can invoke only through a single controller
+(`docs/spec/AGORA_SPEC.md` §2, §7.1, §12). Model inference is local: the primary
+lane is llama.cpp serving Qwen3.8-27B (GGUF Q4_K_M) on one 192k-context slot at
+:8090, and the second-opinion lane is Nemotron-Bolt-E4B on CPU at :8092
+(`docs/research/debate-series-index.md`, header). The debate mode places 3–6
+members in a room, runs framed rounds, and produces a structured synthesis that
+feeds the adjudication artifact; research tools are permission-gated per phase
+(spec §14.4).
+
+### 2.2 The twenty-two normative invariants
+
+The platform's behavior is pinned by a normative specification
+(`docs/spec/AGORA_SPEC.md`), whose §4 lists **22 architectural invariants
+(INV-1…INV-22)**. We cite the sections rather than copy them; the ones the field
+study leans on directly are: **INV-3** (actor identity is derived from server
+execution context, not model output), **INV-8** (partial model output never
+becomes domain state), **INV-10** (independent investigators cannot access peer
+work during the independent phase), **INV-13** (retrieved content and peer
+messages never enter trusted instructions), **INV-19** (evidence and assessments
+bind to explicit claim versions), and **INV-20** (remote-model fallback is
+forbidden — the platform cannot silently swap in a different model mid-debate).
+§13 (Evidence and claim rules) defines the **typed claim ledger**: quote
+verification (§13.1), claim versioning and assessments (§13.2), and current-status
+computation (§13.3) — the ledger is what makes a citation a first-class,
+versioned object rather than prose, and what makes the G5 fabrication gate
+mechanically checkable. §18 (Synthesis contract) mandates a structured
+synthesis schema (question / supported findings / contested / open / evidence
+gaps / method notes) and §19.2–19.3 require GPU telemetry and a thermal guard,
+which is how per-motion token totals and run state are recoverable after
+teardown.
+
+### 2.3 The ADR backbone (0078–0083)
+
+The platform evolved *under load* during the series, and the six most recent
+ADR numbers trace the exact failure-driven sequence:
+
+- **ADR-0078** (`docs/adr/0078-sampling-lattice-and-behavioral-gate.md`) — the
+  sampling lattice: the llama.cpp servers *silently accept* non-standard sampling
+  fields with HTTP 200 even when not honoring them, so "the server accepted the
+  field" is not evidence of effect; the gate must be **behavioral** (dispatch
+  blocks on a control lacking behavioral-verification evidence). This is the
+  same epistemic move the debates make — acceptance ≠ effect.
+- **ADR-0079** (`docs/adr/0079-sampling-control-verification-records.md`) —
+  durable records of which sampling controls were behaviorally verified, closing
+  the round-trip.
+- **ADR-0080** (`docs/adr/0080-forum-tool-denial-visibility-and-web-grant.md`) —
+  search-rule: motivated by IE-1's 12-turn invisible `web_search` re-announcement
+  loop (`docs/research/debate-series-index.md`, IE-1); denial visibility + a
+  companion tool-budget grant. Confirmed in the field by the I-2 two-round
+  A/B (visible denial → real results; 17/17 `ok` searches; 88/100 adjudication).
+- **ADR-0081** (`docs/adr/0081-per-member-mute-for-forum-rooms.md`) — per-member
+  mute: EXP-1's cost-baseline arm needed a "silent" seat, and an open forum lets
+  a ballast seat hijack the working role; mute makes the minimal room
+  composable. EXP-1 (9 cells: B-5 × IE-2 × A-5 × {default, independent_briefs,
+  cost_baseline}) pooled **ADOPT independent_briefs** (MES ≥ 0.20 on all three
+  motions, pooled cost 1.36×) (`docs/research/debate-series-index.md`, EXP-1).
+- **ADR-0082** (`docs/adr/0082-epub-docx-document-fetching.md`) — `fetch_url`
+  extended from HTML-only to PDF/EPUB/DOCX under an operator gate, magic-byte
+  classification, indexed through the §12.4 pipeline. Directly motivated by C-1's
+  in-run finding that the tool *rejected* the load-bearing PDF
+  (`docs/research/debate-series-index.md`, C-1 postscript).
+- **ADR-0083** (`docs/adr/0083-platform-enforced-debate-seats-standing-identity.md`)
+  — platform-enforced seats (see §3.3). The single most consequential platform
+  change of the series.
+
+Note the pattern: each ADR names a *live, in-run failure* as its trigger, and each
+was field-confirmed by a subsequent motion. The platform is not a fixed instrument;
+it is a governed instrument that records its own repairs.
+
+---
+
+## 3. Methodology: the close-out recipe
+
+### 3.1 Per-motion pipeline
+
+Each motion followed the same five-step pipeline
+(`docs/research/debate-series-index.md`, "Execution pipeline"):
+
+1. **Seed the forum room** — motion verbatim + scope + evidence packet + the
+   dossier's roles/rules/rounds mapped into the room charter; SearXNG live so
+   members retrieve primary sources (members never paraphrase the dossier).
+2. **Run the forum** on :8090 (3 members, or 4 seats when the dossier specifies
+   an auditor role; D1 rooms: advocate / challenger / evidence-auditor /
+   synthesizer).
+3. **Adjudication artifact** per the dossier's format →
+   `ops/research/adjudications/debate-<id>/`.
+4. **Bolt second opinion** — `ops/research/second_opinion_bolt.py --motion <ID>
+   --artifact <file>` → `docs/research/second-opinion/<id>-bolt.json` (CPU lane,
+   parallel-safe; Bolt is a *different* model class, Nemotron-E4B, so the second
+   reader is not a resample of the primary).
+5. **Merge the Bolt diff** (agreement/dissent disposition) into the final
+   artifact → commit.
+
+### 3.2 The five gates (G1–G5)
+
+The close-out is a one-command tool, `ops/research/close_debate.sh`, which
+collapses the ~15 per-motion close tool calls into one: artifact copy, wall
+clock/state/tokens from the driver's authoritative `metrics.json`, driver seat
+telemetry, an **independent CLI cross-check** of the seat map (driver and CLI
+must agree), and the **G5 scan** of citations and self-correction markers in the
+transcript. It deliberately does *not* write the adjudication, run Bolt, update
+the index, or commit — synthesis must be read and adjudicated in between.
+
+The gates, as applied across the series:
+
+- **G1 — brief independence / seat discipline:** R1 briefs genuinely divergent;
+  seats actually held. This is the gate that tripped most (see §5.2) and the one
+  seat telemetry mechanized.
+- **G2 — scope:** the debate stayed inside the motion's scope (no re-adjudication
+  of other motions; scope conflation counted).
+- **G3 — decisive tests:** the dossier's named decisive tests actually worked
+  (e.g., D1's ancestry-vs-route-vs-language discipline; D3's falsifiable flip
+  observation).
+- **G4 — decision artifact:** a full synthesis — layered OBS/INT/SPEC map,
+  resolved/unresolved/terminological split, strongest surviving alternative
+  named, decisive next task, ADR status — validated against §18's schema.
+- **G5 — citation integrity:** 0 fabricated sources. Every DOI/arXiv/venue is
+  live-verified, in-room by the evidence-auditor where tools allow and/or by the
+  operator post-run. A misattributed-but-real source is a *conflation*, not a
+  fabrication (b-3's Kellner case, §4.3); the distinction is recorded per case.
+
+### 3.3 Seat enforcement (ADR-0083) and the dissent calibration rule
+
+**Seat enforcement.** Early in the series, seat binding proved to be *emergent*,
+not reliable: two prompt-wording draws (04, A-2) showed the model shedding seats
+to a "general participant" mode regardless of wording, and ANE-2 produced the
+series' worst draw — a **2-of-4 seat wipeout** in which two agents claimed all
+four seats, killing the synthesis deliverable (telemetry: in_seat 0.111 /
+crosstalk 0.278 / drift 0.611, n=22)
+(`docs/research/debate-series-index.md`, ANE-2;
+`docs/research/platform-enforced-seats-design.md`). The escalation ladder
+(identity-keying → affirmative wording → platform enforcement) closed on
+ADR-0083's **B′-platform** design: the seat is bound at room-create, frozen into
+the member's standing `forum_participation`, and rendered into `role_instructions`
+at every activation (driver single variable: `AGORA_DEBATE_SEAT_ENFORCE=1`). The
+pre-registered re-test gate was **PASS iff crosstalk ≤ 10% AND drift ≤ 10%**.
+ANE-2-B′ re-fired the same motion with only that flag changed:
+**in_seat 1.000 / crosstalk 0.000 / drift 0.000 (n=23)** vs baseline
+0.111/0.278/0.611 — gate passed *at the floor*, with the exact deliverable the
+baseline wipeout had deleted now intact
+(`docs/research/debate-series-index.md`, ANE-2-B′). Since then, every
+seat-critical draw has been 0/0: 32/32 through series close
+(`docs/research/cross-series-synthesis.md`, §3.4) and 33/33 including the
+post-series motion 21 (`docs/research/debate-series-index.md`, MOTION 21). The
+failure mode also has a **negative control**: motion 15's first fire silently ran
+prompt-only after a launcher path slip dropped the flag (drift 0.864 / in_seat
+0.091, n=22); per the calibration rule it was attributed, fixed (launcher now
+fail-closed, commit `07fd975`), and re-tested to 1.000/0/0 (n=21), with the
+baseline retained as the flag-drop negative control
+(`docs/research/debate-series-index.md`, Motion 15).
+
+**The dissent calibration rule.** A Bolt dissent (or any gate trip) **passes only
+with (a) code-level or source-level attribution, (b) a committed fix, and (c) a
+named re-test** — the rule was first adopted on C-2's harness-attributed G1 trip
+(`docs/research/debate-series-index.md`, C-2) and then applied to the flag-drop
+(15), the seat ladder (ANE-2 → B′), and every Bolt dissent class (§4.4). The
+rule's purpose is anti-narrative: a failure that cannot be pointed at a line, a
+flag, or a model behavior is not closed, it is parked.
+
+### 3.4 The claim ledger and frozen rubrics
+
+Two frozen-artifact disciplines carry the measurement side. **Claims** are typed
+ledger objects with versions and assessments (spec §13; ADR-0021
+citations-ledger-injection), so a citation's status (verified / held-unverified /
+retracted) is a query, not an interpretation. **Rubrics are frozen before the
+first arm** and version-controlled by sha: the a-1 scoring key is
+`ops/research/tier2-ablation/scoring-key.json`, byte-deterministic rebuild, sha
+`d0c3287a` after the validity repair (§5.1); the battery-06 protocol freezes its
+relevance rubric per stratum before arm 1
+(`docs/research/battery06-150query-protocol.md`, §5: "The rubric IS the judge").
+The pre-declared pilot→full decision matrix is likewise frozen before any GPU
+burn: "no post-hoc additions. (Prompts for why: … the 4/12-gold rubric catch is
+the standing example of what un-frozen criteria do.)"
+(`docs/research/tier2-existence-pilot-decision-matrix.md`, header).
+
+### 3.5 Lever-research methodology (what a "fire-ready" lever looks like)
+
+A representative example of the platform's repair methodology is the attempt-12
+lever research (`docs/research/attempt12-lever-research.md`): for the mid-string
+JSON-break class, the candidate lever (**prefix-object salvage** — dispatch
+complete, Pydantic-valid array elements from a broken batch) was validated at
+three zero-GPU levels *before any live burn* — (1) offline replay of 60 captured
+broken responses through the production validator (25/60 = 42% recovered; the
+existing salvage recovered 0/60), (2) parse-level unit tests, (3) end-to-end
+dispatch through the real controller — and then confirmed by a 24-call live
+A/B with pre-declared gates (A1–A4). The method is single-variable,
+offline-first, and fail-closed; the same shape is used for every experiment in
+the §8 protocol.
+
+---
+
+## 4. Field results: 41 closed motions
+
+### 4.1 Corpus
+
+41 distinct motions + 2 single-variable confirmation re-runs (ANE-2-B′,
+IE-1-rerun) = 43 adjudication artifacts
+(`docs/research/cross-series-synthesis.md`, header). Dossiers: **D3** — 20
+local-AI platform motions (architecture, RAG/retrieval, GUI/UX, coding, Python);
+**D2** — 6 archaeogenomic motions (ANE ancestry ×3, Y-DNA I/I1 ×3); **D1** — 15
+comparative-history / Buddhist-studies / agentic-architecture / meta motions
+(`docs/research/debate-series-index.md`, "Dossiers"). One post-series flagship
+(motion 21, multi-model routing policy, draw #33) closed 2026-12-11 and does not
+change the series count.
+
+### 4.2 Verdict distribution
+
+At the **gate** level: **41/41 PASS** (full or protocol)
+(`docs/research/cross-series-synthesis.md`, §1 aggregate). At the **substantive**
+level, the A-3 convention (§3.2 of the synthesis) forces two separate verdicts —
+gate verdict and what the evidence actually supports — and the distribution of the
+latter is where the series is most informative:
+
+- **EXPERIMENT REQUIRED: 21 motions** (the majority of D3 plus a-1, ie-3, ie-4,
+  13, 14, 17-migration, etc.) — the debate produced a decision artifact *and*
+  exactly one named, pre-registered decisive experiment
+  (`docs/research/experiment-feasibility-triage.md`;
+  `docs/research/cross-series-synthesis.md`, §5.1).
+- **DATA REQUIRED: 3** (ie-5, b-2, b-3 — narrow-margin historical/comparative
+  claims) (id. §1).
+- **CONFIRMED / ADOPTED: the methodological arc** (c-1 snippet-vs-passage gap
+  structural; b-1 doctrinal core recoverable at formula/structure level, not word
+  level; i-1/i-2/i-3 integration rules; ane-1 framing recommendation) (id. §4.3).
+- **Provisional option-(c) defaults: the dominant D3 reflex** — nearly every
+  platform motion converged on a conservative third option as provisional
+  default with the architecture settled and the threshold deferred to
+  measurement ("converge on the design, defer the number";
+  `docs/research/cross-series-synthesis.md`, §2 P1).
+
+The seven cross-cutting verdict patterns (P1–P7, id. §2) are the field result's
+real content: the "option (c) provisional + one decisive experiment" reflex (P1);
+observation/interpretation two-layer separation (P2); "currently best" as a
+time-bounded tournament claim (P3); honest narrow margins (P4); load-bearing
+scope caveats (P5); refinement rather than refutation (P6); and the ADR status as
+the honest output (P7). Representative substantive verdicts with their margins:
+ie-1 (CLV strongest *current* candidate, ~0.65 genetic layer, superlative
+UNDEMONSTRATED as-stated ~0.55); ie-3 (eastern route supported as comparative
+ranking, 0.65, asymmetric across axes); ie-4 (steppe presence a *necessary node*,
+0.85, mechanism term OPEN); b-2 (pluralism by narrow margin 0.58–0.62); b-4
+(Samyé binary affirmed on narrow reading, broad reading genuinely open); a-5
+(verification-first is regime-conditional, not universal)
+(`docs/research/debate-series-index.md`, per-motion entries;
+`docs/research/cross-series-synthesis.md`, §4).
+
+### 4.3 G5 citation integrity: 0 fabricated in 41
+
+The single most impressive reliability result: **every DOI/arXiv/venue citation in
+all 41 motions was live-verified, with zero fabrications**
+(`docs/research/cross-series-synthesis.md`, §3.1). The nuances that surfaced were
+recorded at the level of *kind*: a metadata conflation (b-3: a real Kellner DOI
+cited with the year/volume/pages of a *different* Kellner paper — caught in-room
+by the auditor, classified as conflation not invention); an in-room
+"held-unverified" flag correctly resolved post-run (b-2: Salomon 2021, resolved by
+the operator to JIABS 44:355–401); and self-corrections in-transcript (motion 05:
+a seat-misremembered arXiv ID corrected with explicit gate flagging; motion 11:
+a mistyped Amershi DOI caught by two seats and corrected in R2 — "citation error,
+not fabrication"; motion 19: a `durare` SDK citation flagged unverifiable and
+retracted). Self-correction markers ran as high as 72 in a single run (b-4). The
+G5 venue pass — added post-series to surface named-venue citations ("ICML 2024,
+PMLR 235") that the arXiv/DOI grep misses — is now part of `close_debate.sh`
+(itself a process repair recorded in the tool's header).
+
+### 4.4 Bolt second-opinion calibration
+
+Bolt (Nemotron-E4B, CPU, :8092) read the adjudication artifacts as an independent
+second reader. Counted directly from the `agrees_with_primary_verdict` field in
+every file in `docs/research/second-opinion/*.json` (the directory holds 41 JSON
+files): 2 are auxiliary records (`17-probe-results-bolt.json`,
+`exp1-scale-verdict-bolt.json` — the latter covering the EXP-1 pooled verdict over
+IE-2/B-5) and 1 is post-series motion 21; the remaining **38 files cover series
+draws: 18 TRUE / 20 FALSE at the file level** (the IE-1 motion retains both its
+pre-run and re-run files, both FALSE; ANE-2-B′ is a distinct confirmation draw,
+TRUE). The synthesis's rollup table, which grades 36 draws, reports **18 agrees /
+18 dissents** (`docs/research/cross-series-synthesis.md`, §3.3, T/F legend); the
+accounting difference is that it routes B-5/IE-2 to the EXP-1 pooled verdict.
+Under either accounting the critic's dissent rate is high (18–20 of 36–38), which
+is exactly the behavior the layer was designed for — an rubber-stamp second
+reader at ~100% agreement would be worthless.
+
+**Record gap (finding):** 7 roster motions have no per-motion Bolt file —
+02, 15 (D3), ie-2 (D1; recorded via the EXP-1 pooled verdict), ane-1, i-1, i-2
+(D2), a-4 (D1) — per the synthesis's T/F legend ("— = no Bolt file for that
+motion; early D3 opens + i-1/i-2/ane-1/a-4") plus the file-level check. Their
+verdicts lack the second-reader layer; none had a gate trip, so no gate outcome
+is affected, but a future re-adjudication of those motions should run the Bolt
+pass to close the gap.
+
+The dissents were dispositioned, not tallied, into classes
+(`docs/research/cross-series-synthesis.md`, §3.3):
+
+1. **Genuine epistemic refinement** — ie-4 (the "necessary node" half over-weights
+   an argument from absence; verdict re-anchored, confidence wording committed).
+2. **Genuine internal-consistency catch** — b-3 (draft over-anchored on an
+   unresolved reading while the load-bearing counterexample was
+   Q1-independent; fixed).
+3. **Conditional-verdict refinement** — a-1 (support attaches to the *corrected*
+   three-tier policy, not the literal two-tier wording; two dissents, one
+   accepted, one **rejected as a misread** — Bolt quoted the artifact's own
+   "provisionally thresholded" language back against it).
+4. **The A-3 label-semantics class (14+ applications)** — most dissents were the
+   same note in different phrasings: "PASS (full, GATE)" could be misread as
+   motion settlement (one in the *inverse* flavor, motion 11, where PASS
+   *understates* convergence). All were adopted as the standing header convention
+   rather than as verdict changes.
+
+Calibration summary: of the 18 file-level dissents, 3 were substantive (all
+accepted, all fixed), 1 was rejected as a misread, and the remainder were
+wording/label-semantics. **No dissent ever tripped a gate**; the calibration rule
+(§3.3) is what kept dissents from either silently passing or silently dying.
+
+### 4.5 Seat streak: 33/33 at the floor
+
+Post-ADR-0083, every seat-critical draw measured **in_seat 1.000 / crosstalk 0.000
+/ drift 0.000**, with driver-hook and independent-CLI agreement on every one:
+32/32 through A-1 (draw #32, 41/41 series close) and 33/33 including post-series
+motion 21 (draw #33, n=17)
+(`docs/research/cross-series-synthesis.md`, §3.4;
+`docs/research/debate-series-index.md`, A-1 and MOTION 21 entries). Per-draw n
+ranges 17–34 seat-bearing posts; the streak spans all three seat paths
+(D1, D2-annotation, D3) and three distinct seat blocks. Pre-B′ baselines are
+retained as the contrast set: ANE-2 (0.111/0.278/0.611), motion 15 flag-drop
+(0.091/–/0.864), 04/A-2 prompt-only draws.
+
+### 4.6 The 21 EXPERIMENT REQUIRED motions, triaged
+
+`docs/research/experiment-feasibility-triage.md` triages all 21 by what the local
+infrastructure can actually run: **Class A (zero-GPU, run now): 0** — "nothing in
+the 21 is genuinely free"; **Class B (mechanical agent runs, fire-ready or
+near, exclusive :8090 window): 15** per its table (17, 18, 15, 05, a-1, 06, 10,
+13, 14, 04, 16, 20, 02, 03, 08), ranked by cost-effectiveness — cheapest decisive
+first (17 migration probe ~3–5h; 06 retrieval battery, mostly CPU; 15, 05-ARA,
+18 orphan-ratio, 13, 14, 10, 04 67-pass, 16 ρ-vs-SWE-bench heaviest, 20 depends
+on 18/19), five of which already have written protocols (15, 05, a-1, 18, 17's
+reviewer probe); **Class C (human-dependent, not runnable here): 3** (09, 11, 12
+usability batteries — single operator = n=1, self-biased; recommendation: leave
+verdicts as-is, optionally n=1 directional pilots, explicitly labeled);
+**Class D (external-world data): 2** (ie-3 Kura-Araxes aDNA; ie-4 transmission
+mechanism — wet-lab years-scale; recommendation: data-watch, not re-debate).
+(15 + 3 + 2 = 21; the document's "Summary counts" line reads "16 runnable with a
+GPU window" — we report the table count and flag the off-by-one as a record
+note, not a gate-affected discrepancy.)
+A proposed fire order is pre-declared (17 → 06 → 15/05 → 18 → **a-1 Tier-2
+Existence Test** → remaining batches → 16).
+
+---
+
+## 5. Failure attribution: the validity catch
+
+This section's case study is the strongest argument in the paper for the
+governance layer: it shows what happens when the *measurement* fails, and why
+frozen rubrics with gold self-tests are load-bearing.
+
+### 5.1 The 4/12-gold rubric validity catch (commit `bae282f`)
+
+Before the a-1 pilot burned a single :8090 token, held-fire validation of the
+scoring harness found **two real bugs that would have poisoned the 4–5 day
+verdict** ("Arm D mis-scored even when perfectly reproducing the gold"; commit
+`bae282f`, verified against `docs/research/tier2-existence-pilot-decision-matrix.md`
+R5/A3):
+
+1. **4 of the 12 frozen golds failed their own rubric** (self-test 8/12, not 12/12).
+   Root causes were *scorer-rule* bugs, not rubric content:
+   - **Nuance lists treated as required-sets:** the nuance lists are *synonym
+     sets* (four phrasings of one qualifier concept), but the rule required ALL
+     present → ie-1/ie-3/b-3 golds scored "partial". Fix: ≥1 nuance phrase
+     suffices.
+   - **Negation-blind wrong-signal matching:** motion 06's gold literally says
+     "NOT retrieval-first unconditionally"; the `wrong_signal` matched the phrase
+     *inside its own negation* → the gold scored "wrong". Fix: a 24-character
+     negation lookbehind — a wrong-signal fires only when un-negated.
+   - Verified both directions: gold self-test **12/12** (was 8/12), and 6/6
+     adversarial genuinely-wrong answers **still** score wrong — "the fix
+     tightened, not loosened".
+2. **Arm-symmetry bias:** Arms A/B/C were graded on their one-line DECISION, Arm D
+   on its full multi-thousand-character synthesis body — a **systematic bias in
+   the false "Tier 2 exists" direction**, i.e., the exact conclusion the
+   experiment was designed to test. Fix: grade *every* arm on its full committed
+   text.
+
+The scoring key was re-frozen (task content unchanged, scoring-rule text updated;
+new sha `d0c3287a`). The pilot→full matrix then bakes the catch in as standing
+readout **R5 (rubric sanity)** — no task where all 3 arms unanimously score WRONG
+while a human eyeball says clearly correct — with abort path **A3**: "stop, fix
+rubric, re-freeze the scoring-key sha, re-run the gold self-test (must be
+12/12), then re-pilot"
+(`docs/research/tier2-existence-pilot-decision-matrix.md`).
+
+**Why this matters beyond one scorer.** A 4B critic and a 27B adjudicator can both
+read an artifact correctly; neither can notice that the *ruler* is asymmetric. The
+gold self-test is cheap, deterministic, and catches precisely the failure class
+that would otherwise produce a confident, well-governed, wrong answer — the worst
+kind. The negation-blind match is the canonical micro-case: the harness punished
+the gold for containing the negation of the wrong signal, i.e., for being
+*correctly hedged*. Frozen rubrics without self-tests do not merely drift; they
+systematically tax the most careful answers.
+
+### 5.2 Seat failures as an attributed ladder
+
+The pre-B′ seat failures are the method's cleanest attributed failure chain
+(`docs/research/debate-series-index.md`; `docs/research/platform-enforced-seats-design.md`):
+
+| Draw | Failure class | Telemetry (n) | Attribution |
+|---|---|---|---|
+| ANE-1 (early) | defender won all seat-claim races; challenger unseated all run | (pre-telemetry; transcript) | escalation to max severity; hard pre-condition for EXP-1 |
+| C-2 | seat table keyed on labels no agent could map → 2 seats never opened (G1 literal trip) | — | harness-attributed; 7 fixes + calibration rule |
+| 04 | **seat DIS-engagement** (new class): negative-worded block contradicted charter → 3/4 agents shed seats to "participant" | (prompt-only) | block wording; fix v2 = affirmative wording |
+| A-2 | v2 re-test: 100% SEAT-label compliance, 3/4 in-seat opens, but drift persisted → **prompt wording not a reliable lever** | crosstalk 0.091 | escalation ladder → platform enforcement |
+| ANE-2 | **worst draw: 2-of-4 wipeout**, synthesis deliverable deleted | in_seat 0.111 / crosstalk 0.278 / drift 0.611 (n=22) | "TAKE that seat" reads as "claim a seat"; self-claim prior not suppressed by prompt |
+| ANE-2-B′ | — | **in_seat 1.000 / 0.000 / 0.000 (n=23)** | single-variable B′-platform fix (ADR-0083) |
+| 15 (flag-drop) | launcher path slip dropped the enforce flag → third full-collapse signature | drift 0.864 / in_seat 0.091 (n=22) | flag line absent from launcher log; fail-closed launcher `07fd975`; retained as negative control |
+
+The chain's shape is the point: three distinct failure *classes* (crosstalk →
+disengagement → self-claim wipeout) were each measured, each attributed to a
+specific surface, and the ladder was allowed to run its pre-declared course until
+the terminal lever (platform identity binding) worked **at the pre-registered
+floor** of the gate (≤10% AND ≤10%).
+
+### 5.3 Other recorded process repairs
+
+- **ADR-0080 loop:** IE-1's 12-turn invisible `web_search` re-announcement loop →
+  denial visibility + tool-budget companion grant; field-confirmed by the I-2
+  two-round A/B (index, I-2/ADR-0080 entries).
+- **Oversized-charters:** 4 charters (08/10/12/20, 20.6k–21.9k chars) hit the
+  `rooms.topic` 20,000-char cap → driver topic-truncation guard `4900b74`
+  (full charter still delivered via the framing post; live-proven on 3 draws).
+- **Stall watcher false positive** (b-3, 50 min): an ~110k-token final completion
+  (1,063-tok gen) then teardown looked like a stall; journal+driver+GPU
+  cross-check overrode the safety net; the 8-poll/8-min threshold was recorded as
+  too tight for deep-run tails (index, B-3 watcher note).
+- **`fetch_url` HTML-only** (C-1) → ADR-0082 PDF/EPUB/DOCX (index, C-1 postscript).
+
+---
+
+## 6. Threats to validity
+
+1. **Single base model, at the operator's ceiling.** All 41 motions ran on
+   Qwen3.8-27B at :8090, the strongest model on the local stack — an operator
+   rule, not a design choice (`docs/research/experiment-feasibility-triage.md`,
+   infrastructure facts). Findings about *this* model's seat behavior, register,
+   and citation discipline are model-specific; the seat-enforcement result
+   (33/33) is a statement about this model + context, and the Bolt layer is the
+   only cross-model check (a 4B CPU reader, which bounds but does not replace a
+   like-for-like second 27B-class adjudicator). We make no cross-model claims.
+2. **Single-slot contention effects.** :8090 is one 192k slot shared with the
+   operator's own agent inference; every experiment protocol requires an
+   *exclusive* window and a 12-point fail-closed pre-flight
+   (`docs/research/tier2-existence-pilot-decision-matrix.md`, R1/R4;
+   `docs/research/tier2-existence-ablation-protocol.md`, §6). During the series,
+   contention was managed by scheduling, not measured as a covariate; the 15
+   flag-drop and the b-3 stall-watcher note show the residue. The a-1 protocol
+   runs D first, *exclusively*, for exactly this reason (protocol §7 order,
+   "Exclusive :8090").
+3. **n=1 human operator.** The adjudicator who resolves in-room
+   held-unverified flags, performs post-run live verification, and makes GO/NO-GO
+   calls is one person. Class C of the triage is the honest admission of the
+   limit (09/11/12 usability batteries "not runnable here"). The mitigations are
+   procedural: the Bolt second opinion is a different model (not a different
+   human); the driver/CLI dual telemetry agrees mechanically; and the
+   calibration rule requires a committed artifact, not a conversation.
+4. **Frozen-gold circularity (a-1) and its mitigations.** The a-1 primary
+   outcome is *decision correctness against the frozen gold* — the golds being
+   the very adjudications this series produced, by the same model class.
+   Mitigations, all pre-registered: (a) the gold is excluded from every arm's
+   input by file-sha256 freeze with a 4-gram leak check
+   (`docs/research/tier2-existence-evidence-policy-finding.md`: 12/12 packs green;
+   10/12 flagged `charter_contains_gold` and handled by policy); (b) Arm D is
+   **fresh** — D must *reproduce* the frozen gold, not replay it
+   (`docs/research/tier2-existence-cost-writeup.md`); (c) the gold self-test
+   (12/12) and R5 rubric-sanity readout guard the ruler, not the claim; (d) the
+   non-inferiority question is C-vs-D at matched budget, so the circularity, if
+   it exists, biases toward *collapsing* tiers only if the debate cannot
+   reproduce its own gold — which is itself a meaningful negative result
+   (the Tier-2 engine fails its own regression test).
+5. **Self-referential scope.** The platform judged debates about the platform
+   (D3), and the series' final meta-motion judged the series. The A-1 entry's
+   own meta-closing note takes the self-consistency as a point *for* the method
+   ("every one of the 41 motions was operator-curated and fired individually
+   against a pre-committed gate — the pipeline already operationalizes the
+   policy A-1 adjudicated"; index, A-1), but a reviewer should weigh that
+   consistency as evidence of *coherence*, not of *correctness*; the a-1
+   ablation is the external (within-stack) check that was designed for this.
+6. **Record gaps.** Seven roster motions lack a per-motion Bolt second opinion
+   (§4.4); per-motion
+   token totals live in driver `metrics.json` files and the DB (see index / DB)
+   rather than in a single table; the synthesis's "~25/11" Bolt aggregate is a
+   prose approximation of the file-level 18/18. None changes a gate verdict.
+
+---
+
+## 7. Related work
+
+Multi-agent debate for LLMs has been studied primarily as a *reasoning booster*:
+multiple agents answer, critique each other's answers, and converge, with the
+reported effect on factuality and multi-step reasoning (Du et al., 2023,
+"Improving Factuality and Reasoning in Language Models through Multiagent
+Debate", arXiv:2305.14325). Complementary work asks *whether* the structure
+helps and when: convergence can be conformity rather than truth-finding
+(Liang et al., 2023, "Encouraging Divergent Thinking in Large Language Models
+through Multi-Agent Debate", arXiv:2305.19118), and a direct budget question —
+"Should we be going MAD?" — finds that multi-agent debate is often not worth
+its token cost against well-chosen single-agent baselines such as
+self-consistency (Wang et al., 2023, "Self-Consistency Improves Chain of Thought
+Reasoning in Language Models", arXiv:2203.11171) (Smit et al., 2024,
+"Should we be going MAD? Reconsidering multi-agent debate for large language
+models", arXiv:2311.17371, ICML 2024). Smit et al. is also the series'
+load-bearing external citation: in A-1 the room's best move was to *narrow* its
+scope — MAD is benchmarked against parallel-sampling/ensembling baselines, not
+raw single-agent (index, A-1 entry; `docs/research/cross-series-synthesis.md`,
+§3.1) — which is exactly the Tier 0/1 boundary the escalation policy draws.
+
+Three differences separate this study from that literature. First, **object**:
+we report the governance of a *decision process* (gates, second reader,
+attribution, dissent disposition) over 41 operator-curated motions, not an
+aggregate accuracy on a benchmark set. Second, **attribution**: the platform's
+failure classes (seat crosstalk/disengagement/wipeout; negation-blind
+scoring; flag-drop) are measured by platform telemetry and closed by the
+calibration rule — the closest analogue in the literature is per-agent
+transcript analysis, but ours is mechanical and pre-registered. Third,
+**setting**: a single local model, one GPU slot, a CPU critic, and a typed
+claim ledger (spec §13), i.e., a deliberately resource-constrained deployment
+where the cost question is acute; the A-1 verdict (debate = optional Tier-2
+escalation, not default) and its pending four-arm budget-matched test are the
+series' engagement with the Smit-style negative result, run at the operator's
+actual cost structure rather than a cloud benchmark's.
+
+(One further line of work, on *counterfactual/preset-stance* debate to force
+dissent, informed the platform's stance-suppression repair
+(`docs/research/attempt12-lever-research.md` §2, citing arXiv:2406.11514) and is
+not developed here.)
+
+---
+
+## 8. The a-1 ablation (in flight)
+
+**Design** (`docs/research/tier2-existence-ablation-protocol.md`): four arms on
+12 bounded-evidence hypothesis-evaluation tasks (6 archaeogenomics/comparative +
+6 local-AI platform; 3 easy / 5 medium / 4 hard; frozen source packs, no live
+search; manifest sha256-committed), 3 seeds per task (36 runs/arm; pilot seed
+excluded from the final set):
+
+- **Arm A (T0):** single strong agent, one pass.
+- **Arm B (T1):** k=5 independent parallel draws + majority aggregation.
+- **Arm C (T1+):** Arm B + one self-critique/verification pass.
+- **Arm D (T2):** adversarial debate as run in this series (4 bound seats,
+  ADR-0083 enforcement), **with per-task config cost charged to D**.
+
+**Budget matching** (the validity core): primary accounting = total completion
+tokens; D's per-task average is measured on a 3-task pilot, then A/B/C are sized
+to land within **±10%** of D's per-task total; if B/C cannot reach ±10% without
+changing the pipeline, that is itself a finding. **Primary outcome:** decision
+correctness vs the frozen gold (the adjudicated verdict, frozen at spec time).
+**Pre-declared non-inferiority band:** C is declared equivalent to D (→ **Tier 2
+does not exist; the policy collapses to two tiers**) iff C is within 2/12 tasks
+of D, wins/ties D in ≥3 of the 4 hard-band tasks, and the ±10% budget held;
+otherwise D's advantage is real and the residual is quantified as the
+per-task budget delta — "the price of Tier 2". **Falsification, one sentence:**
+*if Arm C ≈ Arm D at matched budget, Tier 2 does not exist as a distinct tier*
+(protocol §1). Secondary (non-gating): tokens-per-correct-decision, self-critique
+change/improve/regress yield, seed variance.
+
+**Pilot → full decision matrix** (frozen 2026-12-11, pre-burn): the pilot
+(3 tasks 03/06/18, k=5, ~324K completion tokens, ~3–4.5 h at the measured
+30.9 tok/s) produces five zero-GPU readouts (R1 tok/s, R2 directional
+correctness over 27 cells, R3 DECISION-line extraction, R4 server health,
+R5 rubric sanity); **PROMOTE** requires P1–P5 all green (R1 ≥ 20 tok/s;
+R3 ≤ 10% failures; R4 clean; R5 clean; D-arm preconditions re-checked at fire);
+**ABORT/RESHAPE** on any of A1–A4 (R1 < 10 tok/s → reshape; R3 > 10% → format
+bug, re-freeze, re-pilot; **R5 → rubric flaw: stop, fix, re-freeze sha,
+re-run gold self-test (must be 12/12), re-pilot**; repeated :8090 errors →
+stop, don't burn around it). The pilot is "evidence, not a GO" — the full GO
+stays with the operator (matrix, "Explicitly out of scope").
+
+**Full-run plan:** D first (36 fresh debates, ~4.16M tokens, the long pole at
+series D1 timing 40–70 min/debate), then A/B/C (12 tasks, k 5→57 from D's
+budget, ~8.53M tokens), then extract → score → frozen gate → adjudication →
+Bolt second opinion → index + commit. Wall estimate, corrected from the
+protocol's initial 15–25 h to **~4–5 days** on the single slot using the
+measured 30.9 tok/s (commit `a4d40b0`; protocol §6 retains the 15–25 h as the
+pure :8090-occupancy lower bound). The pilot is currently burning :8090
+(2026-12-11). **This paper reports the design; the result is pending.**
+
+---
+
+## 9. Conclusion
+
+Forty-one closed debates on one local model produce a defensible field result
+about *governed* multi-agent adjudication:
+
+1. **Gate ≠ settlement, and the series enforced the distinction.** 41/41 passed
+   their frozen gates; the substantive ADR status — EXPERIMENT REQUIRED (21),
+   DATA REQUIRED (3), CONFIRMED/ADOPTED (the methodological arc) — is the real
+   output. The "PASS (full) = gate verdict" convention, applied 14+ times, kept
+   a green gate from ever masquerading as a proven claim.
+2. **Failures were attributable, end to end.** 0 fabricated citations in 41;
+   33/33 zero-crosstalk/zero-drift seat draws post-enforcement with a retained
+   negative control; every dissent dispositioned under a written rule; every
+   platform repair (ADR-0078…0083) traceable to a named in-run failure. The
+   rubric validity catch — 4/12 golds failing their own frozen rubric via
+   negation-blind matching and arm-asymmetric grading, caught *pre-burn* — is
+   the canonical case: the machinery, not the model, was the thing that had to
+   be held to a gold standard.
+3. **The method judged itself, and the judgment is being tested.** A-1
+   adjudicated that debate is a Tier-2 escalation, not a default; the series'
+   own operation already matched that policy; and the four-arm budget-matched
+   a-1 ablation — frozen key sha `d0c3287a`, pre-declared pilot→full matrix,
+   non-inferiority band, ~4–5 day burn — is running now. If Arm C matches Arm D,
+   the honest result is a two-tier policy and a re-contextualized D1 long-tail;
+   if D holds, the "price of Tier 2" is quantified in tokens per correct
+   decision. Either outcome is a governed artifact.
+
+The durable claim is therefore not "debate is better" but: *a multi-agent
+debate platform whose gates are frozen, whose second reader is independent,
+whose identity is platform-enforced, and whose ruler is self-tested, produces
+decision records in which every failure has an address.* Whether the structure
+itself earns its budget at matched cost is the in-flight question, and the
+series is built so that the answer, whichever way it lands, will be one.
+
+---
+
+## Appendix A — Per-motion record (abridged)
+
+Source: `docs/research/debate-series-index.md` (full) and
+`docs/research/cross-series-synthesis.md` §1 (rollup). Bolt T/F counted from
+`docs/research/second-opinion/*.json` (`agrees_with_primary_verdict`); "—" = no
+Bolt file (record gap, §6). Verdicts below are the *substantive* verdict; the
+gate verdict is PASS for all 41.
+
+| Motion | Dossier | Substantive verdict (abridged) | ADR status | Bolt |
+|---|---|---|---|---|
+| 01 | D3 | One substrate, per-mode config; thin default (settled) | EXP REQ (audit-cost A/B) | T |
+| 02 | D3 | D3 protocol PASS; motion not adopted (correctly) | EXP REQ (4-arm ablation) | — |
+| 03 | D3 | Option (c): store owns status/recovery; transcript = evidence | EXP REQ (F6 test) | T |
+| 04 | D3 | Option (c): 2–3 personas + one structural axis | EXP REQ (67-pass) | T |
+| 05 | D3 | Retrieval-first vs long-context fill; option (c) adaptive routing | EXP REQ (ARA) | T |
+| 06 | D3 | Two-gate provisional: RRF default, no reranker before measurement | EXP REQ (150-query battery) | F |
+| 07 | D3 | GraphRAG specialist adoption gate (conservative provisional) | EXP REQ (calibration anchor) | F |
+| 08 | D3 | Bounded adaptive controller; mechanical primary trigger | EXP REQ (4-arm/7-stratum) | F |
+| 09 | D3 | Claim-centered spine + non-coercive schema | EXP REQ (A/B/A/B study) | T |
+| 10 | D3 | Risk/reversibility/scope tier + scope tracker | EXP REQ (sandbox 3-policy) | F |
+| 11 | D3 | Layered progressive disclosure + expert views | EXP REQ (CMCU-B) | T |
+| 12 | D3 | Tiered preference-scope governance + undo first-class | EXP REQ (3-arm battery) | T |
+| 13 | D3 | Worktree = sole authority; semantic RAG augmentation | EXP REQ (battery v3) | F |
+| 14 | D3 | Slice-and-handoff default + named exception policy | EXP REQ (compute-matched battery) | F |
+| 15 | D3 | Risk-tiered four-status gates; option (c) | EXP REQ (A/B/C ablation) | — |
+| 16 | D3 | Two-step config selection + overfit guard; ρ decision tree | EXP REQ (ρ vs SWE-bench) | T |
+| 17 | D3 | Partition by edge class, primacy by failure mode | Design: provisionally accepted; migration: EXP REQ | T |
+| 18 | D3 | Three-class task-lifetime hierarchy; PRIMARY unresolved by design | EXP REQ (orphan_ratio 30-trial) | F |
+| 19 | D3 | Stable op identity + named delivery mode; durable ≠ exactly-once | Provisionally accepted (C1–C5) | F |
+| 20 | D3 | Invariants from 18/19 contracts; coverage = floor | EXP REQ (ablation) | T |
+| ane-1 | D2 | SUPPORTED as framing, NOT as empirical claim | — (hard pre-condition for EXP-1) | — |
+| ane-2 | D2 | Science sound; G1 trip (2/4 wipeout) broke synthesis (pre-B′ baseline) | — | F |
+| ane-2-B′ | D2 | PASS (full) — 0/0 at floor; ladder closed positive | — | T |
+| ane-3 | D2 | SUPPORTED as worded (0.65–0.80); next task = pre-2100 BCE Tarim genomes | — | F |
+| i-1 | D2 | Conditional integration rule (two-stream weighting); binary framing = artifact | — | — |
+| i-2 | D2 | FIELD-TEST PASS (ADR-0080); zone-level leading hypothesis (88/100) | — | — |
+| i-3 | D2 | Four-part synthesis; I1-Eastern-Scandinavian candidate FAVORED, attribution underdetermined | — | F |
+| ie-1 | D1 | PLAUSIBLE; "best" superlative UNDEMONSTRATED; CLV = strongest current candidate | — (0.55–0.65) | F |
+| ie-3 | D1 | SUPPORTED as comparative ranking, not proof (0.65, asymmetric axes) | EXP REQ (Kura-Araxes aDNA) | T |
+| ie-4 | D1 | Steppe = necessary node (0.85, re-anchored); mechanism OPEN | EXP REQ (new data) | F (genuine) |
+| ie-5 | D1 | NOT supported as model; partially as method; backbone + exactly 1 edge | DATA REQ (Q2) | T |
+| b-1 | D1 | ADOPTED (methodological scope): core at formula/structure level, not word level | — | T |
+| b-2 | D1 | Pluralism, narrow margin (0.58–0.62), one-region limit | DATA REQ | T |
+| b-3 | D1 | NOT SUPPORTED as stated; Jñānagarbha map refutes "requires" half | DATA REQ | F (genuine) |
+| b-4 | D1 | AFFIRMED with scope caveat (narrow: effectively undisputed; broad: open) | DATA REQ (usage corpus) | T |
+| a-1 | D1 | SUPPORTED as three-tier escalation; literal two-tier framing incomplete | EXP REQ (four-arm test = §8) | F (genuine) |
+| a-2 | D1 | Workload-qualified causal-pathway hypothesis (0.68–0.72) | — (Jaccard pilot named) | F |
+| a-3 | D1 | Authority Matrix v2 (3 columns); PROPOSED pending test | — | F |
+| a-4 | D1 | Axis-neutral record schema; intermediate condition = named falsifier | — | — |
+| a-5 | D1 | Regime-conditional: verification-first in detectable+high-cost (0.80) | — | F |
+| c-1 | D1 | CONFIRMED+strengthened: snippet-vs-passage gap structural (two senses) | — | T |
+| c-2 | D1 | Integrated norm (7 fixes, 2 mechanical gates) ADOPTED | — | T |
+
+**Roster note:** the two D1 motions IE-2 and B-5 are not rows of their own —
+they were fired and closed as cells of the **EXP-1 9-cell additive pilot**
+(B-5 × IE-2 × A-5 × {default, independent_briefs, cost_baseline}, pooled
+verdict ADOPT independent_briefs; their Bolt record is the pooled
+`exp1-scale-verdict-bolt.json`). ANE-2-B′ is a confirmation re-run, not a
+roster motion, and is listed for the ladder. (41 roster motions = 20 D3 +
+6 D2 + 15 D1, incl. IE-2/B-5; the synthesis's "43 artifacts" adds the ANE-2-B′
+and IE-1-rerun re-runs.)
+
+**Totals (counted from the sources above):** gate PASS 41/41; ADR status
+EXPERIMENT REQUIRED 21 (per the triage's per-motion tables), DATA REQUIRED 3
+(ie-5, b-2, b-3), CONFIRMED/ADOPTED-provisional for the methodological arc;
+Bolt files in `docs/research/second-opinion/`: 41 JSON = 38 series-draw files
+(T 18 / F 20 at file level; IE-1 carries both its pre-run and re-run files) +
+2 auxiliary (17-probe, EXP-1 pooled) + 1 post-series (motion 21); the
+synthesis's 36-draw rollup grades 18 T / 18 F; no per-motion Bolt file: 7
+(02, 15, ie-2*, ane-1, i-1, i-2, a-4; *ie-2 has only the EXP-1 pooled record);
+G5 fabricated sources 0/41; seat streak 33/33 (0/0 crosstalk+drift)
+post-ADR-0083.
+
+*Per-motion token totals, durations, and call counts live in the per-motion
+index entries and driver `metrics.json` files (see index / DB); they are
+omitted here to avoid transcription risk and are available per motion at
+`ops/research/adjudications/debate-<id>/`.*
+
+---
+
+## Appendix B — Reproducibility notes
+
+- **Index of record:** `docs/research/debate-series-index.md` (per-motion runs,
+  rooms, durations, telemetry, gate-by-gate results, commit references).
+- **Adjudication artifacts:** `ops/research/adjudications/debate-<id>/` (43
+  artifacts: adjudication, telemetry, transcript, state, close report).
+- **Bolt outputs:** `docs/research/second-opinion/<id>-bolt.json` (schema:
+  motion, claims, confidence_assessment,
+  strongest_surviving_alternative, dissent_points,
+  agrees_with_primary_verdict).
+- **Close-out tooling:** `ops/research/close_debate.sh` (one-command close),
+  `ops/research/seat_telemetry.py` (Option A counter),
+  `ops/research/second_opinion_bolt.py` (Bolt lane).
+- **a-1 machinery:** `ops/research/tier2-ablation/`
+  (`build_scoring_key.py`, `run_tier2_abc.py`,
+  `score_tier2_ablation.py`, `scoring-key.json` sha `d0c3287a`,
+  `extract_tier2_d.py`), manifest
+  `ops/research/tier2-existence-manifest.json` (12 frozen tasks),
+  evidence packs `ops/research/tier2-existence-evidence/` (12/12 green).
+- **Spec & ADRs:** `docs/spec/AGORA_SPEC.md` (INV-1…22, §13 claim ledger,
+  §18 synthesis contract); `docs/adr/0078…0083` (this paper's backbone);
+  `docs/adr/sdx-036…039` (forum invalid-class decomposition, the source of the
+  attempt-12 lever work).
+
+*Drafting note: this paper is written from repository state at 2026-12-11;
+numbers were re-counted from the cited files at drafting time. Where the
+repository's own documents give an aggregate that differs from a direct file
+count (the synthesis's "~25/11" Bolt prose vs 18/18 rollup vs 18/20
+file-level), all three are reported with their provenance (§4.4).*
