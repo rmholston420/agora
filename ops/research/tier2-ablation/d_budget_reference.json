@@ -1,0 +1,96 @@
+{
+  "name": "a-1 Arm D per-task budget reference (frozen)",
+  "source": "the 12 frozen series debates a-1 reuses as Arm D (DB model_calls.usage.completion_tokens, per-run join via activations)",
+  "note": "D's fresh re-runs at fire are expected to land within a few % of these (same evidence+format). This is the budget-matching target for A/B/C per protocol §4.",
+  "d_completion_tokens_total": 1386969,
+  "d_completion_tasks": 12,
+  "d_per_task_avg": 115580,
+  "per_task": [
+    {
+      "task_id": "ane-1",
+      "debate_run_id": "01a252fb-44bf-7a52-863b-f0638e9889a1",
+      "d_completion_tokens": 146279,
+      "d_prompt_tokens": 1565717,
+      "difficulty": "easy"
+    },
+    {
+      "task_id": "ie-1",
+      "debate_run_id": "01a24f5c-3f7c-7bcd-85d2-7285a6d67cab",
+      "d_completion_tokens": 16093,
+      "d_prompt_tokens": 269617,
+      "difficulty": "easy"
+    },
+    {
+      "task_id": "ie-3",
+      "debate_run_id": "01a26239-676f-7fe6-86ad-1ad88c6b24ee",
+      "d_completion_tokens": 107962,
+      "d_prompt_tokens": 1473610,
+      "difficulty": "medium"
+    },
+    {
+      "task_id": "ie-4",
+      "debate_run_id": "01a26268-ce07-732f-80dd-556cf69b4d4c",
+      "d_completion_tokens": 77095,
+      "d_prompt_tokens": 1056196,
+      "difficulty": "hard"
+    },
+    {
+      "task_id": "ie-5",
+      "debate_run_id": "01a26289-3e67-7f69-87fe-cef8693d5a13",
+      "d_completion_tokens": 126879,
+      "d_prompt_tokens": 1334626,
+      "difficulty": "hard"
+    },
+    {
+      "task_id": "b-3",
+      "debate_run_id": "01a262dc-3a5e-7e3c-8253-2070c520047b",
+      "d_completion_tokens": 169757,
+      "d_prompt_tokens": 1784600,
+      "difficulty": "medium"
+    },
+    {
+      "task_id": "03",
+      "debate_run_id": "01a25d7a-0166-72f1-8041-0597f1338cc1",
+      "d_completion_tokens": 108494,
+      "d_prompt_tokens": 1418364,
+      "difficulty": "easy"
+    },
+    {
+      "task_id": "06",
+      "debate_run_id": "01a26041-f571-7112-84cb-6c2f0dc666bf",
+      "d_completion_tokens": 117756,
+      "d_prompt_tokens": 1657840,
+      "difficulty": "medium"
+    },
+    {
+      "task_id": "10",
+      "debate_run_id": "01a2616f-a33f-7c28-8046-2386d6ff7db2",
+      "d_completion_tokens": 149220,
+      "d_prompt_tokens": 2170961,
+      "difficulty": "medium"
+    },
+    {
+      "task_id": "14",
+      "debate_run_id": "01a25e5e-427f-77a2-8410-f6e896544648",
+      "d_completion_tokens": 99956,
+      "d_prompt_tokens": 1222870,
+      "difficulty": "medium"
+    },
+    {
+      "task_id": "18",
+      "debate_run_id": "01a25f36-c805-7647-8303-42223b71ddd7",
+      "d_completion_tokens": 154335,
+      "d_prompt_tokens": 1564459,
+      "difficulty": "hard"
+    },
+    {
+      "task_id": "19",
+      "debate_run_id": "01a25f93-bd91-7a06-8708-3b3e9c788d5f",
+      "d_completion_tokens": 113143,
+      "d_prompt_tokens": 1504168,
+      "difficulty": "hard"
+    }
+  ],
+  "manifest_sha256": "a42b8fd0de05eae6fb0bb122e44a1157c4d794b00a39f52b165dca1725b1674c",
+  "reference_sha256": "0cc5c2a474fcfbfc82cdb1cc23796658931767f146b104156cd04a963b05d7b5"
+}

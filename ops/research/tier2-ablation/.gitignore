@@ -1,0 +1,6 @@
+# runtime artifacts (regenerable from the frozen inputs)
+results.jsonl
+d_decisions.jsonl
+a-1-scoring-report.json
+d_runs.json
+__pycache__/
