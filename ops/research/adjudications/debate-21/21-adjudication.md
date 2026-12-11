@@ -91,7 +91,8 @@ override rate ≥50%; cognitive-load proxy <5%; evidence-semantic test fails;
 roster churn within one a-1 window. None currently met.
 
 **Infrastructure components (supported by ALL seats regardless of
-primary-discipline outcome):**
+primary-discipline outcome — ADOPTED, not deferred; Bolt 21-dissent
+accepted-in-part, see below):**
 1. `lane` field in per-arm completion log (config change)
 2. Research failsafe chain :8090 → :8091 → :8092 extended to research work
 3. Failover-as-evidence-event semantic
@@ -129,7 +130,35 @@ existing logs) — no lane contention.
 
 ## Bolt second opinion
 
-(pending — :8092 CPU, parallel-safe; appended via bolt_calibration.py)
+Bolt-E4B (:8092 CPU) — `docs/research/second-opinion/21-bolt.json`:
+
+- **agrees_with_primary_verdict: FALSE**
+- **Claims graded: 7/7 supported** (3-rounds+17-seats, ~1.28M tokens, G1 verbatim
+  charter, G3 metric-contamination fix, G4 4/4 convergence, primary-discipline
+  UNRESOLVED, ADR EXPERIMENT REQUIRED — all confirmed against the artifact).
+- **Dissent (substantive, NOT the A-3 label class — `bolt_calibration.py`
+  auto-classifier mislabeled it `a3_label_semantics`; recorded here manually):**
+  "EXPERIMENT REQUIRED is too passive. The 4/4 consensus on option (c) + the
+  universal support for the 5 infrastructure components demonstrate strong,
+  actionable technical agreement, not just deferral — the consensus should be
+  provisionally accepted pending experiment results."
+- **Resolution (accepted-in-part):** the dissent is correct on the
+  *infrastructure* and right to reject the "shelved" framing. The adjudication's
+  EXPERIMENT REQUIRED applies **specifically to the primary-discipline question**
+  (table-default vs operator-primary / 7-line floor vs multi-section ceiling) —
+  the one question the room itself pre-committed to deferring (no seat converged
+  on it: 0.78 vs 0.76 vs deferral). The **5 infrastructure components are NOT
+  deferred** — they are "supported by all seats regardless of the
+  primary-discipline outcome," i.e. **unconditionally adoptable now** (lane
+  logging, failsafe extension, failover-as-evidence-event, A-1 consumption rule,
+  roster-change gate). Nothing in the ADR blocks implementing them; the
+  experiment only decides the *artifact scope* (ceiling vs floor) and the
+  *default-layer* framing. The adjudication's "Infrastructure components
+  (supported by ALL seats regardless of primary-discipline outcome)" line
+  already carries this; this Bolt note makes it explicit that those five are
+  **adopted**, not pending. No verdict change: ADR stays EXPERIMENT REQUIRED
+  for the primary-discipline question (as pre-committed); infrastructure
+  adoption is unblocked.
 
 ## Commit
 

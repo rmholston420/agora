@@ -1,0 +1,65 @@
+{
+  "motion": "Multi-model routing policy \u2014 a declared-key routing table as the primary discipline over implicit operator judgment.",
+  "claims": [
+    {
+      "claim": "The debate ran for 3 full rounds plus post-synthesis confirmations, utilizing 17 agent seats.",
+      "grade": "supported",
+      "note": "Telemetry (ADR-0083) confirms 3 rounds + post-synthesis and 17/17 in-seat."
+    },
+    {
+      "claim": "The total token count across the run was approximately 1.28 million.",
+      "grade": "supported",
+      "note": "Driver telemetry states 1189036 prompt + 93701 completion = ~1.28M."
+    },
+    {
+      "claim": "Gate G1 passed because the framing post contained the full motion 21 charter verbatim.",
+      "grade": "supported",
+      "note": "G1 table states 'Framing post = full motion 21 charter verbatim (all 8 sections present)'."
+    },
+    {
+      "claim": "Gate G3 addressed metric contamination by removing the 'cost-per-correct-artifact' metric.",
+      "grade": "supported",
+      "note": "G3 text explicitly states the metric was REMOVED due to contamination."
+    },
+    {
+      "claim": "The convergence on implementation shape (option c) achieved 4/4 agreement among the four seats.",
+      "grade": "supported",
+      "note": "G4 states 'Convergence on implementation shape (option c) 4/4'."
+    },
+    {
+      "claim": "The primary discipline question (table vs. operator judgment) remains unresolved and deferred to an experiment.",
+      "grade": "supported",
+      "note": "The Decision section explicitly notes this question is UNRESOLVED and deferred to the 3 seats."
+    },
+    {
+      "claim": "The final ADR status is 'EXPERIMENT REQUIRED' due to the bounded convergence.",
+      "grade": "supported",
+      "note": "The ADR status section pre-commits to 'EXPERIMENT REQUIRED'."
+    }
+  ],
+  "confidence_assessment": "The stated confidence ratings (e.g., 0.78) for the primary discipline question are not justified as a resolution; they merely reflect differing framing perspectives (floor vs. ceiling). Since the debate formally deferred the substantive question to a pre-registered experiment, high confidence in a final stance is premature.",
+  "strongest_surviving_alternative": "Provisionally accepting Option (c) infrastructure components (5 listed) while mandating a specific, time-bound decision (Part A/Part B outcome) rather than defaulting to 'EXPERIMENT REQUIRED' indefinitely.",
+  "dissent_points": [
+    {
+      "point": "The primary verdict 'EXPERIMENT REQUIRED' is too passive.",
+      "why": "The 4/4 consensus on the implementation shape (option c) and the universal support for 5 infrastructure components demonstrate a strong, actionable technical agreement, not just deferral."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication demonstrates strong procedural adherence (Gates 1-5 passed) and technical convergence on implementation shape (4/4). However, concluding 'EXPERIMENT REQUIRED' risks indefinitely shelving a consensus on infrastructure. The consensus should be provisionally accepted pending experiment results.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-21/21-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 1522,
+      "prompt_tokens": 2655,
+      "total_tokens": 4177,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}
