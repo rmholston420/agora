@@ -52,15 +52,14 @@ suggested sequence within itself).
 
 ## Progress
 
-> **TRUE ROSTER (verified 2026-12-10, post-IE-3):** **35/41 closed** — D3 20/20
+> **TRUE ROSTER (verified 2026-12-10, post-IE-4):** **36/41 closed** — D3 20/20
 > (01–20; **02 was ALWAYS closed** in the opening sequence, run `01a2508b`, D3
 > PASS — the "02 gap" was a compaction grep artifact, not a real gap), D2 6/6
-> (ANE-1/2/2-B′/3, I-1/2/3), D1 9/15 (IE-1, B-1, A-2, A-3, A-4, A-5 standalone +
-> IE-2 & B-5 exercised within the EXP-1 additive pilot + **IE-3 CLOSED 2026-12-10**).
-> **6 D1 long-tail motions remain (IE-4/5, B-2/3/4, A-1) — ALL DRAFTED +
-> G5-pre-verified (commit `03b1622`), firing in sequence to close the full 41.**
-> The earlier "9 D1 unfired + 02 unclear" framing was the compaction miscount;
-> the true remainder is these 6 (IE-3 now closed).
+> (ANE-1/2/2-B′/3, I-1/2/3), D1 10/15 (IE-1, B-1, A-2, A-3, A-4, A-5 standalone +
+> IE-2 & B-5 exercised within the EXP-1 additive pilot + **IE-3 & IE-4 CLOSED
+> 2026-12-10**). **5 D1 long-tail motions remain (IE-5, B-2/3/4, A-1) — ALL DRAFTED
+> + G5-pre-verified (commit `03b1622`), firing in sequence to close the full 41.**
+> The earlier "9 D1 unfired + 02 unclear" framing was the compaction miscount.
 
 **IE-3 (D1, Anatolian route) — CLOSED 2026-12-10: PASS (full, gate). ADR-0083 confirmation draw #26 (D1 path, 10th D1 draw), 0/0.**
 Run `01a26239-676f` (room `01a26239-6589`), 42.9 min / 24 posts / 50 calls / ~1.58M
@@ -84,6 +83,35 @@ CLV-related ancestry). **Bolt TRUE (agrees=TRUE)** — A-3 label-semantics 14th
 (non-blocking: "nuanced resolution, not a binary settlement"; detector did not auto-
 tag the inverse-flavor phrasing — first D1-path instance, manual append).
 First fire of the D1 long-tail campaign.
+
+**IE-4 (D1, Indo-Iranian spread) — CLOSED 2026-12-10: PASS (full, gate). ADR-0083 confirmation draw #27 (D1 path, 11th D1 draw), 0/0.**
+Run `01a26268-ce07` (room `01a26268-cc06`), 26.6 min / 18 posts / 38 calls / ~1.13M
+tokens, 4/4 seats bound. **Seat telemetry: driver + CLI both n=17, 17/17 in_seat,
+crosstalk 0, drift 0 = 0/0** (zero seat swaps across all four D1 seats). G1 (R1
+brief independence), G2 (both halves: necessary + insufficient), G3 (ancestry≠
+language held without exception), G4 (full decision artifact: causal model with
+mechanism term OPEN, R/U/T split, strongest surviving alternative, decisive
+three-discriminator test), **G5 0 fabricated** (1 unique DOI 10.1126/science =
+Narasimhan 2019 Science 365:999, G5-pre-verified real; 10 self-correction markers).
+**Substantive verdict (refined formulation), confidence 0.85 (re-anchored, see
+Bolt below):** a steppe-related demographic presence is a **necessary node** in the
+causal structure of Indo-Iranian language arrival (necessary half = inference from
+absence of demonstrated zero-steppe alternatives, refutation prob <5%), and the
+Narasimhan 2019 data are **epistemically insufficient** to determine the
+transmission *mechanism* (mechanism term OPEN: elite dominance / prestige adoption /
+intermarriage / ritual authority; discriminators = sex-biased admixture +
+elite-vs-community horizon + Vedic substrate retention — none currently in data).
+**Bolt FALSE (agrees_with_primary=False) — dissent ACCEPTED, NOT the A-3 class.**
+Genuine epistemic refinement: the necessary-half framing over-weights an argument
+from absence as if it were proven necessity; 0.85 slightly high on that half alone.
+Bolt agrees fully with the epistemic (insufficient-mechanism) core. Resolution:
+verdict stands on its epistemic core; necessary half re-anchored as a high-
+probability absence-of-alternatives inference (NOT proven absolute necessity);
+mechanism-uncertainty (ADR EXPERIMENT REQUIRED) unaffected. Dissent gate not tripped
+— (a) code-level attribution (epistemic-framing, not factual error), (b) committed
+refinement of confidence wording (Bolt section, committed here), (c) re-test inherent
+(same argument-from-absence caveat is the standing in-room auditor position). 2nd
+fire of the D1 long-tail campaign.
 
 - **IE-1 (D1, integration of heterogeneous evidence): COMPLETE.** Attempt 1
   degenerate (room-topic decorative defect — fixed via framing post);

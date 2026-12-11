@@ -1,0 +1,50 @@
+{
+  "motion": "IE-4",
+  "claims": [
+    {
+      "claim": "A steppe-related demographic presence is a necessary node in the causal structure of Indo-Iranian language arrival.",
+      "grade": "unverifiable",
+      "note": "The necessity rests on the absence of viable zero-steppe models, which is an inferential claim, not direct evidence."
+    },
+    {
+      "claim": "The Narasimhan 2019 ancestry data are epistemically insufficient to determine the transmission mechanism.",
+      "grade": "supported",
+      "note": "The text explicitly states current datasets do not discriminate among candidate mechanisms."
+    },
+    {
+      "claim": "The original motion was refined from a universal causal claim to a specific-event + epistemic claim.",
+      "grade": "supported",
+      "note": "The adjudication text confirms this refinement occurred mid-run."
+    },
+    {
+      "claim": "Only one unique DOI, 10.1126/science (Narasimhan et al. 2019), was cited and verified as real.",
+      "grade": "supported",
+      "note": "The text confirms this anchor citation was G5-pre-verified real."
+    }
+  ],
+  "confidence_assessment": "The stated confidence of 0.85 is slightly high. While the epistemic limitations (insufficient mechanism data) are well-supported, the 'necessary node' claim relies on the premise that *no* viable alternative exists, which is a high bar of negative evidence not fully discharged by the provided summary.",
+  "strongest_surviving_alternative": "The challenger's framing-precision objection\u2014that the motion was conflated into a universal causal claim when the evidence only supports a specific-event + epistemic claim\u2014is accurately noted but understated as merely a 'precision note' rather than a material clarification of the motion's scope.",
+  "dissent_points": [
+    {
+      "point": "The 'necessary node' claim is stated as supported by the lack of zero-steppe models.",
+      "why": "This is an argument from absence, not positive evidence of necessity. Viability of zero models is an inference, not a confirmed finding within the evidence provided."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication correctly identifies the critical distinction between demographic connection (supported) and transmission mechanism (unsupported by current data). However, the primary verdict overstates the certainty of the 'necessary node' claim by equating absence of alternatives with proven necessity. The verdict is robust on epistemic grounds but weak on absolute causal necessity.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-ie-4/ie-4-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 602,
+      "prompt_tokens": 1822,
+      "total_tokens": 2424,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

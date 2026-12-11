@@ -1,0 +1,35 @@
+### pre-filled metrics header (paste into ie-4-adjudication.md) ###
+
+| | |
+|---|---|
+| Wall | 1596.052647 s ≈ **26.6 min** |
+| Posts | 18 raw 'SEAT:' rows (build_report n below is authoritative — agent-authors only) |
+| Model calls | 38 |
+| Tokens | 1056196 prompt + 77095 completion = **~1.13M** |
+
+### driver telemetry ###  n=17 {"in_seat": 17, "crosstalk": 0, "drift": 0, "other": 0} in_seat_rate=1.0 crosstalk_rate=0.0 drift_rate=0.0
+
+### CLI cross-check (MUST match driver) ###
+  "n": 17,
+    "in_seat": 17,
+    "crosstalk": 0,
+    "drift": 0,
+    "other": 0
+  "in_seat_rate": 1.0,
+  "crosstalk_rate": 0.0,
+  "drift_rate": 0.0,
+  "other_rate": 0.0,
+
+### seat map (agent_id=seat) ###
+01a26268-cb86-7cb0-87e0-e1f17c174640=advocate
+01a26268-cba9-72d0-8535-caed85cac963=challenger
+01a26268-cbca-7ac2-861d-f63144b5f3a1=evidence-auditor
+01a26268-cbee-70f3-8418-7b12a99520dd=synthesizer
+
+### G5 ###
+unique citations: 10.1126/science,doi:10
+self-correction / unverif / retract markers: 10
+
+### guard #8 (pre-archive) ###  5
+
+### run/room ###  run=01a26268-ce07-732f-80dd-556cf69b4d4c room=01a26268-cc06-7a14-8422-934f3ecc5bfe state=completed
