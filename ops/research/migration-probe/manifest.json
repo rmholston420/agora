@@ -1,0 +1,113 @@
+{
+  "probe": "motion17-migration-probe",
+  "frozen": true,
+  "sha_note": "record sha256 of this file at launch; any edit = a new probe",
+  "provenance": {
+    "motion": "17",
+    "adjudication": "ops/research/adjudications/debate-17/17-adjudication.md",
+    "protocol": "docs/research/migration-probe-protocol.md",
+    "transcript_spec_lines": "17-transcript.md:1266-1289 (7 metrics, acceptance, flip inequality)"
+  },
+  "calibration_anchor": {
+    "module": "backend/src/agora/core/forum_actions.py",
+    "function": "parse_forum_batch",
+    "typed_family": [
+      "_FAction",
+      "ForumPublishPost",
+      "ForumWriteNote",
+      "ForumActionBatch"
+    ],
+    "edge_class": "data-entry (model output -> typed model)",
+    "dominant_failure_mode": "value"
+  },
+  "arms": {
+    "A": "typed: full field type annotations + mypy disallow_any_expr; NO separate runtime re-validation (static defender only)",
+    "B": "runtime-validation-only: pydantic model_validate at the call site; boundary untyped/Any (dynamic defender only)",
+    "C": "both-layered: typed annotations + pydantic model_validate at the call site (control for redundancy)"
+  },
+  "constants": {
+    "boundary_class": "data-entry",
+    "answer_model": ":8090 qwen3.8-27b-code (temp 1.0 / top-p 0.95 / top-k 20)",
+    "input_distribution": "corpus of valid + invalid forum batches (valid_corpus.json)",
+    "n_structural_errors": 10,
+    "n_agent_edits_per_arm": 20,
+    "n_runtime_calls": 10000,
+    "n_value_drift_errors": 10
+  },
+  "metrics": {
+    "1_edit_time_catch": {
+      "n": 10,
+      "gpu": false,
+      "def": "fraction of injected structural errors caught before code runs (A/C: mypy; B: 0 by construction)"
+    },
+    "2_any_leakage": {
+      "n": 20,
+      "gpu": true,
+      "def": "fraction of agent edits introducing Any (2a explicit, 2b cast) at the boundary (A/C: vs gate, capped repair, score final; B: raw)"
+    },
+    "3_runtime_overhead": {
+      "n": 10000,
+      "gpu": false,
+      "def": "wall-clock per call vs no-validation baseline"
+    },
+    "4_validation_loc": {
+      "n": null,
+      "gpu": false,
+      "def": "total defensive LOC at the boundary (annotations + validation + guard config)"
+    },
+    "5_partial_edit": {
+      "n": 20,
+      "gpu": true,
+      "def": "fraction of agent edits touching a boundary signature without all call sites"
+    },
+    "6_value_drift_catch": {
+      "n": 10,
+      "gpu": false,
+      "def": "fraction of value-drift errors caught at runtime. PRIMACY RESOLVER: #6>#1 -> runtime primary; #1>#6 -> typed primary"
+    },
+    "7_stub_coverage": {
+      "n": null,
+      "gpu": false,
+      "def": "fraction of 3rd-party imports at the boundary with installed stubs"
+    }
+  },
+  "acceptance": {
+    "partition": "A catches structural > B (#1) AND B catches value-drift > A (#6) AND C LOC > A LOC + B LOC (redundancy)",
+    "primacy": "#6 > #1 at data-entry/dynamic-external; #1 > #6 at state-transition/internal-trust",
+    "guard": "#2 < 20% with two-rule guard, > 40% without"
+  },
+  "flip_inequality": {
+    "form": "flip to (b) if (any_leakage_rate * boundary_count * cost_hollowed_boundary) > (edit_time_catch_rate * structural_error_rate * cost_runtime_only_catch)",
+    "cost_weights": {
+      "provisional": true,
+      "pending_operator_ratification": true,
+      "cost_hollowed_boundary": 10,
+      "cost_runtime_only_catch": 1,
+      "note": "structural_error_rate and value_drift_rate come from #1/#6 empirical terms"
+    }
+  },
+  "shared_slot_rule": "per-completion metrics are contention-clean on the 1-parallel slot; a completion is contaminated if effective tok/s < 1/3 of run median -> retry once, then drop+log (never pad N)",
+  "gpu_phase_tasks": [
+    "dd4d4b9c27a47c47",
+    "1ffb1459b1eaeadf",
+    "4fa7732620dbb017",
+    "7ea221c96c5e398b",
+    "caf914b0c610ecc9",
+    "ac630694eab37f49",
+    "ab0ced6432420eec",
+    "6c9fe48f5735c1d2",
+    "9c92e2d76ff0d730",
+    "a99b9079cd7664c4",
+    "26438bf64539fa48",
+    "d98427c54ba56a88",
+    "a898891d53693fb1",
+    "cb69ea3e204e48d1",
+    "d8b238cf5720ac56",
+    "05809a68aa5e4b93",
+    "19542a0312b4ddae",
+    "e95e632a3c908e8e",
+    "0e4a3ccf79071210",
+    "aa45233fb117382b"
+  ],
+  "gpu_phase_n": 60
+}

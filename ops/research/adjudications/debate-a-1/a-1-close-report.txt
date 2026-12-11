@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Wall | 2896.671476 s ≈ **48.3 min** |
+| Wall | 2896.7 s ≈ **48.3 min** |
 | Posts | 25 raw 'SEAT:' rows (build_report n below is authoritative — agent-authors only) |
-| Model calls | 52 |
-| Tokens | 1631926 prompt + 134016 completion = **~1.77M** |
+| Model calls | 52 (driver metrics bundle — authoritative) |
+| Tokens | 1631926 prompt + 134016 completion = **~1.77M** (driver metrics bundle — authoritative) |
 
 ### driver telemetry ###  n=24 {"in_seat": 24, "crosstalk": 0, "drift": 0, "other": 0} in_seat_rate=1.0 crosstalk_rate=0.0 drift_rate=0.0
 
@@ -28,8 +28,9 @@
 
 ### G5 ###
 unique citations: arXiv:2311.17371
+venue citations (MANUAL-CONFIRM — not in the arXiv/DOI gate): ICML 2024,PMLR 235 (9 line(s))
 self-correction / unverif / retract markers: 4
 
-### guard #8 (pre-archive) ###  5
+### guard #8 (pre-archive) ###  4
 
 ### run/room ###  run=01a26366-bf8c-71a6-8514-491646d2b39a room=01a26366-bd9b-7f5c-85ed-b57de39ecd77 state=completed

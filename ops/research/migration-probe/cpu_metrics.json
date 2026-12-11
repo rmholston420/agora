@@ -1,0 +1,49 @@
+{
+  "arm_defs": {},
+  "metrics": {
+    "1_edit_time_catch_static": {
+      "note": "STATIC (mypy) pre-run catch. B=0 by construction (untyped). A/C measured by mypy in run_mypy_static.py (separate, needs the typed fixture). Runtime pydantic catches shown for cross-ref.",
+      "B_static": 0.0,
+      "A_static": "see mypy run",
+      "C_static": "see mypy run",
+      "crossref_runtime_catch": {
+        "B": 0.9,
+        "C": 0.9
+      }
+    },
+    "6_value_drift_catch": {
+      "note": "RUNTIME catch of value-drift (annotation was valid; world changed).",
+      "B": 0.7,
+      "A": 0.0,
+      "C": 0.7,
+      "primacy_resolver": "see VERDICT (compare #1 vs #6)"
+    },
+    "3_runtime_overhead": {
+      "n_calls": 10000,
+      "baseline_mean_us": 0.05017234943807125,
+      "A_mean_us": 0.05066338926553726,
+      "B_mean_us": 2.1640805061906576,
+      "B_median_us": 2.1439045667648315,
+      "C_mean_us": 2.1616846323013306,
+      "B_vs_baseline_pct": 4213.293139405055,
+      "C_vs_baseline_pct": 4208.517851988458
+    },
+    "4_validation_loc": {
+      "note": "Counted on the arm's boundary function (see arm_snippets.py for the exact lines counted)."
+    },
+    "7_stub_coverage": {
+      "third_party_imports": [
+        "pydantic"
+      ],
+      "coverage_detail": [
+        [
+          "pydantic",
+          true
+        ]
+      ],
+      "fraction": 1.0,
+      "note": "stdlib (json/re/typing) excluded; pydantic ships py.typed"
+    }
+  },
+  "corpus": {}
+}
