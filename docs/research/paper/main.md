@@ -1,7 +1,8 @@
 # Evidence-Governed Multi-Agent Debate as a Tier-2 Decision Engine: A 41-Motion Field Study of the Agora Platform
 
 **Status:** draft for submission · **Date:** 2026-12-11 · **Series state:** 41/41 motions closed
-(final series commit `4f62e67`; post-series flagship motion 21 closed 2026-12-11)
+(final series commit `4f62e67`; post-series flagship motion 21 closed 2026-12-11) ·
+**a-1 state:** pilot complete (PROMOTE, 2026-12-11), full D-arm run staged and held
 
 **Primary data sources (all paths relative to the Agora repository root):**
 `docs/research/debate-series-index.md` (per-motion master index) ·
@@ -647,7 +648,7 @@ not developed here.)
 
 ---
 
-## 8. The a-1 ablation (in flight)
+## 8. The a-1 ablation (pilot complete, full run staged and held)
 
 **Design** (`docs/research/tier2-existence-ablation-protocol.md`): four arms on
 12 bounded-evidence hypothesis-evaluation tasks (6 archaeogenomics/comparative +
@@ -693,8 +694,23 @@ budget, ~8.53M tokens), then extract → score → frozen gate → adjudication 
 Bolt second opinion → index + commit. Wall estimate, corrected from the
 protocol's initial 15–25 h to **~4–5 days** on the single slot using the
 measured 30.9 tok/s (commit `a4d40b0`; protocol §6 retains the 15–25 h as the
-pure :8090-occupancy lower bound). The pilot is currently burning :8090
-(2026-12-11). **This paper reports the design; the result is pending.**
+pure :8090-occupancy lower bound).
+
+**Pilot outcome (2026-12-11, completed 117 records / 33.7 min wall after one
+contention-resume):** R1 **27.50 tok/s** effective (≥20 P1 gate), R3 **99%**
+DECISION extraction (116/117), R4 clean (zero 4xx/5xx, zero at-cap, zero
+empty, zero finish=length), R2 directional 3/9 per arm (task 03 correct for
+all arms; 06 and 18 not). The R5 all-arms-wrong flag fired on six cells
+(06×3, 18×3); operator resolution (`docs/research/tier2-existence-pilot-r5-
+resolution.md`) found **no rubric flaw** — both tasks are on-mission signals:
+all A/B/C answers dropped the gold's "provisional pending a 150-query battery"
+status (06) and asserted a *resolved* primary default where the gold holds it
+**unresolved pending inventory** (18). The arms systematically under-report
+epistemic uncertainty — exactly the failure mode the D-vs-arms contrast is
+designed to measure. All quantitative PROMOTE gates pass; the operator call
+is **PROMOTE**. The full D-arm run is staged (fire-ready) but **held** at
+operator direction to free the GPU slot. **This paper reports the design and
+the pilot; the full-run result is pending.**
 
 ---
 
