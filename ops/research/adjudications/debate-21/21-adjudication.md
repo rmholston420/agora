@@ -130,7 +130,7 @@ existing logs) — no lane contention.
 
 ## Bolt second opinion
 
-Bolt-E4B (:8092 CPU) — `docs/research/second-opinion/21-bolt.json`:
+Bolt-E4B (:8092 CPU) — `docs/research/second-opinion/21.md-bolt.json`:
 
 - **agrees_with_primary_verdict: FALSE**
 - **Claims graded: 7/7 supported** (3-rounds+17-seats, ~1.28M tokens, G1 verbatim
