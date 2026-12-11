@@ -1,0 +1,55 @@
+{
+  "motion": "ie-5.md",
+  "claims": [
+    {
+      "claim": "Seat telemetry confirmed 24/24 seats in_seat with zero crosstalk or drift.",
+      "grade": "supported",
+      "note": "Matches driver report: n=24, 24/24 in_seat, 0/0."
+    },
+    {
+      "claim": "G1, G2, G3, and G4 verdicts were all MET based on established protocols.",
+      "grade": "supported",
+      "note": "Each gate verdict is explicitly stated as MET in the artifact."
+    },
+    {
+      "claim": "Two unique DOIs were verified as live-verified real: 10.1057/s41599-025-04986-7 and 10.1515/ling-2020-0060.",
+      "grade": "unverifiable",
+      "note": "Verification is cited as independent confirmation but the auditor cannot perform live DOI checks."
+    },
+    {
+      "claim": "The minimum gap between Inner IE and Balto-Slavic breakups is 476 years, not 1500 years.",
+      "grade": "supported",
+      "note": "Cited as a resolution derived from the room's findings (point 6)."
+    },
+    {
+      "claim": "The minimal defensible model is a standard IE branching backbone plus exactly one justified directed contact edge.",
+      "grade": "supported",
+      "note": "Stated as the resolved data-level verdict."
+    }
+  ],
+  "confidence_assessment": "The confidence in the procedural and data-level resolutions (e.g., G1-G5 MET, 476-year gap) appears highly justified as these are internally consistent claims supported by stated telemetry and consensus. However, confidence in the G5 citation verification relies on the agent's claim of 'independent confirmation' rather than direct audit evidence, lowering overall external confidence.",
+  "strongest_surviving_alternative": "The 'dialect-continuum' reading of Q2, which requires independent verification as a named-author, peer-reviewed scholarly position, rather than relying on the lexicostatistic CI output structure.",
+  "dissent_points": [
+    {
+      "point": "Verification of the two specific DOIs (G5)",
+      "why": "The artifact claims 'live-verified real' and 'evidence-auditor independently confirmed,' but this confirmation is not present in the input evidence provided for audit."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The primary verdict (Motion NOT supported as a model claim) is well-supported by the finding that 'tree + 1 edge' is empirically equivalent to 'network' for this case. The artifact successfully resolves data-level questions while correctly flagging Q2 as genuinely unresolved, pending external data.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-ie-5/ie-5-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 681,
+      "prompt_tokens": 2369,
+      "total_tokens": 3050,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

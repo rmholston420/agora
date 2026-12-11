@@ -52,14 +52,15 @@ suggested sequence within itself).
 
 ## Progress
 
-> **TRUE ROSTER (verified 2026-12-10, post-IE-4):** **36/41 closed** — D3 20/20
+> **TRUE ROSTER (verified 2026-12-10, post-IE-5):** **37/41 closed** — D3 20/20
 > (01–20; **02 was ALWAYS closed** in the opening sequence, run `01a2508b`, D3
 > PASS — the "02 gap" was a compaction grep artifact, not a real gap), D2 6/6
-> (ANE-1/2/2-B′/3, I-1/2/3), D1 10/15 (IE-1, B-1, A-2, A-3, A-4, A-5 standalone +
-> IE-2 & B-5 exercised within the EXP-1 additive pilot + **IE-3 & IE-4 CLOSED
-> 2026-12-10**). **5 D1 long-tail motions remain (IE-5, B-2/3/4, A-1) — ALL DRAFTED
-> + G5-pre-verified (commit `03b1622`), firing in sequence to close the full 41.**
-> The earlier "9 D1 unfired + 02 unclear" framing was the compaction miscount.
+> (ANE-1/2/2-B′/3, I-1/2/3), D1 11/15 (IE-1, B-1, A-2, A-3, A-4, A-5 standalone +
+> IE-2 & B-5 exercised within the EXP-1 additive pilot + **IE-3/4/5 CLOSED
+> 2026-12-10 — the entire IE ARC IS NOW COMPLETE**). **4 D1 long-tail motions
+> remain (B-2/3/4, A-1) — ALL DRAFTED + G5-pre-verified (commit `03b1622`), firing
+> in sequence to close the full 41.** The earlier "9 D1 unfired + 02 unclear"
+> framing was the compaction miscount.
 
 **IE-3 (D1, Anatolian route) — CLOSED 2026-12-10: PASS (full, gate). ADR-0083 confirmation draw #26 (D1 path, 10th D1 draw), 0/0.**
 Run `01a26239-676f` (room `01a26239-6589`), 42.9 min / 24 posts / 50 calls / ~1.58M
@@ -112,6 +113,42 @@ mechanism-uncertainty (ADR EXPERIMENT REQUIRED) unaffected. Dissent gate not tri
 refinement of confidence wording (Bolt section, committed here), (c) re-test inherent
 (same argument-from-absence caveat is the standing in-room auditor position). 2nd
 fire of the D1 long-tail campaign.
+
+**IE-5 (D1, tree vs network — IE phylogeny) — CLOSED 2026-12-10: PASS (full, gate). ADR-0083 confirmation draw #28 (D1 path, 12th D1 draw), 0/0.**
+Run `01a26289-3e67` (room `01a26289-3c7b`), 39.6 min / 25 posts / 42 calls / ~1.46M
+tokens, 4/4 seats bound. **Seat telemetry: driver + CLI both n=24, 24/24 in_seat,
+crosstalk 0, drift 0 = 0/0** (zero seat swaps; the synthesizer's own truncated
+Round-3 post was completed in-seat in a follow-up). G1 (R1 brief independence),
+G2 (both halves: tree-suffices + network-required), G3 (stratum discipline held —
+the 4 shared BS-IIr items COLD/GREEN/HAIR/TO-SWIM explicitly classified *lexical*,
+keeping them on the contact side, not a deep phylogenetic node), G4 (full decision
+artifact: O/I/S discipline, R/U/T split, minimal backbone + 1 contact edge,
+falsifiability gate on the load-bearing claim), **G5 0 fabricated** (2 unique DOIs
+both live-verified: 10.1057/s41599-025-04986-7 = Kassian & Starostin 2025 H&SSC
+12(11) [anchor] + 10.1515/ling-2020-0060 = Kassian et al. 2021 *Linguistics*
+59(4):949–979 "Rapid radiation of the inner Indo-European languages" — the exact
+Inner IE 3357–2162 BC / BS 1686–855 BC dating cited; 24 self-correction markers,
+highest of the three IE fires).
+**Substantive verdict:** motion **NOT supported as a model claim; partially
+supported as a methodological principle.** The minimal defensible model = a standard
+IE **branching backbone (mandatory) + exactly ONE justified directed contact edge**
+(Q3 substratum → Slavic strong / → Baltic weak; one donor, one bounded zone, one
+gradient). Decisive: **"tree + 1 edge" and "network with a backbone" are
+empirically equivalent for this case** (one donor/zone/gradient) — so the label
+choice is TERMINOLOGICAL, not substantive; adding "network" as a model buys no
+explanatory power, hence the model claim fails while the *methodological principle*
+(test for contact in long-branch subgroups) stands. Q1 (4 BS-IIr items) = tree
+(proto-node innovations, normal turnover); the "1500-year gap" is a CI artifact —
+the minimum Inner-IE → BS gap is **476 years**; drift excluded for both systems
+(divergence ≠ convergence) and lexical (consistent phonological fingerprint: IE
+p t k > b d g, bʰ dʰ gʰ > p t k, satem). **Genuinely open: Q2 (Balto-Slavic accent)**
+— 3 competing hypotheses (descent / system-diffusion / Balto-Finnic contact), no
+geographic-gradient data; descent is the simpler default. Decisive test: does the
+lexicostatistic method produce a *gradient* (process duration) or a *point + CI*
+(estimation uncertainty)? ADR = DATA REQUIRED (Q2). **Bolt TRUE (agrees=TRUE)** —
+single minor dissent = audit-trail class (the G5 DOI verification was operator
+performed out-of-band, not inside Bolt's input artifact); not an A-3 case, not a
+gate trip. 3rd fire of the D1 long-tail campaign — **IE ARC COMPLETE.**
 
 - **IE-1 (D1, integration of heterogeneous evidence): COMPLETE.** Attempt 1
   degenerate (room-topic decorative defect — fixed via framing post);
