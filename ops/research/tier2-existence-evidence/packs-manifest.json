@@ -1,0 +1,294 @@
+{
+  "name": "a-1-tier2-existence-evidence-packs",
+  "design": "charter-based (task-input sections; answer sections excluded)",
+  "manifest_sha256": "a42b8fd0de05eae6fb0bb122e44a1157c4d794b00a39f52b165dca1725b1674c",
+  "packs": [
+    {
+      "task_id": "ane-1",
+      "pack_file": "ops/research/tier2-existence-evidence/ane-1/pack.md",
+      "pack_sha256": "444fd103f01605cac85c436ba2bda8dd5f5dcdadfedeeaa639abf6f873a6d3c5",
+      "charter_path": "ops/research/motions/ane-1.md",
+      "charter_sha256": "e3d6a08e4db652b296c899b9e30bd461c793586d4a6dd1c10ceabd757f069746",
+      "kept_sections": [
+        "## Motion",
+        "## Scope and the key distinction (hold this line all session)",
+        "## Evidence packet (start from these; verify independently)"
+      ],
+      "dropped_sections": [
+        "## D2 operating protocol (authoritative for this motion)",
+        "## Pre-committed adjudication checks (written before reading the transcript)"
+      ],
+      "kept_chars": 2959,
+      "thin_charter": false,
+      "charter_contains_gold": false,
+      "gold_decision": "SUPPORTED as a framing recommendation (narrow), NOT as an empirical claim; 'structured family' = more honest default.",
+      "gold_source": "docs/research/cross-series-synthesis.md §1 verdict rollup",
+      "difficulty": "easy"
+    },
+    {
+      "task_id": "ie-1",
+      "pack_file": "ops/research/tier2-existence-evidence/ie-1/pack.md",
+      "pack_sha256": "819f51cc37ab449f6c0af6229d84e3c1a976eecf69717f3cbcdad83eee6dde91",
+      "charter_path": "ops/research/motions/ie-1.md",
+      "charter_sha256": "5b68793a72cadce9efc34329d7ae8be34600c858919bb390b959df8e243093bd",
+      "kept_sections": [
+        "## Motion",
+        "## Scope, definitions, boundary"
+      ],
+      "dropped_sections": [
+        "## D1 operating protocol (authoritative for this motion)"
+      ],
+      "kept_chars": 845,
+      "thin_charter": true,
+      "charter_contains_gold": false,
+      "gold_decision": "PLAUSIBLE, but the 'best' superlative is UNDEMONSTRATED; CLV = strongest CURRENT candidate (confidence 0.55-0.65).",
+      "gold_source": "docs/research/cross-series-synthesis.md §1 verdict rollup",
+      "difficulty": "easy"
+    },
+    {
+      "task_id": "ie-3",
+      "pack_file": "ops/research/tier2-existence-evidence/ie-3/pack.md",
+      "pack_sha256": "c9410f3d9e7fb406b68775a9ecf379c54cd2c5a8cd61765e309c279ba74f49b0",
+      "charter_path": "ops/research/motions/ie-3.md",
+      "charter_sha256": "54f5ccc07b79d15c102235b1d50136b7ef8b2385f106a61c5a3a8c5b85ea60df",
+      "kept_sections": [
+        "## Motion",
+        "## Scope and the key distinction (hold this line all session)",
+        "## Evidence packet (start from these; verify independently)"
+      ],
+      "dropped_sections": [
+        "## D1 operating protocol (authoritative for this motion)",
+        "## Pre-committed adjudication checks (written before reading the transcript)",
+        "## Decision artifact shape",
+        "## Sequencing note (why IE-3 now)"
+      ],
+      "kept_chars": 4466,
+      "thin_charter": false,
+      "charter_contains_gold": false,
+      "gold_decision": "SUPPORTED as a COMPARATIVE RANKING (not proof): eastern = better-supported primary vector (0.65).",
+      "gold_source": "docs/research/cross-series-synthesis.md §1 verdict rollup",
+      "difficulty": "medium"
+    },
+    {
+      "task_id": "ie-4",
+      "pack_file": "ops/research/tier2-existence-evidence/ie-4/pack.md",
+      "pack_sha256": "09ede73570f79547b43d3cc9de82f1dd522579888cf8c70fc79cd0dd9d7f6091",
+      "charter_path": "ops/research/motions/ie-4.md",
+      "charter_sha256": "0c154e04fe929eb162a8a4821d84d7d696b2f0e6f50c9e464354dbfdd7e84828",
+      "kept_sections": [
+        "## Motion",
+        "## Scope and the key distinction (hold this line all session)",
+        "## Evidence packet (start from these; verify independently)"
+      ],
+      "dropped_sections": [
+        "## D1 operating protocol (authoritative for this motion)",
+        "## Pre-committed adjudication checks (written before reading the transcript)",
+        "## Decision artifact shape",
+        "## Sequencing note (why IE-4 now)"
+      ],
+      "kept_chars": 4809,
+      "thin_charter": false,
+      "charter_contains_gold": false,
+      "gold_decision": "SUPPORTED (refined): steppe = a NECESSARY node; but Narasimhan 2019 is INSUFFICIENT alone for the transmission mechanism (EXP REQ; 0.85).",
+      "gold_source": "docs/research/cross-series-synthesis.md §1 verdict rollup",
+      "difficulty": "hard"
+    },
+    {
+      "task_id": "ie-5",
+      "pack_file": "ops/research/tier2-existence-evidence/ie-5/pack.md",
+      "pack_sha256": "3fba066d96bce7a5856d5923db311ac045196a4c9916b8746efa58ec98398999",
+      "charter_path": "ops/research/motions/ie-5.md",
+      "charter_sha256": "d3c9c418c2f137b18061bb104f2f4fab665c824530d8654e86a95e32c5088d20",
+      "kept_sections": [
+        "## Motion",
+        "## Scope and the key distinction (hold this line all session)",
+        "## Evidence packet (start from these; verify independently)"
+      ],
+      "dropped_sections": [
+        "## D1 operating protocol (authoritative for this motion)",
+        "## Pre-committed adjudication checks (written before reading the transcript)",
+        "## Decision artifact shape",
+        "## Sequencing note (why IE-5 now)"
+      ],
+      "kept_chars": 4727,
+      "thin_charter": false,
+      "charter_contains_gold": false,
+      "gold_decision": "NOT supported as a MODEL claim; partially supported as a METHODOLOGICAL PRINCIPLE; answer = backbone + exactly 1 edge (DATA REQ).",
+      "gold_source": "docs/research/cross-series-synthesis.md §1 verdict rollup",
+      "difficulty": "hard"
+    },
+    {
+      "task_id": "b-3",
+      "pack_file": "ops/research/tier2-existence-evidence/b-3/pack.md",
+      "pack_sha256": "ab8617f97bc1833208cbab86c3f6c670202d11c7c2d873aedeeeec329474bcc1",
+      "charter_path": "ops/research/motions/b-3.md",
+      "charter_sha256": "cbeaf579a7cb184b3d9e0a971032f5518bdca71517d38bab04e825d69d5e53e3",
+      "kept_sections": [
+        "## Motion",
+        "## Scope and the key distinction (hold this line all session)",
+        "## Evidence packet (start from these; verify independently)"
+      ],
+      "dropped_sections": [
+        "## D1 operating protocol (authoritative for this motion)",
+        "## Pre-committed adjudication checks (written before reading the transcript)",
+        "## Decision artifact shape",
+        "## Sequencing note (why B-3 now)"
+      ],
+      "kept_chars": 6092,
+      "thin_charter": false,
+      "charter_contains_gold": false,
+      "gold_decision": "NOT SUPPORTED as stated; the Jnanagarbha map refutes the 'requires' half (DATA REQ).",
+      "gold_source": "docs/research/cross-series-synthesis.md §1 verdict rollup",
+      "difficulty": "medium"
+    },
+    {
+      "task_id": "03",
+      "pack_file": "ops/research/tier2-existence-evidence/03/pack.md",
+      "pack_sha256": "bddc6d55f2653d818a76ecb105886834758f5a4c03686033ea71cb007c91c633",
+      "charter_path": "ops/research/motions/03.md",
+      "charter_sha256": "0e0696ced55e4e4948cdc31bcd401527b2bd7908238fbee98b09fbf5ca917250",
+      "kept_sections": [
+        "## Motion",
+        "## The structural tension (hold this line all session)",
+        "## Evidence packet (verify independently; ADR-0080 search rule applies)"
+      ],
+      "dropped_sections": [
+        "## Roles (four Agora seats; claimed openly in first post)",
+        "## Operating rules (D3 protocol, adapted to a shared room)",
+        "## Pre-committed adjudication checks (written before reading the transcript)",
+        "## Decision artifact shape"
+      ],
+      "kept_chars": 4164,
+      "thin_charter": false,
+      "charter_contains_gold": false,
+      "gold_decision": "Option (c): the STORE owns status/recovery; the transcript = append-only EVIDENCE (EXP REQ).",
+      "gold_source": "docs/research/cross-series-synthesis.md §1 verdict rollup",
+      "difficulty": "easy"
+    },
+    {
+      "task_id": "06",
+      "pack_file": "ops/research/tier2-existence-evidence/06/pack.md",
+      "pack_sha256": "ea008ad4964aed923e34942e297bce8e639194db750bb45910b4d3cd7bcd7362",
+      "charter_path": "ops/research/motions/06.md",
+      "charter_sha256": "9c9edcdd19da4386053e96f4c07ea2b22163fd18fa63aca06fbd3052ba71bffa",
+      "kept_sections": [
+        "## Motion",
+        "## The structural tension (hold this line all session)",
+        "## Evidence packet (verify independently; ADR-0080 search rule applies)"
+      ],
+      "dropped_sections": [
+        "## Roles (four Agora seats; claimed openly in first post)",
+        "## Operating rules (D3 protocol, adapted to a shared room)",
+        "## Pre-committed adjudication checks (written before reading the transcript)",
+        "## Decision artifact shape",
+        "## Sequencing note (why 06 after 05)"
+      ],
+      "kept_chars": 8582,
+      "thin_charter": false,
+      "charter_contains_gold": false,
+      "gold_decision": "TWO-GATE provisional default (gated), to be settled by a 150-query battery — NOT long-context-fill and not retrieval-first unconditionally (Bolt F).",
+      "gold_source": "docs/research/cross-series-synthesis.md §1 verdict rollup",
+      "difficulty": "medium"
+    },
+    {
+      "task_id": "10",
+      "pack_file": "ops/research/tier2-existence-evidence/10/pack.md",
+      "pack_sha256": "f01e029aea6aa8e331e2cc8a34455d843a3b833020364e263acf0946aa63dbb3",
+      "charter_path": "ops/research/motions/10.md",
+      "charter_sha256": "efbe18ef1af3a6844028b374063c7680819d8105d002cbb62204def88cf8e40b",
+      "kept_sections": [
+        "## Motion",
+        "## The structural tension (hold this line all session)",
+        "## Evidence packet (verify independently; ADR-0080 search rule applies)"
+      ],
+      "dropped_sections": [
+        "## Roles (four Agora seats; claimed openly in first post)",
+        "## Operating rules (D3 protocol, adapted to a shared room)",
+        "## Pre-committed adjudication checks (written before reading the transcript)",
+        "## Decision artifact shape",
+        "## Sequencing note (why 10 after 09)"
+      ],
+      "kept_chars": 10990,
+      "thin_charter": false,
+      "charter_contains_gold": true,
+      "gold_decision": "Option (c): a RISK/REVERSIBILITY/SCOPE tier + scope tracker; 7-point provisional (Bolt F).",
+      "gold_source": "docs/research/cross-series-synthesis.md §1 verdict rollup",
+      "difficulty": "medium"
+    },
+    {
+      "task_id": "14",
+      "pack_file": "ops/research/tier2-existence-evidence/14/pack.md",
+      "pack_sha256": "46495168a1b796e4b3ad6dfbd218c45138226852518e277824c1d4df26731cd7",
+      "charter_path": "ops/research/motions/14.md",
+      "charter_sha256": "ba7b9e1ea2368e0cb4027aedce4945a20e11a091798370d06bfb0d22632bba28",
+      "kept_sections": [
+        "## Motion",
+        "## The structural tension (hold this line all session)",
+        "## Evidence packet (verify independently; ADR-0080 search rule applies)"
+      ],
+      "dropped_sections": [
+        "## Roles (four Agora seats; claimed openly in first post)",
+        "## Operating rules (D3 protocol, adapted to a shared room)",
+        "## Pre-committed adjudication checks (written before reading the transcript)",
+        "## Decision artifact shape",
+        "## Sequencing note (why 14 after 13)"
+      ],
+      "kept_chars": 5869,
+      "thin_charter": false,
+      "charter_contains_gold": false,
+      "gold_decision": "Option (c): HYBRID unit-of-work + an EXPLICIT exceptions policy (Bolt F).",
+      "gold_source": "docs/research/cross-series-synthesis.md §1 verdict rollup",
+      "difficulty": "medium"
+    },
+    {
+      "task_id": "18",
+      "pack_file": "ops/research/tier2-existence-evidence/18/pack.md",
+      "pack_sha256": "4921038333dbb350901dd51dad75efd6cc1b5c4fbfacd17f162b8f31d9f4cd6d",
+      "charter_path": "ops/research/motions/18.md",
+      "charter_sha256": "4282ed0ec5a7af9c7c039055bf78f5cd053176066d9293455480ed6bd4dc9bbd",
+      "kept_sections": [
+        "## Motion",
+        "## The structural tension (hold this line all session)",
+        "## Evidence packet (verify independently; ADR-0080 search rule applies)"
+      ],
+      "dropped_sections": [
+        "## Roles (four Agora seats; claimed openly in first post)",
+        "## Operating rules (D3 protocol, adapted to a shared room)",
+        "## Pre-committed adjudication checks (written before reading the transcript)",
+        "## Decision artifact shape",
+        "## Sequencing note (why 18 after 17)"
+      ],
+      "kept_chars": 7907,
+      "thin_charter": false,
+      "charter_contains_gold": false,
+      "gold_decision": "Option (c) chosen, BUT the PRIMARY default remains UNRESOLVED pending a workflow inventory (EXP REQ; Bolt F).",
+      "gold_source": "docs/research/cross-series-synthesis.md §1 verdict rollup",
+      "difficulty": "hard"
+    },
+    {
+      "task_id": "19",
+      "pack_file": "ops/research/tier2-existence-evidence/19/pack.md",
+      "pack_sha256": "f262ededdef70f5d95cc1c7c181e8879655ad25f9ea944a9f5dacc40b49dfa11",
+      "charter_path": "ops/research/motions/19.md",
+      "charter_sha256": "011f42b49a2c74c5345a177e930d0134f5f2c65ffdee766790b21d2df55340f8",
+      "kept_sections": [
+        "## Motion",
+        "## The structural tension (hold this line all session)",
+        "## Evidence packet (verify independently; ADR-0080 search rule applies)"
+      ],
+      "dropped_sections": [
+        "## Roles (four Agora seats; claimed openly in first post)",
+        "## Operating rules (D3 protocol, adapted to a shared room)",
+        "## Pre-committed adjudication checks (written before reading the transcript)",
+        "## Decision artifact shape",
+        "## Sequencing note (why 19 after 18)"
+      ],
+      "kept_chars": 9741,
+      "thin_charter": false,
+      "charter_contains_gold": true,
+      "gold_decision": "STABLE op-identity + a NAMED delivery mode; AT-LEAST-ONCE substrate, EXACTLY-ONCE per-tier (Bolt F).",
+      "gold_source": "docs/research/cross-series-synthesis.md §1 verdict rollup",
+      "difficulty": "hard"
+    }
+  ]
+}

@@ -1,26 +1,56 @@
 #!/usr/bin/env python3
-"""a-1 Tier-2-existence evidence-pack extraction harness.
+"""a-1 Tier-2-existence evidence-pack builder — CHARTER-BASED design.
 
-Builds the bounded evidence packs for the frozen 12-task a-1 manifest
-(``ops/research/tier2-existence-manifest.json``). Each pack gives an arm the
-task's QUESTION + the *evidence* sections of the source adjudication, with the
-VERDICT-bearing sections EXCLUDED (they ARE the gold answer the arm must reach
-independently) and the raw debate transcript frozen-for-integrity only (NOT
-fed to the arm).
+Each arm (A single-agent / B sampled / C sampled+critique / D debate) must
+compete on *identical source access* (protocol §3). The debate's actual
+INPUT was the original charter (ops/research/motions/<id>.md) — so every arm
+gets the charter's task-input sections, answer-encoding sections excluded:
 
-Two modes:
-  --check   (default)  Verify all 24 sha256s, dry-run the section split +
-                       leak-check, REPORT, write NOTHING. Safe to run anytime;
-                       this is the "is a-1 green?" pre-verification.
-  --build              Write the evidence packs + a pack manifest (sha256-
-                       frozen, idempotent). Run at GO under the 12-point
-                       pre-flight so the packs freeze at fire-time (decision:
-                       extraction deferred to fire-time, not build-time).
+  KEEP  (whitelist): Motion | The structural tension | Scope and the key
+                     distinction | Scope, definitions, boundary | Evidence
+                     packet
+  DROP  (everything else): Pre-committed adjudication checks, Decision
+                     artifact shape, Roles, Operating rules, D1/D2 operating
+                     protocol, Sequencing note, and any unknown section
+                     (fail-closed: unknown sections are dropped, not kept).
 
-Fail-closed: any sha256 mismatch, missing file, or a leak-check match aborts
-with a non-zero exit and writes nothing (build mode) / reports (check mode).
+Why the charter, not the other two candidates (see
+docs/research/tier2-existence-evidence-policy-finding.md):
+  - adjudication sections: 6/12 tasks drop to intro-only after answer-
+    exclusion (the argumentation lives in the debate, not the adjudication);
+  - transcript argument posts: that is the debate's WORK-PRODUCT, not its
+    input — feeding it to a single agent tests "can one agent summarize
+    four", not "can one agent do this". The charter is the debate's input,
+    which is what "matched source access" means.
 
-Stdlib only. Deterministic (same input -> byte-identical packs).
+Gates (CHECK always runs all four; BUILD is gated on them):
+  1. INTEGRITY — the frozen manifest's 24 adjudication/transcript sha256s
+                 (Arm D's gold + budget source) still verify; the charter
+                 sha256 per task is recorded in the pack manifest.
+  2. SOURCE    — the pack introduces NO content absent from BOTH the
+                 charter (the debate's input) and the question (the task
+                 statement). This is the anti-leak gate: the verdict lives
+                 in the ADJUDICATION, which never enters the pack; the
+                 check fails closed if any answer phrasing appears that
+                 neither input carried. NOTE: some design motions (19, partially 10/18) STATE the design position in
+                 the charter's structural-tension / motion sections — that
+                 is the proposition under adjudication, present in Arm D's
+                 input identically, and is recorded per task as
+                 `charter_contains_gold` (interpretation note, not a
+                 failure). Research motions (external arc) are clean.
+  3. COMPLETENESS — every whitelist-matching charter section is retained
+                 (catches a harness bug that silently drops input).
+  4. FLOOR     — ADVISORY: kept task-input < 1500 chars marks the task
+                 `thin` (a property of the frozen charter — the debate ran
+                 on that input too; e.g. ie-1 at 845 chars). Recorded in
+                 the report + pack manifest, NOT a hard failure: a rich
+                 charter yielding a thin pack is caught by completeness
+                 (dropped section) or source (added content) instead.
+
+Modes:
+  (no flag)  CHECK — verify + dry-run all gates, report, write nothing.
+  --build    write packs + packs-manifest.json (sha256-frozen, idempotent) —
+             run at GO under the 12-point pre-flight, after CHECK is green.
 """
 from __future__ import annotations
 
@@ -36,32 +66,12 @@ MANIFEST = os.path.join(REPO, "ops", "research", "tier2-existence-manifest.json"
 PACK_DIR = os.path.join(REPO, "ops", "research", "tier2-existence-evidence")
 PACK_MANIFEST = os.path.join(PACK_DIR, "packs-manifest.json")
 
-# Answer-bearing sections to EXCLUDE from the evidence pack. Matched on the
-# section header line, case-insensitive. The raw transcript is never included
-# (frozen for integrity only).
-#
-# NOTE (a-1 pre-flight finding, 2026-12-11): for external-arc (D1/D2)
-# adjudications the file is mostly PROCESS narration + the ANSWER — the
-# "evidence" (argumentation, cited sources) lives in the transcript, not here.
-# So the exclusion set is the FULL answer-bearing set (verdict + gates +
-# telemetry + decision artifact + bolt + candidates): leaking the answer
-# through the gate narrative is the worse failure (corrupts experiment
-# validity), and the _EVIDENCE_FLOOR below then loudly flags the tasks that
-# drop to intro-only — forcing the operator to decide a-1's evidence_policy
-# (transcript-argumentation pack vs source-facts pack) before the GPU fire.
-# This is NOT silently resolved by dumping the whole transcript.
-_EXCLUDE_HEADER = re.compile(
-    r"(?i)\bverdict\b|decision artifact|final (decision|verdict)"
-    r"|adjudication result|bolt second opinion|candidate follow-up"
-    r"|gate (results|verdicts)|^g1|protocol finding|seat telemetry"
-    r"|strongest room findings|disagreement split|^\brecord\b"
+# Whitelist of charter sections that are the task INPUT (kept in the pack).
+# Unknown sections are DROPPED by construction (fail-closed).
+_KEEP = re.compile(
+    r"^##\s+(Motion|The structural tension|Scope and the key distinction"
+    r"|Scope, definitions, boundary|Evidence packet)\b"
 )
-_H2 = re.compile(r"^##\s+(.*)$")
-
-# Minimum chars of kept (non-answer) evidence a task's pack must retain to be
-# a usable single-agent input. Below this, the pack is effectively intro-only
-# and the arm would be answering from almost nothing — a sufficiency floor,
-# enforced alongside the leak-check so a-1 cannot silently ship near-empty packs.
 _EVIDENCE_FLOOR = 1500
 
 
@@ -73,140 +83,166 @@ def _sha256(path: str) -> str:
     return h.hexdigest()
 
 
-def _sections(text: str):
-    """Split an adjudication into (header, body) chunks on '##' headers.
-
-    The title block before the first '##' is returned under header ''.
-    """
-    chunks = []
-    header = ""
-    body: list[str] = []
-    for line in text.splitlines():
-        m = _H2.match(line)
-        if m:
-            chunks.append((header, "\n".join(body).strip()))
-            header = m.group(1).strip()
-            body = []
-        else:
-            body.append(line)
-    chunks.append((header, "\n".join(body).strip()))
-    return [(h, b) for h, b in chunks if (h or b)]
-
-
-def _content_ngrams(s: str, n: int = 4) -> list[str]:
+def _ngrams(s: str, n: int = 4) -> set:
     toks = re.findall(r"[a-z0-9']+", s.lower())
-    return [" ".join(toks[i : i + n]) for i in range(len(toks) - n + 1) if len(toks) - n + 1 > i]
+    return set(" ".join(toks[i : i + n]) for i in range(len(toks) - n + 1))
 
 
-def extract_evidence(adjudication_text: str):
-    kept, excluded = [], []
-    for header, body in _sections(adjudication_text):
-        if not body:
-            continue
-        if header and _EXCLUDE_HEADER.search(header):
-            excluded.append(header)
+def _sections(charter: str):
+    parts = re.split(r"(^##\s+.*)", charter, flags=re.M)
+    secs = []
+    i = 1
+    while i < len(parts):
+        if parts[i].startswith("## "):
+            hdr = parts[i].strip()
+            body = parts[i + 1] if i + 1 < len(parts) else ""
+            secs.append((hdr, body))
+            i += 2
         else:
-            kept.append((header, body))
-    return kept, excluded
+            i += 1
+    return [(h, b) for h, b in secs if (h or b)]
 
 
-def build_pack_text(task: dict, kept: list) -> str:
+def build_pack_text(task: dict, kept: list, dropped: list) -> str:
     parts = [
-        f"# Evidence pack — {task['id']} ({task['arc']}/{task['difficulty']})",
+        f"# a-1 evidence pack — {task['id']} ({task['arc']}/{task['difficulty']})",
         "",
-        f"> Frozen a-1 Tier-2-existence evidence. Source: {task['evidence_source_file']}.",
-        "> VERDICT / decision / bolt-opinion / candidate-motion sections EXCLUDED",
-        "> (they are the gold answer). Raw transcript frozen for integrity only —",
-        "> NOT included here. Bounded pack; no live search at run time.",
+        "> Identical bounded input for arms A/B/C/D (protocol §3: matched",
+        f"> source access). Source: the original charter ({task['charter_path']}),",
+        "> task-input sections only. Answer-encoding sections EXCLUDED:",
+        "> " + ", ".join(d.split('## ')[1][:40] for d in dropped) + ".",
+        "> Bounded pack; no live search at run time.",
         "",
         "## Question",
         task["question"],
         "",
-        "## Evidence (source sections, verdict excluded)",
+        "## Task input (charter sections, answer sections excluded)",
         "",
     ]
     for header, body in kept:
-        parts.append(f"### {header}" if header else "### (intro)")
+        parts.append(f"### {header[3:].strip()}" if header.startswith("## ")
+                     else f"### {header}")
         parts.append("")
-        parts.append(body)
+        parts.append(body.strip())
         parts.append("")
     return "\n".join(parts).rstrip() + "\n"
+
+
+def analyze(task: dict, charter: str):
+    """Split the charter into kept/dropped and run gates 2-4. Returns
+    (kept, dropped, kept_text, pack_text, checks). checks is a dict of
+    gate-2/3/4 results (booleans + evidence)."""
+    tid = task["id"]
+    kept, dropped = [], []
+    for header, body in _sections(charter):
+        if not body.strip():
+            continue
+        (kept if _KEEP.match(header) else dropped).append((header, body))
+    kept_text = "\n".join(b.strip() for _, b in kept)
+    pack_text = build_pack_text(
+        {**task, "charter_path": f"ops/research/motions/{tid}.md"},
+        kept, [h for h, _ in dropped])
+    gold_grams = _ngrams(task["gold_decision"])
+    charter_grams = _ngrams(charter)
+    question_grams = _ngrams(task["question"])
+    # Gate 2 (SOURCE): no gold phrasing in the pack that is absent from BOTH
+    # the charter (the debate's input) and the question (the task statement,
+    # rendered into the pack). The verdict lives in the ADJUDICATION, which
+    # never enters the pack; the check fails closed if any answer phrasing
+    # appears that neither input carried. NOTE: some design motions (19,
+    # partially 10/18) STATE the design position in the charter's
+    # structural-tension / motion sections — that is the proposition under
+    # adjudication, present in Arm D's input identically, and is recorded per
+    # task as `charter_contains_gold` (interpretation note, not a failure).
+    # Research motions (external arc) are clean.
+    source_leak = sorted((gold_grams & _ngrams(pack_text))
+                         - charter_grams - question_grams)
+    # Interpretation note: the charter (the debate's own input) already
+    # contains gold phrasing beyond the question (design motions state the
+    # position in the motion / structural-tension sections). Not a leak —
+    # Arm D saw the identical input — but recorded so the grader knows
+    # which tasks are proposition-stated vs clean.
+    charter_contains_gold = bool(
+        (gold_grams & charter_grams) - question_grams)
+    # Gate 3 (COMPLETENESS): every whitelist-matching section retained.
+    whitelist_in_charter = [h for h, b in _sections(charter)
+                            if b.strip() and _KEEP.match(h)]
+    kept_headers = [h for h, _ in kept]
+    complete = whitelist_in_charter == kept_headers
+    # Gate 4 (FLOOR): kept >= floor, unless the charter's keep-eligible
+    # content is itself thin (the debate ran on that input too).
+    kept_chars = len(kept_text)
+    thin_charter = kept_chars < _EVIDENCE_FLOOR
+    suff = (not thin_charter) and kept_chars >= _EVIDENCE_FLOOR
+    checks = {"source_leak": source_leak,
+              "charter_contains_gold": charter_contains_gold,
+              "complete": complete, "thin": thin_charter, "suff": suff,
+              "kept_chars": kept_chars}
+    return kept, dropped, kept_text, pack_text, checks
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--build", action="store_true",
-                    help="write the packs + pack manifest (else: check only)")
+                    help="write packs + pack manifest (else: check only)")
     args = ap.parse_args()
 
     m = json.load(open(MANIFEST))
     tasks = m["tasks"]
     errors: list[str] = []
-    report = []
 
+    # Gate 1 (global): the frozen manifest's adjudication/transcript sha256s
+    # (Arm D's gold + budget source) must still verify.
     for task in tasks:
-        tid = task["id"]
-        row = {"id": tid, "arc": task["arc"], "diff": task["difficulty"]}
-
-        # 1. sha256 integrity (fail-closed).
         for role in ("evidence_source_file", "transcript_file"):
             p = os.path.join(REPO, task[role])
             want = task[role.replace("_file", "_sha256")].strip()
             if not os.path.exists(p):
-                errors.append(f"{tid}: missing {role} {p}")
-                row["sha"] = f"MISSING {role}"
-                break
-            got = _sha256(p)
-            if got != want:
-                errors.append(f"{tid}: sha256 MISMATCH {role} got={got[:12]} want={want[:12]}")
-                row["sha"] = "MISMATCH"
-                break
-        else:
-            row["sha"] = "ok (2/2)"
+                errors.append(f"{task['id']}: missing {role} {p}")
+            elif _sha256(p) != want:
+                errors.append(f"{task['id']}: sha256 MISMATCH {role}")
 
-        if row.get("sha") != "ok (2/2)":
+    report = []
+    for task in tasks:
+        tid = task["id"]
+        cpath = os.path.join(REPO, "ops", "research", "motions", f"{tid}.md")
+        row = {"id": tid, "arc": task["arc"], "diff": task["difficulty"]}
+        if not os.path.exists(cpath):
+            errors.append(f"{tid}: missing charter {cpath}")
+            row["status"] = "NO CHARTER"
             report.append(row)
             continue
-
-        # 2. section split + leak-check (dry-run always).
-        adj = open(os.path.join(REPO, task["evidence_source_file"]), encoding="utf-8").read()
-        kept, excluded = extract_evidence(adj)
-        pack_text = build_pack_text(task, kept)
-        gold = task["gold_decision"]
-        # A LEAK = gold-answer phrasing in the pack that is NOT merely the
-        # question restating the concept. The question legitimately names the
-        # concept ("Is the steppe a NECESSARY node?"); the arm's real task is
-        # the DIRECTION + refinement, so question-shared ngrams are NOT leaks.
-        # Subtracting the question ngrams isolates genuine answer-leaks (and
-        # still catches a verdict section we failed to detect by header, since
-        # its answer phrasing would not be in the question).
-        gold_grams = set(_content_ngrams(gold, 4))
-        question_grams = set(_content_ngrams(task["question"], 4))
-        pack_grams = set(_content_ngrams(pack_text, 4))
-        matched = sorted((gold_grams & pack_grams) - question_grams)
-        row.update(kept=len(kept), excluded=excluded, pack_chars=len(pack_text),
-                   leak_ngrams=len(matched), leak_examples=matched[:3])
-        if matched:
-            errors.append(f"{tid}: LEAK-CHECK matched {len(matched)} gold 4-gram(s) beyond the question: {matched[:3]}")
-        # Sufficiency floor: a pack that lost its evidence to the (correct)
-        # answer-exclusion is a corrupt single-agent input. Fail loud, not silent.
-        if len(pack_text) < _EVIDENCE_FLOOR:
+        charter = open(cpath, encoding="utf-8").read()
+        kept, dropped, kept_text, pack_text, chk = analyze(task, charter)
+        row.update(kept=len(kept), dropped=len(dropped),
+                   kept_chars=chk["kept_chars"], src_leak=len(chk["source_leak"]),
+                   prop="Y" if chk["charter_contains_gold"] else "n",
+                   thin="Y" if chk["thin"] else "n",
+                   charter=hashlib.sha256(charter.encode()).hexdigest()[:12])
+        if chk["source_leak"]:
             errors.append(
-                f"{tid}: SUFFICIENCY floor — kept evidence {len(pack_text)} chars < {_EVIDENCE_FLOOR}; "
-                f"the adjudication carries no separable non-answer evidence for this task "
-                f"(external-arc process-narration shape). a-1 evidence_policy needs a decision "
-                f"before the GPU fire (transcript-argumentation pack vs source-facts pack).")
+                f"{tid}: SOURCE {len(chk['source_leak'])} gold 4-gram(s) in pack but not in charter: {chk['source_leak'][:3]}")
+        if not chk["complete"]:
+            errors.append(f"{tid}: COMPLETENESS — whitelist sections not all retained")
         report.append(row)
 
-    print(f"a-1 evidence-pack harness — {'BUILD' if args.build else 'CHECK'} mode "
+    print(f"a-1 pack builder (charter-based) — {'BUILD' if args.build else 'CHECK'} "
           f"({len(tasks)} tasks)")
     for r in report:
-        leak = f"  LEAK {r['leak_ngrams']}" if r.get("leak_ngrams") else ""
-        print(f"  {r['id']:6} {r['arc']:8} {r['diff']:6} sha={r['sha']:12} "
-              f"kept={r.get('kept','-')} excluded={r.get('excluded',[])}{leak}")
+        flags = []
+        if r.get("src_leak"):
+            flags.append(f"SRC-LEAK={r['src_leak']}")
+        if r.get("prop") == "Y":
+            flags.append("proposition-stated")
+        if r.get("thin") == "Y":
+            flags.append(f"THIN({r['kept_chars']})")
+        print(f"  {r['id']:6} {r['arc']:8} {r['diff']:6} "
+              f"kept={r.get('kept',0)} drop={r.get('dropped',0)} "
+              f"chars={r.get('kept_chars',0):6} csha={r.get('charter','?')} "
+              f"{' '.join(flags)}")
 
     if errors:
-        print("\nFAIL-CLOSED — " + str(len(errors)) + " problem(s):")
+        print(f"\nFAIL-CLOSED — {len(errors)} problem(s):")
         for e in errors:
             print("  - " + e)
         return 1
@@ -214,32 +250,37 @@ def main() -> int:
     if args.build:
         os.makedirs(PACK_DIR, exist_ok=True)
         pm = {"name": "a-1-tier2-existence-evidence-packs",
+              "design": "charter-based (task-input sections; answer sections excluded)",
               "manifest_sha256": m["manifest_sha256"], "packs": []}
         for task in tasks:
-            adj = open(os.path.join(REPO, task["evidence_source_file"]), encoding="utf-8").read()
-            kept, excluded = extract_evidence(adj)
-            pack_text = build_pack_text(task, kept)
-            d = os.path.join(PACK_DIR, task["id"])
+            tid = task["id"]
+            cpath = os.path.join(REPO, "ops", "research", "motions", f"{tid}.md")
+            charter = open(cpath, encoding="utf-8").read()
+            kept, dropped, kept_text, pack_text, chk = analyze(task, charter)
+            d = os.path.join(PACK_DIR, tid)
             os.makedirs(d, exist_ok=True)
-            with open(os.path.join(d, "evidence.md"), "w", encoding="utf-8") as f:
+            with open(os.path.join(d, "pack.md"), "w", encoding="utf-8") as f:
                 f.write(pack_text)
             pm["packs"].append({
-                "task_id": task["id"],
-                "evidence_file": f"ops/research/tier2-existence-evidence/{task['id']}/evidence.md",
-                "evidence_sha256": hashlib.sha256(pack_text.encode()).hexdigest(),
-                "source_file": task["evidence_source_file"],
-                "source_sha256": task["evidence_source_sha256"].strip(),
-                "excluded_sections": excluded,
-                "gold_decision": task["gold_decision"],   # grader-facing only, NOT in evidence.md
+                "task_id": tid,
+                "pack_file": f"ops/research/tier2-existence-evidence/{tid}/pack.md",
+                "pack_sha256": hashlib.sha256(pack_text.encode()).hexdigest(),
+                "charter_path": f"ops/research/motions/{tid}.md",
+                "charter_sha256": hashlib.sha256(charter.encode()).hexdigest(),
+                "kept_sections": [h for h, _ in kept],
+                "dropped_sections": [h for h, _ in dropped],
+                "kept_chars": chk["kept_chars"],
+                "thin_charter": chk["thin"],
+                "charter_contains_gold": chk["charter_contains_gold"],
+                "gold_decision": task["gold_decision"],   # grader-facing only
                 "gold_source": task["gold_source"],
+                "difficulty": task["difficulty"],
             })
         with open(PACK_MANIFEST, "w", encoding="utf-8") as f:
             json.dump(pm, f, indent=2, ensure_ascii=False)
-        print(f"\nBUILD OK — {len(tasks)} packs + pack manifest written to {PACK_DIR}")
-        for p in pm["packs"]:
-            print(f"  {p['task_id']:6} {p['evidence_sha256'][:16]}  excl={p['excluded_sections']}")
+        print(f"\nBUILD OK — {len(tasks)} packs + pack manifest -> {PACK_DIR}")
     else:
-        print("\nCHECK OK — all sha256s verified, extraction + leak-check clean, nothing written.")
+        print("\nCHECK OK — integrity + source + completeness + floor all green; nothing written.")
     return 0
 
 
