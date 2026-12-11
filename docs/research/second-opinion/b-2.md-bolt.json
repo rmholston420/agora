@@ -1,0 +1,55 @@
+{
+  "motion": "b-2.md",
+  "claims": [
+    {
+      "claim": "The evidence-auditor confirmed Allon 2019, JIABS 42:1\u201346 as a real source.",
+      "grade": "supported",
+      "note": "The artifact explicitly states this verification occurred in R5b."
+    },
+    {
+      "claim": "Salomon 2021, JIABS 44:355\u2013401, was initially flagged as unverified but later confirmed as real.",
+      "grade": "supported",
+      "note": "The artifact tracks the initial caution and subsequent post-run operator resolution."
+    },
+    {
+      "claim": "The motion's anchor (Salomon, 'How the Gandh\u0101ran Manuscripts Change Buddhist History') was G5-pre-verified real.",
+      "grade": "unverifiable",
+      "note": "The artifact states this but provides no evidence of the pre-verification."
+    },
+    {
+      "claim": "Pluralism (no single founding program) is the better-supported model by a narrow margin.",
+      "grade": "supported",
+      "note": "The artifact states a confidence range of 0.58\u20130.62 favoring Pluralism."
+    },
+    {
+      "claim": "No single dimension (Literary, Doctrinal, Devotional, Institutional) cleanly discriminates between models.",
+      "grade": "supported",
+      "note": "The evidence table and subsequent text confirm no dimension is fully decisive."
+    }
+  ],
+  "confidence_assessment": "The stated confidence (0.58\u20130.62) is appropriately qualified as a 'narrow margin' preference, not a decisive conclusion, given that the entire evidential base is constrained to one region (Gandh\u0101ra) and one time-window. The confidence reflects the stability of the narrow preference rather than strong, universal support.",
+  "strongest_surviving_alternative": "The founding-movement model is not excluded but is structurally under-supported because the one-region evidence base prevents high-confidence discrimination between the models.",
+  "dissent_points": [
+    {
+      "point": "The G5 verdict of '0 fabricated' is too strong.",
+      "why": "While no DOI fabrication occurred, the initial caution regarding Salomon 2021 shows a transient state of unverified information, making the absolute claim of '0 fabricated' slightly misleading regarding evidentiary certainty during the debate."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication rigorously follows its procedural gates (G1-G5) and accurately reflects the narrow, low-confidence preference for pluralism. The verdict is stable but appropriately hedged by the evidential limitations of the single-region dataset.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-b-2/b-2-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 647,
+      "prompt_tokens": 2315,
+      "total_tokens": 2962,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

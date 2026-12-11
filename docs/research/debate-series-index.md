@@ -52,15 +52,15 @@ suggested sequence within itself).
 
 ## Progress
 
-> **TRUE ROSTER (verified 2026-12-10, post-IE-5):** **37/41 closed** — D3 20/20
+> **TRUE ROSTER (verified 2026-12-10, post-B-2):** **38/41 closed** — D3 20/20
 > (01–20; **02 was ALWAYS closed** in the opening sequence, run `01a2508b`, D3
 > PASS — the "02 gap" was a compaction grep artifact, not a real gap), D2 6/6
-> (ANE-1/2/2-B′/3, I-1/2/3), D1 11/15 (IE-1, B-1, A-2, A-3, A-4, A-5 standalone +
-> IE-2 & B-5 exercised within the EXP-1 additive pilot + **IE-3/4/5 CLOSED
-> 2026-12-10 — the entire IE ARC IS NOW COMPLETE**). **4 D1 long-tail motions
-> remain (B-2/3/4, A-1) — ALL DRAFTED + G5-pre-verified (commit `03b1622`), firing
-> in sequence to close the full 41.** The earlier "9 D1 unfired + 02 unclear"
-> framing was the compaction miscount.
+> (ANE-1/2/2-B′/3, I-1/2/3), D1 12/15 (IE-1, B-1, A-2, A-3, A-4, A-5 standalone +
+> IE-2 & B-5 exercised within the EXP-1 additive pilot + **IE-3/4/5 + B-2 CLOSED
+> 2026-12-10 — the IE ARC IS COMPLETE**). **3 D1 long-tail motions remain
+> (B-3/4, A-1) — ALL DRAFTED + G5-pre-verified (commit `03b1622`), firing in
+> sequence to close the full 41.** The earlier "9 D1 unfired + 02 unclear" framing
+> was the compaction miscount.
 
 **IE-3 (D1, Anatolian route) — CLOSED 2026-12-10: PASS (full, gate). ADR-0083 confirmation draw #26 (D1 path, 10th D1 draw), 0/0.**
 Run `01a26239-676f` (room `01a26239-6589`), 42.9 min / 24 posts / 50 calls / ~1.58M
@@ -149,6 +149,36 @@ lexicostatistic method produce a *gradient* (process duration) or a *point + CI*
 single minor dissent = audit-trail class (the G5 DOI verification was operator
 performed out-of-band, not inside Bolt's input artifact); not an A-3 case, not a
 gate trip. 3rd fire of the D1 long-tail campaign — **IE ARC COMPLETE.**
+
+**B-2 (D1, one origin of Mahāyāna?) — CLOSED 2026-12-10: PASS (full, gate). ADR-0083 confirmation draw #29 (D1 path, 13th D1 draw), 0/0.**
+Run `01a262b2-75db` (room `01a262b2-73f3`), 40.6 min / 24 posts / 57 calls / ~1.88M
+tokens, 4/4 seats bound. **Seat telemetry: driver + CLI both n=23, 23/23 in_seat,
+crosstalk 0, drift 0 = 0/0** (zero seat swaps). G1 (R1 brief independence), G2
+(both halves: pluralism + founding-movement, argued across 4 evidence dimensions),
+G3 (O/I/S discipline clean — each dimension tagged for discriminative power), G4
+(full decision artifact: layered map, 9/4/2 R/U/T split, dimension table, decisive
+tests, close-time verification update). **G5 0 fabricated** — the room cited
+author/venue/page (no DOIs in-room), so venues were live-verified by the operator:
+Allon 2019 JIABS 42:1–46 (Vima Kadphises monastic ledger) + Salomon 2021 JIABS
+44:355–401 (New Biographies of the Buddha in Gāndhārī, DOI 10.2143/JIABS.44.0.3290296)
+— the room's evidence-auditor had correctly held the latter UNVERIFIED in-room;
+operator resolved it post-run (real, at the exact cited venue/volume/pages).
+**Substantive verdict:** pluralism (no single founding program) better-supported by a
+NARROW margin, confidence 0.58–0.62, with the structural one-region limitation
+(Gandhāra, c. 1st c. BCE–3rd c. CE) as the central feature of the evidence. No
+dimension cleanly discriminates (literary = model-neutral, doctrinal = slightly
+favors clustering, devotional = strongest pluralism signal on weakest evidence,
+institutional = model-neutral); the pivotal contested observation (mixed
+undifferentiated corpus) splits into an INTERPRETIVE (parsimony) disagreement —
+distributed development vs founding group working through existing channels — and
+all four seats agree no further round would change the verdict absent new evidence.
+Decisive tests: second-region dated record / comparative devotional survey /
+systematic textual-variant analysis (three candidate follow-up motions produced,
+not debated). ADR = DATA REQUIRED. **Bolt TRUE (agrees=TRUE)** — minor wording-
+precision dissent ("'0 fabricated' too strong given the in-room transient
+unverified state") accepted as a phrasing refinement: G5 measures the final record
+(0 fabricated); the in-room transient is already an open R/U/T item resolved
+post-run. Not A-3, not a gate trip. 4th fire of the D1 long-tail campaign.
 
 - **IE-1 (D1, integration of heterogeneous evidence): COMPLETE.** Attempt 1
   degenerate (room-topic decorative defect — fixed via framing post);
