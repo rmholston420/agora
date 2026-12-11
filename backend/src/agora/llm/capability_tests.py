@@ -736,7 +736,20 @@ def build_batch_request(
     """Build a mode-specific request for one batch scenario (per family).
 
     ``sdx`` threads the SDX flag (T-SDX-47): forum + sdx serves the v4 SDX
-    grammar, byte-identical to production dispatch under the flag."""
+    grammar, byte-identical to production dispatch under the flag.
+
+    ``max_tokens`` guardrail (P9-1 / attempt-12, 2026-12-04): the default 512
+    is a FALLBACK only — the production suite (``run_capability_suite``) always
+    passes the profile's real output limit (``max_output_tokens``, default 8192)
+    into every round, so this default is hit only by a caller that forgets the
+    kwarg. A SMALL cap is a thinking-model trap: :8090-class reasoning models
+    can burn the whole budget in ``reasoning_content`` and return EMPTY
+    ``content`` — which a naive probe reads as "the model can't do this" when
+    it is a pure budget artifact (finish=length, completion_tokens==max,
+    content==''). Callers probing a reasoning model must either raise the cap
+    (≥1024) or capture ``reasoning_content`` before classifying. See
+    ``test_capability_suite`` for the invariant that keeps the suite off this
+    default."""
     fam = _family_norm(family)
     system = _system_prompt(fam, sdx=sdx) + (
         f"\n\nCONTEXT INSTRUCTIONS:\n{extra_system}" if extra_system else ""

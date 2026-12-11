@@ -52,19 +52,41 @@ echo "== artifacts copied to $ADJ =="
 ls "$ADJ" 2>/dev/null
 
 # NOTE: `psql -tA` is PIPE-delimited (not tab) — split fields on '|'.
-# 2. Wall + state.
-read -r RSTATE RWALL <<<"$(docker exec -e PGUSER=agora agora-app-postgres psql -d agora -tA \
-  -c "SELECT state, wall_elapsed_seconds FROM runs WHERE id='$RUN';" 2>/dev/null | tr '|' ' ')"
-WALLMIN=$(awk "BEGIN{printf \"%.1f\", ${RWALL:-0}/60}")
-
-# 3. Tokens (the working join: model_calls.logical_key = 'act:<activation_id>:dN',
-#    correlated via activations.run_id).
-read -r NCALLS PROMPT COMP <<<"$(docker exec -e PGUSER=agora agora-app-postgres psql -d agora -tA \
-  -c "SELECT count(*), coalesce(sum((mc.usage->>'prompt_tokens')::int),0), coalesce(sum((mc.usage->>'completion_tokens')::int),0)
-       FROM model_calls mc WHERE EXISTS (SELECT 1 FROM activations a
-        WHERE a.run_id='$RUN' AND mc.logical_key LIKE 'act:'||a.id::text||':%');" 2>/dev/null | tr '|' ' ')"
-TOTAL=$(( ${PROMPT:-0} + ${COMP:-0} ))
-TOTM=$(awk "BEGIN{printf \"~%.2fM\", ${TOTAL}/1000000}")
+# 2+3. Wall/state/tokens — PREFER the driver's authoritative <id>-metrics.json
+#      (written at teardown from the same run; a-1 = 48.3 min / 52 calls /
+#      1,765,942 tok). Fall back to the DB join only for pre-bundle runs. This
+#      keeps the hand-maintained logical_key join off the hot path (it was the
+#      most error-prone manual query in the close — the trailing '%' wildcard
+#      is required or it silently returns 0 rows).
+BUNDLE="$ADJ/${ID}-metrics.json"
+read -r RSTATE RWALL NCALLS PROMPT COMP TOTAL BUNDLE_SRC <<<"$(python3 - "$BUNDLE" <<'PY' 2>/dev/null
+import json, sys
+try:
+    m = json.load(open(sys.argv[1]))
+    mc = m["model_calls"]
+    print(m.get("final_state", "?"), m.get("wall_seconds", 0), mc["count"],
+          mc["prompt_tokens"], mc["completion_tokens"], mc["total_tokens"], "bundle")
+except Exception:
+    print("MISSING")
+PY
+)"
+if [ "${BUNDLE_SRC:-}" = "bundle" ] && [ "${RSTATE:-MISSING}" != "MISSING" ]; then
+  WALLMIN=$(awk "BEGIN{printf \"%.1f\", ${RWALL:-0}/60}")
+  TOTM=$(awk "BEGIN{printf \"~%.2fM\", ${TOTAL:-0}/1000000}")
+  SRC="(driver metrics bundle — authoritative)"
+else
+  # Fallback: the DB join (pre-bundle runs).
+  read -r RSTATE RWALL <<<"$(docker exec -e PGUSER=agora agora-app-postgres psql -d agora -tA \
+    -c "SELECT state, wall_elapsed_seconds FROM runs WHERE id='$RUN';" 2>/dev/null | tr '|' ' ')"
+  read -r NCALLS PROMPT COMP <<<"$(docker exec -e PGUSER=agora agora-app-postgres psql -d agora -tA \
+    -c "SELECT count(*), coalesce(sum((mc.usage->>'prompt_tokens')::int),0), coalesce(sum((mc.usage->>'completion_tokens')::int),0)
+         FROM model_calls mc WHERE EXISTS (SELECT 1 FROM activations a
+          WHERE a.run_id='$RUN' AND mc.logical_key LIKE 'act:'||a.id::text||':%');" 2>/dev/null | tr '|' ' ')"
+  TOTAL=$(( ${PROMPT:-0} + ${COMP:-0} ))
+  WALLMIN=$(awk "BEGIN{printf \"%.1f\", ${RWALL:-0}/60}")
+  TOTM=$(awk "BEGIN{printf \"~%.2fM\", ${TOTAL}/1000000}")
+  SRC="(DB fallback — no metrics bundle)"
+fi
 
 # 4. Driver seat telemetry (from the copied state.json — the driver's OWN record).
 DRV=$(python3 - "$ADJ/${ID}-state.json" <<'PY' 2>/dev/null
@@ -92,6 +114,12 @@ CLI=$(python3 ops/research/seat_telemetry.py --rows "$ROWS" --assign "$ASSIGN" 2
 # 7. G5 scan: citations + self-corrections in the transcript.
 TR="$ADJ/${ID}-transcript.md"
 CITES=$(grep -oE 'arXiv:[0-9]{4}\.[0-9]+|doi:[0-9]+|10\.[0-9]+/[a-zA-Z0-9]+' "$TR" 2>/dev/null | sort -u | paste -sd', ')
+# G5 venue pass (post-41/41 lesson): the arXiv/DOI grep above MISSES named-venue
+# citations — "ICML 2024, PMLR 235" (a-1) and "Mathes, JIABS 48" (b-4) — that
+# still need live verification. A venue citation is expected and legitimate, so
+# this is a MANUAL-CONFIRM listing (surface the markers), not a gate trip.
+VENUES=$(grep -oiE '(ICML|NeurIPS|ICLR|IJCAI|AAAI|EMNLP|ACL|CVPR|KDD|SIGKDD|SIGMOD|OSDI|SOSP|USENIX|PLDI|POPL|ICSE|FSE|CHI)[[:space:]]*[0-9]{4}|PMLR[[:space:]]+[0-9]+|[Vv]ol\.?[[:space:]]+[0-9]+|[Vv]olume[[:space:]]+[0-9]+' "$TR" 2>/dev/null | sort -u | paste -sd', ')
+VENUELINES=$(grep -ciE '(ICML|NeurIPS|ICLR|IJCAI|AAAI|EMNLP|ACL|CVPR|KDD|SIGKDD|SIGMOD|OSDI|SOSP|USENIX|PLDI|POPL|ICSE|FSE|CHI)[[:space:]]*[0-9]{4}|PMLR[[:space:]]+[0-9]+|[Vv]ol\.?[[:space:]]+[0-9]+|[Vv]olume[[:space:]]+[0-9]+' "$TR" 2>/dev/null)
 RETRACT=$(grep -niE 'unverif|retract|fabricat|no such|cannot confirm' "$TR" 2>/dev/null | wc -l)
 
 # 8. Guard #8 count (pre-archive).
@@ -107,8 +135,8 @@ REPORT="$ADJ/${ID}-close-report.txt"
   echo '|---|---|'
   echo "| Wall | ${RWALL:-?} s ≈ **${WALLMIN} min** |"
   echo "| Posts | $(wc -l < "$ROWS" 2>/dev/null | tr -d '[:space:]') raw 'SEAT:' rows (build_report n below is authoritative — agent-authors only) |"
-  echo "| Model calls | ${NCALLS:-?} |"
-  echo "| Tokens | ${PROMPT:-?} prompt + ${COMP:-?} completion = **${TOTM}** |"
+  echo "| Model calls | ${NCALLS:-?} ${SRC:-} |"
+  echo "| Tokens | ${PROMPT:-?} prompt + ${COMP:-?} completion = **${TOTM}** ${SRC:-} |"
   echo
   echo "### driver telemetry ###  ${DRV}"
   echo
@@ -120,6 +148,7 @@ REPORT="$ADJ/${ID}-close-report.txt"
   echo
   echo "### G5 ###"
   echo "unique citations: ${CITES:-none}"
+  echo "venue citations (MANUAL-CONFIRM — not in the arXiv/DOI gate): ${VENUES:-none} (${VENUELINES:-0} line(s))"
   echo "self-correction / unverif / retract markers: ${RETRACT}"
   echo
   echo "### guard #8 (pre-archive) ###  ${GUARD}"
@@ -131,4 +160,4 @@ echo
 echo "== close report written to $REPORT =="
 echo "NEXT: read synthesis (tail of $TR), write ${ID}-adjudication.md,"
 echo "      run Bolt, append Bolt via bolt_calibration.py, update index,"
-echo "      archive room (UPDATE rooms SET archived_at=now() WHERE id='$ROOM'), commit."
+echo "      (room auto-archived by the driver at teardown; if not, manual: UPDATE rooms SET archived_at=now() WHERE id='$ROOM'), commit."

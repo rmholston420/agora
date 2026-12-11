@@ -835,3 +835,54 @@ def test_sdx47_service_call_site_threads_flag():
     assert "sdx=" in call_site
     assert "AGORA_FEATURE_SOCIAL_DYNAMICS" in call_site
     assert 'job.family == "forum"' in call_site
+
+
+# --- max_tokens invariant (P9-1 / attempt-12, 2026-12-04) --------------------
+#
+# build_batch_request's max_tokens=512 default is a FALLBACK: a small cap is a
+# thinking-model trap (:8090-class reasoning models can burn the whole budget
+# in reasoning_content and return EMPTY content — a naive probe then reads
+# "the model can't do this" for a pure budget artifact). The production suite
+# must therefore never let a structural/tool batch round run on the fallback:
+# every such request must carry the operator-supplied profile output limit.
+
+
+@pytest.mark.asyncio
+async def test_suite_batches_carry_the_output_limit_not_the_512_fallback():
+    """No batch round may run on build_batch_request's 512 fallback (the
+    thinking-model empty-content artifact: a small cap lets a reasoning model
+    burn the budget in reasoning_content and return empty content, which a
+    naive probe reads as "the model can't do this").
+
+    Fixture requests are intentionally off-limit and are NOT the bug class:
+    the 32-token grammar smoke, the 5-token truncation-emulation round (it
+    exists to prove truncation is rejected), and the long-context fixture
+    (its own full budget). The invariant is two-sided: (a) no request at 512,
+    and (b) at least the structural scenario count carry the passed limit —
+    proving the structural/tool rounds really forwarded it."""
+    probe = FakeCapabilityProbe()
+    await ct.run_capability_suite(probe, input_limit=32000, max_output_tokens=4096)
+    caps = [r.max_tokens for r in probe.requests]
+    assert 512 not in caps, (
+        "a round ran on the 512 fallback (thinking-model artifact): "
+        f"{sorted(set(caps))}"
+    )
+    assert caps.count(4096) >= ct.N_STRUCTURAL, (
+        "structural rounds did not carry the profile output limit: "
+        f"{caps.count(4096)} at 4096 (need >= {ct.N_STRUCTURAL})"
+    )
+
+
+def test_batch_default_512_is_documented_fallback_not_suite_path():
+    """Invariant pin: the builder's 512 default stays a *fallback* (a suite
+    caller that omits max_tokens lands here), while the suite's own default
+    (8192) is far above the thinking-model artifact range. If someone raises
+    the builder default to "fix" the artifact, the suite path is unchanged —
+    but lowering the suite default to artifact-range would silently re-burn
+    reasoning models as unable."""
+    import inspect
+
+    build_def = inspect.signature(ct.build_batch_request).parameters["max_tokens"].default
+    suite_def = inspect.signature(ct.run_capability_suite).parameters["max_output_tokens"].default
+    assert build_def == 512, "builder fallback changed — revisit the guardrail docstring"
+    assert suite_def >= 1024, "suite default dropped into the thinking-model artifact range"

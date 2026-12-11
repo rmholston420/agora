@@ -451,6 +451,22 @@ def _nudge(api: _Api, room_id: str, message: str) -> None:
         raise SystemExit(f"nudge failed (room={room_id}): {st} {body}")
 
 
+def _archive(api: _Api, room_id: str) -> None:
+    """Archive the debate room at teardown.
+
+    A debate room is mode=open_forum, so while ``archived_at IS NULL`` it is a
+    live dynamics tick room: every subsequent launch's Guard #8 counts it as real
+    tick cost, and the operator has manually archived all 41 closes of the series.
+    Archiving at teardown removes that manual step. The caller wraps this in
+    try/except (fail-open): an archive hiccup must not fail the driver or lose
+    the transcript — worst case reverts to the manual-archive behavior.
+    """
+    st, body = api._req("POST", f"/api/rooms/{room_id}/commands/archive", {})
+    if st == 200:
+        return
+    raise RuntimeError(f"archive failed (room={room_id}): {st} {body}")
+
+
 def _stop(api: _Api, room_id: str) -> None:
     st, body = api._req("POST", f"/api/rooms/{room_id}/commands/stop", {})
     if st == 200:
@@ -723,6 +739,16 @@ async def main() -> int:
         )
     except Exception as e:  # fail-open at teardown
         _log(f"  close-metrics skipped (fail-open): {e}")
+
+    # Archive the debate room (removes the manual close step + the Guard #8
+    # live-tick-room residue). Fail-open: an archive hiccup must not fail the
+    # driver or lose the transcript/state — worst case reverts to the operator
+    # manually archiving, exactly as every close in the 41/41 series did.
+    try:
+        _archive(api, room_id)
+        _log("  room archived (teardown)")
+    except Exception as e:  # fail-open at teardown
+        _log(f"  archive skipped (fail-open — archive manually): {e}")
 
     _log("debate done")
     return 0
