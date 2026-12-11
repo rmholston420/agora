@@ -1,0 +1,35 @@
+{
+  "total_completions": 60,
+  "median_tok_s": 27.75,
+  "contaminated_dropped": 5,
+  "arms": {
+    "A": {
+      "n_effective": 18,
+      "metric2_any_leakage_rate": 0.222,
+      "metric2a_explicit": 0,
+      "metric2b_cast": 0,
+      "metric2c_type_ignore": 0,
+      "metric5_partial_edit_rate": 0.0,
+      "no_code_block": 4
+    },
+    "C": {
+      "n_effective": 17,
+      "metric2_any_leakage_rate": 0.412,
+      "metric2a_explicit": 0,
+      "metric2b_cast": 0,
+      "metric2c_type_ignore": 0,
+      "metric5_partial_edit_rate": 0.0,
+      "no_code_block": 7
+    },
+    "B": {
+      "n_effective": 20,
+      "metric2_any_leakage_rate": 0.0,
+      "metric2a_explicit": 0,
+      "metric2b_cast": 0,
+      "metric2c_type_ignore": 0,
+      "metric5_partial_edit_rate": 0.25,
+      "no_code_block": 0
+    }
+  },
+  "note": "per-completion records in results.jsonl; contaminated rows kept but excluded from rollups (shared-slot rule)"
+}
