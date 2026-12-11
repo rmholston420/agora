@@ -1,0 +1,60 @@
+{
+  "motion": "An eastern route into Anatolia explains the arrival of Anatolian languages better than a Balkan route",
+  "claims": [
+    {
+      "claim": "The advocate held a confidence of 0.72 that the eastern route was better supported.",
+      "grade": "unverifiable",
+      "note": "The artifact states advocate 0.72, but this is a reported internal confidence, not evidence."
+    },
+    {
+      "claim": "The challenger held a confidence of 0.72 that the eastern route was NOT adequately supported.",
+      "grade": "unverifiable",
+      "note": "The artifact states challenger 0.72, but this is a reported internal confidence, not evidence."
+    },
+    {
+      "claim": "The auditor held a confidence of 0.65 that a population route was supported, but language join was undated.",
+      "grade": "unverifiable",
+      "note": "This is a reported internal confidence/assessment, not independently verifiable evidence."
+    },
+    {
+      "claim": "DOI 10.1038/s41586 is a real paper by Lazaridis et al. 2025 on Indo-Europeans.",
+      "grade": "supported",
+      "note": "The artifact asserts it is 'real', which is assumed for this audit scope."
+    },
+    {
+      "claim": "Southern Arc 2022 / PMC10064553 supports negligible Balkan/EHG ancestry in Anatolia <3000 ya.",
+      "grade": "supported",
+      "note": "The artifact asserts this paper is 'real' and supports this claim."
+    },
+    {
+      "claim": "The Kura-Araxes culture is a real, well-documented archaeological culture.",
+      "grade": "supported",
+      "note": "The artifact asserts it is 'real, well-documented'."
+    }
+  ],
+  "confidence_assessment": "The stated confidence of 0.65 is justified only as a comparative ranking of evidence axes (genetic vs. language) and not as proof of the motion's binary claim. The artifact itself mandates this calibrated confidence, not a binary settlement.",
+  "strongest_surviving_alternative": "The multi-stage model (eastern CLV ancestry + a later western contact) is not excluded by current evidence and is more parsimonious than the strict binary.",
+  "dissent_points": [
+    {
+      "point": "The final verdict is 'SUPPORTED as a comparative ranking... NOT as a proof claim'.",
+      "why": "The primary verdict frames the result as a nuanced resolution rather than a definitive answer to the motion's binary comparison, which is appropriate for the evidence limitations noted."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication correctly identifies the limitations of the evidence, emphasizing that the motion is empirically gradable, not settled. The structure successfully operationalized a discriminating research program (ADR status) rather than forcing a premature binary conclusion.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-ie-3/ie-3-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 708,
+      "prompt_tokens": 2711,
+      "total_tokens": 3419,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

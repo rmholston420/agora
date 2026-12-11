@@ -52,6 +52,39 @@ suggested sequence within itself).
 
 ## Progress
 
+> **TRUE ROSTER (verified 2026-12-10, post-IE-3):** **35/41 closed** — D3 20/20
+> (01–20; **02 was ALWAYS closed** in the opening sequence, run `01a2508b`, D3
+> PASS — the "02 gap" was a compaction grep artifact, not a real gap), D2 6/6
+> (ANE-1/2/2-B′/3, I-1/2/3), D1 9/15 (IE-1, B-1, A-2, A-3, A-4, A-5 standalone +
+> IE-2 & B-5 exercised within the EXP-1 additive pilot + **IE-3 CLOSED 2026-12-10**).
+> **6 D1 long-tail motions remain (IE-4/5, B-2/3/4, A-1) — ALL DRAFTED +
+> G5-pre-verified (commit `03b1622`), firing in sequence to close the full 41.**
+> The earlier "9 D1 unfired + 02 unclear" framing was the compaction miscount;
+> the true remainder is these 6 (IE-3 now closed).
+
+**IE-3 (D1, Anatolian route) — CLOSED 2026-12-10: PASS (full, gate). ADR-0083 confirmation draw #26 (D1 path, 10th D1 draw), 0/0.**
+Run `01a26239-676f` (room `01a26239-6589`), 42.9 min / 24 posts / 50 calls / ~1.58M
+tokens, 4/4 seats bound. **Seat telemetry: driver + CLI both n=23, 23/23 in_seat,
+crosstalk 0, drift 0 = 0/0** (all four D1 seats — advocate / challenger /
+evidence-auditor / synthesizer — held; zero seat swaps). G1 (R1 briefs divergent:
+advocate 0.72 pro vs challenger 0.72 con vs auditor 0.65), G2 (both halves), G3
+(ancestry-vs-route-vs-language discipline — room discovered + classified a *third*
+corridor, the Pontic steppe / Black Sea route, as "eastern in the motion's sense"),
+G4 (full competing-route dossier + R1–R10/U1–U4/T1–T4 split + strongest surviving
+alternative + decisive next task), **G5 0 fabricated** (DOI 10.1038/s41586 =
+Lazaridis 2025 Nature; Southern Arc 2022 / PMC10064553 = Lazaridis 2022 Science
+377:eabm4247; Kura-Araxes = real culture; 12 self-correction markers).
+**Substantive verdict:** SUPPORTED as a *comparative* ranking (eastern = better-
+supported primary vector), **not as a proof** — support asymmetric (strong on
+genetic-source + archaeological-continuity axes, **zero on the language-transmission
+axis for both routes**); Balkan route constrained-not-eliminated; strongest
+surviving alternative = the multi-stage model (eastern CLV + later western contact).
+ADR = EXPERIMENT REQUIRED (decisive upgrade = a Kura-Araxes-site aDNA sample with
+CLV-related ancestry). **Bolt TRUE (agrees=TRUE)** — A-3 label-semantics 14th
+(non-blocking: "nuanced resolution, not a binary settlement"; detector did not auto-
+tag the inverse-flavor phrasing — first D1-path instance, manual append).
+First fire of the D1 long-tail campaign.
+
 - **IE-1 (D1, integration of heterogeneous evidence): COMPLETE.** Attempt 1
   degenerate (room-topic decorative defect — fixed via framing post);
   attempt 2 = 35 posts, adjudicated (`adjudications/debate-ie-1/`), Bolt
