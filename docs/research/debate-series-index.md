@@ -52,13 +52,13 @@ suggested sequence within itself).
 
 ## Progress
 
-> **TRUE ROSTER (verified 2026-12-10, post-B-2):** **38/41 closed** — D3 20/20
+> **TRUE ROSTER (verified 2026-12-10, post-B-3):** **39/41 closed** — D3 20/20
 > (01–20; **02 was ALWAYS closed** in the opening sequence, run `01a2508b`, D3
 > PASS — the "02 gap" was a compaction grep artifact, not a real gap), D2 6/6
-> (ANE-1/2/2-B′/3, I-1/2/3), D1 12/15 (IE-1, B-1, A-2, A-3, A-4, A-5 standalone +
-> IE-2 & B-5 exercised within the EXP-1 additive pilot + **IE-3/4/5 + B-2 CLOSED
-> 2026-12-10 — the IE ARC IS COMPLETE**). **3 D1 long-tail motions remain
-> (B-3/4, A-1) — ALL DRAFTED + G5-pre-verified (commit `03b1622`), firing in
+> (ANE-1/2/2-B′/3, I-1/2/3), D1 13/15 (IE-1, B-1, A-2, A-3, A-4, A-5 standalone +
+> IE-2 & B-5 exercised within the EXP-1 additive pilot + **IE-3/4/5 + B-2/3 CLOSED
+> 2026-12-10 — the IE ARC AND THE B-ARC ARE COMPLETE**). **2 D1 long-tail motions
+> remain (B-4, A-1) — BOTH DRAFTED + G5-pre-verified (commit `03b1622`), firing in
 > sequence to close the full 41.** The earlier "9 D1 unfired + 02 unclear" framing
 > was the compaction miscount.
 
@@ -179,6 +179,47 @@ precision dissent ("'0 fabricated' too strong given the in-room transient
 unverified state") accepted as a phrasing refinement: G5 measures the final record
 (0 fabricated); the in-room transient is already an open R/U/T item resolved
 post-run. Not A-3, not a gate trip. 4th fire of the D1 long-tail campaign.
+
+**B-3 (D1, does cognition require reflexive awareness?) — CLOSED 2026-12-10: PASS (full, gate). ADR-0083 confirmation draw #30 (D1 path, 14th D1 draw), 0/0.**
+Run `01a262dc-3a5e` (room `01a262dc-386f`), 62.0 min / 28 posts / 54 calls / ~1.95M
+tokens, 4/4 seats bound — **deepest D1 run of the campaign**. **Seat telemetry:
+driver + CLI both n=27, 27/27 in_seat, crosstalk 0, drift 0 = 0/0** (zero seat
+swaps). G1 (R1 brief independence), G2 (both halves: reflexive-required + coherent
+non-reflexive account, across 4 argument maps Dignāga/Dharmakīrti/Candrakīrti/
+Jñānagarbha), G3 (argument-map discipline clean — 4 maps distinct, conventional/
+ultimate two-tier held, no tier-collapse, no monolith violations), G4 (full decision
+artifact: Reading-A/Reading-B split, 4-map analysis, R/U/T split, decisive tests,
+closing adjudication confirmed by all seats). **G5 0 fabricated, with a documented
+minor cross-paper conflation** — 2 DOIs both live-verified real: Nurboo 2022
+*Asian Philosophy* 32(4):448–465 DOI 10.1080/09552367.2022.2119674 (exact match;
+in-room auditor verified too) + Kellner "Close Reading" DOI 10.1007/s10781-010-9091-y
+= J.Indian Philosophy **38(3):203–231, 2010** (real, correct title+claim) — the room
+printed "2011, 39(4-5):411–426" which are the venue/pages of a *different* Kellner
+paper (the 2011 Infinite-Regresses paper, DOI …011…9139-7); the in-room auditor
+caught the year and correctly did NOT gate-trip (source real, claim correctly
+attributed) — recorded as a citation-metadata conflation, not a fabrication.
+**40 self-correction markers (highest of the campaign).**
+**Substantive verdict:** motion ("a defensible Buddhist account of cognition requires
+a conventional reflexive-awareness, even while denying its ultimate existence") is
+**NOT SUPPORTED as stated.** Reading A (the specific term *svasaṃvedana* required) =
+NOT SUPPORTED — the Jñānagarbha map (specified thinker/text, internally coherent, no
+reflexive term) refutes the "requires" half on its own terms, Q1-independent, and the
+advocate conceded it. Reading B (any self-presentation term required) = PARTIALLY
+SUPPORTED but trivially (collapses to "any account needs some term for
+first-personal givenness"). The "denying ultimate existence" half = UNCONTESTED (all
+4 maps operate at the conventional tier; none reifies the term). **Bolt FALSE
+(agrees_with_primary=False) — dissent ACCEPTED, NOT A-3**: genuine internal-
+consistency catch — the draft over-anchored the verdict on the P3 classification as
+settled while the R/U/T split held it UNRESOLVED (Q1); fixed by making explicit that
+the Jñānagarbha counterexample (the verdict's load) is Q1-INDEPENDENT (advocate's
+concession), while the P3 reading is only the advocate's *rescue attempt* (provisional
+textual reading, Q1 genuinely open as the decisive test). Verdict unchanged; ADR =
+DATA REQUIRED (Q1 P3 classification + Q2 "defensible" definition both open).
+**Watcher note:** false-positive stall-suspect at 50 min — the final round was a
+~110k-token completion (85s prefill + 1,063-tok gen, truncated=0) then driver
+teardown; run state=completed/operator_stop (~7 min after the watcher fired); manual
+journal+driver+GPU cross-check correctly overrode the safety net (the 8-poll/8-min
+threshold is too tight for deep-run tails). 5th fire of the D1 long-tail campaign.
 
 - **IE-1 (D1, integration of heterogeneous evidence): COMPLETE.** Attempt 1
   degenerate (room-topic decorative defect — fixed via framing post);

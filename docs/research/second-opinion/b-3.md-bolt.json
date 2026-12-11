@@ -1,0 +1,55 @@
+{
+  "motion": "A defensible Buddhist account of cognition requires a conventional reflexive-awareness, even while denying its ultimate existence",
+  "claims": [
+    {
+      "claim": "The J\u00f1\u0101nagarbha argument map refutes the 'requires' half under the motion's own 'defensible = internally coherent' standard.",
+      "grade": "unverifiable",
+      "note": "The internal coherence of J\u00f1\u0101nagarbha against the standard is asserted but not demonstrated by provided evidence."
+    },
+    {
+      "claim": "Reading A (terminological) is NOT SUPPORTED because a coherent, non-contradictory account exists that does not employ a reflexive-awareness term.",
+      "grade": "unverifiable",
+      "note": "This conclusion relies on the internal coherence judgment of the J\u00f1\u0101nagarbha map, which lacks textual proof here."
+    },
+    {
+      "claim": "Reading B (functional) is PARTIALLY SUPPORTED, but trivially, as any account needs a term for first-personal givenness.",
+      "grade": "unverifiable",
+      "note": "The triviality assessment is interpretive; the evidence only confirms the scope of the argument maps, not their triviality."
+    },
+    {
+      "claim": "All four argument maps deny the ultimate existence of the reflexive term.",
+      "grade": "supported",
+      "note": "The adjudication states this is 'UNCONTESTED' and consistent across the maps analyzed."
+    },
+    {
+      "claim": "The Kellner citation has a minor conflation (wrong year/volume/pages) but is not fabricated because the DOI, title, and substantive claim are correct.",
+      "grade": "supported",
+      "note": "The audit details confirm the DOI and claim are correct, while the metadata mismatch is acknowledged as conflation, not fabrication."
+    }
+  ],
+  "confidence_assessment": "The stated confidence (0.50) is justified because the adjudication correctly isolates two genuinely open questions: the classification of the Tarkajv\u0101l\u0101 P3 passage (textual) and the definition of 'defensible' (interpretive). The evidence supports the structural integrity of the debate (G1-G5 met) but not the definitive resolution of the core substance.",
+  "strongest_surviving_alternative": "The J\u00f1\u0101nagarbha map, if proven internally coherent under the debate's standard, stands as the primary counterexample refuting the necessity ('requires') of a reflexive term in Reading A.",
+  "dissent_points": [
+    {
+      "point": "The primary verdict (NOT SUPPORTED) is overly definitive given the unresolved textual gap in Tarkajv\u0101l\u0101 P3.",
+      "why": "The judgment treats the P3 passage's classification as settled ('re-description'), but the adjudication itself labels this classification as an unresolved Q1, meaning the verdict relies on an unverified assumption."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication is methodologically strong regarding process (G1-G5 met) and correctly identifies the need for further data. However, it prematurely closes the substantive debate by accepting the interpretation of the Tarkajv\u0101l\u0101 P3 passage, which it itself flags as unresolved. The verdict should remain pending until Q1 is addressed.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-b-3/b-3-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 746,
+      "prompt_tokens": 2978,
+      "total_tokens": 3724,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}
