@@ -1,0 +1,137 @@
+# Debate 21 — Adjudication
+
+**Motion (D3, post-series flagship):** "Multi-model routing policy — a
+declared-key routing table as the primary discipline over implicit
+operator judgment." First motion to govern the platform's own GPU-spend
+layer; fires before a-1 so policy is in force for the largest pending burn.
+Run `01a26476-79a1`, room `01a26476-77a8`, 2026-12-11, D3 format, 3 full
+rounds + post-synthesis confirmations, then final closing synthesis.
+
+## Seat telemetry (ADR-0083 gate)
+
+| | |
+|---|---|
+| Wall | 3036.7 s ≈ **50.6 min** |
+| Posts | 21 (17 agent seat-bearing) |
+| Model calls | 40 (driver metrics bundle — authoritative) |
+| Tokens | 1189036 prompt + 93701 completion = **~1.28M** (driver metrics bundle — authoritative) |
+
+Driver telemetry (authoritative): n=17, in_seat 17/17 = **1.000**,
+crosstalk **0.000**, drift **0.000**, other 0. CLI cross-check (MUST match
+driver): n=17, in_seat 17, crosstalk 0, drift 0, other 0 — **AGREE**.
+**Seat-streak continuation: 33/33 at 0.0/0.0.** Seat map (driver,
+agent_id=seat): advocate / opposition / experimental-reviewer /
+synthesizer. (Post author strings carry the D1-style legacy display names
+`defender`/`challenger` — seat resolution is via the driver's seat map per
+ADR-0083; telemetry above used the resolved seats, hence the clean 1.0.)
+
+## Gates
+
+| Gate | Verdict | Evidence |
+|---|---|---|
+| G1 charter integrity | **PASS** | Framing post = full motion 21 charter verbatim (all 8 sections present, 04:36→10:21 UTC); no charter drift; room archived at teardown by driver (9d69da6). |
+| G2 seats + protocol | **PASS** | 4/4 seats active (advocate/opposition/experimental-reviewer/synthesizer), 3 rounds + post-synthesis, D3 protocol followed; 17/17 in-seat (ADR-0083 B′-platform, AGORA_DEBATE_SEAT_ENFORCE=1). |
+| G3 argumentation quality | **PASS** | Tautology challenge (opposition) → bounded concession (evidence-auditor, post 01a26489): routing-decision test tautological for debate-arms (sanity check only), re-weighted to evidence-semantic + cognitive-load proxy. Feasibility challenge (n=1 max on single slot) → metric contamination fix: cost-per-correct-artifact REMOVED (contaminated by injected failover), replaced by cost-on-primary-lane + cost-of-failover-recovery as separate terms. Blinding refined to label-only. Framing correction accepted: reviewer = deferral on primary + support on infrastructure, not 50% support. |
+| G4 synthesis | **PASS** | Convergence on implementation shape (option c) 4/4; 5 infrastructure components supported regardless of primary-discipline outcome; residual disagreement BOUNDED to artifact scope (7-line floor vs multi-section ceiling) + framing (default layer vs safety net) — both assigned to the experiment, not left open. |
+| G5 venue pass | **PASS** | 0 venue citations (lane-data claims are all local-stack: 41-draw history, :8090 `--parallel 1` vs :8091/:8092 CPU lanes, hermes fallback chain groot→bolt — verified against live units + `hermes config get fallback_providers`). 3 self-correction markers, 0 fabrication/retraction flags. |
+
+**PASS (full)** — all 5 gates.
+
+## Decision (option c — declared-key routing table + named overrides; primary-discipline → experiment)
+
+**Implementation shape (4/4 in substance):** option (c):
+1. **Declared-key routing table** (task class → lane), granularity per
+   declared key (debate / a-1-burn / probe-behavior / probe-wallclock /
+   second-opinion / failsafe).
+2. **Named per-task override, logged** (operator may override any routing;
+   override events are the table's training data).
+3. **Failover-as-evidence-event semantic** — a lane failover during a run
+   marks the affected arms' evidence for comparability review (2-line
+   annotation in failsafe config + policy-doc section).
+4. **Roster-change review gate** — any new endpoint/lanes → flag routing
+   config for review before next burn.
+5. **A-1 consumption rule** — if a-1's non-inferiority test collapses T2,
+   the T2 rung drops from the escalation ladder by one edit.
+
+**Primary-discipline question (UNRESOLVED by the debate — deferred to the
+experiment, 3 seats):**
+- Advocate: table = default layer (first consulted), operator = override
+  layer. Confidence 0.78.
+- Opposition: operator judgment = primary discipline; config = safety net;
+  the multi-section document's ossification + maintenance surfaces are
+  liabilities the 7-line config does not carry. Final framing (post
+  01a26494): option (b) is *the right discipline for this stack*, not
+  "b wins if X" — 7-line config = floor, multi-section document = ceiling,
+  experiment decides whether the ceiling is needed. Confidence 0.76.
+- Experimental-reviewer: deferral on primary (ADR = experiment required);
+  supports all infrastructure regardless. Confidence 0.78.
+
+**The experiment (decisive question, as refined by all three seats):**
+Does the multi-section routing policy document add *decision* value beyond
+the 7-line config? The no-table baseline column + cognitive-load proxy are
+the two non-tautological outputs.
+
+- **Part A — retrospective, ZERO-GPU** (41-draw history + 17-probe window +
+  a-1 window): evidence-comparability incidents ≤1 (pass) / ≥3 (fail);
+  cognitive-load proxy ≥20% reduction in routing decisions for the a-1
+  window (pass) / <5% (fail); routing-decision divergence for non-debate
+  classes: recorded, not a falsification criterion.
+- **Part B — live counterfactual, n=1** (one debate-class arm, injected
+  failover): primary = wall-clock incl. failover recovery; secondary =
+  primary-lane preservation (binary); tertiary = evidence-comparability
+  incident (binary: did the semantic flag the affected arms?); cost terms
+  split (primary-lane / failover-recovery); blinding = to the label, not
+  the event.
+- **Outcome mapping:** both pass → "provisionally accepted"; Part A pass +
+  Part B fail → "experiment required" (redesign semantic); Part A fail →
+  "rejected".
+
+**Advocate's evidence-change conditions** (any one reopens primary):
+override rate ≥50%; cognitive-load proxy <5%; evidence-semantic test fails;
+roster churn within one a-1 window. None currently met.
+
+**Infrastructure components (supported by ALL seats regardless of
+primary-discipline outcome):**
+1. `lane` field in per-arm completion log (config change)
+2. Research failsafe chain :8090 → :8091 → :8092 extended to research work
+3. Failover-as-evidence-event semantic
+4. A-1 consumption rule (one-line note in a-1 protocol)
+5. Roster-change pre-flight check
+
+## ADR status
+
+**EXPERIMENT REQUIRED** (pre-committed; the debate converged on option (c)
+as the *infrastructure* and deferred the primary-discipline question to the
+two-part experiment above). This is the house third status — neither
+provisionally accepted nor rejected: the 4/4 convergence is real but
+bounded to implementation shape, and the one genuinely contested question
+(artifact scope / default-layer vs safety-net) has a pre-registered,
+zero-GPU-cheap adjudicator (Part A) — firing it is the next step, not
+paper.
+
+**A-1 relationship (the motion's stated purpose):** a-1 runs UNDER this
+policy. The consumption rule is a conditional clause, not a blocker: if
+a-1 collapses T2, rung-ladder loses the T2 rung by one edit. Part A of the
+experiment runs zero-GPU *during* the a-1 window (retrospective over
+existing logs) — no lane contention.
+
+## Candidate follow-ups (from the synthesis's carried-forward items)
+
+1. **Part A retrospective** (zero-GPU) — the experiment's own first half;
+   highest ROI, fire-ready, needs the a-1 window's routing-decision count
+   to land (or a defined proxy). Trigger: a-1 window starts.
+2. **18 orphan-ratio ablation** — already fire-ready (30-trial protocol);
+   first consumer of the failover-as-evidence-event semantic on a real burn.
+3. **Artifact-scope decision** — post-Part-A: if cognitive-load reduction
+   ≥20%, adopt the multi-section document; else ship the 7-line floor and
+   revisit on next roster change. (Not a debate — a decision with the
+   experiment's numbers in hand.)
+
+## Bolt second opinion
+
+(pending — :8092 CPU, parallel-safe; appended via bolt_calibration.py)
+
+## Commit
+
+`ops/research/adjudications/debate-21/` (this file + transcript + state +
+metrics + close report), Bolt: `docs/research/second-opinion/21.md-bolt.json`.
