@@ -52,6 +52,10 @@ suggested sequence within itself).
 
 ## Progress
 
+> **Cross-series synthesis (all 41 verdicts):** [`cross-series-synthesis.md`](cross-series-synthesis.md) —
+> the seven cross-cutting verdict patterns, G5/Bolt/seat-enforcement reliability findings, and
+> theme-level rollup (2026-12-11, post-41/41).
+>
 > **TRUE ROSTER (verified 2026-12-10, post-A-1):** **41/41 CLOSED — SERIES COMPLETE** — D3 20/20
 > (01–20; **02 was ALWAYS closed** in the opening sequence, run `01a2508b`, D3
 > PASS — the "02 gap" was a compaction grep artifact, not a real gap), D2 6/6
