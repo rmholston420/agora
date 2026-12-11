@@ -16,10 +16,22 @@ made *after* §6 was written:
    natural single sample), so B and C each land within ±10% of D's per-task tokens.
 
 Under the measured D budget (frozen `d_budget_reference.json`, avg **115.5 K**
-completion tokens/task, range 16 K–170 K), the **full protocol is ~2.5–3.3 days
-(60–80 h) of exclusive :8090**, not 15–25 h. The 36 fresh D debates are the long
-pole (~30 h by themselves). This is a *material* change to the §6 estimate and is
-surfaced to the operator before fire.
+completion tokens/task, range 16 K–170 K) and the measured decode rate from the
+completed debate-21 run (**30.9 tok/s** completion, 93,701 completion tokens /
+3,036 s wall), the **full protocol is ~4–5 days of exclusive :8090** (not the
+15–25 h §6 estimated). The two arms:
+
+- **Arm D** (36 fresh debates): ~4.16 M completion tokens at the debate
+  effective rate (30.9 tok/s) ≈ **1.3 days** (~30 h).
+- **Arms A/B/C** (budget-matched k, 8.53 M completion tokens): ~**2.7–3 days**
+  at a pure-decode ~35 tok/s (single completions, less prefill dilution than a
+  40-call debate).
+
+They share the single :8090 slot, so they **serialize**: total ≈ **4.2–5 days**.
+This is a *material* change to the §6 estimate (15–25 h) and is surfaced to the
+operator before fire. The A/B/C budget-matching is what dominates — it inflates
+A/B/C to ~91 debate-equivalents of completion tokens, far more than the 36 D
+debates.
 
 ## Measured per-arm cost (from frozen D budget)
 
