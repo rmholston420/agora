@@ -1,0 +1,60 @@
+{
+  "motion": "17 (typed+guard vs runtime-only boundary partition at a data-entry edge \u2014 PROBE RESULTS, calibrating the provisionally-accepted migration rule; do the results CONFIRM/REVISE/FLIP it?)",
+  "claims": [
+    {
+      "claim": "Real Any-leakage (metric 2) was 0.0 for all three arms (A, B, C) on code-producing records.",
+      "grade": "supported",
+      "note": "Table shows A=0.0, B=0.0, C=0.0, and key findings confirm this."
+    },
+    {
+      "claim": "The two-rule guard's catch-rate is not demonstrable on this task set because leakage was zero.",
+      "grade": "supported",
+      "note": "Key finding 1 explicitly states the guard is a non-triggering BACKSTOP, not a measured safeguard."
+    },
+    {
+      "claim": "Runtime is primary at this data-entry edge because B achieved 0.7 in value-drift catch (#6) while A achieved 0.0.",
+      "grade": "supported",
+      "note": "Primacy resolver section shows #6_B (0.7) > #6_A (0.0) leading to RUNTIME primary."
+    },
+    {
+      "claim": "The 'layer both' redundancy clause (C LOC > A + B) was deemed False because C = A+B exactly.",
+      "grade": "supported",
+      "note": "Adjudication artifact explicitly states this clause is False, and C is 'purely additive'."
+    },
+    {
+      "claim": "The typed arms (A, C) showed a higher cap-hit rate (0.25-0.35) than the runtime-only arm (B=0.0).",
+      "grade": "supported",
+      "note": "Table shows cap-hit 0.25 (A), 0.0 (B), 0.35 (C)."
+    },
+    {
+      "claim": "The typed arm (A) showed a lower partial-edit rate (0.0) than the runtime-only arm (B=0.25).",
+      "grade": "supported",
+      "note": "Table shows partial-edit rate 0.0 (A), 0.25 (B)."
+    }
+  ],
+  "confidence_assessment": "The confidence in the numerical claims (metric values) is high as they are directly presented in the 7-metric table. However, the confidence in the overall 'CONFIRM' verdict relies on interpreting the qualitative trade-offs (truncation cost vs. completeness gain), which is subjective, not purely factual.",
+  "strongest_surviving_alternative": "The migration rule should not be confirmed as-is, but rather REVISED to explicitly account for the measured truncation/verbosity cost (cap-hit) associated with the typed approach, rather than just focusing on error catching.",
+  "dissent_points": [
+    {
+      "point": "The 'Partition confirmed: False' verdict is potentially misleading.",
+      "why": "The resolver confirms 'RUNTIME is primary at this data-entry edge,' which supports the core functional partition of the rule, despite the 'False' header."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The probe results confirm the runtime primacy for value-drift at this edge class, supporting the core functional premise of the provisional rule. However, the results highlight a significant, unaddressed trade-off: typing incurs a measurable truncation/verbosity cost (cap-hit) which the current rule does not incorporate.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/migration-probe/17-probe-results.md",
+    "evidence": "/tmp/bolt17-motion.txt",
+    "usage": {
+      "completion_tokens": 842,
+      "prompt_tokens": 2025,
+      "total_tokens": 2867,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

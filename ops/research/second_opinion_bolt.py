@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -168,7 +169,11 @@ def main() -> int:
 
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    dest = out_dir / f"{Path(args.motion).name.lower()}-bolt.json"
+    # Sanitize the motion id for the filename: --motion is free text and may
+    # contain '/' (Path.name would take everything after the last slash -> a
+    # stray filename like 'flip it?)-bolt.json'). Keep a short, safe slug.
+    slug = re.sub(r"[^a-z0-9]+", "-", args.motion.lower()).strip("-")[:24]
+    dest = out_dir / f"{slug}-bolt.json"
     audit["_source"] = {"model": MODEL, "lane": BASE_URL,
                         "artifact": str(art), "evidence": args.evidence,
                         "usage": data.get("usage"), "finish": choice.get("finish_reason")}
