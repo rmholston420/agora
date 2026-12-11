@@ -33,7 +33,6 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import statistics
 import sys
 import time
 import urllib.error
@@ -86,7 +85,7 @@ def load_d_budget() -> dict[str, int]:
 def size_k(d_budget: int, per_sample: int, floor: int = 3, cap: int = 60) -> int:
     """Protocol §4: size k so a B/C task lands within ±10% of D's budget.
     k = round(D / per_sample), clamped to [floor, cap]."""
-    k = int(round(d_budget / per_sample))
+    k = round(d_budget / per_sample)
     return max(floor, min(cap, k))
 
 

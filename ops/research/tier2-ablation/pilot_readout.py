@@ -19,8 +19,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import score_tier2_ablation as sc  # noqa: E402  (same dir: rubric + scoring)
-import run_tier2_abc as rn  # noqa: E402  (k sizing, completion-token defaults)
+import run_tier2_abc as rn
+import score_tier2_ablation as sc
 
 MANIFEST = HERE.parent / "tier2-existence-manifest.json"
 MAX_TOKENS = rn.MAX_TOKENS
@@ -50,10 +50,10 @@ def main() -> int:
     key = json.loads(sc.KEY.read_text())
     rubrics = key["tasks"]
     manifest = json.loads(MANIFEST.read_text())
-    tasks = {t["id"]: t for t in manifest["tasks"]}
     task_ids = [t["id"] for t in manifest["tasks"] if t["id"] in set(rubrics)]
 
-    recs = [json.loads(l) for l in open(args.input) if l.strip()]
+    with open(args.input) as f:
+        recs = [json.loads(l) for l in f if l.strip()]
     grp = {}
     for r in recs:
         grp.setdefault((r["arm"], r["task_id"], r["seed"]), []).append(r)
@@ -116,7 +116,7 @@ def main() -> int:
     if eff < 10:
         reasons_abort.append(f"A1: R1={eff:.1f} tok/s < 10 (full run > ~7d)")
     elif eff >= 20:
-        p1 = "PASS"
+        pass  # P1 satisfied (no hold reason)
     else:
         reasons_hold.append(f"P1: R1={eff:.1f} tok/s in 10-20 band — operator call")
     if r3_rate < 0.90:
