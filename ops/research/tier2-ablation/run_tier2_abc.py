@@ -137,6 +137,14 @@ def extract_decision(text: str) -> str | None:
     return None
 
 
+def full_answer_text(text: str) -> str:
+    """The arm's full committed answer (the 'DECISION:' line + justification),
+    used for scoring so A/B/C are graded on their whole reasoning — symmetric
+    with Arm D, whose graded text is the full synthesis body. (Grading the
+    one-line decision only would systematically favor D for free.)"""
+    return (text or "").strip()
+
+
 def normalize_answer(ans: str | None) -> str:
     """Gold-blind normalization for majority clustering. Lowercases, strips
     markdown/quotes, collapses whitespace, trims punctuation, and drops
@@ -217,14 +225,19 @@ def run_arm(arm: str, tid: str, seed: int, k: int, done: set[tuple],
         key = ("A", tid, seed, None)
         if key not in done:
             resp = complete(prompt, seed, "A", max_tokens, dry)
+            full = full_answer_text(resp["content"])
             emit({"arm": "A", "task_id": tid, "difficulty": task["difficulty"],
                   "seed": seed, "gen": None, "k": 1,
                   "completion": resp,
-                  "answer": extract_decision(resp["content"])})
+                  "answer": extract_decision(resp["content"]),
+                  "full": full})
         return recs
 
-    # B / C: k samples.
+    # B / C: k samples. (votes = decision lines for majority clustering;
+    # votes_full = full committed text, so the arm's final answer is graded on
+    # its whole reasoning, symmetric with Arm D's synthesis body.)
     votes: list[str | None] = []
+    votes_full: list[str] = []
     for g in range(k):
         key = (arm, tid, seed, g)
         if key in done:
@@ -233,6 +246,7 @@ def run_arm(arm: str, tid: str, seed: int, k: int, done: set[tuple],
                 r = json.loads(line)
                 if (r["arm"], r["task_id"], r["seed"], r.get("gen")) == key:
                     votes.append(r["answer"])
+                    votes_full.append(r.get("full") or r["answer"] or "")
                     break
             continue
         if limit and g >= limit:
@@ -240,16 +254,25 @@ def run_arm(arm: str, tid: str, seed: int, k: int, done: set[tuple],
         resp = complete(prompt + salt(tid, seed, g), seed, f"{arm}-{g}", max_tokens, dry)
         ans = extract_decision(resp["content"])
         emit({"arm": arm, "task_id": tid, "difficulty": task["difficulty"],
-              "seed": seed, "gen": g, "k": k, "completion": resp, "answer": ans})
+              "seed": seed, "gen": g, "k": k, "completion": resp,
+              "answer": ans, "full": full_answer_text(resp["content"])})
         votes.append(ans)
+        votes_full.append(full_answer_text(resp["content"]))
 
     if arm == "B":
         winner, cnt, unan = majority(votes)
+        # Full committed text for the majority arm: the representative decision
+        # line + the supporting justifications of the winning draws (keeps the
+        # scoring text on par with D's synthesis length, without inventing text).
+        majority_full = "\n".join(
+            f for v, f in zip(votes, votes_full)
+            if v is not None and v.strip().lower() == winner.strip().lower())
         emit({"arm": "B", "task_id": tid, "difficulty": task["difficulty"],
               "seed": seed, "gen": "__aggregate__", "k": k,
               "completion": {"completion_tokens": 0, "prompt_tokens": 0,
                              "wall_s": 0, "note": "majority over k draws"},
-              "answer": winner, "majority_count": cnt, "unanimous": unan})
+              "answer": winner, "full": majority_full,
+              "majority_count": cnt, "unanimous": unan})
         return recs
 
     # arm == C: critique pass on the majority answer, may revise once.
@@ -269,7 +292,8 @@ def run_arm(arm: str, tid: str, seed: int, k: int, done: set[tuple],
         emit({"arm": "C", "task_id": tid, "difficulty": task["difficulty"],
               "seed": seed, "gen": "__critique__", "k": k,
               "completion": resp,
-              "answer": crit_ans, "pre_critique_majority": winner,
+              "answer": crit_ans, "full": full_answer_text(resp["content"]),
+              "pre_critique_majority": winner,
               "critique_changed": (crit_ans.strip().lower() != winner.strip().lower()),
               "majority_count": cnt, "unanimous": unan})
     return recs

@@ -57,39 +57,77 @@ def _load_jsonl(p: Path) -> list[dict]:
     return [json.loads(l) for l in p.read_text().splitlines() if l.strip()]
 
 
+NEGATIONS = ("not", "no ", "none", "never", "without", "cannot", "can't",
+             "isn't", "aren't", "is not", "are not", "neither")
+
+
+def signal_negated(a: str, start: int) -> bool:
+    """True if a negation word appears within 24 chars BEFORE the signal hit
+    (negation-blind matching is a false-positive bug: the gold for 06 literally
+    says 'NOT retrieval-first unconditionally' — that is the CORRECT reading,
+    and the wrong_signal must not fire inside its own negation)."""
+    window = a[max(0, start - 24):start]
+    return any(n in window for n in NEGATIONS)
+
+
+def un_negated_wrong(a: str, rubric: dict) -> list[str]:
+    wrong = []
+    for w in rubric["wrong_signals"]:
+        wl = w.lower()
+        i = a.find(wl)
+        while i != -1:
+            if not signal_negated(a, i):
+                wrong.append(w)
+                break
+            i = a.find(wl, i + 1)
+    return wrong
+
+
 def score_answer(answer: str | None, rubric: dict) -> dict:
-    """Apply the frozen rubric to one final answer. wrong_signals first."""
+    """Apply the frozen rubric to one final answer.
+
+    Rules (gold-blind; the frozen gold MUST score correct under its own rubric —
+    verified by gold-self-test):
+      correct = (>=1 correct_signal) AND (no UN-NEGATED wrong_signal) AND
+                (>=1 nuance phrase — nuance is a SYNONYM SET of phrasings of
+                the one qualifier concept; ANY one satisfies it).
+    """
     a = (answer or "").lower()
-    wrong = [w for w in rubric["wrong_signals"] if w.lower() in a]
+    wrong = un_negated_wrong(a, rubric)
     correct_hits = [c for c in rubric["correct_signals"] if c.lower() in a]
-    nuance_missing = [n for n in rubric["nuance"] if n.lower() not in a]
+    nuance_hits = [n for n in rubric["nuance"] if n.lower() in a]
     if wrong:
         verdict = "wrong"
-    elif correct_hits and not nuance_missing:
+    elif correct_hits and nuance_hits:
         verdict = "correct"
     elif correct_hits:
-        verdict = "partial"   # core present but a nuance qualifier missing
+        verdict = "partial"   # core present but no nuance qualifier phrase
     else:
         verdict = "miss"      # no signal recognized (not necessarily wrong)
     return {"verdict": verdict, "correct": verdict == "correct",
             "wrong": wrong, "correct_hits": correct_hits,
-            "nuance_missing": nuance_missing}
+            "nuance_hits": nuance_hits,
+            "nuance_missing": len(nuance_hits) == 0}
 
 
 def final_answer_for(recs: list[dict], arm: str) -> str | None:
-    """The FINAL answer for one (arm,task,seed): A=single, B=aggregate,
-    C=critique (revises the majority)."""
+    """The graded answer for one (arm,task,seed): the FULL committed text
+    (DECISION line + justification for A/B/C, mirroring Arm D's synthesis body).
+    A=single draw, B=aggregate, C=critique. Falls back to the decision line for
+    any record that predates the 'full' field."""
+    def _text(rec: dict) -> str | None:
+        return rec.get("full") or rec.get("answer")
     if arm == "A":
-        return recs[0]["answer"] if recs else None
+        return _text(recs[0]) if recs else None
     if arm == "B":
         agg = [r for r in recs if r.get("gen") == "__aggregate__"]
-        return agg[0]["answer"] if agg else None
+        return _text(agg[0]) if agg else None
     # C
     crit = [r for r in recs if r.get("gen") == "__critique__"]
     if crit:
-        return crit[0]["answer"]
+        return _text(crit[0])
     agg = [r for r in recs if r.get("gen") == "__aggregate__"]
-    return agg[0]["answer"] if agg else None
+    return _text(agg[0]) if agg else None
 
 
 def completion_tokens(recs: list[dict]) -> int:

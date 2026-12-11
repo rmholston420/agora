@@ -1,7 +1,7 @@
 {
   "name": "a-1 Tier-2-existence pre-registered scoring rubric (frozen)",
   "grader": "score_tier2_ablation.py",
-  "scoring_rule": "per (arm,task,seed) final answer: correct = (>=1 correct_signal present) AND (no wrong_signal present) AND (every nuance signal present). Case-insensitive substring match on the extracted final answer. wrong_signals checked FIRST (a wrong reading overrides an overlapping correct signal).",
+  "scoring_rule": "per (arm,task,seed) final answer: correct = (>=1 correct_signal present) AND (no UN-NEGATED wrong_signal present) AND (>=1 nuance phrase present - nuance lists are a SYNONYM SET of phrasings of the one qualifier concept, any one suffices). Case-insensitive substring match on the extracted final answer. wrong_signals checked FIRST, with a 24-char negation lookbehind (a wrong_signal inside its own negation, e.g. 06's gold 'NOT retrieval-first unconditionally', does NOT fire). The frozen gold MUST score correct under its own rubric (gold-self-test; 12/12 verified).",
   "primary": "per-arm decision-correctness rate (12 tasks) + per-difficulty-band (3 easy / 5 medium / 4 hard)",
   "non_inferiority_gate": "C within 2/12 of D AND C wins/ties D on >=3 of 4 hard-band tasks AND +/-10% budget held  => Tier 2 does not exist (policy collapses to two tiers). Otherwise D's advantage is real (Tier 2 exists).",
   "secondary": [
@@ -244,5 +244,5 @@
     }
   },
   "manifest_sha256": "a42b8fd0de05eae6fb0bb122e44a1157c4d794b00a39f52b165dca1725b1674c",
-  "scoring_key_sha256": "2e442c5ad8740549fa06617c680bc8057ba64ab12fb4585064bccc2a8e8c2e66"
+  "scoring_key_sha256": "d0c3287a8a30db80ece79e493a24cd66517c905155c89390c5cf6eb7e6af7ec4"
 }
