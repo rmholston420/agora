@@ -139,7 +139,15 @@ def completion_tokens(recs: list[dict]) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--json", action="store_true", help="json only")
+    ap.add_argument("--input", default=None,
+                    help="A/B/C results file to score (default: results.jsonl). "
+                         "Point at results-pilot.jsonl to score the pilot "
+                         "without touching the canonical full-run file.")
     args = ap.parse_args()
+
+    if args.input:
+        global RESULTS
+        RESULTS = Path(args.input)
 
     key = json.loads(KEY.read_text())
     rubrics = key["tasks"]

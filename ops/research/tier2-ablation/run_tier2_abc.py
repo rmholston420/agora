@@ -312,10 +312,19 @@ def main() -> int:
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--tasks", nargs="*", default=None, help="subset of task ids")
     ap.add_argument("--limit", type=int, default=0, help="max draws per task (smoke test)")
+    ap.add_argument("--out", default=None,
+                    help="output file (default results.jsonl). Use a SEPARATE file "
+                         "for the pilot: resumption is keyed on (arm,task,seed,gen), "
+                         "NOT k, so pilot rows would be skipped in the budget-matched "
+                         "full run and silently break the C-vs-D gate.")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--show-plan", action="store_true",
                     help="print the per-task k + estimated cost, then exit")
     args = ap.parse_args()
+
+    if args.out:
+        global OUT
+        OUT = Path(args.out)
 
     tasks = load_manifest()["tasks"]
     if args.tasks:
