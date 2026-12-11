@@ -36,6 +36,7 @@ import re
 import statistics
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -48,7 +49,12 @@ OUT = HERE / "results.jsonl"
 BASE = "http://127.0.0.1:8090/v1/chat/completions"
 MODEL = "qwen3.8-27b-code"
 MAX_TOKENS = 3000          # per sample: enough for a reasoned verdict, bounded
-TIMEOUT_S = 300
+TIMEOUT_S = 900            # 15-min client timeout: :8090 is a SINGLE shared slot
+                           # (agent inference + other burns queue behind it); a
+                           # 300s timeout died the whole pilot on one queue stall
+                           # (2026-12-11, after 26 healthy completions).
+RETRIES = 3                # retry timeouts/HTTP 5xx; 4xx fail immediately
+STARTUP_SLOT_WAIT_S = 300  # at startup, wait (bounded) for the slot to be free
 
 # The system framing is IDENTICAL across arms (protocol §4: only the number of
 # reasoning generations differs, not the framing).
@@ -88,12 +94,7 @@ def pack_text(tid: str) -> str:
     return (PACKS / tid / "pack.md").read_text()
 
 
-def complete(prompt: str, seed: int, tag: str, max_tokens: int = MAX_TOKENS,
-             dry: bool = False) -> dict:
-    if dry:
-        return {"content": "DECISION: [dry-run stub answer]", "wall_s": 0.0,
-                "prompt_tokens": 0, "completion_tokens": 0, "tok_s": 0.0,
-                "finish": "stop", "tag": tag, "seed": seed, "dry": True}
+def _one_completion(prompt: str, seed: int, tag: str, max_tokens: int) -> dict:
     body = json.dumps({
         "model": MODEL, "max_tokens": max_tokens,
         # seed is NOT honored by llama.cpp chat here; we vary a per-gen salt in
@@ -117,6 +118,61 @@ def complete(prompt: str, seed: int, tag: str, max_tokens: int = MAX_TOKENS,
             "tok_s": round(comp / wall if wall > 0 else 0.0, 2),
             "finish": data["choices"][0].get("finish_reason"), "tag": tag,
             "seed": seed}
+
+
+def complete(prompt: str, seed: int, tag: str, max_tokens: int = MAX_TOKENS,
+             dry: bool = False) -> dict:
+    if dry:
+        return {"content": "DECISION: [dry-run stub answer]", "wall_s": 0.0,
+                "prompt_tokens": 0, "completion_tokens": 0, "tok_s": 0.0,
+                "finish": "stop", "tag": tag, "seed": seed, "dry": True}
+    # :8090 is a single shared slot. Timeouts/5xx are RETRIED (a draw queued
+    # behind agent inference must not die the run); 4xx are deterministic
+    # (bad request) and fail immediately.
+    last = None
+    for attempt in range(1, RETRIES + 1):
+        try:
+            return _one_completion(prompt, seed, tag, max_tokens)
+        except urllib.error.HTTPError as e:
+            if 400 <= e.code < 500:
+                raise
+            last = e
+        except (TimeoutError, urllib.error.URLError, OSError) as e:
+            last = e
+        if attempt < RETRIES:
+            wait_s = 60 * attempt
+            print(f"  [{tag}] attempt {attempt}/{RETRIES} failed "
+                  f"({type(last).__name__}: {last}); slot is shared — "
+                  f"waiting {wait_s}s before retry")
+            time.sleep(wait_s)
+    raise RuntimeError(f"completion {tag} failed after {RETRIES} attempts: {last}")
+
+
+def wait_for_slot() -> None:
+    """Bounded startup wait for :8090 to be free (requests_processing == 0),
+    so the first draw does not queue behind an in-flight request and inflate
+    the R1 effective tok/s read of the frozen matrix."""
+    deadline = time.time() + STARTUP_SLOT_WAIT_S
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:8090/metrics",
+                                        timeout=5) as r:
+                m = r.read().decode()
+            rproc = 0
+            for line in m.splitlines():
+                if line.startswith("requests_processing"):
+                    rproc = int(line.split()[-1])
+            if rproc == 0:
+                print("  slot free at startup")
+                return
+            print(f"  :8090 busy at startup (requests_processing={rproc}); "
+                  f"waiting up to {STARTUP_SLOT_WAIT_S}s")
+            time.sleep(30)
+        except OSError as e:
+            print(f"  :8090 metrics unreachable ({e}); retrying in 30s")
+            time.sleep(30)
+    print("  WARNING: slot still busy after startup wait — proceeding "
+          "(R1 may understate the true rate; note it in the readout)")
 
 
 def salt(tid: str, seed: int, gen: int) -> str:
@@ -358,6 +414,8 @@ def main() -> int:
         return 0
 
     done = existing_keys()
+    if not args.dry_run:
+        wait_for_slot()
     t_start = time.time()
     n_new = 0
     for arm in args.arms:
