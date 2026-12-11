@@ -28,14 +28,13 @@ MAX_TOKENS = rn.MAX_TOKENS
 
 def expected_records(task_ids, k, seeds):
     """(task,seed) -> expected record count: A=1, B=k+1 (k draws + aggregate),
-    C=k+2 (k draws + critique + ... critique is 1, draws k, so k+1; aggregate
-    belongs to B only)."""
+    C=k+1 (k draws + critique). Seed keys are STR to match records."""
     exp = {}
     for tid in task_ids:
         for seed in range(seeds):
-            exp[("A", tid, seed)] = 1
-            exp[("B", tid, seed)] = k + 1
-            exp[("C", tid, seed)] = k + 1
+            exp[("A", tid, str(seed))] = 1
+            exp[("B", tid, str(seed))] = k + 1
+            exp[("C", tid, str(seed))] = k + 1
     return exp
 
 
@@ -45,18 +44,32 @@ def main() -> int:
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--k", type=int, default=5, help="pilot k (for completeness check)")
     ap.add_argument("--seeds", type=int, default=3)
+    ap.add_argument("--tasks", nargs="*", default=None,
+                    help="scope to these task ids (default: all manifest tasks)")
     args = ap.parse_args()
 
     key = json.loads(sc.KEY.read_text())
     rubrics = key["tasks"]
     manifest = json.loads(MANIFEST.read_text())
-    task_ids = [t["id"] for t in manifest["tasks"] if t["id"] in set(rubrics)]
+    if args.tasks:
+        task_ids = [t for t in args.tasks if t in set(rubrics)]
+    else:
+        task_ids = [t["id"] for t in manifest["tasks"] if t["id"] in set(rubrics)]
 
     with open(args.input) as f:
-        recs = [json.loads(l) for l in f if l.strip()]
+        raw = [json.loads(l) for l in f if l.strip()]
+    # dedup on the resumption key (arm,task,seed,gen); first occurrence wins
+    # (a retried/double-written completion must not double-count)
+    seen, recs = set(), []
+    for r in raw:
+        k = (r["arm"], r["task_id"], str(r["seed"]), str(r.get("gen")))
+        if k in seen:
+            continue
+        seen.add(k)
+        recs.append(r)
     grp = {}
     for r in recs:
-        grp.setdefault((r["arm"], r["task_id"], r["seed"]), []).append(r)
+        grp.setdefault((r["arm"], r["task_id"], str(r["seed"])), []).append(r)
 
     exp = expected_records(task_ids, args.k, args.seeds)
     missing = {f"{a}/{t}/s{s}": n for (a, t, s), n in exp.items()
@@ -79,7 +92,7 @@ def main() -> int:
         correct = total = 0
         for tid in task_ids:
             for seed in range(args.seeds):
-                cell = grp.get((arm, tid, seed))
+                cell = grp.get((arm, tid, str(seed)))
                 if not cell:
                     continue
                 ans = sc.final_answer_for(cell, arm)
