@@ -52,14 +52,13 @@ suggested sequence within itself).
 
 ## Progress
 
-> **TRUE ROSTER (verified 2026-12-10, post-B-4):** **40/41 closed** — D3 20/20
+> **TRUE ROSTER (verified 2026-12-10, post-A-1):** **41/41 CLOSED — SERIES COMPLETE** — D3 20/20
 > (01–20; **02 was ALWAYS closed** in the opening sequence, run `01a2508b`, D3
 > PASS — the "02 gap" was a compaction grep artifact, not a real gap), D2 6/6
-> (ANE-1/2/2-B′/3, I-1/2/3), D1 14/15 (IE-1, B-1, A-2, A-3, A-4, A-5 standalone +
-> IE-2 & B-5 exercised within the EXP-1 additive pilot + **IE-3/4/5 + B-2/3/4 CLOSED
-> 2026-12-10 — the IE ARC AND THE B-ARC ARE COMPLETE**). **1 D1 long-tail motion
-> remains (A-1) — DRAFTED + G5-pre-verified (commit `03b1622`), firing to close
-> the full 41.** The earlier "9 D1 unfired + 02 unclear" framing
+> (ANE-1/2/2-B′/3, I-1/2/3), D1 15/15 (IE-1, B-1, A-2, A-3, A-4, A-5 standalone +
+> IE-2 & B-5 exercised within the EXP-1 additive pilot + **IE-3/4/5 + B-2/3/4 + A-1 CLOSED
+> 2026-12-10 — the IE ARC, THE B-ARC, AND THE A-ARC ARE ALL COMPLETE**). **All 41
+> motions of the series are closed.** The earlier "9 D1 unfired + 02 unclear" framing
 > was the compaction miscount.
 
 **IE-3 (D1, Anatolian route) — CLOSED 2026-12-10: PASS (full, gate). ADR-0083 confirmation draw #26 (D1 path, 10th D1 draw), 0/0.**
@@ -260,6 +259,49 @@ Bolt independently lands on the same gate-vs-settlement framing. **PASS (full) =
 verdict, not motion settlement** (standing note). ADR = DATA REQUIRED (default-usage
 corpus + Dunhuang dunwu/jianwu vocabulary dating = the named decisive observations).
 6th fire of the D1 long-tail campaign — **B-ARC COMPLETE.**
+
+**A-1 (D1, should multi-agent debate be the default?) — CLOSED 2026-12-10: PASS (full, gate). ADR-0083 confirmation draw #32 (D1 path, 16th D1 draw), 0/0 — THE META-MOTION AND THE FINAL MOTION: 41/41 SERIES COMPLETE.**
+Run `01a26366-bf8c` (room `01a26366-bd9b`), 48.3 min / 25 posts / 52 calls / ~1.77M
+tokens, 4/4 seats bound. **Seat telemetry: driver + CLI both n=24, 24/24 in_seat,
+crosstalk 0, drift 0 = 0/0** (streak holds, 32/32 all 0/0). G1 (R1 brief independence —
+advocate vs challenger genuinely divergent on two-tier vs three-tier framing), G2, G3
+(meta-scope discipline PASS — the debate-vs-parallel distinction held all 11 rounds; no
+slide to "debate is useless" / "always best"; self-reference scoped to research-task
+architecture), G4 (full decision artifact: O/I/S layered map, 8 resolved / 6 unresolved
+/ 3 terminological, strongest surviving alternative named, decisive next task =
+four-arm Tier-2 Existence Test, 3 properly-scoped candidate follow-ups). **G5 0
+fabricated** — the primary **Smit et al. "Should we be going MAD?" ICML 2024, PMLR
+235:45883–45905, arXiv:2311.17371** verified **IN-ROOM by the evidence-auditor (key
+quotes verbatim, v3 18 Jul 2024) AND live-verified by the operator** (exact match on
+title/authors/venue/abstract finding); the room's key evidential move was *narrowing*
+the citation's scope (MAD vs parallel-sampling self-consistency/ensembling baselines,
+NOT vs raw single-agent) — the discipline the framing post requires; Anthropic
+multi-agent-research-system report (June 2025) cited, bounded as an engineering report.
+**Substantive verdict:** motion (debate should be an optional escalation, not the
+default) is **SUPPORTED as a three-tier escalation policy, with the framing corrected**
+(confidence 0.79 synthesizer / 0.69 challenger). Tier 0 (strong single-agent baseline)
+= default; Tier 1 (independent parallel sampling + majority) = cheap escalation (the
+Smit comparison maps to the Tier 0→1 boundary, not a debate verdict); Tier 2 (adversarial
+debate) = rare, triggered by *adversarial uncertainty* on bounded-evidence
+hypothesis-evaluation tasks, NOT mere difficulty. Challenger's accepted correction: the
+literal motion was INCOMPLETE (missed Tier 1; mislabeled Tier 0→1 as "escalation" rather
+than "routing") — support attaches to the *corrected* three-tier policy, not the literal
+two-tier reading. Decisive next task = the **Tier-2 Existence Test** (four-arm,
+matched-budget, per-task config cost charged to the debate arm; falsification: Arm b +
+self-prompt ≈ Arm d → two tiers). **Bolt FALSE (agrees_with_primary=False)** — NOT A-3,
+NOT a gate trip: dissent 1 (verdict is conditional — supports the *corrected* three-tier
+policy, the *literal* two-tier wording was technically flawed) = genuine refinement
+ACCEPTED (already the adjudication's own position; corroboration + sharpening); dissent 2
+("overstates finality") = REJECTED as a misread (the adjudication's own text says
+"structurally definitive, *provisionally* thresholded pending the four-arm calibration" —
+Bolt quoted that same line against itself). **PASS (full) = GATE verdict, not motion
+settlement** (standing note). ADR = EXPERIMENT REQUIRED (escalation policy structurally
+definitive, provisionally thresholded; four-arm calibration = named decisive
+observation). **Meta-closing note:** the series' self-evaluation is self-consistent with
+its own design — every one of the 41 motions was operator-curated and fired individually
+against a pre-committed gate, i.e. the Agora pipeline already operationalizes the
+"escalation, not default" policy A-1 adjudicated. 7th + FINAL fire of the D1 long-tail
+campaign — **A-ARC COMPLETE, 41/41, SERIES CLOSED.**
 
 - **IE-1 (D1, integration of heterogeneous evidence): COMPLETE.** Attempt 1
   degenerate (room-topic decorative defect — fixed via framing post);

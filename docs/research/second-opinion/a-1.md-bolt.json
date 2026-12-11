@@ -1,0 +1,54 @@
+{
+  "motion": "/home/rmholston/dev/agora/ops/research/motions/a-1.md",
+  "claims": [
+    {
+      "claim": "The motion advocates that multi-agent debate should be an optional escalation mechanism, not the default architecture.",
+      "grade": "supported",
+      "note": "The final verdict supports this as a three-tier escalation policy."
+    },
+    {
+      "claim": "The Smit ICML 2024 paper compares MAD against parallel-sampling baselines, not raw single-agent baselines.",
+      "grade": "supported",
+      "note": "Confirmed verbatim by the evidence-auditor in the room."
+    },
+    {
+      "claim": "The Anthropic report was cited for coordination-complexity, but it was explicitly bounded as an engineering report, not peer-reviewed.",
+      "grade": "supported",
+      "note": "The adjudication artifact itself provides this bounding."
+    },
+    {
+      "claim": "The room's finding is definitively settled, requiring no further empirical testing beyond the stated policy.",
+      "grade": "unsupported",
+      "note": "The artifact explicitly names the 'Tier 2 Existence Test' as the decisive next research task requiring empirical verification."
+    }
+  ],
+  "confidence_assessment": "The stated confidence (0.79 synthesizer / 0.69 challenger) is likely too high because the artifact itself identifies several critical elements (Tier 2 existence, task-fraction, cost-effectiveness X) as '[SPECULATION]' or requiring the four-arm experiment, meaning the substantive verdict is provisional, not conclusive.",
+  "strongest_surviving_alternative": "The challenger's mid-task-fallback framing, which suggests the primary invocation path for open-evidence tasks is mid-task escalation upon single-agent uncertainty, not pre-task Tier 2 trigger.",
+  "dissent_points": [
+    {
+      "point": "The substantive verdict is 'supported' based on a three-tier policy.",
+      "why": "The verdict is conditional; it supports the *corrected* policy, not the *literal* two-tier motion as originally framed, meaning the initial claim was technically flawed."
+    },
+    {
+      "point": "The motion is settled and the policy is structurally definitive.",
+      "why": "The artifact explicitly states the policy is 'provisionally thresholded' pending the four-arm calibration, confirming the necessity of the empirical test."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication successfully narrowed the scope of evidence (Smit comparison) and established a nuanced three-tier policy. However, it overstates the finality of the motion's settlement, treating a provisional structural finding as a definitive resolution until the named four-arm experiment is conducted.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-a-1/a-1-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 643,
+      "prompt_tokens": 2569,
+      "total_tokens": 3212,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}
