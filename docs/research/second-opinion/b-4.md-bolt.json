@@ -1,0 +1,55 @@
+{
+  "motion": "the later canonical \"Samye sudden-vs-gradual showdown\" binary obscures more than it explains the history of the sudden/gradual distinction in Buddhist awakening",
+  "claims": [
+    {
+      "claim": "The narrow reading (binary as the specific construction fixing 793 as a binary doctrinal showdown) is AFFIRMED and uncontested.",
+      "grade": "unverifiable",
+      "note": "Contestation status across all seats is claimed but not evidenced by specific debate transcripts."
+    },
+    {
+      "claim": "The broad reading depends on an unverified empirical datum regarding scholarly default usage.",
+      "grade": "supported",
+      "note": "The artifact explicitly states 'Neither seat produced usage-frequency data, so the impasse is unresolved.'"
+    },
+    {
+      "claim": "The source Mathes, Klaus-Dieter, was LIVE-VERIFIED in-room with full bibliographic detail.",
+      "grade": "supported",
+      "note": "The artifact asserts operator and in-room auditor independently re-verified the exact match."
+    },
+    {
+      "claim": "The framing 'the gradual Northern School is a fiction created by Shenhui' came from the publisher's blurb in McRae (2023).",
+      "grade": "supported",
+      "note": "The artifact explicitly bounds the claim to the 'publisher-description level.'"
+    },
+    {
+      "claim": "The Dunhuang 8th-century manuscripts' vocabulary usage (dunwu/jianwu) has been flagged since Round 1 but never resolved.",
+      "grade": "unverifiable",
+      "note": "While flagged, the artifact does not provide evidence confirming this specific missing datum was never resolved."
+    }
+  ],
+  "confidence_assessment": "The stated 'moderate' confidence is justified. The affirmation rests on the uncontested narrow reading, while the broader reading is explicitly blocked by an unresolved empirical impasse (default usage frequency) and a missing primary textual datum (Dunhuang). The structural integrity (ADR-0083, G5) is high, but the substantive conclusion requires data not present.",
+  "strongest_surviving_alternative": "The challenger's synthesis: the binary functions as a scope boundary defining a question, not a distortion of the distinction itself, suggesting the motion is 'genuinely closer' rather than 'obscures more'.",
+  "dissent_points": [
+    {
+      "point": "The narrow reading was 'uncontested' across all seats.",
+      "why": "This claim of unanimous, uncontested agreement across four specialized roles (Advocate/Challenger/Auditor/Synthesizer) is too strong without direct evidence of the consensus discussion."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication successfully separates the narrow, factually supported affirmation from the broad, empirically unresolved claim. The confidence level is appropriately moderate given the identified data gaps (corpus analysis, Dunhuang text). The verdict is a gate verdict (PASS), not a final motion settlement.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-b-4/b-4-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 696,
+      "prompt_tokens": 2185,
+      "total_tokens": 2881,
+      "prompt_tokens_details": {
+        "cached_tokens": 1
+      }
+    },
+    "finish": "stop"
+  }
+}

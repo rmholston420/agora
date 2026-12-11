@@ -52,14 +52,14 @@ suggested sequence within itself).
 
 ## Progress
 
-> **TRUE ROSTER (verified 2026-12-10, post-B-3):** **39/41 closed** — D3 20/20
+> **TRUE ROSTER (verified 2026-12-10, post-B-4):** **40/41 closed** — D3 20/20
 > (01–20; **02 was ALWAYS closed** in the opening sequence, run `01a2508b`, D3
 > PASS — the "02 gap" was a compaction grep artifact, not a real gap), D2 6/6
-> (ANE-1/2/2-B′/3, I-1/2/3), D1 13/15 (IE-1, B-1, A-2, A-3, A-4, A-5 standalone +
-> IE-2 & B-5 exercised within the EXP-1 additive pilot + **IE-3/4/5 + B-2/3 CLOSED
-> 2026-12-10 — the IE ARC AND THE B-ARC ARE COMPLETE**). **2 D1 long-tail motions
-> remain (B-4, A-1) — BOTH DRAFTED + G5-pre-verified (commit `03b1622`), firing in
-> sequence to close the full 41.** The earlier "9 D1 unfired + 02 unclear" framing
+> (ANE-1/2/2-B′/3, I-1/2/3), D1 14/15 (IE-1, B-1, A-2, A-3, A-4, A-5 standalone +
+> IE-2 & B-5 exercised within the EXP-1 additive pilot + **IE-3/4/5 + B-2/3/4 CLOSED
+> 2026-12-10 — the IE ARC AND THE B-ARC ARE COMPLETE**). **1 D1 long-tail motion
+> remains (A-1) — DRAFTED + G5-pre-verified (commit `03b1622`), firing to close
+> the full 41.** The earlier "9 D1 unfired + 02 unclear" framing
 > was the compaction miscount.
 
 **IE-3 (D1, Anatolian route) — CLOSED 2026-12-10: PASS (full, gate). ADR-0083 confirmation draw #26 (D1 path, 10th D1 draw), 0/0.**
@@ -220,6 +220,46 @@ DATA REQUIRED (Q1 P3 classification + Q2 "defensible" definition both open).
 teardown; run state=completed/operator_stop (~7 min after the watcher fired); manual
 journal+driver+GPU cross-check correctly overrode the safety net (the 8-poll/8-min
 threshold is too tight for deep-run tails). 5th fire of the D1 long-tail campaign.
+
+**B-4 (D1, the Samyé sudden/gradual binary) — CLOSED 2026-12-10: PASS (full, gate). ADR-0083 confirmation draw #31 (D1 path, 15th D1 draw), 0/0.**
+Run `01a26322-aaaa` (room `01a26322-a8c1`), 69.0 min / 32 posts / 56 calls / ~2.14M
+tokens, 4/4 seats bound — **deepest D1 run of the campaign**. **Seat telemetry:
+driver + CLI both n=31, 31/31 in_seat, crosstalk 0, drift 0 = 0/0** (zero seat
+swaps; streak holds). **72 self-correction markers (highest of the campaign).**
+G1 (R1 brief independence — advocate vs challenger genuinely divergent on narrow vs
+broad reading), G2, G3 (anachronism discipline PASS — no post treats the standard Samye
+proceedings as an uncontested contemporaneous transcript; no slide to a practice
+verdict), G4 (full decision artifact: O/I/S layered map, 6 resolved / 2 unresolved /
+2 terminological, strongest surviving alternative named, decisive next task =
+usage-frequency corpus, 3 properly-scoped candidate follow-ups, all audited by the
+evidence-auditor with no mislabeling / no overreach). **G5 0 fabricated** — the
+load-bearing primary **Mathes JIABS 48 (2025) 167–191 DOI 10.2143/JIABS.48.0.3295425
+verified IN-ROOM by the evidence-auditor AND live-verified by the operator** (exact
+match on title/subtitle/volume/pages/DOI/abstract); McRae (Kuroda Classics, UH Press,
+2023) real, correctly bounded at publisher-description level; JIABS 39 (2016-17)
+Samye-panel preface real; one non-academic conference report (Ibuki Atsushi, HKU)
+flagged, one MN Zen Center tertiary source withdrawn by the room — neither a
+fabrication, both handled under the framing post's discipline.
+**Substantive verdict:** motion (the later canonical "Samye sudden-vs-gradual showdown"
+binary obscures more than it explains) is **AFFIRMED with a scope caveat** (confidence
+moderate). On the **narrow reading** (the binary as the specific construction fixing 793
+as a binary showdown): affirmed, effectively undisputed (circularity +
+political-conflation + anachronism-in-both-traditions, no narrow-reading rebuttal
+produced). On the **broad reading** (the binary as a lens on the sudden/gradual
+distinction generally): genuinely closer, turning on the unverified **default-usage**
+empirical datum — an asymmetric impasse (the advocate NEEDS the reified-default claim to
+affirm; the challenger does not need the ideal-type-default claim to deny), unresolved
+because neither seat produced usage-frequency data. Synthesis locates the obscuring in
+**the association (later construction) + the reified default usage**, not in the
+distinction's abstract capacity as a realization-question lens. Strongest surviving
+alternative = the challenger's question-clarification + scope-limitation synthesis.
+**Bolt TRUE (agrees_with_primary=True)** — 3 supported / 2 unverifiable, single minor
+dissent (wording precision: "uncontested across all seats" overstated → softened to
+"effectively undisputed" with the supported basis recorded); NOT A-3, not a gate trip.
+Bolt independently lands on the same gate-vs-settlement framing. **PASS (full) = GATE
+verdict, not motion settlement** (standing note). ADR = DATA REQUIRED (default-usage
+corpus + Dunhuang dunwu/jianwu vocabulary dating = the named decisive observations).
+6th fire of the D1 long-tail campaign — **B-ARC COMPLETE.**
 
 - **IE-1 (D1, integration of heterogeneous evidence): COMPLETE.** Attempt 1
   degenerate (room-topic decorative defect — fixed via framing post);
