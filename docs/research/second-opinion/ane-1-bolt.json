@@ -1,0 +1,55 @@
+{
+  "motion": "ane-1",
+  "claims": [
+    {
+      "claim": "Gate G1 passed with a caveat regarding intra-agent independence due to one agent holding three seats.",
+      "grade": "supported",
+      "note": "G1 text explicitly states the caveat regarding intra-agent independence."
+    },
+    {
+      "claim": "Gate G3 successfully identified the lack of a published controlled proxy-swap (Test 1) as the critical unresolved gap.",
+      "grade": "supported",
+      "note": "G3 details Test 1 operationalization and its identification of the critical gap."
+    },
+    {
+      "claim": "The framings were found to be empirically equivalent at current data resolution but not equivalent as research programs.",
+      "grade": "supported",
+      "note": "Substantive verdict explicitly states equivalence at current resolution but difference as research programs."
+    },
+    {
+      "claim": "C-3 identified a severe structural flaw where one agent held four D2 roles, rendering the 4-seat premise invalid.",
+      "grade": "supported",
+      "note": "C-3 escalation section details the seat-claim race and one agent holding all four roles."
+    },
+    {
+      "claim": "The debate successfully operationalized a discriminating research program using f4 proxy-swap and 1-parameter cline modeling.",
+      "grade": "supported",
+      "note": "Substantive verdict highlights the creation of a discriminating research program as the most valuable deliverable."
+    }
+  ],
+  "confidence_assessment": "The stated confidence in the 'narrow margin' verdict is overstated. While content gates G1-G5 were met based on written criteria, the severe structural flaw C-3 (intra-agent representation) undermines the premise of 'four independent voices,' making the convergence less robust than claimed.",
+  "strongest_surviving_alternative": "The topology-agnostic \"direction not topology\" framing (ANe-1c), as highlighted by the Bolt auditor, is the most precise underweighted alternative.",
+  "dissent_points": [
+    {
+      "point": "The verdict of 'MOTION SUPPORTED as a framing recommendation' is too strong.",
+      "why": "The structural flaw C-3 invalidates the premise of 'four independent voices' required for robust framing convergence, regardless of content gate success."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The technical analysis of the evidence base (empirical equivalence, research program development) is sound and supported. However, the primary verdict overstates the robustness of the convergence due to the severe methodological flaw C-3. The verdict should be qualified as 'UNCERTAIN' pending resolution of the seat assignment protocol.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-ane-1/ane-1-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 1502,
+      "prompt_tokens": 3385,
+      "total_tokens": 4887,
+      "prompt_tokens_details": {
+        "cached_tokens": 1
+      }
+    },
+    "finish": "stop"
+  }
+}

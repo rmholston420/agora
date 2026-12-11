@@ -1,0 +1,50 @@
+{
+  "motion": "Modern geographic peaks of haplogroup I are weaker evidence for Palaeolithic refugia than subclade-resolved ancient-DNA time series.",
+  "claims": [
+    {
+      "claim": "Subclade-resolved ancient-DNA time series deserve MORE weight than modern frequency peaks for the presence question.",
+      "grade": "supported",
+      "note": "The decision artifact explicitly states Stream 1 has HIGH weight when present for the presence question."
+    },
+    {
+      "claim": "Absence in a dark region is a sampling gap, not evidence against continuity.",
+      "grade": "supported",
+      "note": "The decision artifact and Bolt opinion confirm this is a key finding regarding structural missingness."
+    },
+    {
+      "claim": "The ranking is currently a prospective methodological rule because no Pleistocene subclade-resolved I1/I2 instances exist in relevant regions.",
+      "grade": "supported",
+      "note": "The decision artifact confirms the vacuous-domain caveat, citing auditor confirmation."
+    },
+    {
+      "claim": "CTS10228 TMRCA is 5,100\u20133,400 YBP, confirmed via YFull and Wikipedia, correcting an earlier error.",
+      "grade": "supported",
+      "note": "G5 verification confirms this specific correction and its provenance note (community phylogeny)."
+    }
+  ],
+  "confidence_assessment": "The confidence ratings (e.g., 0.78, 0.65) stated by participants are contextualized by the room's methodological control, but the *final* verdict is highly conditioned. The high confidence in the conditional rule is justified because the debate successfully identified its limitations (vacuous domain) and necessary falsifiers, preventing overstatement.",
+  "strongest_surviving_alternative": "Modern diversity provides essential, non-redundant *topological* information (founder-expansion vs deep local branching) which is primary when ancient time series are inapplicable due to sampling gaps (Stream 2 role).",
+  "dissent_points": [
+    {
+      "point": "The decision artifact establishes co-equal sufficient conditions, not just a strict weighting ranking.",
+      "why": "The motion asks if A is *weaker* than B; the verdict establishes functional equivalence under constraints, which is a stronger finding than merely confirming A is weaker."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication successfully transcended a simple binary weighting into a conditional, evidence-stream dependent integration rule. The rigor in handling the vacuous domain caveat and the precise data correction (CTS10228) demonstrates high methodological control. The final verdict accurately captures the nuance that the ranking is prospective, not retrospective for current LGM cases.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-i-1/i-1-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 630,
+      "prompt_tokens": 4062,
+      "total_tokens": 4692,
+      "prompt_tokens_details": {
+        "cached_tokens": 1499
+      }
+    },
+    "finish": "stop"
+  }
+}

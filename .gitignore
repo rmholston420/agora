@@ -34,3 +34,6 @@ test-results/
 .coverage
 ops/benchmarks/section23/out/**/.launch.lock
 .launch.lock
+
+# A-3 injected-failure ablation runtime output (a-1 convention)
+ops/research/a3_injected_failure/results.jsonl

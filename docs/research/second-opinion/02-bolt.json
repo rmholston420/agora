@@ -1,0 +1,60 @@
+{
+  "motion": "02",
+  "claims": [
+    {
+      "claim": "G1 was MET because 3 of 3 substantive briefs met the criterion of self-counterargument, confidence, and recommendation.",
+      "grade": "supported",
+      "note": "The artifact explicitly states 3/3 substantive briefs met this requirement."
+    },
+    {
+      "claim": "G2 was MET (strong) due to two independent falsifiable designs using MES/SC/CR/DER metrics and a specific decision rule.",
+      "grade": "supported",
+      "note": "The criteria and metrics are detailed in the 'Gate result' and 'Ablation design' sections."
+    },
+    {
+      "claim": "G3 was MET as all five D3 elements were present in the room's draft synthesis.",
+      "grade": "supported",
+      "note": "The 'Gate result' confirms all five elements were present in the draft synthesis."
+    },
+    {
+      "claim": "G4 was MET because structural tension was named in at least 6 posts and the recommendation was scoped to options a/b/c.",
+      "grade": "supported",
+      "note": "The artifact states tension was named in >=6 posts and the scope was defined as (c) conditional on (b) and (a)."
+    },
+    {
+      "claim": "G5 was MET because 0 fabrications were found and acknowledged confounds were present across all substantive citations.",
+      "grade": "supported",
+      "note": "The artifact cross-checks citation presence against `tool_calls.result` and notes acknowledgments of confounds."
+    },
+    {
+      "claim": "The initial substantive R1 briefs contained zero references to earlier seats' content, demonstrating independence in that run.",
+      "grade": "supported",
+      "note": "The final analysis section explicitly states the three substantive R1 briefs contained zero references."
+    }
+  ],
+  "confidence_assessment": "The confidence rating for the overall verdict (D3 protocol PASS) is justified because every material factual claim supporting the 'MET' status (G1-G5) is directly verifiable by quoting or referencing specific, internal evidence within the provided adjudication artifact, rather than relying on interpretation of the motion itself.",
+  "strongest_surviving_alternative": "Nothing changes until the ablation completes; SHOULD is a placeholder, as explicitly noted in the 'Dissent preserved' section.",
+  "dissent_points": [
+    {
+      "point": "The D3 meta-motion requires independently recorded initial findings before agents read each other's arguments.",
+      "why": "The room produced an interim protocol suggesting seats SHOULD write strongest claims first, but did not establish this as a structural MUST, questioning the enforceability of the core motion."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication correctly maps the verdict to the pre-committed G1-G5 checks and supports the 'PASS' verdict with internal evidence. However, the artifact itself highlights the motion's failure to secure a structural 'MUST' for independence, which tempers the overall success of the protocol implementation.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-02/02-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 717,
+      "prompt_tokens": 1960,
+      "total_tokens": 2677,
+      "prompt_tokens_details": {
+        "cached_tokens": 1
+      }
+    },
+    "finish": "stop"
+  }
+}

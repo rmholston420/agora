@@ -1,0 +1,55 @@
+{
+  "motion": "i-2",
+  "claims": [
+    {
+      "claim": "The run `01a25022` involved 17 'ok' web_search calls with real SearXNG results.",
+      "grade": "supported",
+      "note": "The artifact explicitly states: '17 ok web_search calls with real SearXNG results'."
+    },
+    {
+      "claim": "G2 was met because at least three posts cited a source matching an actual search result.",
+      "grade": "supported",
+      "note": "The table shows 6 specific post claims were found 'YES' in an 'ok' search result."
+    },
+    {
+      "claim": "The divergence time of I1a1/I1a2 is approximately 7,000 years, found in the Rootsi/Underhill phylogeography result.",
+      "grade": "supported",
+      "note": "The cross-check table confirms this claim was 'YES' in the Rootsi/Underhill result."
+    },
+    {
+      "claim": "The charter's evidence packet included three specific papers: Allentoft 2024, McColl 2026, and one other.",
+      "grade": "unverifiable",
+      "note": "The artifact mentions the 3 papers but does not list the third one explicitly."
+    },
+    {
+      "claim": "The final verdict was a 'well-supported leading hypothesis at the zone level' but not at the specific-center level.",
+      "grade": "supported",
+      "note": "Both Section B and the final motion verdict state this calibrated endpoint."
+    }
+  ],
+  "confidence_assessment": "The confidence in the procedural claims (Field-Test Pass, G1-G4) is high as they rely on internal reporting of search tool execution logs provided in the artifact. However, the confidence in the substantive claim regarding the 'best explanation' is appropriately qualified by the adjudicator to the 'zone level' only, reflecting the uncertainty inherent in the data (Test 2 unresolvable).",
+  "strongest_surviving_alternative": "The drift-in-isolation model (or pure drift), which was identified and bounded as a competing model, was not sufficiently discounted by the room's evidence.",
+  "dissent_points": [
+    {
+      "point": "The adjudicator minimizes the attribution nuance (Underhill 2010 vs. Rootsi et al. 2004) as a 'soft attribution slip' rather than a potential integrity breach.",
+      "why": "While the data was present, conflating author-years suggests a level of citation inaccuracy that should potentially downgrade G3 beyond a mere 'nuance' if strict citation fidelity is required."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication correctly maps the procedural success of the tool integration (ADR-0080) to the substantive finding (zone-level support). The final verdict is appropriately calibrated, acknowledging strong evidence without overstating the certainty at a specific geographic center. The correction of the charter's source label is noted but correctly determined not to alter the closed verdict.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-i-2/i-2-round2-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 730,
+      "prompt_tokens": 2928,
+      "total_tokens": 3658,
+      "prompt_tokens_details": {
+        "cached_tokens": 1
+      }
+    },
+    "finish": "stop"
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "motion": "15",
+  "claims": [
+    {
+      "claim": "All four seats posted exclusively in-seat (affirmative 6 / opposition 6 / experimental-reviewer 5 / synthesizer 4).",
+      "grade": "supported",
+      "note": "Telemetry table in ADR-0083 confirms in_seat = 1.000 and n (self-seating posts) = 21."
+    },
+    {
+      "claim": "The experimental-reviewer produced a compute-matched ablation (Conditions A/B/C) with the four dossier seed conditions.",
+      "grade": "supported",
+      "note": "G2 states this ablation was produced, and the criteria were named."
+    },
+    {
+      "claim": "Metric 5 was revised mid-run to include the bounce-loop cost after the opposition's cost challenge.",
+      "grade": "supported",
+      "note": "G2 explicitly states this was a genuine protocol revision, not post-hoc."
+    },
+    {
+      "claim": "The structural tension ('external evidence doesn't settle the local shared-slot cost, and a second opinion \u2260 independence') was named in >=2 posts.",
+      "grade": "supported",
+      "note": "G4 cites the naming in experimental-reviewer (R1/2/3), opposition (R2), and synthesis (\u00a71)."
+    },
+    {
+      "claim": "G5 holds because no sources were fabricated, despite an author misattribution flag.",
+      "grade": "supported",
+      "note": "G5 verdict states 0 fabricated sources; the minor flag was explicitly noted as not tripping G5."
+    }
+  ],
+  "confidence_assessment": "The stated confidence that the structure is settled but calibration is not is highly justified. The adjudication carefully separates structural design (settled by D3 elements) from empirical calibration (requiring local measurement), which is supported by the ADR status 'experiment required' and the explicit statement regarding the calibration anchor.",
+  "strongest_surviving_alternative": "The high-risk line (HIGH) is a provisional policy choice pending local measurement, not a structural commitment, which was correctly noted by Bolt and in the final decision artifact.",
+  "dissent_points": [
+    {
+      "point": "The verdict implies full settlement of the structural design.",
+      "why": "The adjudication counters this by noting 'PASS (full) = gate verdict, not motion settlement' and the explicit 'experiment required' ADR status."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication is rigorously supported by the internal evidence notes, especially regarding protocol integrity (G2, G3) and source verification (G5). The distinction between structural design and empirical calibration is maintained throughout, justifying the 'PASS (full)' gate verdict while mandating further experimentation.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-15/15-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 655,
+      "prompt_tokens": 3189,
+      "total_tokens": 3844,
+      "prompt_tokens_details": {
+        "cached_tokens": 875
+      }
+    },
+    "finish": "stop"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "motion": "Long-running research agents need provenance-aware, contradiction-preserving memory more urgently than larger context windows.",
+  "claims": [
+    {
+      "claim": "The motion is supported as a well-motivated prior, not demonstrated as a finding.",
+      "grade": "supported",
+      "note": "The verdict states 'supported as a well-motivated prior (confidence ~0.65, room consensus)' and 'not demonstrated as a finding.'"
+    },
+    {
+      "claim": "The decision artifact is an axis-neutral record schema with four tiers.",
+      "grade": "supported",
+      "note": "The verdict specifies the schema includes observations, interpretations, hypotheses, and provisional conclusions."
+    },
+    {
+      "claim": "The named falsifier is retrieval over immutable originals with full source attribution, temporal context, and no typed edges.",
+      "grade": "supported",
+      "note": "The verdict explicitly defines this intermediate condition as the named falsifier."
+    },
+    {
+      "claim": "The primary evidence (Wu et al. / Zhang et al.) is exact and not fabricated.",
+      "grade": "supported",
+      "note": "G5 confirms both citations were 'live-verified exact against primaries' and '0 fabricated sources.'"
+    }
+  ],
+  "confidence_assessment": "The confidence rating (0.65) appears justified because the room consensus settled on 'well-motivated prior' rather than 'demonstrated finding,' which aligns with the named falsifier and the need for the specific 2x2 design to be tested.",
+  "strongest_surviving_alternative": "A large context window with robust presentation suffices at lower total cost if the provenance store's extraction error rate exceeds 12%.",
+  "dissent_points": [
+    {
+      "point": "The phrasing 'supported as a well-motivated prior' might be misread as a definitive finding.",
+      "why": "The Bolt second opinion correctly notes that the standing gate-verdict 'PASS (full)' is the operational verdict, which itself includes the caveat 'not demonstrated as a finding,' mitigating this risk."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication is internally consistent, correctly distinguishing a motivated prior from a demonstrated finding. The structural checks (G1-G5) and the named falsifier provide a rigorous path for future empirical testing, validating the room's careful calibration.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-a-4/a-4-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 559,
+      "prompt_tokens": 3285,
+      "total_tokens": 3844,
+      "prompt_tokens_details": {
+        "cached_tokens": 855
+      }
+    },
+    "finish": "stop"
+  }
+}
