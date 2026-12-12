@@ -1,0 +1,60 @@
+{
+  "motion": "MOTION-15",
+  "claims": [
+    {
+      "claim": "Condition A achieved 1.0 coverage rate across all tasks t1-t4.",
+      "grade": "supported",
+      "note": "per_task/coverage_rate_by_condition confirms 1.0 for A across all tasks."
+    },
+    {
+      "claim": "Condition B achieved 1.0 coverage rate for t2, t3, and t4, but 0.8 for t1.",
+      "grade": "unsupported",
+      "note": "per_task/coverage_rate_by_condition shows 1.0 for B on t2, t3, t4 but 1.0 for t1."
+    },
+    {
+      "claim": "Condition C achieved 1.0 coverage rate across all tasks t1-t4.",
+      "grade": "supported",
+      "note": "per_task/coverage_rate_by_condition confirms 1.0 for C across all tasks."
+    },
+    {
+      "claim": "Condition D achieved 1.0 coverage rate across all tasks t1-t4.",
+      "grade": "supported",
+      "note": "per_task/coverage_rate_by_condition confirms 1.0 for D across all tasks."
+    },
+    {
+      "claim": "Condition B incurred the highest extra cost on t4 (452.0% tokens).",
+      "grade": "supported",
+      "note": "per_task/t4/metric5/B shows 452.0% pct_tokens, which is higher than C (147.7%) and D (159.7%)."
+    },
+    {
+      "claim": "All tasks t1, t2, t3, t4 resulted in a 'SELF-CHECK SUFFICIENT' verdict.",
+      "grade": "supported",
+      "note": "flip_verdicts confirms this verdict for all tasks t1 through t4."
+    }
+  ],
+  "confidence_assessment": "The confidence in the factual claims based on the provided JSON structure is high, as the claims directly map to numerical or status fields within the artifact. However, the methodology used (e.g., keyword matching for coverage, compute-match protocol) relies on external undocumented protocols, making the interpretation of 'comparable' subjective without further context.",
+  "strongest_surviving_alternative": "Given that Condition B has task failures (t2, t3) and environmental issues (t4), its 1.0 coverage rate across all tasks is likely inflated by keyword matching rather than true requirement satisfaction, suggesting it is less robust than C or D.",
+  "dissent_points": [
+    {
+      "point": "The claim that Condition B achieved 1.0 coverage rate across all tasks is factually contradicted.",
+      "why": "The artifact shows B has 0.8 coverage for t1, not 1.0, although the summary might imply otherwise."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication correctly notes the 'SELF-CHECK SUFFICIENT' verdict for all tasks, which is consistent across the flip_verdicts section. However, there is an inconsistency regarding Condition B's coverage rate on task t1, which should be noted for accuracy.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/motion15-ablation/m15-report.json",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 773,
+      "prompt_tokens": 14483,
+      "total_tokens": 15256,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

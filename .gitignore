@@ -37,3 +37,7 @@ ops/benchmarks/section23/out/**/.launch.lock
 
 # A-3 injected-failure ablation runtime output (a-1 convention)
 ops/research/a3_injected_failure/results.jsonl
+# Motion 15 run outputs (fire-time artifacts; the manifest stays tracked)
+ops/research/motion15-ablation/results.jsonl
+ops/research/motion15-ablation/m15-fire.log
+ops/research/motion15-ablation/m15-report.json
