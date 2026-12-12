@@ -143,6 +143,18 @@ services:
       AGORA_OPERATOR_TOKEN: ${AGORA_APP_OPERATOR_TOKEN:?set AGORA_APP_OPERATOR_TOKEN (make app-token)}
       AGORA_DEV_AUTOLOGIN: "false"
       AGORA_TRUSTED_LOCAL_HOSTS: "postgres,host.docker.internal"
+      # Deep-arm (2026-12-12) origin-debate series: the 6-seat 'deepest' debate
+      # needs all six seats to open concurrently in round 1. The default
+      # per-room cap (AGORA_ROOM_MAX_CONCURRENT=2) throttles the demand-driven
+      # scheduler so only the first two seats hold the slots and the other four
+      # stall in claimed-wake limbo (verified: 2/6 seats activated in 30 min).
+      # Raise to 6 so all seats can activate; the --parallel 1 :8090 serializes
+      # the actual inference (KV-safe, no context sharing). Additive: rooms with
+      # fewer than 6 members are unaffected (the cap only ever binds at >= the
+      # member count). Global slots raised in lockstep so one 6-seat room is not
+      # throttled by the cross-room cap.
+      AGORA_ROOM_MAX_CONCURRENT: "6"
+      AGORA_GLOBAL_ACTIVATION_SLOTS: "6"
       # §21.5 operator-authorized live execution: this packaged deployment is
       # the operator's live inference deployment (the GPU model at
       # host.docker.internal:8090). AGORA_LIVE=1 is the operator's

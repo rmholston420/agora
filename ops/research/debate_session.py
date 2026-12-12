@@ -441,29 +441,38 @@ def _create_room(api: _Api, motion: str, topic: str, members: list[dict], stamp:
 
 
 def _freeze_ceilings(
-    api: _Api, room_id: str, wall_s: int, tokens: int, activations: int
+    api: _Api, room_id: str, wall_s: int, tokens: int, activations: int, arm: str
 ) -> None:
-    st, body = api._req(
-        "POST",
-        f"/api/rooms/{room_id}/policy-versions",
-        {
-            "session_max_wall_seconds": wall_s,
-            "session_max_tokens": tokens,
-            "session_max_activations": activations,
-            "room_social_tokens_per_utc_day": ROOM_SOCIAL_TOKENS,
-            "room_social_activations_per_utc_day": ROOM_SOCIAL_ACTIVATIONS,
-            "agent_social_tokens_per_utc_day": AGENT_SOCIAL_TOKENS,
-            "agent_social_activations_per_utc_day": AGENT_SOCIAL_ACTIVATIONS,
-            "global_social_tokens_per_utc_day": GLOBAL_SOCIAL_TOKENS,
-            "new_threads_per_agent_per_utc_day": 100,
-            "posts_per_agent_per_utc_day": 100,
-            "new_proposals_per_agent_per_utc_day": 100,
-            "social_agent_cooldown_seconds": 0,
-            "thread_activations_per_15_minutes": 12,
-        },
-    )
+    body = {
+        "session_max_wall_seconds": wall_s,
+        "session_max_tokens": tokens,
+        "session_max_activations": activations,
+        "room_social_tokens_per_utc_day": ROOM_SOCIAL_TOKENS,
+        "room_social_activations_per_utc_day": ROOM_SOCIAL_ACTIVATIONS,
+        "agent_social_tokens_per_utc_day": AGENT_SOCIAL_TOKENS,
+        "agent_social_activations_per_utc_day": AGENT_SOCIAL_ACTIVATIONS,
+        "global_social_tokens_per_utc_day": GLOBAL_SOCIAL_TOKENS,
+        "new_threads_per_agent_per_utc_day": 100,
+        "posts_per_agent_per_utc_day": 100,
+        "new_proposals_per_agent_per_utc_day": 100,
+        "social_agent_cooldown_seconds": 0,
+        "thread_activations_per_15_minutes": 12,
+    }
+    if arm == "deep":
+        # Deep arm (2026-12-12, Uralic origin-debate post-mortem): the §4.1
+        # default `event_wake_recipients_max=3` lets each nudge create a
+        # SCHEDULED INFERENCE wake for only the first 3 eligible recipients —
+        # the rest get passive notifications (no inference). With 6 seats that
+        # caps round-1 participation at 3 (verified: only 2/6 seats ever
+        # activated, 4 got no round-1 wake at all). Freeze the fanout cap at
+        # the seat count (6) so every nudge can wake all six seats. Additive:
+        # the 4-seat arms never set it (they keep the default 3, which already
+        # works for 4 seats via the subscribed-cascade) — the 33/33 streak is
+        # untouched.
+        body["event_wake_recipients_max"] = 6
+    st, body2 = api._req("POST", f"/api/rooms/{room_id}/policy-versions", body)
     if st != 201:
-        raise SystemExit(f"policy-version freeze failed (room={room_id}): {st} {body}")
+        raise SystemExit(f"policy-version freeze failed (room={room_id}): {st} {body2}")
 
 
 async def _open_session(room_id: str, session_tokens: int = SESSION_TOKENS) -> str:
@@ -705,7 +714,7 @@ async def main() -> int:
     _log(f"  room={room_id}")
     _frame(api, room_id, topic)   # canonical §16.2 framing post — the motion reaches the seats via THIS, not the room.topic column
     wall_s, tokens, activations = _ceilings(arm)
-    _freeze_ceilings(api, room_id, wall_s, tokens, activations)
+    _freeze_ceilings(api, room_id, wall_s, tokens, activations, arm)
     _log(f"  ceilings frozen (session {wall_s}s/{tokens // 1_000_000}M tok/{activations} act)")
 
     run_id = await _open_session(room_id, tokens)
