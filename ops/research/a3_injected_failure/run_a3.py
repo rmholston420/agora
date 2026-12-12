@@ -1139,8 +1139,22 @@ async def _crash_spawn(
     from agora.db.models import Outbox
     from agora.runtime.fault import fault_env_for
 
+    # The kill-wait loop (_spawn_and_kill) breaks on EXISTENCE of the fault-signal
+    # file. That path is shared across every arm for the same (mode, seed) and is
+    # never removed between scenarios, so a leftover file from a PRIOR scenario
+    # SIGKILLs this scenario's child in ~0.2s — before the child reaches the fault
+    # point and arms. For duplicate_job the crash state is driver-pre-seeded, so a
+    # stale-kill child still left a valid state (masked the bug); for interruption
+    # the crash state is child-produced, so a stale-kill child left nothing to
+    # reconcile and the recovery timed out (RED at C2/interruption/seed0).
+    # Clear this scenario's signal+result files so its child arms from a clean
+    # slate — the fault signal must be written fresh by THIS child, not a stale one.
     act_id = seed_map["activation_id"]
     content = f"a3-{mode}-{seed}-{_uid()[:8]}"
+    _stale_sig = out_dir / f"{mode}-{seed}.signal"
+    _stale_res = out_dir / f"{mode}-{seed}.result"
+    for _p in (_stale_sig, _stale_res):
+        _p.unlink(missing_ok=True)
     dedup = f"act-enqueue:{act_id}"
 
     if mode == "duplicate_job":
