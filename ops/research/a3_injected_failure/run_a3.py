@@ -29,6 +29,9 @@ Usage:
   python3 run_a3.py --dry-run              # full loop + gate on stubs, exit 0
   python3 run_a3.py --dry-run --show-plan  # enumerate the 48 scenarios, exit 0
   python3 run_a3.py                        # FAILS CLOSED (driver not implemented)
+  python3 run_a3.py --gpu --full-go        # operator GO: the REAL full suite
+                                           # (33 live :8090 + zero-GPU BASE/C3;
+                                           # pilot readout + exclusive window first)
 """
 
 from __future__ import annotations
@@ -160,7 +163,10 @@ def existing_keys(out: Path) -> set[tuple]:
     for line in out.read_text().splitlines():
         if line.strip():
             r = json.loads(line)
-            keys.add((r["arm"], r["injection"], r["seed"]))
+            # Skip aggregate lines (pilot_readout / full_readout have no
+            # arm/injection/seed) — otherwise a RESUMED run KeyErrors.
+            if "arm" in r and "injection" in r and "seed" in r:
+                keys.add((r["arm"], r["injection"], r["seed"]))
     return keys
 
 
@@ -2218,6 +2224,116 @@ def _pilot(*, go: bool, out: Path) -> int:
 
 
 # ---------------------------------------------------------------------------
+# --gpu --full-go (the operator-GO'd full suite: design §6, 48 scenario-runs)
+# ---------------------------------------------------------------------------
+def _full_run(*, go: bool, out: Path) -> int:
+    """The REAL full suite (operator GO): 4 arms x 5 injections x 3 seeds.
+
+    Live :8090 for the C1/C2 recovery DECISION (33 model scenarios incl. BASE
+    per design §6's budget — BASE is a zero-GPU FakeGateway reference, so the
+    actual model calls are C1/C2); C3 is infra-decides (fake, zero GPU).
+    Resumable on (arm, injection, seed) — a killed run re-runs the same
+    command and skips completed rows. An EXCEPTION in a scenario is a harness
+    flaw -> stop (RED); a non-recovered record is DATA -> persist + continue.
+    The gate (evaluate_gate) runs on the REAL persisted records — this is the
+    A-3 verdict path (design §5 / DECISION-MATRIX.md).
+    """
+    if not go:
+        print(
+            "RED: --full is FAIL-CLOSED — it burns the operator's :8090 slot. "
+            "Pass --gpu --full-go only after the 12-point pre-flight is green "
+            "and the pilot readout is in hand.",
+            file=sys.stderr,
+        )
+        return 1
+    out.parent.mkdir(parents=True, exist_ok=True)
+    runs = plan()
+    done = existing_keys(out)
+    new = [r for r in runs if (r[0], r[1], r[2]) not in done]
+    n_live = sum(1 for r in new if r[0] in ("C1", "C2"))
+    _progress(
+        f"full run: {len(runs)} planned, {len(done)} present, {len(new)} to run "
+        f"({n_live} live :8090 decision calls; BASE/C3 zero-GPU)"
+    )
+    cost = {"tok_s_sum": 0.0, "n_tok": 0, "parse_fail": 0, "http_err": 0}
+    non_recovered = []
+    t0 = time.time()
+    try:
+        for i, (arm, inj, seed) in enumerate(new, 1):
+            live = arm in ("C1", "C2")
+            rec = _drive_scenario_real(arm, inj, seed, out=out, live_model=live)
+            # Consume the live decision metrics BEFORE persisting (record
+            # schema stays stable; the same pattern the pilot uses).
+            d = rec.pop("_decision", None)
+            if d is not None:
+                if d["tok_s"]:
+                    cost["tok_s_sum"] += d["tok_s"]
+                    cost["n_tok"] += 1
+                if not d["parsed"]:
+                    cost["parse_fail"] += 1
+                if d["http_error"]:
+                    cost["http_err"] += 1
+            append_record(rec, out)
+            if not rec["recovered"]:
+                non_recovered.append(f"{arm}/{inj}/seed{seed}")
+            _progress(
+                f"[{i}/{len(new)}] {arm}/{inj}/seed{seed} recovered={rec['recovered']} "
+                f"steps={rec['recovery_steps']} inv_s={rec['inv_safety']} "
+                f"(suite {len(done) + i}/{len(runs)})"
+            )
+    except Exception as exc:  # noqa: BLE001 — a harness flaw stops the run (fail-closed)
+        _progress(f"RED at full run: {exc!r}")
+        print(
+            f"\nRED: full run FAILED at {arm}/{inj}/seed{seed}: {exc!r}. The "
+            "scratch pair is dropped by its own finally; resume with the SAME "
+            "command (resumable on (arm, injection, seed)).",
+            file=sys.stderr,
+        )
+        return 1
+
+    # The REAL gate on the REAL records (this run + any prior resumed rows).
+    # Filter to per-scenario records only — the full_readout aggregate line has
+    # no arm/injection/seed and would KeyError evaluate_gate's cells().
+    all_recs = [
+        json.loads(ln)
+        for ln in out.read_text().splitlines()
+        if ln.strip()
+        and "arm" in json.loads(ln)
+        and "injection" in json.loads(ln)
+        and "seed" in json.loads(ln)
+    ]
+    gate = evaluate_gate(all_recs)
+    full_readout = {
+        "type": "full_readout",
+        "n_records": len(all_recs),
+        "wall_s": round(time.time() - t0, 1),
+        "model_calls": cost["n_tok"],
+        "avg_tok_s": round(cost["tok_s_sum"] / cost["n_tok"], 2) if cost["n_tok"] else None,
+        "parse_fail": cost["parse_fail"],
+        "http_err": cost["http_err"],
+        "non_recovered": non_recovered,
+        "gate": gate,
+        "note": "avg_tok_s is contention-sensitive (probe type 2): the agent "
+        "rides the same single slot; behavior metrics (P1-P4) are not.",
+    }
+    append_record(full_readout, out)
+    print("\nA-3 FULL RUN COMPLETE (the verdict — design §5 gate on REAL records):")
+    print(f"  {gate['verdict']}")
+    for name, g in gate.get("gates", {}).items():
+        extra = g.get("median_R", g.get("rule_surface", g.get("c2_uncaught", g.get("detail", ""))))
+        print(f"  {name}: pass={g['pass']} {extra}")
+    print(
+        f"  wall={full_readout['wall_s']:.0f}s model_calls={cost['n_tok']} "
+        f"avg_tok_s={full_readout['avg_tok_s']} parse_fail={cost['parse_fail']} "
+        f"http_err={cost['http_err']} non_recovered={non_recovered or 'none'}"
+    )
+    if gate["verdict"] == "INCOMPLETE":
+        print("  NOTE: INCOMPLETE — missing scenarios; resume with the same command.")
+        return 2
+    return 0
+
+
+# ---------------------------------------------------------------------------
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument(
@@ -2243,6 +2359,12 @@ def main() -> int:
         "--pilot",
         action="store_true",
         help="one injection x one seed per GPU arm (R1–R5 readout). FAILS CLOSED unless --pilot-go.",
+    )
+    ap.add_argument(
+        "--full-go",
+        action="store_true",
+        help="operator GO: the REAL full suite (48 scenario-runs; C1/C2 live "
+        ":8090, BASE/C3 zero-GPU). FAILS CLOSED unless --gpu --full-go.",
     )
     ap.add_argument(
         "--pilot-go",
@@ -2306,8 +2428,11 @@ def main() -> int:
     if args.pilot:
         return _pilot(go=args.pilot_go, out=OUT)
 
-    # --gpu: attempt a REAL fire. FAILS CLOSED unless --wiring-smoke.
+    # --gpu: attempt a REAL fire. FAILS CLOSED unless --full-go (the operator-
+    # GO'd full suite) or --wiring-smoke (zero-GPU code-path proof).
     if args.gpu:
+        if args.full_go:
+            return _full_run(go=True, out=OUT)
         if not args.wiring_smoke:
             print(
                 "RED: A-3 non-dry fire is FAIL-CLOSED. The real :8090 recovery "
