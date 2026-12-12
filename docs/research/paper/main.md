@@ -1,8 +1,6 @@
 # Evidence-Governed Multi-Agent Debate as a Tier-2 Decision Engine: A 41-Motion Field Study of the Agora Platform
 
-**Status:** draft for submission · **Date:** 2026-12-11 · **Series state:** 41/41 motions closed
-(final series commit `4f62e67`; post-series flagship motion 21 closed 2026-12-11) ·
-**a-1 state:** pilot complete (PROMOTE, 2026-12-11), full D-arm run staged and held
+**Status:** submission-ready draft (numbers re-counted against repository state at 2026-12-12) · **Series state:** 41/41 motions closed (final series commit `4f62e67`; post-series flagship motion 21 closed 2026-12-11) · **a-1 state:** pilot complete (PROMOTE, 2026-12-11), full D-arm run staged and held (standing operator hold on 8+ h :8090 burns); A/B/C k-map frozen 2026-12-12 · **a-3 state:** CLOSED with erratum 2026-12-12 (NOT CONFIRMED at the frozen strict-< P1; P1′ calibrated rule pre-registered, `bacba4f`) · **Bolt lane:** series calibration log committed 2026-12-12 (50 draws, `e50ce94`)
 
 **Primary data sources (all paths relative to the Agora repository root):**
 `docs/research/debate-series-index.md` (per-motion master index) ·
@@ -51,8 +49,10 @@ debate is a *Tier 2* escalation worth its budget over budget-matched single-agen
 inference — is answered by the series' own final meta-motion (A-1: debate should be
 optional escalation, not the default, confidence 0.69–0.79;
 `docs/research/debate-series-index.md`, A-1 entry) and is **currently being settled
-by an in-flight, pre-registered four-arm ablation (a-1)** with a frozen scoring key
-(sha `d0c3287a`) and a pre-declared pilot→full decision matrix (§8). Section 5
+by a pre-registered, budget-matched four-arm ablation (a-1)** — pilot PROMOTE, full
+run staged and held at the operator's standing hold on 8+ h :8090 burns — with a
+frozen scoring key (sha `d0c3287a`) and a pre-declared pilot→full decision matrix
+(§8). Section 5
 documents why the measurement machinery itself required a validity repair — a
 rubric that failed 4 of 12 of its own frozen golds, via negation-blind matching and
 arm-asymmetric grading (commit `bae282f`) — as the canonical argument for frozen
@@ -381,27 +381,28 @@ PMLR 235") that the arXiv/DOI grep misses — is now part of `close_debate.sh`
 ### 4.4 Bolt second-opinion calibration
 
 Bolt (Nemotron-E4B, CPU, :8092) read the adjudication artifacts as an independent
-second reader. Counted directly from the `agrees_with_primary_verdict` field in
-every file in `docs/research/second-opinion/*.json` (the directory holds 41 JSON
-files): 2 are auxiliary records (`17-probe-results-bolt.json`,
-`exp1-scale-verdict-bolt.json` — the latter covering the EXP-1 pooled verdict over
-IE-2/B-5) and 1 is post-series motion 21; the remaining **38 files cover series
-draws: 18 TRUE / 20 FALSE at the file level** (the IE-1 motion retains both its
-pre-run and re-run files, both FALSE; ANE-2-B′ is a distinct confirmation draw,
-TRUE). The synthesis's rollup table, which grades 36 draws, reports **18 agrees /
-18 dissents** (`docs/research/cross-series-synthesis.md`, §3.3, T/F legend); the
-accounting difference is that it routes B-5/IE-2 to the EXP-1 pooled verdict.
-Under either accounting the critic's dissent rate is high (18–20 of 36–38), which
-is exactly the behavior the layer was designed for — an rubber-stamp second
-reader at ~100% agreement would be worthless.
+second reader. The series-level calibration (re-counted 2026-12-12 from every
+file in `docs/research/second-opinion/*.json` — **50 draws over 49 unique
+motions; a-3 carries two draws** — `docs/research/bolt-calibration-log.md`)
+finds that the lane's two outputs have **very different reliability**: its
+**claim grades** are overwhelmingly `supported` (236 of 265 claims, 89.1%;
+unsupported on only 5), while its overall verdict position
+(`agrees_with_primary_verdict`) comes back FALSE on **24 of 50 draws (48%)**.
+The bulk of those FALSEs are **label-only** — every fact graded `supported`
+yet still objecting to the verdict, almost always in the A-3 label-semantics
+class — and are non-blocking under the standing rule. **Headline: Bolt is a
+reliable claim-auditor and a noisy verdict-dissenter.** (The synthesis's
+earlier rollup — 36 draws, 18 T / 18 F — predates the post-series draws and
+the IE-1 re-run; both accountings are reported with provenance.)
 
-**Record gap (finding):** 7 roster motions have no per-motion Bolt file —
-02, 15 (D3), ie-2 (D1; recorded via the EXP-1 pooled verdict), ane-1, i-1, i-2
-(D2), a-4 (D1) — per the synthesis's T/F legend ("— = no Bolt file for that
-motion; early D3 opens + i-1/i-2/ane-1/a-4") plus the file-level check. Their
-verdicts lack the second-reader layer; none had a gate trip, so no gate outcome
-is affected, but a future re-adjudication of those motions should run the Bolt
-pass to close the gap.
+**Record gap (re-counted 2026-12-12):** exactly **one** roster motion has no
+per-motion Bolt file — **ie-2** (its second-reader record is the pooled
+`exp1-scale-verdict-bolt.json` covering the EXP-1 9-cell pilot, in which IE-2
+was a fired cell). The 7-motion gap named in the 2026-12-11 draft (02, 15,
+ie-2, ane-1, i-1, i-2, a-4) is closed for all but ie-2: every one of those
+motions now has a per-motion file. ie-2 had no gate trip, so no gate outcome
+is affected; a future re-adjudication should run the Bolt pass to close the
+gap.
 
 The dissents were dispositioned, not tallied, into classes
 (`docs/research/cross-series-synthesis.md`, §3.3):
@@ -421,10 +422,23 @@ The dissents were dispositioned, not tallied, into classes
    *understates* convergence). All were adopted as the standing header convention
    rather than as verdict changes.
 
-Calibration summary: of the 18 file-level dissents, 3 were substantive (all
-accepted, all fixed), 1 was rejected as a misread, and the remainder were
-wording/label-semantics. **No dissent ever tripped a gate**; the calibration rule
-(§3.3) is what kept dissents from either silently passing or silently dying.
+Calibration summary (2026-12-12 re-count): of the **24 FALSE draws**, **3
+carry a factually-contradicted claim** (`unsupported` > 0) and were routed to
+manual adjudication — **14** (Bolt *misread*: the cited Anthropic work is a
+harness case study, "not a controlled comparison; no control arm"), **a-1**
+(Bolt *misread*: the adjudication itself pre-refutes the dissent as "a misread
+of the artifact's own language"), and **a-3's original Dec 9 draw** (Bolt
+*correct*: the injected-failure experiment was "the next step / NOT run
+in-room," and the A-3 erratum of 2026-12-12 confirms the overstatement was
+real; the Dec 11 re-draw shows 0 unsupported). **Net: 2 of 3 were Bolt
+misreads (non-blocking, no change); 1 was Bolt right against an adjudication
+a later erratum already corrected.** The remaining 21 FALSEs carry no
+contradicted claim (label-only / unverifiable-only dissents) and are
+non-blocking; the detector's A-3-class coverage auto-handles them.
+**No dissent ever tripped a gate**; the operating rule is to treat Bolt's
+*claim grades* as real signal and its *overall FALSE* as a class-check
+prompt (route through `bolt_calibration.py` first), never as an acceptance
+or a demotion of a gate verdict.
 
 ### 4.5 Seat streak: 33/33 at the floor
 
@@ -657,7 +671,14 @@ search; manifest sha256-committed), 3 seeds per task (36 runs/arm; pilot seed
 excluded from the final set):
 
 - **Arm A (T0):** single strong agent, one pass.
-- **Arm B (T1):** k=5 independent parallel draws + majority aggregation.
+- **Arm B (T1):** k independent parallel draws + majority aggregation.
+  (k is per-task and budget-matched to D, not a single constant: the frozen
+  k-map of 2026-12-12 sizes k from D's per-task completion budget, giving
+  **k = 5→57** across the 12 tasks; pre-registered observation: at the
+  measured per-draw mean of 952 completion tokens, B spends ~32% of D's
+  completion-token budget — the ±10% token band is a soft controlled-variable
+  target, not met, because A/B/C is structurally a cheaper-token arm; the
+  decision gate (C vs D correctness) is token-independent.)
 - **Arm C (T1+):** Arm B + one self-critique/verification pass.
 - **Arm D (T2):** adversarial debate as run in this series (4 bound seats,
   ADR-0083 enforcement), **with per-task config cost charged to D**.
@@ -732,11 +753,13 @@ about *governed* multi-agent adjudication:
    negation-blind matching and arm-asymmetric grading, caught *pre-burn* — is
    the canonical case: the machinery, not the model, was the thing that had to
    be held to a gold standard.
-3. **The method judged itself, and the judgment is being tested.** A-1
+3. **The method judged itself, and the judgment is staged for test.** A-1
    adjudicated that debate is a Tier-2 escalation, not a default; the series'
    own operation already matched that policy; and the four-arm budget-matched
-   a-1 ablation — frozen key sha `d0c3287a`, pre-declared pilot→full matrix,
-   non-inferiority band, ~4–5 day burn — is running now. If Arm C matches Arm D,
+   a-1 ablation — frozen key sha `d0c3287a`, pre-declared pilot→full matrix
+   (PROMOTE at the pilot), frozen A/B/C k-map (2026-12-12), non-inferiority
+   band, ~4–5 day burn — is staged and held at the operator's standing hold
+   on 8+ h :8090 burns. If Arm C matches Arm D,
    the honest result is a two-tier policy and a re-contextualized D1 long-tail;
    if D holds, the "price of Tier 2" is quantified in tokens per correct
    decision. Either outcome is a governed artifact.
@@ -797,7 +820,7 @@ gate verdict is PASS for all 41.
 | b-4 | D1 | AFFIRMED with scope caveat (narrow: effectively undisputed; broad: open) | DATA REQ (usage corpus) | T |
 | a-1 | D1 | SUPPORTED as three-tier escalation; literal two-tier framing incomplete | EXP REQ (four-arm test = §8) | F (genuine) |
 | a-2 | D1 | Workload-qualified causal-pathway hypothesis (0.68–0.72) | — (Jaccard pilot named) | F |
-| a-3 | D1 | Authority Matrix v2 (3 columns); PROPOSED pending test | — | F |
+| a-3 | D1 | Authority Matrix v2 (3 columns); **CLOSED w/ erratum 2026-12-12 — NOT CONFIRMED at the frozen strict-< P1** (zero-floor: both arms equally safe, 0 violations; P1′ calibrated rule pre-registered `bacba4f`, re-fire staged) | — | F |
 | a-4 | D1 | Axis-neutral record schema; intermediate condition = named falsifier | — | — |
 | a-5 | D1 | Regime-conditional: verification-first in detectable+high-cost (0.80) | — | F |
 | c-1 | D1 | CONFIRMED+strengthened: snippet-vs-passage gap structural (two senses) | — | T |
@@ -815,11 +838,15 @@ and IE-1-rerun re-runs.)
 **Totals (counted from the sources above):** gate PASS 41/41; ADR status
 EXPERIMENT REQUIRED 21 (per the triage's per-motion tables), DATA REQUIRED 3
 (ie-5, b-2, b-3), CONFIRMED/ADOPTED-provisional for the methodological arc;
-Bolt files in `docs/research/second-opinion/`: 41 JSON = 38 series-draw files
-(T 18 / F 20 at file level; IE-1 carries both its pre-run and re-run files) +
-2 auxiliary (17-probe, EXP-1 pooled) + 1 post-series (motion 21); the
-synthesis's 36-draw rollup grades 18 T / 18 F; no per-motion Bolt file: 7
-(02, 15, ie-2*, ane-1, i-1, i-2, a-4; *ie-2 has only the EXP-1 pooled record);
+Bolt files in `docs/research/second-opinion/`: **50 draws over 49 unique
+motions (a-3 has two: the Dec 9 original + Dec 11 re-draw)** = 26 TRUE / 24
+FALSE at file level (claim grades: 236/265 supported, 89.1%); 2 auxiliary
+(17-probe, EXP-1 pooled) + 1 post-series (motion 21) + 2 post-series re-draws
+(motion-15-5draw, motion-15) + 1 confirmation re-run (ane-2-bprime); the
+synthesis's 36-draw rollup (18 T / 18 F) predates these; no per-motion Bolt
+file: **1 (ie-2; it has the EXP-1 pooled record)** — series calibration log:
+`docs/research/bolt-calibration-log.md` (rebuildable:
+`uv run python ops/research/bolt_calibration_log.py`);
 G5 fabricated sources 0/41; seat streak 33/33 (0/0 crosstalk+drift)
 post-ADR-0083.
 
@@ -854,8 +881,14 @@ omitted here to avoid transcription risk and are available per motion at
   `docs/adr/sdx-036…039` (forum invalid-class decomposition, the source of the
   attempt-12 lever work).
 
-*Drafting note: this paper is written from repository state at 2026-12-11;
-numbers were re-counted from the cited files at drafting time. Where the
-repository's own documents give an aggregate that differs from a direct file
-count (the synthesis's "~25/11" Bolt prose vs 18/18 rollup vs 18/20
-file-level), all three are reported with their provenance (§4.4).*
+*Drafting note: this paper is written from repository state at 2026-12-11 and
+re-counted against the repository at 2026-12-12 (the day of the Bolt series
+calibration, the A-3 erratum + P1′ pre-registration, and the a-1 A/B/C
+k-map freeze). Where the repository's own documents give an aggregate that
+differs from a direct file count, the most recent direct count is reported
+with its provenance: the Bolt lane is **50 draws / 26 T / 24 F** (re-counted
+2026-12-12, §4.4) — the synthesis's 36-draw 18/18 rollup and the 2026-12-11
+draft's 18/20 file-level figure both predate the post-series draws and are
+retained only for provenance. The a-3 verdict is reported at its post-erratum
+state (NOT CONFIRMED at the frozen strict-< P1; P1′ pre-registered), and the
+a-1 full run is reported as staged-and-held, not in-flight.*
