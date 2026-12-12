@@ -1,0 +1,149 @@
+{
+ "name": "a-1 A/B/C per-task k-mapping + budget-match reconciliation (FROZEN 2026-12-12)",
+ "status": "frozen fire-ready reference for the a-1 A/B/C follow-on (HELDS until Arm D lands + operator GO; 8+h task). The k values are deterministic from d_budget_reference.json (size_k on the 3000 per-sample cap, matching run_tier2_abc.py --show-plan) — firing is one command: python3 run_tier2_abc.py --arms A B C --seeds 3 (no --k; per-task k from the D budget reference).",
+ "sizing_rule": "k = round(d_completion_tokens / per_sample_tokens), clamped [3,60]; per_sample_tokens=3000 (the per-draw max_tokens cap). This is the PRE-ACCEPTED plan (k 5->57).",
+ "measured_per_draw_completion": {
+  "mean": 952,
+  "n": 45,
+  "max": 1977,
+  "p90": 1313,
+  "source": "90 B-draws + A-draws in results-pilot.jsonl (full packs; pilot prompt_tokens ~1973 mean / 2567 max match the full pack.md sizes, so the mean transfers to the full run)",
+  "cap_hit_frac": 0.0
+ },
+ "per_task": [
+  {
+   "task_id": "ane-1",
+   "difficulty": "easy",
+   "d_completion_tokens": 146279,
+   "k": 49,
+   "b_expected_completion_tokens": 46648,
+   "c_expected_completion_tokens": 47600,
+   "b_vs_d_completion_ratio": 0.319,
+   "budget_match_10pct_met": false
+  },
+  {
+   "task_id": "ie-1",
+   "difficulty": "easy",
+   "d_completion_tokens": 16093,
+   "k": 5,
+   "b_expected_completion_tokens": 4760,
+   "c_expected_completion_tokens": 5712,
+   "b_vs_d_completion_ratio": 0.296,
+   "budget_match_10pct_met": false
+  },
+  {
+   "task_id": "ie-3",
+   "difficulty": "medium",
+   "d_completion_tokens": 107962,
+   "k": 36,
+   "b_expected_completion_tokens": 34272,
+   "c_expected_completion_tokens": 35224,
+   "b_vs_d_completion_ratio": 0.317,
+   "budget_match_10pct_met": false
+  },
+  {
+   "task_id": "ie-4",
+   "difficulty": "hard",
+   "d_completion_tokens": 77095,
+   "k": 26,
+   "b_expected_completion_tokens": 24752,
+   "c_expected_completion_tokens": 25704,
+   "b_vs_d_completion_ratio": 0.321,
+   "budget_match_10pct_met": false
+  },
+  {
+   "task_id": "ie-5",
+   "difficulty": "hard",
+   "d_completion_tokens": 126879,
+   "k": 42,
+   "b_expected_completion_tokens": 39984,
+   "c_expected_completion_tokens": 40936,
+   "b_vs_d_completion_ratio": 0.315,
+   "budget_match_10pct_met": false
+  },
+  {
+   "task_id": "b-3",
+   "difficulty": "medium",
+   "d_completion_tokens": 169757,
+   "k": 57,
+   "b_expected_completion_tokens": 54264,
+   "c_expected_completion_tokens": 55216,
+   "b_vs_d_completion_ratio": 0.32,
+   "budget_match_10pct_met": false
+  },
+  {
+   "task_id": "03",
+   "difficulty": "easy",
+   "d_completion_tokens": 108494,
+   "k": 36,
+   "b_expected_completion_tokens": 34272,
+   "c_expected_completion_tokens": 35224,
+   "b_vs_d_completion_ratio": 0.316,
+   "budget_match_10pct_met": false
+  },
+  {
+   "task_id": "06",
+   "difficulty": "medium",
+   "d_completion_tokens": 117756,
+   "k": 39,
+   "b_expected_completion_tokens": 37128,
+   "c_expected_completion_tokens": 38080,
+   "b_vs_d_completion_ratio": 0.315,
+   "budget_match_10pct_met": false
+  },
+  {
+   "task_id": "10",
+   "difficulty": "medium",
+   "d_completion_tokens": 149220,
+   "k": 50,
+   "b_expected_completion_tokens": 47600,
+   "c_expected_completion_tokens": 48552,
+   "b_vs_d_completion_ratio": 0.319,
+   "budget_match_10pct_met": false
+  },
+  {
+   "task_id": "14",
+   "difficulty": "medium",
+   "d_completion_tokens": 99956,
+   "k": 33,
+   "b_expected_completion_tokens": 31416,
+   "c_expected_completion_tokens": 32368,
+   "b_vs_d_completion_ratio": 0.314,
+   "budget_match_10pct_met": false
+  },
+  {
+   "task_id": "18",
+   "difficulty": "hard",
+   "d_completion_tokens": 154335,
+   "k": 51,
+   "b_expected_completion_tokens": 48552,
+   "c_expected_completion_tokens": 49504,
+   "b_vs_d_completion_ratio": 0.315,
+   "budget_match_10pct_met": false
+  },
+  {
+   "task_id": "19",
+   "difficulty": "hard",
+   "d_completion_tokens": 113143,
+   "k": 38,
+   "b_expected_completion_tokens": 36176,
+   "c_expected_completion_tokens": 37128,
+   "b_vs_d_completion_ratio": 0.32,
+   "budget_match_10pct_met": false
+  }
+ ],
+ "budget_match_reconciliation": {
+  "protocol_target": "protocol sec.4: size k so each of A/B/C lands within +-10%% of Arm D per-task completion-token budget",
+  "finding": "NOT met on completion tokens at the cap-sized k. Actual draws average 952 (not the 3000 cap), so B actual = k*952 ~= 0.316 of D on average (range 0.296-0.321). The k=60 cap binds first, so even at max k B reaches ~48%% of D for the budget-heavy tasks. A/B/C is STRUCTURALLY a cheaper-token arm.",
+  "consequence": "the +-10%% completion-token band is a soft controlled-variable target, NOT met at the pre-accepted k; the actual decision gate is decision-correctness (C vs D), which is token-independent. This is a pre-registered OBSERVATION, not a silent change.",
+  "operator_options_at_fire": [
+   "(a) ACCEPT cheaper-arm: fire as-is (k 5->57); A/B/C spend ~31-48%% of D completion tokens; the comparison is decision-correctness, not token-parity. Cheapest; the pre-accepted plan.",
+   "(b) RAISE k cap: lift the [3,60] clamp so k ~= round(D/927) (~125 avg) to hit +-10%% on completion tokens. ~2.4x more B draws (~12 tasks x ~125 x 3 seeds).",
+   "(c) RAISE per-draw max_tokens: force longer per-draw reasoning (e.g. full derivation, not a decision+2-4 sentences) so each draw ~3000 and the cap-sized k re-approximates D. Changes the arm protocol (longer draws)."
+  ],
+  "default": "(a) unless the operator says otherwise at fire — it is the pre-accepted k and keeps the burn within the already-estimated ~2.7-3d."
+ },
+ "d_budget_reference_sha256": "0cc5c2a474fcfbfc82cdb1cc23796658931767f146b104156cd04a963b05d7b5",
+ "frozen_at": "2026-12-12T12:18:33Z",
+ "self_sha256": "44c6268d3b1e63dfbe40f1be7857e65575cb4777ced352a1b2d9c6ea7fc4b4fe"
+}
