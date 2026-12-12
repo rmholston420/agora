@@ -46,7 +46,7 @@ Per-debate verify gate (supervisor): launcher rc==0 AND
 | # | motion | room | run | elapsed | seats | completion_tok | state |
 |---|--------|------|-----|---------|-------|----------------|-------|
 | 1 | uralic-origin | 01a26b05-bdea-7a4c-823b-4dc780bdb489 | 01a26b05-bfe9-7659-84ac-97b19546f328 | 10061s (2.8h) | 6/6 (in_seat 1.0, crosstalk 0, drift 0, n=66) | 4,680,906 total | **CLOSED** — judge SUPPORTED; gold-standard convergence STRONG; Bolt AGREES (1/1); close `f2582ed` |
-| 2 | yeniseian-origin | 01a26ba5-6f95-7cda-86da-e22ccd4e18d0 | 01a26ba5-718e-7ca1-84c7-c945b66a3e2d | 8284s (2.3h) | 6/6 (in_seat 1.0, crosstalk 0, drift 0, n=72) | 5,160,688 total | **CLOSED** — judge: motion NEITHER confirmed NOR refuted (negative claim SUPPORTED); gold-standard convergence STRONG; Bolt AGREES (1/1, 1 calibration dissent) |
+| 2 | yeniseian-origin | 01a26ba5-6f95-7cda-86da-e22ccd4e18d0 | 01a26ba5-718e-7ca1-84c7-c945b66a3e2d | 8284s (2.3h) | 6/6 (in_seat 1.0, crosstalk 0, drift 0, n=72) | 5,160,688 total | **CLOSED** — judge: motion NEITHER confirmed NOR refuted (negative claim SUPPORTED); gold-standard convergence STRONG; Bolt AGREES (1/1, 1 calibration dissent); close `64ddd48` |
 | 3 | ket-origin | 01a26c23-e7e1-761f-8315-1e268e2bcc51 | 01a26c23-e9ef-731d-8036-48a60f480961 | — | — | — | active (fired 21:23 UTC, round 1) |
 | 4 | altaian-origin | — | — | — | — | — | queued |
 | 5 | ashina-origin | — | — | — | — | — | queued |
