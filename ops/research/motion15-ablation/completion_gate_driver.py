@@ -156,13 +156,14 @@ T4_CONFIG = '{"version": "1.0.0", "feature": "on"}'
 # ---------------------------------------------------------------------------
 
 
-def complete(system: str, user: str, tag: str) -> dict:
+def complete(system: str, user: str, tag: str, max_tokens: int | None = None) -> dict:
     """One :8090 chat completion. Returns content + usage + wall + reasoning."""
     if CFG_DRY:
         return _stub(system, user, tag)
+    mt = max_tokens if max_tokens is not None else CFG_MAX_TOKENS
     body = json.dumps({
         "model": MODEL,
-        "max_tokens": CFG_MAX_TOKENS,
+        "max_tokens": mt,
         "temperature": 1.0,
         "top_p": 0.95,
         "messages": [{"role": "system", "content": system},
@@ -878,7 +879,21 @@ class Run:
     def do_completion(self, role: str, system: str, user: str) -> dict:
         attempt = self.spend()
         tag = f"{self.condition}-{self.task}-{role}"
-        resp = complete(system, user, tag)
+        cap = CFG_MAX_TOKENS
+        resp = complete(system, user, tag, max_tokens=cap)
+        # Budget-burn artifact (thinking model): the max_tokens cap is spent
+        # entirely on reasoning_content -> content="" + finish=length +
+        # ctok>=cap -> downstream code extraction gets an empty string
+        # (0-line gate file on C/D pretests, all-files-missing on impl).
+        # One retry at 2x the cap. Non-artifact responses are untouched.
+        if (not resp["content"].strip() and resp["finish"] == "length"
+                and resp["completion_tokens"] >= cap):
+            attempt = self.spend()
+            cap2 = cap * 2
+            self.log.append(f"  [{role}#{attempt}] BUDGET-RETRY "
+                            f"(reasoning burned {resp['completion_tokens']}"
+                            f"/{cap} cap -> 0 content) at max_tokens={cap2}")
+            resp = complete(system, user, tag, max_tokens=cap2)
         rec = {"role": role, "attempt": attempt, **resp,
                "condition": self.condition, "task": self.task,
                "outcome": "completion", "timestamp": time.time()}

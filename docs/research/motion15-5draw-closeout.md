@@ -74,10 +74,16 @@ t4: not_done ×5  (never completes — pre-existing from draw 1)
   draw-1's own log (t2/t4) as well as draws 2–5 (8+ pretests). This is the
   known `:8090 thinking model + max_tokens` artifact, NOT a regression from the
   `--draw` change. It corrupts C/D's *behavioral-test* path specifically; A's
-  flip-rule path is unaffected. **Open follow-up:** raise the pretest
-  `--max-tokens` (or disable thinking for the pretest role) so C's
-  pre-generated tests are a clean measurement — the C-arm front-runner finding
-  from the single-draw readout can't be fully confirmed until this is fixed.
+  flip-rule path is unaffected. **FIX IMPLEMENTED (same day):**
+  `do_completion` now detects the exact artifact signature
+  (`content==""` + `finish=length` + `ctok>=cap`) and re-draws once at
+  2× the cap, charging the slot budget honestly and logging a
+  `BUDGET-RETRY` line. Zero-GPU validated (3 cases: artifact→retry,
+  normal→untouched, length-with-content→untouched). A future C/D
+  re-draw (if ever ordered) will exercise it live; no verdict change
+  for the 5-draw run, whose pretest corruption is disclosed above.
+  Until then the C-arm front-runner finding from the single-draw
+  readout stays directional.
 
 ## Verdict
 
