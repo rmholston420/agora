@@ -108,15 +108,32 @@ def classify(bolt: dict) -> tuple[str, str, list[dict], list[str]]:
     return ("TRUE" if agrees else "FALSE"), "mixed_or_other", dissent, non_matching
 
 
-def build_note(verdict: str, motion: str, claims: list[dict]) -> str:
+def build_note(verdict: str, motion: str, claims: list[dict],
+               dissent_points: list[dict] | None = None) -> str:
     supported = sum(1 for c in claims if c.get("grade") == "supported")
     total = len(claims)
+    dissent_points = dissent_points or []
     if verdict == "TRUE":
-        line1 = "- **agrees_with_primary_verdict: TRUE**"
-        body = (
-            f"- Claims graded: **{supported}/{total} supported.**\n"
-            f"- (No A-3-class dissent; straightforward agreement.)"
-        )
+        line1 = (f"- **agrees_with_primary_verdict: TRUE** — "
+                 f"{supported}/{total} claims supported.")
+        if not dissent_points:
+            body = (
+                f"- Claims graded: **{supported}/{total} supported.**\n"
+                f"- (No dissent; straightforward agreement.)"
+            )
+        else:
+            # agrees overall BUT raised a note (e.g. the inverse-flavor A-3:
+            # PASS *under*-states, not over-states). Don't call it
+            # "straightforward agreement" — report the dissent honestly.
+            first = dissent_points[0].get("point", "")[:160]
+            body = (
+                f"- Claims graded: **{supported}/{total} supported.**\n"
+                f"- Bolt agreed overall but raised an A-3 label-semantics note "
+                f"(gate status ≠ settlement). First dissent: {first}\n"
+                f"- Non-blocking: the gate verdict (PASS full) is already "
+                f"separated from the substantive ADR status in the header. "
+                f"Same class as A-3/18/19/20/06/07 (inverse-flavor = 11/ie-3)."
+            )
     else:
         line1 = "- **agrees_with_primary_verdict: FALSE** (label-semantics, A-3 class)."
         body = (
@@ -193,7 +210,7 @@ def main() -> int:
         print("        No note appended.")
         return 3
 
-    note = build_note(verdict, motion, bolt.get("claims", []))
+    note = build_note(verdict, motion, bolt.get("claims", []), bolt.get("dissent_points", []))
     if args.dry_run:
         print("\n[dry-run] note that would be appended:\n")
         print(note)

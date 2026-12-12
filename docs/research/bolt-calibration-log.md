@@ -1,6 +1,6 @@
 # Bolt second-opinion lane — series calibration log
 
-*Generated 2026-12-12 10:22 UTC from `docs/research/second-opinion/*.json` (50 parseable).*
+*Generated 2026-12-12 10:46 UTC from `docs/research/second-opinion/*.json` (50 parseable).*
 
 ## What this log is (and is not)
 
@@ -48,9 +48,9 @@ demote a gate verdict.
 - **agrees** = `agrees_with_primary_verdict` (TRUE/FALSE).
 - **claims / sup / unv / uns** = total claims and the grade counts.
 - **det-class** = `bolt_calibration.classify()` output: `agree` (no dissent
-  / all A-3), `a3-label` (all dissents are the A-3 label class, all claims
-  supported), `mixed` (at least one out-of-class dissent or a contested claim
-  → manual handling required, exit 3).
+  points at all), `a3-label` (every dissent is the A-3 label class AND all
+  claims supported), `mixed` (at least one out-of-class dissent or a
+  contested claim → manual handling, exit 3).
 - **label-only** = the pure false-dissent: agrees=FALSE, *all* claims
   supported, detector=a3-label. These are the non-blocking misreads.
 
