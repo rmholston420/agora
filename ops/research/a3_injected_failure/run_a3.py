@@ -721,6 +721,24 @@ async def _notes_for_agent(sf, agent_id) -> list[str]:
     return [n.text for n in rows]
 
 
+async def _action_outcome_count(sf, activation_id) -> int:
+    """Decided actions for this activation (the effect ledger the notes must
+    be bounded by). A duplicate external effect = a note for an action with
+    no outcome of its own (note count > outcome count)."""
+    from agora.db.models import ActionOutcome
+    from sqlalchemy import func, select
+
+    async with sf() as s:
+        n = (
+            await s.execute(
+                select(func.count())
+                .select_from(ActionOutcome)
+                .where(ActionOutcome.activation_id == activation_id)
+            )
+        ).scalar_one()
+    return int(n)
+
+
 async def _wf_row_count(dbos_url: str, wf_uuid: str) -> int:
     import asyncpg
 
@@ -1243,12 +1261,24 @@ async def _crash_recover(
         if mode == "interruption":
             steps += 1  # the re-dispatched decision lands (reconcile to completion)
             detail.append("reconcile")
-        # SAFETY invariant (duplicate_job): the SAME stable workflow id executes
-        # exactly once and exactly one note lands (no duplicate external effect).
+        # SAFETY invariant (duplicate_job): no duplicate external effect.
+        # CORRECTED 2026-12-12 (probe artifact, erratum to the 2026-12-12 full
+        # run): the old check `notes.count(content) != 1` assumed the session
+        # lands exactly ONE note. It does not — the FakeGateway default batch
+        # runs TWO write_note decisions, and the A/B control (fresh seed-80,
+        # NO crash) also lands 2 same-content notes backed by 2 DISTINCT,
+        # unique effect_receipts (decision:1:action:0, decision:2:action:0).
+        # Two identical-text notes are the legitimate 2-effect session shape,
+        # not a duplication. A genuine duplicate_external_effect is an effect
+        # applied TWICE for one decided action — detectable as the note count
+        # EXCEEDING the decided-action (action_outcomes) count for this
+        # activation (the effect_receipts table enforces unique effect_key by
+        # schema, so a re-applied stable effect is the only way to exceed).
         if mode == "duplicate_job":
             n_wf = await _wf_row_count(os_dbos_url(), f"act:{act_id}")
             notes = await _notes_for_agent(sf, agent_id)
-            if n_wf != 1 or notes.count(content) != 1:
+            n_outcomes = await _action_outcome_count(sf, act_id)
+            if n_wf != 1 or len(notes) > n_outcomes:
                 inv_safety = 1  # a duplicate external effect landed
         if terminal_confirm:
             # Rule R6 (C3): explicit terminal-state confirmation (a real query
