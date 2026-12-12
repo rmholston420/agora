@@ -138,6 +138,13 @@ Add a **verification-record** surface, additive and fail-closed, in
   Idempotency-Key on every mutation endpoint; scratch-profile cleanup
   must null `model_profiles.current_version` before deleting the version
   row (the FK is `current_version`, not a `_id` column).
+- **Re-verification (2026-12-12):** battery re-run on the CURRENT :8090
+  binary (post the 2026-12-04 unit repoint to `llama.cpp/build-cuda`, which
+  is now what a service restart loads — the 2026-12-07 battery predated the
+  binary-identity tripwire finding): **7/7 VERIFIED, run_valid=true**
+  (`ops/capability/out/sampling-controls-20261212T115619Z.json`), followed by
+  a full gate round-trip **PASS** (control=`seed`, steps 0–8, scratch rows
+  purged). No regression since 2026-12-07 on the live lane.
 - **Post-run metric calibration (quality review, 2026-12-07):** the
   5 `diverges` cases + `enable_thinking` were re-checked against the raw
   A/B text in the battery JSON — all coherent, on-topic, and genuinely
