@@ -119,7 +119,15 @@ SESSION_ACTIVATIONS = int(os.environ.get("AGORA_DEBATE_SESSION_ACTIVATIONS", "10
 #: independent_briefs arms never touch them, so the 33/33 seat streak and
 #: every prior draw stay byte-identical. Env-overridable so a run that proves
 #: longer can be extended without a code change.
-DEEP_WALL_S = int(os.environ.get("AGORA_DEBATE_DEEP_WALL_S", "14400") or 14400)
+#:
+#: 2026-12-12 (Uralic re-fire): 14400s (4h) was set on a 2-3 min/seat
+#: assumption. Measured with ``event_wake_recipients_max=6`` at room
+#: cap=2: round 1 alone is ~50 min (6 seats serialize 2-at-a-time through
+#: the single :8090 slot — room cap=6 buys zero wall time, :8090 is
+#: --parallel 1). 6 rounds + final synthesis projects ~5.5-6h with context
+#: growth. 25200s (7h) covers worst case; still <8h, so within the
+#: no-8h+ GPU-hold rule.
+DEEP_WALL_S = int(os.environ.get("AGORA_DEBATE_DEEP_WALL_S", "25200") or 25200)
 DEEP_TOKENS = int(os.environ.get("AGORA_DEBATE_DEEP_TOKENS", "8000000") or 8000000)
 DEEP_ACTIVATIONS = int(os.environ.get("AGORA_DEBATE_DEEP_ACTIVATIONS", "200") or 200)
 
