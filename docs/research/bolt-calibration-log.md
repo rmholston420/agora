@@ -1,6 +1,6 @@
 # Bolt second-opinion lane — series calibration log
 
-*Generated 2026-12-12 20:01 UTC from `docs/research/second-opinion/*.json` (51 Bolt draws over 50 unique motions; a-3 has 2 draws).*
+*Generated 2026-12-12 21:57 UTC from `docs/research/second-opinion/*.json` (52 Bolt draws over 51 unique motions; a-3 has 2 draws).*
 
 ## What this log is (and is not)
 
@@ -111,12 +111,12 @@ is the durable part.
 
 ## Aggregates
 
-- **Bolt draws / unique motions:** 51 / 50
-- **Overall TRUE / FALSE:** 27 / 24
-- **FALSE (dissent) rate:** 47.1%
-- **Total claims:** 269  →  supported 240 (89.2%), unverifiable 24, unsupported 5
+- **Bolt draws / unique motions:** 52 / 51
+- **Overall TRUE / FALSE:** 28 / 24
+- **FALSE (dissent) rate:** 46.2%
+- **Total claims:** 276  →  supported 247 (89.5%), unverifiable 24, unsupported 5
 - **FALSE breakdown (24):** 3 with a factually-contradicted claim (unsupported>0 — check these) | 21 with NO contradicted claim (label-only / unverifiable-only dissents — non-blocking)
-- **Detector coverage:** a3_label_semantics=17, mixed_or_other=34
+- **Detector coverage:** a3_label_semantics=17, mixed_or_other=35
 
 ## Per-motion table
 
@@ -173,6 +173,7 @@ is the durable part.
 | motion-15-5draw | FALSE | 7 | 7 | 0 | 0 | mixed |  |
 | motion-15 | TRUE | 6 | 5 | 0 | 1 | mixed |  |
 | uralic-origin | TRUE | 4 | 4 | 0 | 0 | a3-label |  |
+| yeniseian-origin | TRUE | 7 | 7 | 0 | 0 | mixed |  |
 
 ### Label-only false-dissents (non-blocking misreads, A-3 class)
 
