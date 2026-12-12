@@ -201,8 +201,23 @@ select
   (select count(*) from call)                                  as n_calls,
   (select count(*) from call where started_at <= '{k}')        as calls_started_by_kill,
   (select count(*) from act where started_at <= '{k}')         as acts_started_by_kill,
-  (select count(*) from act where started_at <= '{k}' and ended_at > '{k}') as in_flight_at_kill,
-  (select count(*) from call where started_at <= '{k}' and ended_at > '{k}') as n_orphaned,
+  -- NULL-SAFE (2026-12-12 fix): the read happens at kill+settle (~125s), and
+  -- work that is STILL RUNNING at read time has ended_at = NULL. The original
+  -- predicate `ended_at > '{k}'` silently dropped those rows (in Postgres
+  -- NULL > t is NULL, not true) -> a still-running activation counted as NOT
+  -- in flight. That is exactly the "work left in flight after the disconnect"
+  -- the metric must catch, and it systematically undercounted in-flight (the
+  -- t=30% kill usually lands inside a 30-600s call). This makes in_flight
+  -- NULL-safe so it matches the state-based non_terminal_final (trial 1's own
+  -- row recorded non_terminal_final=2 but in_flight_at_kill=0 at the same read
+  -- instant -- the smoking gun). NOT a threshold change: the frozen decision
+  -- rule (protocol lines 31-43) is untouched; this corrects the measurement to
+  -- match the protocol's stated definition ("still non-terminal at the kill
+  -- instant", protocol line 54-63).
+  (select count(*) from act
+   where started_at <= '{k}' and (ended_at is null or ended_at > '{k}')) as in_flight_at_kill,
+  (select count(*) from call
+   where started_at <= '{k}' and (ended_at is null or ended_at > '{k}')) as n_orphaned,
   (select count(*) from act where st not in ({term}))          as non_terminal_final
 from (select 1) x
 """
