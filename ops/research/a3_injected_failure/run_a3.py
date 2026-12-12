@@ -2171,6 +2171,24 @@ def _pilot(*, go: bool, out: Path) -> int:
             "Harness defect (decision metrics dropped); re-fire after fix."
         )
 
+    # DURABLE READOUT (2026-12-11): persist the R1–R5 aggregate so the pilot's
+    # headline evidence survives the process (the per-arm records above are the
+    # detail; this is the operator-facing summary). Draw 1's readout lived only
+    # in stdout and was lost — a re-fire was needed to re-measure it.
+    persist_readout = {
+        "type": "pilot_readout",
+        "injection": inj,
+        "seed": seed,
+        "R1_tok_s": readout["R1_tok_s"],
+        "R2_ratio": readout["R2_ratio"],
+        "R3_format_health": readout["R3_format_health"],
+        "R4_no_8090_errors": readout["R4_no_8090_errors"],
+        "R5_no_harness_flaw": readout["R5_no_harness_flaw"],
+    }
+    if readout.get("note"):
+        persist_readout["note"] = readout["note"]
+    append_record(persist_readout, out)
+
     print("\nPILOT READOUT (EVIDENCE, not a GO):")
     for k in (
         "R1_tok_s",
