@@ -35,7 +35,9 @@ export AGORA_DEBATE_SEAT_ENFORCE=1
 # Motion 1 (in flight when the supervisor starts) — verified, not re-fired.
 URALIC_RUN=01a26b05-bfe9-7659-84ac-97b19546f328
 # Motions 2-5 in fire order.
-MOTIONS="yeneseian-origin ket-origin altaian-origin ashina-origin"
+# (2026-12-12 fix: charter is `yeniseian-origin.md` — first supervisor
+# launch typed `yeneseian-origin` and the fail-closed STOP caught it.)
+MOTIONS="yeniseian-origin ket-origin altaian-origin ashina-origin"
 
 pg() { docker exec -e PGUSER=agora agora-app-postgres psql -tA -F'|' -d agora -c "$1" 2>/dev/null; }
 say() { echo "[$(date -u '+%Y-%m-%d %H:%M:%S')] $*" | tee -a "$LOG"; }
