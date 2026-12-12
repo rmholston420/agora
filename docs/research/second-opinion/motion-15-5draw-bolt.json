@@ -1,0 +1,65 @@
+{
+  "motion": "MOTION-15-5DRAW",
+  "claims": [
+    {
+      "claim": "Condition A had 0.0 rate for metric1_accepted_but_wrong across all 4 tasks.",
+      "grade": "supported",
+      "note": "The data shows 'rate': 0.0 and 'n': 0 for A under metric1_accepted_but_wrong."
+    },
+    {
+      "claim": "Condition B had a 0.25 rate for metric2_rejected_valid, specifically for task t3.",
+      "grade": "supported",
+      "note": "Metric2_rejected_valid for B shows 'rate': 0.25, 'n': 1, and 'cells': ['t3']."
+    },
+    {
+      "claim": "Condition C showed 0.0 rate for metric2_rejected_valid across all 4 tasks.",
+      "grade": "supported",
+      "note": "Metric2_rejected_valid for C shows 'rate': 0.0 and 'n': 0."
+    },
+    {
+      "claim": "Condition D had a 0.25 rate for metric2_rejected_valid, specifically for task t4.",
+      "grade": "supported",
+      "note": "Metric2_rejected_valid for D shows 'rate': 0.25, 'n': 1, and 'cells': ['t4']."
+    },
+    {
+      "claim": "For task t1, Condition C achieved 'status': 'done' and 'impl_correct': true.",
+      "grade": "supported",
+      "note": "The per_task/t1/metric1_by_condition/C entry confirms status 'done' and impl_correct true."
+    },
+    {
+      "claim": "Condition B achieved 1.0 coverage rate for task t2, supported by keyword evidence.",
+      "grade": "supported",
+      "note": "Coverage_rate_by_condition for B/t2 is 1.0, and R1-R5 have evidence keywords listed."
+    },
+    {
+      "claim": "For task t3, Condition D achieved 1.0 coverage rate, with R5 being exercised.",
+      "grade": "supported",
+      "note": "Coverage_rate_by_condition for D/t3 is 1.0, and R5 shows 'exercised': true with evidence."
+    }
+  ],
+  "confidence_assessment": "The confidence in the factual claims is high because the audit directly verifies data points present in the provided JSON structure. However, the confidence in the overall adjudication (MOTION-15-5DRAW) is lower, as the artifact relies heavily on 'SELF-CHECK SUFFICIENT' verdicts for all tasks, which the notes indicate are subject to protocol constraints (e.g., human judgment on metric-1).",
+  "strongest_surviving_alternative": "Given the strong computational evidence (high delta_pct) indicating poor comparability to Condition A, a verdict favoring a non-draw outcome based on quantitative performance metrics (e.g., favoring D due to highest cost metrics in B/C/D vs A) should be weighted more heavily than the blanket 'SELF-CHECK SUFFICIENT'.",
+  "dissent_points": [
+    {
+      "point": "The blanket verdict of 'SELF-CHECK SUFFICIENT' for all tasks (t1-t4).",
+      "why": "This verdict ignores the significant, documented performance disparities (e.g., 381.9% delta for B/t3 vs A) and the protocol note that metric-1 requires human confirmation, suggesting automated self-check is insufficient for robust adjudication."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The primary verdict of DRAW is not robustly supported by the evidence, as the data shows highly disparate performance metrics across conditions B, C, and D relative to A. The reliance on 'SELF-CHECK SUFFICIENT' over objective performance differences underweights the quantitative data presented.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/motion15-ablation/m15-report-5draw.json",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 927,
+      "prompt_tokens": 14749,
+      "total_tokens": 15676,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

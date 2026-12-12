@@ -131,6 +131,32 @@ def load_records(path: Path) -> dict:
     return recs
 
 
+def load_draws(path: Path) -> dict:
+    """(condition, task) -> [records, oldest draw first].
+
+    Multi-draw extension (operator-approved at the M15 close-out): the
+    frozen flip rule's 5% threshold needs a real denominator, so A's
+    accepted-but-wrong rate is pooled across all draws of a task. Draw
+    order = the `-rN` suffix of run_id (falling back to append order).
+    """
+    draws: dict = {}
+    if not path.exists():
+        return draws
+    for line in path.read_text().splitlines():
+        if line.strip():
+            try:
+                r = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if r.get("condition") in CONDITIONS and r.get("task") in TASKS:
+                m = re.search(r"-r(\d+)$", r.get("run_id", ""))
+                r["_draw_n"] = int(m.group(1)) if m else 0
+                draws.setdefault((r["condition"], r["task"]), []).append(r)
+    for lst in draws.values():
+        lst.sort(key=lambda r: (r.get("_draw_n", 0), r.get("timestamp", 0)))
+    return draws
+
+
 def tests_that_ran(rec: dict) -> list:
     """The test files/commands that actually executed for this (condition,
     task): the implementer's self-check test file + the condition's gate
@@ -453,7 +479,46 @@ def _pretest_error_classes(rec: dict, task: str) -> set:
 # Aggregation + flip rule
 # ---------------------------------------------------------------------------
 
-def compute(recs: dict) -> dict:
+def pooled_a_rate(draws: dict, task: str) -> dict:
+    """Condition A's accepted-but-wrong pooled across ALL draws of a task —
+    the multi-draw extension (operator-approved at the M15 close-out) that
+    gives the frozen 5% flip threshold a real denominator.
+
+    A single draw → n_judged=1 → rate 0.0/1.0, byte-identical to the
+    original single-run flip rule. With n draws the rate is n_abw/n_judged
+    (e.g. 1/5 = 0.2 ≥ 0.05), so ANY accepted-but-wrong draw flips the
+    verdict to INDEPENDENT GATE REQUIRED — which is the whole point.
+
+    Draws whose judge is unavailable (impl_correct None) are excluded from
+    the denominator and counted in n_unjudged; a task with NO judged A
+    draw is INCOMPLETE (matches the original single-draw behavior).
+    """
+    recs = draws.get(("A", task), [])
+    n_abw = 0
+    n_judged = 0
+    n_unjudged = 0
+    ids = []
+    for r in recs:
+        m = metric12(r, task)
+        if not m.get("present"):
+            continue
+        ids.append(r.get("run_id"))
+        if m.get("impl_correct") is None:
+            n_unjudged += 1
+            continue
+        n_judged += 1
+        if m.get("accepted_but_wrong"):
+            n_abw += 1
+    return {
+        "rate": round(n_abw / n_judged, 3) if n_judged else None,
+        "n_abw": n_abw,
+        "n_judged": n_judged,
+        "n_unjudged": n_unjudged,
+        "draw_ids": ids,
+    }
+
+
+def compute(recs: dict, draws: dict | None = None) -> dict:
     per_cond: dict = {}
     per_task: dict = {}
     flags = []
@@ -586,9 +651,22 @@ def compute(recs: dict) -> dict:
             continue
         a_abw = a_cell.get("accepted_but_wrong")
         if a_abw is None or a_cell.get("impl_correct") is None:
-            verdicts[task] = {"verdict": "INCOMPLETE (A judge unavailable)"}
-            continue
-        a_rate = 1.0 if a_abw else 0.0   # single run per subset: 0 or 1
+            pool = pooled_a_rate(draws, task) if draws else None
+            # multi-draw: an earlier draw may carry a judged result even if
+            # the latest draw's judge was unavailable
+            if pool and pool["n_judged"] > 0:
+                pass  # fall through to the pooled path below
+            else:
+                verdicts[task] = {"verdict": "INCOMPLETE (A judge unavailable)"}
+                continue
+        pool = pooled_a_rate(draws, task) if draws else None
+        if pool and pool["n_judged"] > 1:
+            # MULTI-DRAW EXTENSION (operator-approved at the M15 close-out):
+            # the frozen 5% threshold applied to A's pooled
+            # accepted-but-wrong rate across all draws of this task.
+            a_rate = pool["rate"]
+        else:
+            a_rate = 1.0 if a_abw else 0.0   # single run per subset: 0 or 1
         confirm = a_cell.get("accepted_needs_human", False)
         v = None
         if a_rate < FLIP_THRESHOLD:
@@ -656,6 +734,8 @@ def compute(recs: dict) -> dict:
                 "(environment shift / judge error) — the rate above is the "
                 "AUTO-DECIDABLE part; confirm before treating the verdict "
                 "as final (protocol: human judge)")
+        if pool and pool["n_judged"] > 1:
+            v["a_pool"] = pool  # pooled A draws behind the flip threshold
         verdicts[task] = v
 
     # overall
@@ -735,7 +815,16 @@ def human_report(rep: dict) -> None:
     print("\n-- FROZEN FLIP RULE (per seed-condition subset) --")
     for task in TASKS:
         v = rep["flip_verdicts"][task]
-        print(f"  {task}: {v['verdict']}")
+        pool_note = ""
+        if v.get("a_pool"):
+            p = v["a_pool"]
+            pool_note = (f"  [A pooled over {p['n_judged']} draws: "
+                         f"{p['n_abw']}/{p['n_judged']} "
+                         f"accepted-but-wrong"
+                         + (f" ({p['n_unjudged']} unjudged)"
+                            if p["n_unjudged"] else "")
+                         + "]")
+        print(f"  {task}: {v['verdict']}{pool_note}")
     print()
 
 
@@ -754,7 +843,7 @@ def main() -> int:
         print(f"no records in {path} — run the driver first "
               f"({len(TASKS)} tasks x 4 conditions expected)", file=sys.stderr)
         return 1
-    rep = compute(recs)
+    rep = compute(recs, load_draws(path))
     rep["input"] = str(path)
     if args.json:
         print(json.dumps(rep, indent=2))

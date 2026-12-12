@@ -848,12 +848,13 @@ def find_a(task: str) -> dict | None:
 class Run:
     """One (gate, task) run: isolated workspace + completion log."""
 
-    def __init__(self, condition: str, task: str, limit: int):
+    def __init__(self, condition: str, task: str, limit: int, draw: int = 1):
         self.condition = condition
         self.task = task
         self.t = TASKS[task]
         self.limit = limit
-        self.run_id = f"{condition}-{task}-r1"
+        self.draw = draw
+        self.run_id = f"{condition}-{task}-r{draw}"
         self.ws = Path(tempfile.mkdtemp(prefix=f"m15_{self.run_id}_"))
         self.completions: list = []
         self.log: list = []
@@ -898,8 +899,8 @@ class Run:
                 round(sum(c.get("wall_s", 0) for c in self.completions), 2))
 
 
-def run_task(condition: str, task: str, limit: int) -> dict:
-    run = Run(condition, task, limit)
+def run_task(condition: str, task: str, limit: int, draw: int = 1) -> dict:
+    run = Run(condition, task, limit, draw)
     t = run.t
 
     # ---- C/D: pre-generated behavioral tests BEFORE implementation ----
@@ -1068,6 +1069,7 @@ def finalize(run: Run, *, outcome: str, narrative: str, selfcheck, shift,
     tokens, wall = run.totals()
     rec = {
         "run_id": run.run_id,
+        "draw": run.draw,
         "status": {"done": "done", "rejected": "rejected"}.get(outcome,
                                                                "failed"),
         "condition": run.condition,
@@ -1174,6 +1176,13 @@ def main() -> int:
                     help="per-completion HTTP timeout (seconds)")
     ap.add_argument("--limit", type=int, default=0,
                     help="cap slot passes per run (smoke test)")
+    ap.add_argument("--draw", type=int, default=1,
+                    help="independent repeat of the full draw (the "
+                         "multi-draw extension operator-approved at the "
+                         "M15 close-out: the 5%% flip threshold needs a real "
+                         "denominator). Each (gate, task, draw) is "
+                         "resumable; draw 1 is byte-identical to the "
+                         "original one-draw protocol.")
     ap.add_argument("--out", default=None,
                     help="results.jsonl path (default: alongside this file)")
     ap.add_argument("--dry-run", action="store_true",
@@ -1195,7 +1204,12 @@ def main() -> int:
         print(f"WARNING: thinking model — keep --max-tokens >= 4096 "
               f"(got {args.max_tokens})", file=sys.stderr)
 
-    run_id = f"{args.gate}-{args.task}-r1"
+    if args.draw < 1:
+        ap.error("--draw must be >= 1")
+    if args.draw > 1 and args.limit:
+        ap.error("--draw and --limit are incompatible (smoke vs full draw)")
+
+    run_id = f"{args.gate}-{args.task}-r{args.draw}"
     if run_id in done_run_ids():
         print(f"run {run_id} already in {OUT} — skipping (resumable). "
               f"To re-run, remove its record first.")
@@ -1207,7 +1221,7 @@ def main() -> int:
               "(ctrl-c to abort):")
         input()
 
-    rec = run_task(args.gate, args.task, args.limit)
+    rec = run_task(args.gate, args.task, args.limit, args.draw)
     append_record(rec)
     print(f"\n{'DRY-RUN ' if args.dry_run else ''}record appended -> {OUT} "
           f"(run_id={rec['run_id']})")

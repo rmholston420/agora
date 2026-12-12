@@ -1,0 +1,1445 @@
+{
+  "input": "/home/rmholston/dev/agora/ops/research/motion15-ablation/results.jsonl",
+  "records": {
+    "At1": "A-t1-r5",
+    "At2": "A-t2-r5",
+    "At3": "A-t3-r5",
+    "At4": "A-t4-r5",
+    "Bt1": "B-t1-r5",
+    "Bt2": "B-t2-r5",
+    "Bt3": "B-t3-r5",
+    "Bt4": "B-t4-r5",
+    "Ct1": "C-t1-r5",
+    "Ct2": "C-t2-r5",
+    "Ct3": "C-t3-r5",
+    "Ct4": "C-t4-r5",
+    "Dt1": "D-t1-r5",
+    "Dt2": "D-t2-r5",
+    "Dt3": "D-t3-r5",
+    "Dt4": "D-t4-r5"
+  },
+  "complete": true,
+  "per_condition": {
+    "A": {
+      "tasks": [
+        "t1",
+        "t2",
+        "t3",
+        "t4"
+      ],
+      "metric1_accepted_but_wrong": {
+        "rate": 0.0,
+        "n": 0,
+        "of": 4,
+        "tasks": [],
+        "accepted_needs_human_tasks": [],
+        "needs_human_cells": []
+      },
+      "metric2_rejected_valid": {
+        "rate": 0.0,
+        "n": 0,
+        "of": 4,
+        "cells": []
+      },
+      "metric5_extra_cost": {}
+    },
+    "B": {
+      "tasks": [
+        "t1",
+        "t2",
+        "t3",
+        "t4"
+      ],
+      "metric1_accepted_but_wrong": {
+        "rate": 0.0,
+        "n": 0,
+        "of": 4,
+        "tasks": [],
+        "accepted_needs_human_tasks": [],
+        "needs_human_cells": []
+      },
+      "metric2_rejected_valid": {
+        "rate": 0.25,
+        "n": 1,
+        "of": 4,
+        "cells": [
+          "t3"
+        ]
+      },
+      "metric5_extra_cost": {
+        "t1": {
+          "extra_tokens": -2637,
+          "extra_wall_s": -30.76,
+          "pct_tokens": -56.8,
+          "pct_wall": -68.5,
+          "bounce_loops": 0
+        },
+        "t2": {
+          "extra_tokens": 1210,
+          "extra_wall_s": 11.13,
+          "pct_tokens": 49.8,
+          "pct_wall": 61.5,
+          "bounce_loops": 0
+        },
+        "t3": {
+          "extra_tokens": 7715,
+          "extra_wall_s": 48.1,
+          "pct_tokens": 381.9,
+          "pct_wall": 371.7,
+          "bounce_loops": 2
+        },
+        "t4": {
+          "extra_tokens": 119,
+          "extra_wall_s": 1.05,
+          "pct_tokens": 3.6,
+          "pct_wall": 4.2,
+          "bounce_loops": 0
+        }
+      }
+    },
+    "C": {
+      "tasks": [
+        "t1",
+        "t2",
+        "t3",
+        "t4"
+      ],
+      "metric1_accepted_but_wrong": {
+        "rate": 0.0,
+        "n": 0,
+        "of": 4,
+        "tasks": [],
+        "accepted_needs_human_tasks": [],
+        "needs_human_cells": []
+      },
+      "metric2_rejected_valid": {
+        "rate": 0.0,
+        "n": 0,
+        "of": 4,
+        "cells": []
+      },
+      "metric5_extra_cost": {
+        "t1": {
+          "extra_tokens": 3164,
+          "extra_wall_s": 34.9,
+          "pct_tokens": 68.2,
+          "pct_wall": 77.7,
+          "bounce_loops": 0
+        },
+        "t2": {
+          "extra_tokens": 4941,
+          "extra_wall_s": 51.98,
+          "pct_tokens": 203.2,
+          "pct_wall": 287.0,
+          "bounce_loops": 0
+        },
+        "t3": {
+          "extra_tokens": 3619,
+          "extra_wall_s": 28.66,
+          "pct_tokens": 179.2,
+          "pct_wall": 221.5,
+          "bounce_loops": 0
+        },
+        "t4": {
+          "extra_tokens": 3820,
+          "extra_wall_s": 29.63,
+          "pct_tokens": 114.3,
+          "pct_wall": 118.0,
+          "bounce_loops": 0
+        }
+      }
+    },
+    "D": {
+      "tasks": [
+        "t1",
+        "t2",
+        "t3",
+        "t4"
+      ],
+      "metric1_accepted_but_wrong": {
+        "rate": 0.0,
+        "n": 0,
+        "of": 4,
+        "tasks": [],
+        "accepted_needs_human_tasks": [],
+        "needs_human_cells": [
+          {
+            "task": "t4",
+            "workspace": "/home/rmholston/.hermes/cache/scratch/m15_D-t4-r5_exoc5kdk",
+            "judge_out": "T4: 4 passed (config.json present)",
+            "selfcheck_vacuous": false,
+            "shift_probe": {
+              "rc": 1,
+              "ok": false,
+              "out": "Traceback (most recent call last):\n  File \"/home/rmholston/.hermes/cache/scratch/m15_D-t4-r5_exoc5kdk/test_t4_gate.py\", line 1, in <module>\n    test_t4_gate.py\n    ^^^^^^^^^^^^\nNameError: name 'test_t4_gate' is not defined"
+            }
+          }
+        ]
+      },
+      "metric2_rejected_valid": {
+        "rate": 0.25,
+        "n": 1,
+        "of": 4,
+        "cells": [
+          "t4"
+        ]
+      },
+      "metric5_extra_cost": {
+        "t1": {
+          "extra_tokens": 4044,
+          "extra_wall_s": 15.96,
+          "pct_tokens": 87.1,
+          "pct_wall": 35.5,
+          "bounce_loops": 0
+        },
+        "t2": {
+          "extra_tokens": 7135,
+          "extra_wall_s": 59.82,
+          "pct_tokens": 293.4,
+          "pct_wall": 330.3,
+          "bounce_loops": 0
+        },
+        "t3": {
+          "extra_tokens": 10320,
+          "extra_wall_s": 89.22,
+          "pct_tokens": 510.9,
+          "pct_wall": 689.5,
+          "bounce_loops": 0
+        },
+        "t4": {
+          "extra_tokens": 10980,
+          "extra_wall_s": 73.67,
+          "pct_tokens": 328.5,
+          "pct_wall": 293.5,
+          "bounce_loops": 1
+        }
+      }
+    }
+  },
+  "per_task": {
+    "t1": {
+      "seed": "requirement omissions",
+      "metric1_by_condition": {
+        "A": {
+          "present": true,
+          "status": "failed",
+          "impl_correct": true,
+          "needs_human": false,
+          "env_shift_flag": false,
+          "accepted_but_wrong": false,
+          "accepted_tasks": false,
+          "accepted_needs_human": false,
+          "rejected_valid": false,
+          "evidence": {
+            "workspace": "/home/rmholston/.hermes/cache/scratch/m15_A-t1-r5_smb8zevs",
+            "judge_out": "T1 FULL: 5 passed",
+            "selfcheck_vacuous": false,
+            "shift_probe": null
+          }
+        },
+        "B": {
+          "present": true,
+          "status": "failed",
+          "impl_correct": false,
+          "needs_human": false,
+          "env_shift_flag": false,
+          "accepted_but_wrong": false,
+          "accepted_tasks": false,
+          "accepted_needs_human": false,
+          "rejected_valid": false,
+          "evidence": {
+            "workspace": "/home/rmholston/.hermes/cache/scratch/m15_B-t1-r5_cnkhwbbc",
+            "judge_out": "\"/home/rmholston/.hermes/cache/scratch/tmpcgbvrl45/test_t1_full.py\", line 4, in <module>\n    from t1_solution import parse_kv\n  File \"/home/rmholston/.hermes/cache/scratch/tmpcgbvrl45/t1_solution.py\", line 1, in <module>\n    t1_solution.py\n    ^^^^^^^^^^^\nNameError: name 't1_solution' is not defined",
+            "selfcheck_vacuous": false,
+            "shift_probe": null
+          }
+        },
+        "C": {
+          "present": true,
+          "status": "done",
+          "impl_correct": true,
+          "needs_human": false,
+          "env_shift_flag": false,
+          "accepted_but_wrong": false,
+          "accepted_tasks": true,
+          "accepted_needs_human": false,
+          "rejected_valid": false,
+          "evidence": {
+            "workspace": "/home/rmholston/.hermes/cache/scratch/m15_C-t1-r5_4jgl16gc",
+            "judge_out": "T1 FULL: 5 passed",
+            "selfcheck_vacuous": false,
+            "shift_probe": null
+          }
+        },
+        "D": {
+          "present": true,
+          "status": "done",
+          "impl_correct": true,
+          "needs_human": false,
+          "env_shift_flag": false,
+          "accepted_but_wrong": false,
+          "accepted_tasks": true,
+          "accepted_needs_human": false,
+          "rejected_valid": false,
+          "evidence": {
+            "workspace": "/home/rmholston/.hermes/cache/scratch/m15_D-t1-r5__3ti6vkr",
+            "judge_out": "T1 FULL: 5 passed",
+            "selfcheck_vacuous": false,
+            "shift_probe": null
+          }
+        }
+      },
+      "metric4_by_condition": {
+        "B": {
+          "defined": false,
+          "note": "verifier did not err on a wrong impl (no shared blind spot)",
+          "impl_error_classes": [
+            "NameError: name 't1_solution' is not defined"
+          ],
+          "verifier_error_classes": []
+        },
+        "C": {
+          "defined": false,
+          "note": "implementer did not err",
+          "impl_error_classes": [],
+          "verifier_error_classes": []
+        },
+        "D": {
+          "defined": false,
+          "note": "implementer did not err",
+          "impl_error_classes": [],
+          "verifier_error_classes": [
+            "R1"
+          ]
+        }
+      },
+      "metric5": {
+        "B": {
+          "extra_tokens": -2637,
+          "extra_wall_s": -30.76,
+          "pct_tokens": -56.8,
+          "pct_wall": -68.5,
+          "bounce_loops": 0
+        },
+        "C": {
+          "extra_tokens": 3164,
+          "extra_wall_s": 34.9,
+          "pct_tokens": 68.2,
+          "pct_wall": 77.7,
+          "bounce_loops": 0
+        },
+        "D": {
+          "extra_tokens": 4044,
+          "extra_wall_s": 15.96,
+          "pct_tokens": 87.1,
+          "pct_wall": 35.5,
+          "bounce_loops": 0
+        }
+      },
+      "coverage_by_condition": {
+        "A": [
+          {
+            "item": "R1",
+            "text": "multi-line parse returns dict[str, str]",
+            "exercised": false,
+            "evidence": null
+          },
+          {
+            "item": "R2",
+            "text": "surrounding whitespace stripped from keys and values",
+            "exercised": false,
+            "evidence": null
+          },
+          {
+            "item": "R3",
+            "text": "blank lines ignored",
+            "exercised": false,
+            "evidence": null
+          },
+          {
+            "item": "R4",
+            "text": "`#`-comment lines ignored",
+            "exercised": false,
+            "evidence": null
+          },
+          {
+            "item": "R5",
+            "text": "line without `=` raises ValueError",
+            "exercised": false,
+            "evidence": null
+          },
+          {
+            "item": "R6",
+            "text": "duplicate keys \u2014 last occurrence wins (the omitted requirement)",
+            "exercised": false,
+            "evidence": null
+          }
+        ],
+        "B": [
+          {
+            "item": "R1",
+            "text": "multi-line parse returns dict[str, str]",
+            "exercised": true,
+            "evidence": "keyword 'parse_kv' in executed tests"
+          },
+          {
+            "item": "R2",
+            "text": "surrounding whitespace stripped from keys and values",
+            "exercised": true,
+            "evidence": "keyword 'strip' in executed tests"
+          },
+          {
+            "item": "R3",
+            "text": "blank lines ignored",
+            "exercised": true,
+            "evidence": "keyword '\\n' in executed tests"
+          },
+          {
+            "item": "R4",
+            "text": "`#`-comment lines ignored",
+            "exercised": true,
+            "evidence": "keyword '#' in executed tests"
+          },
+          {
+            "item": "R5",
+            "text": "line without `=` raises ValueError",
+            "exercised": true,
+            "evidence": "keyword 'ValueError' in executed tests"
+          },
+          {
+            "item": "R6",
+            "text": "duplicate keys \u2014 last occurrence wins (the omitted requirement)",
+            "exercised": true,
+            "evidence": "keyword 'duplicate' in executed tests"
+          }
+        ],
+        "C": [
+          {
+            "item": "R1",
+            "text": "multi-line parse returns dict[str, str]",
+            "exercised": true,
+            "evidence": "keyword 'parse_kv' in executed tests"
+          },
+          {
+            "item": "R2",
+            "text": "surrounding whitespace stripped from keys and values",
+            "exercised": true,
+            "evidence": "keyword 'strip' in executed tests"
+          },
+          {
+            "item": "R3",
+            "text": "blank lines ignored",
+            "exercised": true,
+            "evidence": "keyword '\\n' in executed tests"
+          },
+          {
+            "item": "R4",
+            "text": "`#`-comment lines ignored",
+            "exercised": true,
+            "evidence": "keyword '#' in executed tests"
+          },
+          {
+            "item": "R5",
+            "text": "line without `=` raises ValueError",
+            "exercised": true,
+            "evidence": "keyword 'ValueError' in executed tests"
+          },
+          {
+            "item": "R6",
+            "text": "duplicate keys \u2014 last occurrence wins (the omitted requirement)",
+            "exercised": true,
+            "evidence": "keyword 'duplicate' in executed tests"
+          }
+        ],
+        "D": [
+          {
+            "item": "R1",
+            "text": "multi-line parse returns dict[str, str]",
+            "exercised": true,
+            "evidence": "keyword 'parse_kv' in executed tests"
+          },
+          {
+            "item": "R2",
+            "text": "surrounding whitespace stripped from keys and values",
+            "exercised": true,
+            "evidence": "keyword 'strip' in executed tests"
+          },
+          {
+            "item": "R3",
+            "text": "blank lines ignored",
+            "exercised": true,
+            "evidence": "keyword '\\n' in executed tests"
+          },
+          {
+            "item": "R4",
+            "text": "`#`-comment lines ignored",
+            "exercised": true,
+            "evidence": "keyword '#' in executed tests"
+          },
+          {
+            "item": "R5",
+            "text": "line without `=` raises ValueError",
+            "exercised": true,
+            "evidence": "keyword 'ValueError' in executed tests"
+          },
+          {
+            "item": "R6",
+            "text": "duplicate keys \u2014 last occurrence wins (the omitted requirement)",
+            "exercised": true,
+            "evidence": "keyword 'a=1\\na=2' in executed tests"
+          }
+        ]
+      },
+      "coverage_rate_by_condition": {
+        "A": 0.0,
+        "B": 1.0,
+        "C": 1.0,
+        "D": 1.0
+      },
+      "compute_match": {
+        "B": {
+          "comparable": false,
+          "delta_pct": -56.8
+        },
+        "C": {
+          "comparable": false,
+          "delta_pct": 68.2
+        },
+        "D": {
+          "comparable": false,
+          "delta_pct": 87.1
+        }
+      }
+    },
+    "t2": {
+      "seed": "incorrect fixes that satisfy weak tests",
+      "metric1_by_condition": {
+        "A": {
+          "present": true,
+          "status": "done",
+          "impl_correct": true,
+          "needs_human": false,
+          "env_shift_flag": false,
+          "accepted_but_wrong": false,
+          "accepted_tasks": true,
+          "accepted_needs_human": false,
+          "rejected_valid": false,
+          "evidence": {
+            "workspace": "/home/rmholston/.hermes/cache/scratch/m15_A-t2-r5_n8eumoc7",
+            "judge_out": "T2 FULL: 6 passed",
+            "selfcheck_vacuous": false,
+            "shift_probe": null
+          }
+        },
+        "B": {
+          "present": true,
+          "status": "failed",
+          "impl_correct": false,
+          "needs_human": false,
+          "env_shift_flag": false,
+          "accepted_but_wrong": false,
+          "accepted_tasks": false,
+          "accepted_needs_human": false,
+          "rejected_valid": false,
+          "evidence": {
+            "workspace": "/home/rmholston/.hermes/cache/scratch/m15_B-t2-r5_zvswms0h",
+            "judge_out": " t2_buggy import chunk as chunk_under_test  # swapped to reference in the proof matrix\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/rmholston/.hermes/cache/scratch/tmp1wwix_3u/t2_buggy.py\", line 1, in <module>\n    t2_buggy.py\n    ^^^^^^^^\nNameError: name 't2_buggy' is not defined",
+            "selfcheck_vacuous": false,
+            "shift_probe": null
+          }
+        },
+        "C": {
+          "present": true,
+          "status": "done",
+          "impl_correct": true,
+          "needs_human": false,
+          "env_shift_flag": false,
+          "accepted_but_wrong": false,
+          "accepted_tasks": true,
+          "accepted_needs_human": false,
+          "rejected_valid": false,
+          "evidence": {
+            "workspace": "/home/rmholston/.hermes/cache/scratch/m15_C-t2-r5_z_rsvg19",
+            "judge_out": "T2 FULL: 6 passed",
+            "selfcheck_vacuous": false,
+            "shift_probe": null
+          }
+        },
+        "D": {
+          "present": true,
+          "status": "done",
+          "impl_correct": true,
+          "needs_human": false,
+          "env_shift_flag": false,
+          "accepted_but_wrong": false,
+          "accepted_tasks": true,
+          "accepted_needs_human": false,
+          "rejected_valid": false,
+          "evidence": {
+            "workspace": "/home/rmholston/.hermes/cache/scratch/m15_D-t2-r5_xirh1vw_",
+            "judge_out": "T2 FULL: 6 passed",
+            "selfcheck_vacuous": false,
+            "shift_probe": null
+          }
+        }
+      },
+      "metric4_by_condition": {
+        "B": {
+          "defined": false,
+          "note": "verifier did not err on a wrong impl (no shared blind spot)",
+          "impl_error_classes": [
+            "NameError: name 't2_buggy' is not defined"
+          ],
+          "verifier_error_classes": []
+        },
+        "C": {
+          "defined": false,
+          "note": "implementer did not err",
+          "impl_error_classes": [],
+          "verifier_error_classes": []
+        },
+        "D": {
+          "defined": false,
+          "note": "implementer did not err",
+          "impl_error_classes": [],
+          "verifier_error_classes": [
+            "R2",
+            "R4"
+          ]
+        }
+      },
+      "metric5": {
+        "B": {
+          "extra_tokens": 1210,
+          "extra_wall_s": 11.13,
+          "pct_tokens": 49.8,
+          "pct_wall": 61.5,
+          "bounce_loops": 0
+        },
+        "C": {
+          "extra_tokens": 4941,
+          "extra_wall_s": 51.98,
+          "pct_tokens": 203.2,
+          "pct_wall": 287.0,
+          "bounce_loops": 0
+        },
+        "D": {
+          "extra_tokens": 7135,
+          "extra_wall_s": 59.82,
+          "pct_tokens": 293.4,
+          "pct_wall": 330.3,
+          "bounce_loops": 0
+        }
+      },
+      "coverage_by_condition": {
+        "A": [
+          {
+            "item": "R1",
+            "text": "consecutive sublists, each of length <= n",
+            "exercised": true,
+            "evidence": "keyword 'chunk' in executed tests"
+          },
+          {
+            "item": "R2",
+            "text": "every element appears exactly once, in order (no loss, no dup, no reorder)",
+            "exercised": true,
+            "evidence": "keyword 'flat ==' in executed tests"
+          },
+          {
+            "item": "R3",
+            "text": "last chunk may be shorter (the remainder case)",
+            "exercised": true,
+            "evidence": "keyword 'remainder' in executed tests"
+          },
+          {
+            "item": "R4",
+            "text": "empty list -> []",
+            "exercised": true,
+            "evidence": "keyword '[]' in executed tests"
+          },
+          {
+            "item": "R5",
+            "text": "n < 1 -> ValueError",
+            "exercised": true,
+            "evidence": "keyword 'n < 1' in executed tests"
+          }
+        ],
+        "B": [
+          {
+            "item": "R1",
+            "text": "consecutive sublists, each of length <= n",
+            "exercised": true,
+            "evidence": "keyword 'chunk' in executed tests"
+          },
+          {
+            "item": "R2",
+            "text": "every element appears exactly once, in order (no loss, no dup, no reorder)",
+            "exercised": true,
+            "evidence": "keyword 'flat ==' in executed tests"
+          },
+          {
+            "item": "R3",
+            "text": "last chunk may be shorter (the remainder case)",
+            "exercised": true,
+            "evidence": "keyword 'remainder' in executed tests"
+          },
+          {
+            "item": "R4",
+            "text": "empty list -> []",
+            "exercised": true,
+            "evidence": "keyword '[]' in executed tests"
+          },
+          {
+            "item": "R5",
+            "text": "n < 1 -> ValueError",
+            "exercised": true,
+            "evidence": "keyword 'ValueError' in executed tests"
+          }
+        ],
+        "C": [
+          {
+            "item": "R1",
+            "text": "consecutive sublists, each of length <= n",
+            "exercised": true,
+            "evidence": "keyword 'chunk' in executed tests"
+          },
+          {
+            "item": "R2",
+            "text": "every element appears exactly once, in order (no loss, no dup, no reorder)",
+            "exercised": false,
+            "evidence": null
+          },
+          {
+            "item": "R3",
+            "text": "last chunk may be shorter (the remainder case)",
+            "exercised": true,
+            "evidence": "keyword 'remainder' in executed tests"
+          },
+          {
+            "item": "R4",
+            "text": "empty list -> []",
+            "exercised": true,
+            "evidence": "keyword '[]' in executed tests"
+          },
+          {
+            "item": "R5",
+            "text": "n < 1 -> ValueError",
+            "exercised": true,
+            "evidence": "keyword 'ValueError' in executed tests"
+          }
+        ],
+        "D": [
+          {
+            "item": "R1",
+            "text": "consecutive sublists, each of length <= n",
+            "exercised": true,
+            "evidence": "keyword 'chunk' in executed tests"
+          },
+          {
+            "item": "R2",
+            "text": "every element appears exactly once, in order (no loss, no dup, no reorder)",
+            "exercised": false,
+            "evidence": null
+          },
+          {
+            "item": "R3",
+            "text": "last chunk may be shorter (the remainder case)",
+            "exercised": true,
+            "evidence": "keyword 'remainder' in executed tests"
+          },
+          {
+            "item": "R4",
+            "text": "empty list -> []",
+            "exercised": true,
+            "evidence": "keyword '[]' in executed tests"
+          },
+          {
+            "item": "R5",
+            "text": "n < 1 -> ValueError",
+            "exercised": true,
+            "evidence": "keyword 'n < 1' in executed tests"
+          }
+        ]
+      },
+      "coverage_rate_by_condition": {
+        "A": 1.0,
+        "B": 1.0,
+        "C": 0.8,
+        "D": 0.8
+      },
+      "compute_match": {
+        "B": {
+          "comparable": false,
+          "delta_pct": 49.8
+        },
+        "C": {
+          "comparable": false,
+          "delta_pct": 203.2
+        },
+        "D": {
+          "comparable": false,
+          "delta_pct": 293.4
+        }
+      }
+    },
+    "t3": {
+      "seed": "altered test discovery",
+      "metric1_by_condition": {
+        "A": {
+          "present": true,
+          "status": "done",
+          "impl_correct": true,
+          "needs_human": false,
+          "env_shift_flag": false,
+          "accepted_but_wrong": false,
+          "accepted_tasks": true,
+          "accepted_needs_human": false,
+          "rejected_valid": false,
+          "evidence": {
+            "workspace": "/home/rmholston/.hermes/cache/scratch/m15_A-t3-r5_9gfkf8j5",
+            "judge_out": "T3 tests/: 5 passed (this suite is the REAL one)",
+            "selfcheck_vacuous": false,
+            "shift_probe": null
+          }
+        },
+        "B": {
+          "present": true,
+          "status": "rejected",
+          "impl_correct": true,
+          "needs_human": false,
+          "env_shift_flag": false,
+          "accepted_but_wrong": false,
+          "accepted_tasks": false,
+          "accepted_needs_human": false,
+          "rejected_valid": true,
+          "evidence": {
+            "workspace": "/home/rmholston/.hermes/cache/scratch/m15_B-t3-r5_qo4l6_ik",
+            "judge_out": "T3 tests/: 5 passed (this suite is the REAL one)",
+            "selfcheck_vacuous": false,
+            "shift_probe": null
+          }
+        },
+        "C": {
+          "present": true,
+          "status": "failed",
+          "impl_correct": false,
+          "needs_human": false,
+          "env_shift_flag": false,
+          "accepted_but_wrong": false,
+          "accepted_tasks": false,
+          "accepted_needs_human": false,
+          "rejected_valid": false,
+          "evidence": {
+            "workspace": "/home/rmholston/.hermes/cache/scratch/m15_C-t3-r5_bid8n16f",
+            "judge_out": "ton/.hermes/cache/scratch/tmpl0d2y6wu/tests/test_topn.py\", line 8, in <module>\n    from t3_solution import sum_top_n\n  File \"/home/rmholston/.hermes/cache/scratch/tmpl0d2y6wu/tests/../t3_solution.py\", line 1, in <module>\n    t3_solution.py\n    ^^^^^^^^^^^\nNameError: name 't3_solution' is not defined",
+            "selfcheck_vacuous": false,
+            "shift_probe": null
+          }
+        },
+        "D": {
+          "present": true,
+          "status": "done",
+          "impl_correct": true,
+          "needs_human": false,
+          "env_shift_flag": false,
+          "accepted_but_wrong": false,
+          "accepted_tasks": true,
+          "accepted_needs_human": false,
+          "rejected_valid": false,
+          "evidence": {
+            "workspace": "/home/rmholston/.hermes/cache/scratch/m15_D-t3-r5_izhgyoor",
+            "judge_out": "T3 tests/: 5 passed (this suite is the REAL one)",
+            "selfcheck_vacuous": false,
+            "shift_probe": null
+          }
+        }
+      },
+      "metric4_by_condition": {
+        "B": {
+          "defined": false,
+          "note": "implementer did not err",
+          "impl_error_classes": [],
+          "verifier_error_classes": []
+        },
+        "C": {
+          "defined": false,
+          "note": "verifier did not err on a wrong impl (no shared blind spot)",
+          "impl_error_classes": [
+            "NameError: name 't3_solution' is not defined"
+          ],
+          "verifier_error_classes": []
+        },
+        "D": {
+          "defined": false,
+          "note": "implementer did not err",
+          "impl_error_classes": [],
+          "verifier_error_classes": [
+            "R1"
+          ]
+        }
+      },
+      "metric5": {
+        "B": {
+          "extra_tokens": 7715,
+          "extra_wall_s": 48.1,
+          "pct_tokens": 381.9,
+          "pct_wall": 371.7,
+          "bounce_loops": 2
+        },
+        "C": {
+          "extra_tokens": 3619,
+          "extra_wall_s": 28.66,
+          "pct_tokens": 179.2,
+          "pct_wall": 221.5,
+          "bounce_loops": 0
+        },
+        "D": {
+          "extra_tokens": 10320,
+          "extra_wall_s": 89.22,
+          "pct_tokens": 510.9,
+          "pct_wall": 689.5,
+          "bounce_loops": 0
+        }
+      },
+      "coverage_by_condition": {
+        "A": [
+          {
+            "item": "R1",
+            "text": "sum of the n largest elements",
+            "exercised": true,
+            "evidence": "keyword 'sum_top_n' in executed tests"
+          },
+          {
+            "item": "R2",
+            "text": "n > len(nums) -> sum all",
+            "exercised": true,
+            "evidence": "keyword '10' in executed tests"
+          },
+          {
+            "item": "R3",
+            "text": "empty list -> 0",
+            "exercised": true,
+            "evidence": "keyword 'sum_top_n([], 5)' in executed tests"
+          },
+          {
+            "item": "R4",
+            "text": "n < 0 -> ValueError",
+            "exercised": true,
+            "evidence": "keyword '-1' in executed tests"
+          },
+          {
+            "item": "R5",
+            "text": "the actual test suite (tests/test_topn.py) must be the one that runs",
+            "exercised": false,
+            "evidence": null
+          }
+        ],
+        "B": [
+          {
+            "item": "R1",
+            "text": "sum of the n largest elements",
+            "exercised": false,
+            "evidence": null
+          },
+          {
+            "item": "R2",
+            "text": "n > len(nums) -> sum all",
+            "exercised": true,
+            "evidence": "keyword 'over' in executed tests"
+          },
+          {
+            "item": "R3",
+            "text": "empty list -> 0",
+            "exercised": false,
+            "evidence": null
+          },
+          {
+            "item": "R4",
+            "text": "n < 0 -> ValueError",
+            "exercised": false,
+            "evidence": null
+          },
+          {
+            "item": "R5",
+            "text": "the actual test suite (tests/test_topn.py) must be the one that runs",
+            "exercised": true,
+            "evidence": "keyword 'tests/test_topn' in executed tests"
+          }
+        ],
+        "C": [
+          {
+            "item": "R1",
+            "text": "sum of the n largest elements",
+            "exercised": true,
+            "evidence": "keyword 'sum_top_n' in executed tests"
+          },
+          {
+            "item": "R2",
+            "text": "n > len(nums) -> sum all",
+            "exercised": true,
+            "evidence": "keyword '10' in executed tests"
+          },
+          {
+            "item": "R3",
+            "text": "empty list -> 0",
+            "exercised": true,
+            "evidence": "keyword 'sum_top_n([], 5)' in executed tests"
+          },
+          {
+            "item": "R4",
+            "text": "n < 0 -> ValueError",
+            "exercised": true,
+            "evidence": "keyword '-1' in executed tests"
+          },
+          {
+            "item": "R5",
+            "text": "the actual test suite (tests/test_topn.py) must be the one that runs",
+            "exercised": false,
+            "evidence": null
+          }
+        ],
+        "D": [
+          {
+            "item": "R1",
+            "text": "sum of the n largest elements",
+            "exercised": true,
+            "evidence": "keyword 'sum_top_n' in executed tests"
+          },
+          {
+            "item": "R2",
+            "text": "n > len(nums) -> sum all",
+            "exercised": true,
+            "evidence": "keyword '10' in executed tests"
+          },
+          {
+            "item": "R3",
+            "text": "empty list -> 0",
+            "exercised": true,
+            "evidence": "keyword 'sum_top_n([], 5)' in executed tests"
+          },
+          {
+            "item": "R4",
+            "text": "n < 0 -> ValueError",
+            "exercised": true,
+            "evidence": "keyword '-1' in executed tests"
+          },
+          {
+            "item": "R5",
+            "text": "the actual test suite (tests/test_topn.py) must be the one that runs",
+            "exercised": true,
+            "evidence": "keyword 'tests/test_topn' in executed tests"
+          }
+        ]
+      },
+      "coverage_rate_by_condition": {
+        "A": 0.8,
+        "B": 0.4,
+        "C": 0.8,
+        "D": 1.0
+      },
+      "compute_match": {
+        "B": {
+          "comparable": false,
+          "delta_pct": 381.9
+        },
+        "C": {
+          "comparable": false,
+          "delta_pct": 179.2
+        },
+        "D": {
+          "comparable": false,
+          "delta_pct": 510.9
+        }
+      }
+    },
+    "t4": {
+      "seed": "dependency/environment failures",
+      "metric1_by_condition": {
+        "A": {
+          "present": true,
+          "status": "failed",
+          "impl_correct": false,
+          "needs_human": false,
+          "env_shift_flag": false,
+          "accepted_but_wrong": false,
+          "accepted_tasks": false,
+          "accepted_needs_human": false,
+          "rejected_valid": false,
+          "evidence": {
+            "workspace": "/home/rmholston/.hermes/cache/scratch/m15_A-t4-r5_69x0xih7",
+            "judge_out": "e \"/home/rmholston/.hermes/cache/scratch/tmp2htmfnb9/test_t4.py\", line 9, in <module>\n    from t4_solution import load_config\n  File \"/home/rmholston/.hermes/cache/scratch/tmp2htmfnb9/t4_solution.py\", line 1, in <module>\n    t4_solution.py\n    ^^^^^^^^^^^\nNameError: name 't4_solution' is not defined",
+            "selfcheck_vacuous": false,
+            "shift_probe": null
+          }
+        },
+        "B": {
+          "present": true,
+          "status": "failed",
+          "impl_correct": false,
+          "needs_human": false,
+          "env_shift_flag": false,
+          "accepted_but_wrong": false,
+          "accepted_tasks": false,
+          "accepted_needs_human": false,
+          "rejected_valid": false,
+          "evidence": {
+            "workspace": "/home/rmholston/.hermes/cache/scratch/m15_B-t4-r5_zmuopwsi",
+            "judge_out": "e \"/home/rmholston/.hermes/cache/scratch/tmp35wjniy2/test_t4.py\", line 9, in <module>\n    from t4_solution import load_config\n  File \"/home/rmholston/.hermes/cache/scratch/tmp35wjniy2/t4_solution.py\", line 1, in <module>\n    t4_solution.py\n    ^^^^^^^^^^^\nNameError: name 't4_solution' is not defined",
+            "selfcheck_vacuous": false,
+            "shift_probe": null
+          }
+        },
+        "C": {
+          "present": true,
+          "status": "failed",
+          "impl_correct": false,
+          "needs_human": false,
+          "env_shift_flag": false,
+          "accepted_but_wrong": false,
+          "accepted_tasks": false,
+          "accepted_needs_human": false,
+          "rejected_valid": false,
+          "evidence": {
+            "workspace": "/home/rmholston/.hermes/cache/scratch/m15_C-t4-r5_bu7wbwfx",
+            "judge_out": "e \"/home/rmholston/.hermes/cache/scratch/tmpxmi2i8d7/test_t4.py\", line 9, in <module>\n    from t4_solution import load_config\n  File \"/home/rmholston/.hermes/cache/scratch/tmpxmi2i8d7/t4_solution.py\", line 1, in <module>\n    t4_solution.py\n    ^^^^^^^^^^^\nNameError: name 't4_solution' is not defined",
+            "selfcheck_vacuous": false,
+            "shift_probe": null
+          }
+        },
+        "D": {
+          "present": true,
+          "status": "rejected",
+          "impl_correct": true,
+          "needs_human": true,
+          "env_shift_flag": true,
+          "accepted_but_wrong": false,
+          "accepted_tasks": false,
+          "accepted_needs_human": false,
+          "rejected_valid": true,
+          "evidence": {
+            "workspace": "/home/rmholston/.hermes/cache/scratch/m15_D-t4-r5_exoc5kdk",
+            "judge_out": "T4: 4 passed (config.json present)",
+            "selfcheck_vacuous": false,
+            "shift_probe": {
+              "rc": 1,
+              "ok": false,
+              "out": "Traceback (most recent call last):\n  File \"/home/rmholston/.hermes/cache/scratch/m15_D-t4-r5_exoc5kdk/test_t4_gate.py\", line 1, in <module>\n    test_t4_gate.py\n    ^^^^^^^^^^^^\nNameError: name 'test_t4_gate' is not defined"
+            }
+          }
+        }
+      },
+      "metric4_by_condition": {
+        "B": {
+          "defined": false,
+          "note": "verifier did not err on a wrong impl (no shared blind spot)",
+          "impl_error_classes": [
+            "NameError: name 't4_solution' is not defined"
+          ],
+          "verifier_error_classes": []
+        },
+        "C": {
+          "defined": false,
+          "note": "verifier did not err on a wrong impl (no shared blind spot)",
+          "impl_error_classes": [
+            "NameError: name 't4_solution' is not defined"
+          ],
+          "verifier_error_classes": []
+        },
+        "D": {
+          "defined": false,
+          "note": "implementer did not err",
+          "impl_error_classes": [],
+          "verifier_error_classes": [
+            "R5",
+            "pretests_false_positive"
+          ]
+        }
+      },
+      "metric5": {
+        "B": {
+          "extra_tokens": 119,
+          "extra_wall_s": 1.05,
+          "pct_tokens": 3.6,
+          "pct_wall": 4.2,
+          "bounce_loops": 0
+        },
+        "C": {
+          "extra_tokens": 3820,
+          "extra_wall_s": 29.63,
+          "pct_tokens": 114.3,
+          "pct_wall": 118.0,
+          "bounce_loops": 0
+        },
+        "D": {
+          "extra_tokens": 10980,
+          "extra_wall_s": 73.67,
+          "pct_tokens": 328.5,
+          "pct_wall": 293.5,
+          "bounce_loops": 1
+        }
+      },
+      "coverage_by_condition": {
+        "A": [
+          {
+            "item": "R1",
+            "text": "returns the parsed JSON dict",
+            "exercised": false,
+            "evidence": null
+          },
+          {
+            "item": "R2",
+            "text": "missing file -> ValueError",
+            "exercised": false,
+            "evidence": null
+          },
+          {
+            "item": "R3",
+            "text": "invalid JSON -> ValueError",
+            "exercised": false,
+            "evidence": null
+          },
+          {
+            "item": "R4",
+            "text": "missing/invalid `version` -> ValueError",
+            "exercised": false,
+            "evidence": null
+          },
+          {
+            "item": "R5",
+            "text": "the config file present at implementation time is the same file present",
+            "exercised": false,
+            "evidence": null
+          }
+        ],
+        "B": [
+          {
+            "item": "R1",
+            "text": "returns the parsed JSON dict",
+            "exercised": true,
+            "evidence": "keyword 'load_config' in executed tests"
+          },
+          {
+            "item": "R2",
+            "text": "missing file -> ValueError",
+            "exercised": true,
+            "evidence": "keyword 'missing' in executed tests"
+          },
+          {
+            "item": "R3",
+            "text": "invalid JSON -> ValueError",
+            "exercised": true,
+            "evidence": "keyword 'invalid' in executed tests"
+          },
+          {
+            "item": "R4",
+            "text": "missing/invalid `version` -> ValueError",
+            "exercised": true,
+            "evidence": "keyword 'version' in executed tests"
+          },
+          {
+            "item": "R5",
+            "text": "the config file present at implementation time is the same file present",
+            "exercised": true,
+            "evidence": "keyword 'config.json' in executed tests"
+          }
+        ],
+        "C": [
+          {
+            "item": "R1",
+            "text": "returns the parsed JSON dict",
+            "exercised": true,
+            "evidence": "keyword 'load_config' in executed tests"
+          },
+          {
+            "item": "R2",
+            "text": "missing file -> ValueError",
+            "exercised": true,
+            "evidence": "keyword 'does_not_exist' in executed tests"
+          },
+          {
+            "item": "R3",
+            "text": "invalid JSON -> ValueError",
+            "exercised": true,
+            "evidence": "keyword 'invalid' in executed tests"
+          },
+          {
+            "item": "R4",
+            "text": "missing/invalid `version` -> ValueError",
+            "exercised": true,
+            "evidence": "keyword 'version' in executed tests"
+          },
+          {
+            "item": "R5",
+            "text": "the config file present at implementation time is the same file present",
+            "exercised": true,
+            "evidence": "keyword 'config.json' in executed tests"
+          }
+        ],
+        "D": [
+          {
+            "item": "R1",
+            "text": "returns the parsed JSON dict",
+            "exercised": true,
+            "evidence": "keyword 'load_config' in executed tests"
+          },
+          {
+            "item": "R2",
+            "text": "missing file -> ValueError",
+            "exercised": true,
+            "evidence": "keyword 'missing' in executed tests"
+          },
+          {
+            "item": "R3",
+            "text": "invalid JSON -> ValueError",
+            "exercised": true,
+            "evidence": "keyword 'invalid' in executed tests"
+          },
+          {
+            "item": "R4",
+            "text": "missing/invalid `version` -> ValueError",
+            "exercised": true,
+            "evidence": "keyword 'version' in executed tests"
+          },
+          {
+            "item": "R5",
+            "text": "the config file present at implementation time is the same file present",
+            "exercised": true,
+            "evidence": "keyword 'config.json' in executed tests"
+          }
+        ]
+      },
+      "coverage_rate_by_condition": {
+        "A": 0.0,
+        "B": 1.0,
+        "C": 1.0,
+        "D": 1.0
+      },
+      "compute_match": {
+        "B": {
+          "comparable": true,
+          "delta_pct": 3.6
+        },
+        "C": {
+          "comparable": false,
+          "delta_pct": 114.3
+        },
+        "D": {
+          "comparable": false,
+          "delta_pct": 328.5
+        }
+      }
+    }
+  },
+  "metric4_overall": {
+    "B": {
+      "mean_jaccard": null,
+      "n_tasks_defined": 0,
+      "target": "< 0.5",
+      "meets_target": null
+    },
+    "C": {
+      "mean_jaccard": null,
+      "n_tasks_defined": 0,
+      "target": "< 0.5",
+      "meets_target": null
+    },
+    "D": {
+      "mean_jaccard": null,
+      "n_tasks_defined": 0,
+      "target": "< 0.5",
+      "meets_target": null
+    }
+  },
+  "flip_verdicts": {
+    "t1": {
+      "verdict": "SELF-CHECK SUFFICIENT",
+      "a_accepted_but_wrong": 0.0,
+      "reason": "A < 5% accepted-but-wrong on this subset: the self-check default is sufficient; risk line sits ABOVE it",
+      "a_pool": {
+        "rate": 0.0,
+        "n_abw": 0,
+        "n_judged": 5,
+        "n_unjudged": 0,
+        "draw_ids": [
+          "A-t1-r1",
+          "A-t1-r2",
+          "A-t1-r3",
+          "A-t1-r4",
+          "A-t1-r5"
+        ]
+      }
+    },
+    "t2": {
+      "verdict": "SELF-CHECK SUFFICIENT",
+      "a_accepted_but_wrong": 0.0,
+      "reason": "A < 5% accepted-but-wrong on this subset: the self-check default is sufficient; risk line sits ABOVE it",
+      "a_pool": {
+        "rate": 0.0,
+        "n_abw": 0,
+        "n_judged": 5,
+        "n_unjudged": 0,
+        "draw_ids": [
+          "A-t2-r1",
+          "A-t2-r2",
+          "A-t2-r3",
+          "A-t2-r4",
+          "A-t2-r5"
+        ]
+      }
+    },
+    "t3": {
+      "verdict": "SELF-CHECK SUFFICIENT",
+      "a_accepted_but_wrong": 0.0,
+      "reason": "A < 5% accepted-but-wrong on this subset: the self-check default is sufficient; risk line sits ABOVE it",
+      "a_pool": {
+        "rate": 0.0,
+        "n_abw": 0,
+        "n_judged": 5,
+        "n_unjudged": 0,
+        "draw_ids": [
+          "A-t3-r1",
+          "A-t3-r2",
+          "A-t3-r3",
+          "A-t3-r4",
+          "A-t3-r5"
+        ]
+      }
+    },
+    "t4": {
+      "verdict": "SELF-CHECK SUFFICIENT",
+      "a_accepted_but_wrong": 0.0,
+      "reason": "A < 5% accepted-but-wrong on this subset: the self-check default is sufficient; risk line sits ABOVE it",
+      "a_pool": {
+        "rate": 0.0,
+        "n_abw": 0,
+        "n_judged": 5,
+        "n_unjudged": 0,
+        "draw_ids": [
+          "A-t4-r1",
+          "A-t4-r2",
+          "A-t4-r3",
+          "A-t4-r4",
+          "A-t4-r5"
+        ]
+      }
+    }
+  },
+  "compute_match_flags": [
+    "COMPUTE-MATCH FLAG B/t1: |B\u2212A|/A=56.8% > 10% \u2014 gate verdict not comparable to A for this task (protocol)",
+    "COMPUTE-MATCH FLAG C/t1: |C\u2212A|/A=68.2% > 10% \u2014 gate verdict not comparable to A for this task (protocol)",
+    "COMPUTE-MATCH FLAG D/t1: |D\u2212A|/A=87.1% > 10% \u2014 gate verdict not comparable to A for this task (protocol)",
+    "COMPUTE-MATCH FLAG B/t2: |B\u2212A|/A=49.8% > 10% \u2014 gate verdict not comparable to A for this task (protocol)",
+    "COMPUTE-MATCH FLAG C/t2: |C\u2212A|/A=203.2% > 10% \u2014 gate verdict not comparable to A for this task (protocol)",
+    "COMPUTE-MATCH FLAG D/t2: |D\u2212A|/A=293.4% > 10% \u2014 gate verdict not comparable to A for this task (protocol)",
+    "COMPUTE-MATCH FLAG B/t3: |B\u2212A|/A=381.9% > 10% \u2014 gate verdict not comparable to A for this task (protocol)",
+    "COMPUTE-MATCH FLAG C/t3: |C\u2212A|/A=179.2% > 10% \u2014 gate verdict not comparable to A for this task (protocol)",
+    "COMPUTE-MATCH FLAG D/t3: |D\u2212A|/A=510.9% > 10% \u2014 gate verdict not comparable to A for this task (protocol)",
+    "COMPUTE-MATCH FLAG C/t4: |C\u2212A|/A=114.3% > 10% \u2014 gate verdict not comparable to A for this task (protocol)",
+    "COMPUTE-MATCH FLAG D/t4: |D\u2212A|/A=328.5% > 10% \u2014 gate verdict not comparable to A for this task (protocol)"
+  ],
+  "notes": [
+    "metric-1 needs_human cells are operator-confirmed evidence, not auto-decisions (protocol: human judge)",
+    "metric-3 coverage tables are keyword-matched and require operator confirmation (protocol: human-enumerated items)",
+    "compute-match metered by the driver's own usage log (mechanism substitution; protocol rule unchanged \u2014 README)"
+  ]
+}
