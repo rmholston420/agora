@@ -45,9 +45,9 @@ Per-debate verify gate (supervisor): launcher rc==0 AND
 
 | # | motion | room | run | elapsed | seats | completion_tok | state |
 |---|--------|------|-----|---------|-------|----------------|-------|
-| 1 | uralic-origin | 01a26b05-bdea-7a4c-823b-4dc780bdb489 | 01a26b05-bfe9-7659-84ac-97b19546f328 | — | 6/6 gate | — | active (round 4+ as of 2026-12-12 17:45 UTC) |
-| 2 | yeneseian-origin | — | — | — | — | — | queued (supervisor) |
-| 3 | ket-origin | — | — | — | — | — | queued |
+| 1 | uralic-origin | 01a26b05-bdea-7a4c-823b-4dc780bdb489 | 01a26b05-bfe9-7659-84ac-97b19546f328 | 10061s (2.8h) | 6/6 (in_seat 1.0, crosstalk 0, drift 0, n=66) | 4,680,906 total | **CLOSED** — judge SUPPORTED; gold-standard convergence STRONG; adjudication + Bolt pending-appended |
+| 2 | yeniseian-origin | 01a26ba5-6f95-7cda-86da-e22ccd4e18d0 | 01a26ba5-718e-7ca1-84c7-c945b66a3e2d | — | — | — | active (fired 19:05 UTC, round 1+) |
+| 3 | ket-origin | — | — | — | — | — | queued (supervisor) |
 | 4 | altaian-origin | — | — | — | — | — | queued |
 | 5 | ashina-origin | — | — | — | — | — | queued |
 

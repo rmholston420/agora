@@ -1,0 +1,50 @@
+{
+  "motion": "URALIC-ORIGIN",
+  "claims": [
+    {
+      "claim": "The judge's verdict supports the ASYMMETRY claim: Yakutia ancestry identifies an eastern precursor more securely than locating Proto-Uralic formation.",
+      "grade": "supported",
+      "note": "The artifact explicitly quotes the Agora verdict supporting this asymmetry."
+    },
+    {
+      "claim": "No language identification was made solely from ancestry data in the final verdict.",
+      "grade": "supported",
+      "note": "G2 explicitly states the judge rejected ancestry-alone language identification."
+    },
+    {
+      "claim": "The debate identified three key empirical impasses: coupling, formation event, and decoupling.",
+      "grade": "supported",
+      "note": "G3 states three questions remained an EMPIRICAL impasse with named pending tests."
+    },
+    {
+      "claim": "The core evidence included the 16 Seima-Turbino individuals' can/cannot list, confirmed independently.",
+      "grade": "supported",
+      "note": "G4 confirms the list was a deliverable and independently confirmed."
+    }
+  ],
+  "confidence_assessment": "The stated confidence in the verdict (SUPPORTED) is justified based solely on the internal process checks (G1-G5) and the direct quotation from the Agora judge. However, confidence in the *factual* accuracy of the underlying historical/linguistic claims (e.g., the validity of Zeng et al. 2025) cannot be assessed without the cited evidence itself.",
+  "strongest_surviving_alternative": "A more balanced constraint, rather than East Siberia being a broad corridor leading to West Siberia/Volga-Kama, which the final verdict seems to downplay in favor of the Yakutia-related ancestry.",
+  "dissent_points": [
+    {
+      "point": "The verdict relies heavily on the 'asymmetry' of confidence rather than a definitive resolution of origin.",
+      "why": "While the verdict supports the asymmetry, framing this as a 'SUPPORTED' motion risks implying a conclusive finding, whereas the text notes 'No model is refuted. No model is confirmed.'"
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication process demonstrated high internal rigor, meeting all stated process gates (G1-G5) and achieving convergence on the core asymmetric finding. The verdict correctly reflects the evidence constraints: strong demographic vector, but unconfirmed linguistic/locational origin.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-uralic-origin/uralic-origin-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 574,
+      "prompt_tokens": 2256,
+      "total_tokens": 2830,
+      "prompt_tokens_details": {
+        "cached_tokens": 1
+      }
+    },
+    "finish": "stop"
+  }
+}
