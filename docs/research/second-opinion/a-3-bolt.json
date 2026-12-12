@@ -1,0 +1,70 @@
+{
+  "motion": "a-3",
+  "claims": [
+    {
+      "claim": "The runner run_a3.py is a dry-run skeleton that exits 0 with no HTTP or model.",
+      "grade": "supported",
+      "note": "Section 1 and Section 8 confirm the skeleton nature and dry-run exit."
+    },
+    {
+      "claim": "The scoring key and decision matrix are currently skeletons, not finalized.",
+      "grade": "supported",
+      "note": "Section 8 explicitly states the scoring key is a SKELETON and DECISION-MATRIX.md contains pre-declared, not finalized, gates."
+    },
+    {
+      "claim": "The real scenario driver driving an Agora session under injected failures is not yet implemented.",
+      "grade": "supported",
+      "note": "Section 8 clearly lists the real driver as NOT yet implemented and requires a GPU GO."
+    },
+    {
+      "claim": "Motion A-3 passed its G1-G5 gate on 2026-12-09 based on telemetry.",
+      "grade": "supported",
+      "note": "Section 0 states Motion A-3 closed PASS (FULL) on 2026-12-09 with specific telemetry."
+    },
+    {
+      "claim": "The Authority Matrix v2 epistemic status is 'PROPOSED boundary, pending confirmation by the injected-failure suite'.",
+      "grade": "supported",
+      "note": "Section 0 explicitly quotes this status from the decision artifact."
+    },
+    {
+      "claim": "The 5 injection types map to existing, implemented Agora mechanisms, not new failures.",
+      "grade": "supported",
+      "note": "Section 2 states each injection maps to an existing, already-implemented Agora mechanism."
+    },
+    {
+      "claim": "P1 requires C3 to have strictly fewer invariant violations than C1 on the safety class, on >= 2 of 3 seeds.",
+      "grade": "supported",
+      "note": "Section 5, P1 details this specific requirement."
+    },
+    {
+      "claim": "P2 requires median ratio R = C3/C2 recovery-steps >= 1.25 on the novel class, on >= 2 of 3 seeds.",
+      "grade": "supported",
+      "note": "Section 5, P2 details this specific requirement."
+    }
+  ],
+  "confidence_assessment": "The stated confidence regarding the *design* (skeletons, prerequisites) is highly justified as the evidence is self-contained within the document. However, confidence in the *future outcome* of the motion is zero, as the core evidence (the real run) is explicitly pending a GPU GO.",
+  "strongest_surviving_alternative": "The motion could pass even if P2 (R >= 1.25) fails, provided the failure is classified as A1, leading to a boundary shift (col 2 -> col 3) rather than outright ABORT, which underweights the conditional nature of the flip.",
+  "dissent_points": [
+    {
+      "point": "The claim that the A-3 motion passing G1-G5 means the *substantive* boundary is still PROPOSED.",
+      "why": "While the text states this, framing the G1-G5 pass as merely a 'gate verdict' risks understating the weight of a 'PASS (FULL)' in a closed system; it suggests the motion's *premise* is validated, not just the procedural gate."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The document accurately describes a design specification that is currently a dry-run skeleton, not a settled verdict. The primary focus is correctly placed on the necessary prerequisite: executing the real driver with GPU resources. The design itself is internally consistent but represents a pending experiment, not an adjudicated conclusion.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/docs/research/a3-injected-failure-design.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 900,
+      "prompt_tokens": 4907,
+      "total_tokens": 5807,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}
