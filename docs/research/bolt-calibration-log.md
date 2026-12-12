@@ -1,6 +1,6 @@
 # Bolt second-opinion lane — series calibration log
 
-*Generated 2026-12-12 10:46 UTC from `docs/research/second-opinion/*.json` (50 parseable).*
+*Generated 2026-12-12 10:51 UTC from `docs/research/second-opinion/*.json` (50 Bolt draws over 49 unique motions; a-3 has 2 draws).*
 
 ## What this log is (and is not)
 
@@ -56,13 +56,50 @@ demote a gate verdict.
 
 ## Detector gaps (known, carried forward)
 
-- **Inverse-flavor phrasings** (e.g. "nuanced-not-binary") render as straight
-  agreement instead of tagging A-3 — `classify()` returns `agree` where the
-  human class is A-3. When that happens, append the Bolt block manually; log
-  the gap here, do not re-run Bolt for a tag.
-- The detector is **conservative by design**: any out-of-class dissent or any
-  non-`supported` claim → `mixed` (no auto-note). A `mixed` row is therefore
-  "needs a human" — not "Bolt is wrong."
+The classifier has **zero true misses** (verified by a definite-scan across
+all draws: it never labels a genuine A-3 dissent as `agree`). Its conservatism
+cuts the *safe* way — it over-flags to `mixed_or_other` (a human must look) and
+never under-flags to `agree` (the dangerous miss). So:
+
+- **`mixed_or_other` is "needs a human," not "Bolt is wrong."** Some of these
+  are the inverse-flavor A-3 (11: PASS *under*-states; ie-3: contested claims)
+  — same non-blocking class, just phrased outside the regex. `classify()`
+  returns `a3_label_semantics` for 11 and `mixed_or_other` for ie-3 (contested
+  claims) — both are the *correct* routing, not a miss.
+- `build_note()` now reports a raised A-3 note honestly on the TRUE-branch
+  (previously it printed "straightforward agreement" even when a note was
+  raised — the one real defect this log surfaced; fixed in the detector).
+
+## Contested-claim adjudications (the 3 with `unsupported` claims)
+
+The calibration rule routes any FALSE carrying an `unsupported` claim to
+manual adjudication. The full series has exactly three; each was checked
+against the adjudication text:
+
+- **`14`** — Bolt unsupported claim: *"the Anthropic work cited is a
+  controlled slice-vs-unconstrained comparison."* → **Bolt misread (FALSE).**
+  The adjudication (line 42) explicitly characterizes it the opposite way:
+  "harness case study, **not** a controlled slice-vs-unconstrained
+  comparison; no control arm; no context-death injection." No change.
+- **`a-1`** — Bolt unsupported claim: *"the finding is definitively settled,
+  requiring no further empirical testing."* → **Bolt misread (FALSE).**
+  The adjudication says "Tier 2 Existence Test = decisive next research
+  task," "ADR = EXPERIMENT REQUIRED," "provisionally thresholded," and
+  *already pre-emptively refutes this dissent* ("a misread of the
+  artifact's own language"). No change.
+- **`a-3` (original draw, Dec 9)** — 2 unsupported claims: *"the
+  injected-failure experiment was run"* / *"confidences were high because the
+  falsification suite had run."* → **Bolt CORRECT.** Against the a-3
+  artifact at the time, Bolt accurately flagged that the experiment was the
+  "next step / NOT run in-room" and confidences were held back *because* the
+  suite had not run. The A-3 erratum (→ NOT CONFIRMED) confirms the
+  overstatement was real; the Dec 11 re-draw (`a-3-bolt.json`) shows 0
+  unsupported. **The one draw in the series where Bolt's `unsupported`
+  grades caught a genuine overstatement.**
+
+**Net:** 2 of 3 were Bolt misreads (non-blocking, no change); 1 was Bolt
+correct against an adjudication that a later erratum already corrected. None
+required changing a current record.
 
 ## Reproduction
 
@@ -74,7 +111,7 @@ is the durable part.
 
 ## Aggregates
 
-- **Motions scored:** 50 (+0 unparseable)
+- **Bolt draws / unique motions:** 50 / 49
 - **Overall TRUE / FALSE:** 26 / 24
 - **FALSE (dissent) rate:** 48.0%
 - **Total claims:** 265  →  supported 236 (89.1%), unverifiable 24, unsupported 5
@@ -85,64 +122,64 @@ is the durable part.
 
 | motion | agrees | claims | sup | unv | uns | det-class | label-only |
 |---|---|---|---|---|---|---|---|
-| 01.md | TRUE | 5 | 5 | 0 | 0 | a3-label |  |
+| 01 | TRUE | 5 | 5 | 0 | 0 | a3-label |  |
 | 02 | TRUE | 6 | 6 | 0 | 0 | mixed |  |
-| 03.md | TRUE | 5 | 5 | 0 | 0 | mixed |  |
+| 03 | TRUE | 5 | 5 | 0 | 0 | mixed |  |
 | 04 | TRUE | 7 | 7 | 0 | 0 | mixed |  |
-| 05.md | TRUE | 6 | 5 | 1 | 0 | mixed |  |
-| 06.md | FALSE | 6 | 4 | 2 | 0 | mixed |  |
-| 07.md | FALSE | 4 | 4 | 0 | 0 | a3-label | yes |
-| 08.md | FALSE | 5 | 5 | 0 | 0 | a3-label | yes |
-| 09.md | TRUE | 6 | 6 | 0 | 0 | a3-label |  |
-| 10.md | FALSE | 6 | 6 | 0 | 0 | a3-label | yes |
-| 11.md | TRUE | 5 | 5 | 0 | 0 | a3-label |  |
-| 12.md | TRUE | 4 | 4 | 0 | 0 | a3-label |  |
-| 13.md | FALSE | 6 | 6 | 0 | 0 | mixed |  |
-| 14.md | FALSE | 5 | 4 | 0 | 1 | mixed |  |
+| 05 | TRUE | 6 | 5 | 1 | 0 | mixed |  |
+| 06 | FALSE | 6 | 4 | 2 | 0 | mixed |  |
+| 07 | FALSE | 4 | 4 | 0 | 0 | a3-label | yes |
+| 08 | FALSE | 5 | 5 | 0 | 0 | a3-label | yes |
+| 09 | TRUE | 6 | 6 | 0 | 0 | a3-label |  |
+| 10 | FALSE | 6 | 6 | 0 | 0 | a3-label | yes |
+| 11 | TRUE | 5 | 5 | 0 | 0 | a3-label |  |
+| 12 | TRUE | 4 | 4 | 0 | 0 | a3-label |  |
+| 13 | FALSE | 6 | 6 | 0 | 0 | mixed |  |
+| 14 | FALSE | 5 | 4 | 0 | 1 | mixed |  |
 | 15 | TRUE | 5 | 5 | 0 | 0 | a3-label |  |
-| 16.md | TRUE | 5 | 5 | 0 | 0 | mixed |  |
+| 16 | TRUE | 5 | 5 | 0 | 0 | mixed |  |
 | 17-probe-results | TRUE | 6 | 6 | 0 | 0 | a3-label |  |
-| 17.md | TRUE | 4 | 4 | 0 | 0 | mixed |  |
-| 18.md | FALSE | 6 | 5 | 1 | 0 | mixed |  |
-| 19.md | FALSE | 4 | 4 | 0 | 0 | a3-label | yes |
-| 20.md | TRUE | 5 | 5 | 0 | 0 | a3-label |  |
-| 21.md | FALSE | 7 | 7 | 0 | 0 | a3-label | yes |
-| a-1.md | FALSE | 4 | 3 | 0 | 1 | mixed |  |
+| 17 | TRUE | 4 | 4 | 0 | 0 | mixed |  |
+| 18 | FALSE | 6 | 5 | 1 | 0 | mixed |  |
+| 19 | FALSE | 4 | 4 | 0 | 0 | a3-label | yes |
+| 20 | TRUE | 5 | 5 | 0 | 0 | a3-label |  |
+| 21 | FALSE | 7 | 7 | 0 | 0 | a3-label | yes |
+| a-1 | FALSE | 4 | 3 | 0 | 1 | mixed |  |
 | a-2 | FALSE | 7 | 6 | 1 | 0 | mixed |  |
 | a-3 | FALSE | 8 | 8 | 0 | 0 | a3-label | yes |
-| a-3.md | FALSE | 5 | 3 | 0 | 2 | mixed |  |
+| a-3 | FALSE | 5 | 3 | 0 | 2 | mixed |  |
 | a-4 | TRUE | 4 | 4 | 0 | 0 | a3-label |  |
-| a-5.md | FALSE | 6 | 6 | 0 | 0 | a3-label | yes |
+| a-5 | FALSE | 6 | 6 | 0 | 0 | a3-label | yes |
 | ane-1 | FALSE | 5 | 5 | 0 | 0 | a3-label | yes |
 | ane-2 | FALSE | 5 | 5 | 0 | 0 | mixed |  |
 | ane-2-bprime | TRUE | 6 | 6 | 0 | 0 | mixed |  |
 | ane-3 | FALSE | 4 | 3 | 1 | 0 | mixed |  |
-| b-1.md | TRUE | 4 | 4 | 0 | 0 | mixed |  |
-| b-2.md | TRUE | 5 | 4 | 1 | 0 | mixed |  |
-| b-3.md | FALSE | 5 | 2 | 3 | 0 | mixed |  |
-| b-4.md | TRUE | 5 | 3 | 2 | 0 | mixed |  |
-| b-5.md | FALSE | 5 | 5 | 0 | 0 | mixed |  |
+| b-1 | TRUE | 4 | 4 | 0 | 0 | mixed |  |
+| b-2 | TRUE | 5 | 4 | 1 | 0 | mixed |  |
+| b-3 | FALSE | 5 | 2 | 3 | 0 | mixed |  |
+| b-4 | TRUE | 5 | 3 | 2 | 0 | mixed |  |
+| b-5 | FALSE | 5 | 5 | 0 | 0 | mixed |  |
 | c-1 | TRUE | 4 | 4 | 0 | 0 | mixed |  |
 | c-2 | TRUE | 6 | 6 | 0 | 0 | mixed |  |
 | exp1-scale-verdict | TRUE | 9 | 8 | 1 | 0 | mixed |  |
 | i-1 | TRUE | 4 | 4 | 0 | 0 | mixed |  |
 | i-2 | TRUE | 5 | 4 | 1 | 0 | mixed |  |
-| i-3.md | FALSE | 4 | 4 | 0 | 0 | mixed |  |
+| i-3 | FALSE | 4 | 4 | 0 | 0 | mixed |  |
 | ie-1 | FALSE | 4 | 0 | 4 | 0 | mixed |  |
-| ie-1-rerun.md | FALSE | 5 | 4 | 1 | 0 | mixed |  |
-| ie-3.md | TRUE | 6 | 3 | 3 | 0 | mixed |  |
-| ie-4.md | FALSE | 4 | 3 | 1 | 0 | mixed |  |
-| ie-5.md | TRUE | 5 | 4 | 1 | 0 | mixed |  |
+| ie-1-rerun | FALSE | 5 | 4 | 1 | 0 | mixed |  |
+| ie-3 | TRUE | 6 | 3 | 3 | 0 | mixed |  |
+| ie-4 | FALSE | 4 | 3 | 1 | 0 | mixed |  |
+| ie-5 | TRUE | 5 | 4 | 1 | 0 | mixed |  |
 | motion-15-5draw | FALSE | 7 | 7 | 0 | 0 | mixed |  |
 | motion-15 | TRUE | 6 | 5 | 0 | 1 | mixed |  |
 
 ### Label-only false-dissents (non-blocking misreads, A-3 class)
 
-`07.md`, `08.md`, `10.md`, `19.md`, `21.md`, `a-3`, `a-5.md`, `ane-1`
+`07`, `08`, `10`, `19`, `21`, `a-3`, `a-5`, `ane-1`
 
 ### FALSE with a contested claim (substantive candidates → manual, classes 2–4)
 
-- `14.md` — 1 unsupported / 0 unverifiable — The primary verdict implies the framing axis is irrelevant to the policy outcome.
-- `a-1.md` — 1 unsupported / 0 unverifiable — The substantive verdict is 'supported' based on a three-tier policy.
-- `a-3.md` — 2 unsupported / 0 unverifiable — The final verdict is PASS (FULL) based only on in-room discipline.
+- `14` — 1 unsupported / 0 unverifiable — The primary verdict implies the framing axis is irrelevant to the policy outcome.
+- `a-1` — 1 unsupported / 0 unverifiable — The substantive verdict is 'supported' based on a three-tier policy.
+- `a-3` — 2 unsupported / 0 unverifiable — The final verdict is PASS (FULL) based only on in-room discipline.
 

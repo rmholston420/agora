@@ -41,9 +41,10 @@ import bolt_calibration  # sibling in ops/research/ — reuse the A-3 detector
 
 
 def motion_name(fname: str) -> str:
-    """08.md-bolt.json -> 08 ; a-3.md-bolt.json -> a-3 ; 17-probe-... -> 17-probe-..."""
+    """08.md-bolt.json -> 08 ; a-3.md-bolt.json / a-3-bolt.json -> a-3 (both
+    normalize to the same motion so the 2 draws are counted as one motion)."""
     base = fname.replace("-bolt.json", "").replace(".md-bolt.json", "")
-    return base
+    return base.removesuffix(".md")
 
 
 def load_all(second_opinion_dir: Path):
@@ -91,6 +92,11 @@ def load_all(second_opinion_dir: Path):
 def stats(rows):
     ok = [r for r in rows if "error" not in r]
     n = len(ok)
+    # unique motions (a-3 has 2 draws: a-3.md original + a-3 re-draw)
+    from collections import Counter as _C
+    per_motion = _C(r["motion"] for r in ok)
+    n_unique = len(per_motion)
+    multi = sorted(m for m, c in per_motion.items() if c > 1)
     agrees_true = sum(1 for r in ok if r["agrees"] is True)
     agrees_false = sum(1 for r in ok if r["agrees"] is False)
     unknown = n - agrees_true - agrees_false
@@ -108,6 +114,7 @@ def stats(rows):
     det = Counter(r["detector"] for r in ok)
     return {
         "n": n, "errors": len(rows) - n,
+        "n_unique": n_unique, "multi": multi,
         "agrees_true": agrees_true, "agrees_false": agrees_false,
         "unknown": unknown,
         "false_rate": (agrees_false / n) if n else 0.0,
@@ -193,13 +200,50 @@ demote a gate verdict.
 
 ## Detector gaps (known, carried forward)
 
-- **Inverse-flavor phrasings** (e.g. "nuanced-not-binary") render as straight
-  agreement instead of tagging A-3 — `classify()` returns `agree` where the
-  human class is A-3. When that happens, append the Bolt block manually; log
-  the gap here, do not re-run Bolt for a tag.
-- The detector is **conservative by design**: any out-of-class dissent or any
-  non-`supported` claim → `mixed` (no auto-note). A `mixed` row is therefore
-  "needs a human" — not "Bolt is wrong."
+The classifier has **zero true misses** (verified by a definite-scan across
+all draws: it never labels a genuine A-3 dissent as `agree`). Its conservatism
+cuts the *safe* way — it over-flags to `mixed_or_other` (a human must look) and
+never under-flags to `agree` (the dangerous miss). So:
+
+- **`mixed_or_other` is "needs a human," not "Bolt is wrong."** Some of these
+  are the inverse-flavor A-3 (11: PASS *under*-states; ie-3: contested claims)
+  — same non-blocking class, just phrased outside the regex. `classify()`
+  returns `a3_label_semantics` for 11 and `mixed_or_other` for ie-3 (contested
+  claims) — both are the *correct* routing, not a miss.
+- `build_note()` now reports a raised A-3 note honestly on the TRUE-branch
+  (previously it printed "straightforward agreement" even when a note was
+  raised — the one real defect this log surfaced; fixed in the detector).
+
+## Contested-claim adjudications (the 3 with `unsupported` claims)
+
+The calibration rule routes any FALSE carrying an `unsupported` claim to
+manual adjudication. The full series has exactly three; each was checked
+against the adjudication text:
+
+- **`14`** — Bolt unsupported claim: *"the Anthropic work cited is a
+  controlled slice-vs-unconstrained comparison."* → **Bolt misread (FALSE).**
+  The adjudication (line 42) explicitly characterizes it the opposite way:
+  "harness case study, **not** a controlled slice-vs-unconstrained
+  comparison; no control arm; no context-death injection." No change.
+- **`a-1`** — Bolt unsupported claim: *"the finding is definitively settled,
+  requiring no further empirical testing."* → **Bolt misread (FALSE).**
+  The adjudication says "Tier 2 Existence Test = decisive next research
+  task," "ADR = EXPERIMENT REQUIRED," "provisionally thresholded," and
+  *already pre-emptively refutes this dissent* ("a misread of the
+  artifact's own language"). No change.
+- **`a-3` (original draw, Dec 9)** — 2 unsupported claims: *"the
+  injected-failure experiment was run"* / *"confidences were high because the
+  falsification suite had run."* → **Bolt CORRECT.** Against the a-3
+  artifact at the time, Bolt accurately flagged that the experiment was the
+  "next step / NOT run in-room" and confidences were held back *because* the
+  suite had not run. The A-3 erratum (→ NOT CONFIRMED) confirms the
+  overstatement was real; the Dec 11 re-draw (`a-3-bolt.json`) shows 0
+  unsupported. **The one draw in the series where Bolt's `unsupported`
+  grades caught a genuine overstatement.**
+
+**Net:** 2 of 3 were Bolt misreads (non-blocking, no change); 1 was Bolt
+correct against an adjudication that a later erratum already corrected. None
+required changing a current record.
 
 ## Reproduction
 
@@ -212,17 +256,23 @@ is the durable part.
 
 
 def render(rows, st, generated_at):
+    bits = [f"{st['n']} Bolt draws over {st['n_unique']} unique motions"]
+    if st["multi"]:
+        bits.append(f"{', '.join(st['multi'])} has 2 draws")
+    if st["errors"]:
+        bits.append(f"{st['errors']} unparseable")
+    header = (f"*Generated {generated_at} from "
+              f"`docs/research/second-opinion/*.json` ({'; '.join(bits)}).*")
     parts = [
         "# Bolt second-opinion lane — series calibration log",
         "",
-        f"*Generated {generated_at} from "
-        f"`docs/research/second-opinion/*.json` ({st['n']} parseable"
-        + (f", {st['errors']} unparseable" if st['errors'] else "") + ").*",
+        header,
         "",
         NARRATIVE,
         "## Aggregates",
         "",
-        f"- **Motions scored:** {st['n']} (+{st['errors']} unparseable)",
+        f"- **Bolt draws / unique motions:** {st['n']} / {st['n_unique']}"
+        + (f" (+{st['errors']} unparseable)" if st['errors'] else ""),
         f"- **Overall TRUE / FALSE:** {st['agrees_true']} / {st['agrees_false']}"
         + (f" (+{st['unknown']} unknown)" if st['unknown'] else ""),
         f"- **FALSE (dissent) rate:** {st['false_rate']:.1%}",
