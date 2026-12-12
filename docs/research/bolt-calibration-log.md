@@ -1,6 +1,6 @@
 # Bolt second-opinion lane — series calibration log
 
-*Generated 2026-12-12 21:57 UTC from `docs/research/second-opinion/*.json` (52 Bolt draws over 51 unique motions; a-3 has 2 draws).*
+*Generated 2026-12-12 23:45 UTC from `docs/research/second-opinion/*.json` (53 Bolt draws over 52 unique motions; a-3 has 2 draws).*
 
 ## What this log is (and is not)
 
@@ -111,12 +111,12 @@ is the durable part.
 
 ## Aggregates
 
-- **Bolt draws / unique motions:** 52 / 51
-- **Overall TRUE / FALSE:** 28 / 24
-- **FALSE (dissent) rate:** 46.2%
-- **Total claims:** 276  →  supported 247 (89.5%), unverifiable 24, unsupported 5
+- **Bolt draws / unique motions:** 53 / 52
+- **Overall TRUE / FALSE:** 29 / 24
+- **FALSE (dissent) rate:** 45.3%
+- **Total claims:** 280  →  supported 248 (88.6%), unverifiable 25, unsupported 7
 - **FALSE breakdown (24):** 3 with a factually-contradicted claim (unsupported>0 — check these) | 21 with NO contradicted claim (label-only / unverifiable-only dissents — non-blocking)
-- **Detector coverage:** a3_label_semantics=17, mixed_or_other=35
+- **Detector coverage:** a3_label_semantics=17, mixed_or_other=36
 
 ## Per-motion table
 
@@ -170,6 +170,7 @@ is the durable part.
 | ie-3 | TRUE | 6 | 3 | 3 | 0 | mixed |  |
 | ie-4 | FALSE | 4 | 3 | 1 | 0 | mixed |  |
 | ie-5 | TRUE | 5 | 4 | 1 | 0 | mixed |  |
+| ket-origin | TRUE | 4 | 1 | 1 | 2 | mixed |  |
 | motion-15-5draw | FALSE | 7 | 7 | 0 | 0 | mixed |  |
 | motion-15 | TRUE | 6 | 5 | 0 | 1 | mixed |  |
 | uralic-origin | TRUE | 4 | 4 | 0 | 0 | a3-label |  |

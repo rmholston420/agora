@@ -1,0 +1,38 @@
+### pre-filled metrics header (paste into ket-origin-adjudication.md) ###
+
+| | |
+|---|---|
+| Wall | 5558.3 s ≈ **92.6 min** |
+| Posts | 45 raw 'SEAT:' rows (build_report n below is authoritative — agent-authors only) |
+| Model calls | 113 (driver metrics bundle — authoritative) |
+| Tokens | 3727053 prompt + 239836 completion = **~3.97M** (driver metrics bundle — authoritative) |
+
+### driver telemetry ###  n=44 {"in_seat": 44, "crosstalk": 0, "drift": 0, "other": 0} in_seat_rate=1.0 crosstalk_rate=0.0 drift_rate=0.0
+
+### CLI cross-check (MUST match driver) ###
+  "n": 44,
+    "in_seat": 44,
+    "crosstalk": 0,
+    "drift": 0,
+    "other": 0
+  "in_seat_rate": 1.0,
+  "crosstalk_rate": 0.0,
+  "drift_rate": 0.0,
+  "other_rate": 0.0,
+
+### seat map (agent_id=seat) ###
+01a26c23-e711-79a1-803a-422685a6b4fa=advocate-a
+01a26c23-e737-7a66-8605-1f7473b9c906=advocate-b
+01a26c23-e758-7026-85f4-265a4f912f28=advocate-c
+01a26c23-e77d-7d19-8688-ace85d97a459=linguistics-auditor
+01a26c23-e7a5-769a-8757-f37d6f743406=archaeogenetics-auditor
+01a26c23-e7cb-7e3f-867e-d84749fd5a6c=judge
+
+### G5 ###
+unique citations: 10.1038/nature15691,10.1038/s41586 10.1038/srep20768,10.1126/science 10.64898/2026
+venue citations (MANUAL-CONFIRM — not in the arXiv/DOI gate): none (0 line(s))
+self-correction / unverif / retract markers: 22
+
+### guard #8 (pre-archive) ###  5
+
+### run/room ###  run=01a26c23-e9ef-731d-8036-48a60f480961 room=01a26c23-e7e1-761f-8315-1e268e2bcc51 state=completed

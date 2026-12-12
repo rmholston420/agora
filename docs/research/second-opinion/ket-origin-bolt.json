@@ -1,0 +1,50 @@
+{
+  "motion": "Ket ethnogenesis is better explained by layered Cis-Baikal\u2013Yenesei ancestry, local continuity, and later regional interaction than by direct descent from one named Bronze Age culture.",
+  "claims": [
+    {
+      "claim": "The motion's core distinction\u2014that Ket ethnogenesis is not reducible to direct descent from one named Bronze Age culture\u2014holds.",
+      "grade": "supported",
+      "note": "The judge registered that Model A's survival requires a positive finding that does not exist, and no single culture is confirmed as source."
+    },
+    {
+      "claim": "The debate confirmed that the specific layered-B structure is the favored explanation.",
+      "grade": "unsupported",
+      "note": "The judge held A, B, and C as three live models at the construction stage, not declaring B the favored structure."
+    },
+    {
+      "claim": "The live judge declared a definitive winner for the layered ethnogenesis model.",
+      "grade": "unsupported",
+      "note": "The judge's literal closing stated, 'No winner is declared.'"
+    },
+    {
+      "claim": "The gold-standard convergence requires the layered ethnogenesis structure to be the favored structure.",
+      "grade": "unverifiable",
+      "note": "The 'gold-standard' criteria are cited but their specific definition for 'favored structure' is not fully detailed in the evidence."
+    }
+  ],
+  "confidence_assessment": "The stated confidence in the 'PARTIALLY SUPPORTED' verdict is justified because the evidence clearly supports the rejection of the single-culture direct-descent model (Model A) while equally demonstrating the lack of confirmation for the layered structure (Model B) as the *favored* explanation. The distinction between 'not reducible' and 'is the best explanation' is well-grounded in the judge's construction stage disposition.",
+  "strongest_surviving_alternative": "The continuous reading (Model C), which is stated by the judge as the 'default reading of sparse data' under a null-result scenario, is underweighted by the focus on the layered (B) model.",
+  "dissent_points": [
+    {
+      "point": "The 'PARTIALLY SUPPORTED' verdict is too nuanced given the clear rejection of Model A.",
+      "why": "If the core distinction (rejection of single-culture descent) is definitively met and Model A is structurally weakest, the overall finding leans closer to 'SUPPORTED' than 'PARTIALLY SUPPORTED' unless the nuance is absolutely necessary for the motion's truth."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The audit confirms the verdict's structure: the motion's primary negative claim (against single-culture descent) is supported, but its affirmative claim (layered structure is best) is not. The judge's declaration of a 'construction stage' rather than a 'conclusion' is the critical qualification. The evidence fully supports the distinction between a live candidate and a proven conclusion.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-ket-origin/ket-origin-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 687,
+      "prompt_tokens": 3381,
+      "total_tokens": 4068,
+      "prompt_tokens_details": {
+        "cached_tokens": 1
+      }
+    },
+    "finish": "stop"
+  }
+}
