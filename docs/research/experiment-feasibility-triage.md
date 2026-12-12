@@ -25,7 +25,7 @@ Ranked by cost-effectiveness (GPU-hours ÷ decisive-ness):
 | Motion | Experiment | Rough cost | Readiness |
 |---|---|---|---|
 | **17** | Compute-matched **3-arm migration probe** on one real module | ~3–5h | Reviewer produced the probe; spec the module, fire. **Cheapest decisive B-class.** |
-| **18** | **orphan_ratio 30-trial disconnect-injection** on :8090 (t=30% kill; GPU + CPU lanes; pre-declared rule <2% & freq=0 → (b) untracked-primary / >10% or freq>0 → (c) structured-primary / 2–10% → (c)+mechanism battery) | ~3–5h (30 short trials) | **Protocol now written** (`ops/research/orphan-ratio-ablation-protocol.md`); rule frozen pre-run. Needs the disconnect-injection harness + a validated t=30% timing (dry-run 1 trial first). *Correction: 18 was mislabelled "zero-GPU inventory" — its resolver is a ≥1h GPU burn.* |
+| **18** | **orphan_ratio 30-trial disconnect-injection** on :8090 (t=30% kill; GPU + CPU lanes; pre-declared rule <2% & freq=0 → (b) untracked-primary / >10% or freq>0 → (c) structured-primary / 2–10% → (c)+mechanism battery) | ~30h (30 full-length trials — SHORT-RUN GAP) | **Harness BUILT + trial 1 FIRED (2026-12-12) + STAGED/HELD (operator decision 2026-12-11).** Trial 1: `orphan_ratio=0.125, in_flight=2` → directionally trips the **(c) structured-primary** branch (n=1, directional-valid only). Critical finding: the frozen harness's read path was NULL-unsafe (`ended_at > t` drops still-running rows with NULL ended_at) and recorded a false `in_flight=0`; NULL-safe fix committed `de10e57`, trial-1 row recomputed with audit trail. 29-trial round HELD (29h exclusive :8090; not the 3-5h short-run target — see SHORT-RUN GAP in the protocol). Fire-ready: 12-pt pre-flight + `run-all --ack-full-length`. *Correction: 18 was mislabelled "zero-GPU inventory" — its resolver is a ≥1h GPU burn.* |
 | **15** | Independent-verification vs self-declared success (minimum decisive test) | ~half a day | **Protocol already written** (`motion15-completion-gate-ablation-protocol.md`). |
 | **05** | **ARA** routing ablation (retrieval-first vs long-context fill; 3 arms × 4 confound conditions) | ~half day–1 day | **Protocol already staged** (`ara-routing-ablation-protocol.md`). |
 | **a-1** | **Tier-2-Existence Test** (4 arms, 12 tasks × 3 seeds, matched budget) | **~15–25h, multi-session** | **Protocol now written** (`tier2-existence-ablation-protocol.md`). Highest *value* of the batch: it settles whether the D1 long-tail's use of debate is cost-justified at all. |
@@ -75,8 +75,11 @@ series' standard "evidence injection" pattern), not to re-debate the whole motio
    machinery end-to-end as a warm-up.
 2. **06 retrieval battery** — mostly CPU, low contention.
 3. **15** then **05 ARA** — both protocols already written; same day or consecutive.
-4. **18 orphan_ratio 30-trial** — now staged + rule-frozen; fire after the 1-trial
-   disconnect-injection dry-run validates the t=30% timing (it unblocks 20).
+4. **18 orphan_ratio 30-trial** — harness BUILT + trial 1 FIRED (2026-12-12). Trial 1
+   (corrected for a NULL-unsafe read-path, commit `de10e57`) gives `orphan_ratio=0.125,
+   in_flight=2` → directionally trips the (c) structured-primary branch (n=1). 29-trial
+   round STAGED/HELD by operator decision (29h exclusive :8090). Fire-ready:
+   12-pt pre-flight + `run-all --ack-full-length`. Unblocks 20.
 5. **a-1 Tier-2-Existence Test** — the big one; schedule as a dedicated multi-session window
    (it answers whether tiers 2 exists at all, which re-contextualizes everything else).
 6. **04 (67-pass)**, **13**, **14**, **10**, **08**, **02**, **03**, **07** — remaining
