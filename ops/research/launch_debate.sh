@@ -207,6 +207,20 @@ else
   fi
   note "RED: PROMPT-ONLY baseline draw (PROMPT_ONLY_OK=1) — seats will be NULL in room_members; drift expected. NOT a B'-platform confirmation draw."
 fi
+# 2026-12-12 operator GO (motion-18 short-run un-freeze): forward the
+# short-run knobs to the container ONLY when the operator sets them.
+# Unset = the driver's frozen defaults (10800 s wall / 100 activations),
+# byte-identical to every pre-GO launch. Set only by
+# orphan_ratio_trial.py short mode (wall 900 s + activation cap 16).
+SHORT_ENV_ARGS=()
+if [ -n "${AGORA_DEBATE_SESSION_WALL_S:-}" ]; then
+  SHORT_ENV_ARGS+=(-e "AGORA_DEBATE_SESSION_WALL_S=${AGORA_DEBATE_SESSION_WALL_S}")
+  note "short-run wall: ${AGORA_DEBATE_SESSION_WALL_S}s (frozen default 10800s)"
+fi
+if [ -n "${AGORA_DEBATE_SESSION_ACTIVATIONS:-}" ]; then
+  SHORT_ENV_ARGS+=(-e "AGORA_DEBATE_SESSION_ACTIVATIONS=${AGORA_DEBATE_SESSION_ACTIVATIONS}")
+  note "short-run activation cap: ${AGORA_DEBATE_SESSION_ACTIVATIONS} (frozen default 100)"
+fi
 mkdir -p "$HOST_OUT"
 docker exec \
   -e AGORA_DEBATE_API="http://127.0.0.1:8400" \
@@ -216,6 +230,7 @@ docker exec \
   -e AGORA_DEBATE_OUT="$CONT_OUT" \
   "${ARM_ENV_ARGS[@]}" \
   "${SEAT_ENV_ARGS[@]}" \
+  "${SHORT_ENV_ARGS[@]}" \
   agora-app-api python /tmp/debate_session.py
 
 rc=$?

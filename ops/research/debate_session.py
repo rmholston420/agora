@@ -103,7 +103,13 @@ NUDGES: list[str] = [
 
 #: Non-binding ceilings — identical to the §23.1 forum round (elevated well
 #: above the §4.1 defaults so a 4-seat x 3-round session never truncates).
-SESSION_WALL_S = 10800
+#: 2026-12-12 operator GO (motion-18 short-run un-freeze): the wall is now
+#: env-overridable via AGORA_DEBATE_SESSION_WALL_S. UNSET = 10800,
+#: byte-identical to the frozen default — the 33/33 seat streak and every
+#: prior draw ran with the knob unset. Forwarded by launch_debate.sh only
+#: when the operator sets it; orphan_ratio_trial.py short mode sets both it
+#: and the activation cap.
+SESSION_WALL_S = int(os.environ.get("AGORA_DEBATE_SESSION_WALL_S", "10800") or 10800)
 SESSION_TOKENS = 5_000_000
 SESSION_ACTIVATIONS = int(os.environ.get("AGORA_DEBATE_SESSION_ACTIVATIONS", "100") or 100)
 # ADR-0080: operator tool grant for every seat in this room. Debate motions

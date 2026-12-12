@@ -20,16 +20,13 @@ Two injection methods (the experiment's *point* is the contrast):
 HARD SAFETY (fail-closed, zero-GPU until the operator GO):
   * ``--dry-run`` / ``preflight`` / ``historical`` / ``aggregate`` touch NO GPU
     (only the 12-point read-only pre-flight and READ-ONLY ``psql``).
-  * ``fire-trial`` / ``run`` REFUSE unless ``--i-know-the-slot-is-exclusive``
-    is passed AND the 12-point pre-flight exits green.
-  * SHORT-RUN GUARD: the frozen driver reads only ONE ceiling from env
-    (``AGORA_DEBATE_SESSION_ACTIVATIONS``); the session wall (10800 s) and the
-    3-round protocol are hardcoded. There is NO legitimate 5–10 min wall knob,
-    so a "short" trial via the frozen driver is a FULL-LENGTH (1–2 h) burn, not
-    the protocol's ~5–10 min target. Per the protocol's own fail-closed clause,
-    ``fire-trial`` REFUSES with "short-run config not found" unless the operator
-    explicitly overrides with ``--ack-full-length`` (a finding for the operator,
-    never a silent full-length run). See ``--dry-run`` for the exact gap.
+  * ``fire-trial`` / ``run-all`` REFUSE unless ``--i-know-the-slot-is-exclusive``
+    is passed AND the 12-point pre-flight exits green. A FULL-LENGTH fire also
+    requires ``--ack-full-length``; ``--short`` (2026-12-12 operator GO,
+    short-run un-freeze) fires the 900 s / 16-act short shape instead and
+    requires neither ack (the driver wall + act cap are now env-forwarded by
+    launch_debate.sh; unset = the frozen 10800 s / 100 defaults, byte-identical
+    to pre-GO launches). See ``short_run_gap_report()``.
 
 Measurement (grounded in the live schema — do NOT re-derive):
   * ``orphan_ratio`` = (model work that STARTED before the t=30% kill and
@@ -91,16 +88,23 @@ SETTLE_DEFAULT_S = 125  # > AGORA_ACTIVATION_RECONCILE_GRACE_S (120 s)
 N_TRIALS = 30
 TRIALS_PER_METHOD = 15
 
-# The driver's ONLY env-tunable ceiling (debate_session.py:108 reads
-# AGORA_DEBATE_SESSION_ACTIVATIONS). The session wall (10800 s), tokens (5 M),
-# and the 3-round protocol are HARDCODED in the frozen driver. NOTE: the frozen
-# launcher's `docker exec` does NOT forward that env var to the container (its
-# env list is fixed), so even the one knob the driver CAN read is not reachable
-# without editing the frozen launcher. => NO legitimate short-run config exists;
-# every trial through the frozen path is a FULL-LENGTH (1–2 h) burn.
-SHORT_ACT_CAP = 16  # recorded for the audit trail ONLY (not forwarded to driver)
+# 2026-12-12 operator GO (short-run un-freeze): the driver now exposes
+# AGORA_DEBATE_SESSION_WALL_S (debate_session.py, default 10800 = frozen) and
+# AGORA_DEBATE_SESSION_ACTIVATIONS (default 100 = frozen), and the launcher
+# forwards BOTH when the operator sets them. Short mode fires with a 900 s
+# wall + 16-activation cap so t=30% (270 s) lands well after the seats have
+# started producing work — a shorter wall risks the kill landing in a
+# quiescent gap (in_flight=0 guard draws), which is exactly the false-zero
+# failure this ablation exists to measure.
+SHORT_ACT_CAP = 16
+SHORT_WALL_S = 900.0  # 15 min short wall; t_kill = 30% = 270 s (post-ramp)
+# Per-trial effective wall ≈ short wall + settle + read overhead, because the
+# next trial's 12-point pre-flight REFUSES until the previous run drains the
+# single :8090 slot (trials serialize on the slot, not on the harness loop).
+# 30 trials × ~960 s ≈ 8 h (vs 29 h at the full-length 3600 s wall).
+SHORT_TRIAL_EST_WALL_S = SHORT_WALL_S + SETTLE_DEFAULT_S + 60.0
 # Wall estimate for a full-length 3-round debate trial (debate-21: 23 acts /
-# 3036 s ≈ 1.3 h). Used ONLY for t=30% placement and the projected-total warning;
+# 3036 s ≈ 1.3 h). Used ONLY for the full-length t=30% placement and projection;
 # NOT for the kill decision. debate-21 shows 23 acts / 3036 s.
 FULL_TRIAL_EST_WALL_S = 3600.0
 
@@ -374,21 +378,16 @@ def append_result(rec: dict) -> None:
 
 def short_run_gap_report() -> str:
     return (
-        "SHORT-RUN GAP (fail-closed finding for the operator): the frozen driver\n"
-        "  reads ONLY AGORA_DEBATE_SESSION_ACTIVATIONS from env (debate_session.py:108);\n"
-        "  the session wall (10800 s), tokens (5 M), and the 3-round protocol are\n"
-        "  HARDCODED in debate_session.py (no AGORA_DEBATE_* wall knob exists).\n"
-        "  ADDITIONALLY, the frozen launcher's `docker exec` does NOT forward\n"
-        "  AGORA_DEBATE_SESSION_ACTIVATIONS to the container (fixed env list), so even\n"
-        "  the one knob the driver could read is unreachable without editing the\n"
-        "  frozen launcher. => NO legitimate 5–10 min wall run can be expressed\n"
-        "  through the frozen path; every trial is a FULL-LENGTH (1–2 h) burn, not\n"
-        "  the protocol's ~5–10 min target (~3–5 h total vs. ~30 h projected). Per\n"
-        "  the protocol's own fail-closed clause, fire-trial REFUSES with\n"
-        "  'short-run config not found' unless the operator explicitly passes\n"
-        "  --ack-full-length. Fix requires an operator GO to temporarily un-freeze\n"
-        "  the driver+launcher (add a wall env knob) OR re-baseline the 30-trial\n"
-        "  round onto a genuinely short shape."
+        "SHORT-RUN CONFIG (RESOLVED 2026-12-12 by operator GO — the un-freeze): "
+        "the driver now exposes AGORA_DEBATE_SESSION_WALL_S (default 10800 s = "
+        "the frozen value) and AGORA_DEBATE_SESSION_ACTIVATIONS (default 100), "
+        "and launch_debate.sh forwards BOTH when the operator sets them "
+        "(unset = byte-identical to the frozen path). Short mode (--short) fires "
+        "with wall=900 s / act_cap=16, so t=30% (270 s) lands after the seats "
+        "have started producing work. Per-trial effective wall is ~960 s "
+        "(wall + settle + slot drain); 30 trials ~ 8 h (vs 29 h full-length). "
+        "Frozen decision rule (protocol lines 31-43) UNCHANGED; t_kill is still "
+        "30% of the run's own estimated wall (mode-relative)."
     )
 
 
@@ -403,21 +402,27 @@ def do_fire_trial(args: argparse.Namespace) -> int:
         _log(f"trial {args.trial} already in {RESULTS.name} — skipping (resumable)")
         return 0
 
-    _log(f"=== fire-trial N={args.trial} method={args.method} (GPU) ===")
+    mode = "SHORT" if getattr(args, "short", False) else "FULL-LENGTH"
+    _log(f"=== fire-trial N={args.trial} method={args.method} mode={mode} (GPU) ===")
     if not args.i_know_the_slot_is_exclusive:
         _fail("REFUSED: pass --i-know-the-slot-is-exclusive (the :8090 slot is a single slot; "
               "the harness must not fire under a shared slot).")
 
-    if not args.ack_full_length:
-        _fail("SHORT-RUN CONFIG NOT FOUND — fail-closed. " + short_run_gap_report())
+    short = getattr(args, "short", False)
+    if not short and not args.ack_full_length:
+        _fail("FULL-LENGTH BURN — operator acknowledgement required. " + short_run_gap_report())
+    if short:
+        _log(f"SHORT mode: wall={SHORT_WALL_S:.0f}s act_cap={SHORT_ACT_CAP} "
+             f"(forwarded to the driver via the launcher env)")
 
     if not run_preflight():
         _fail("12-point pre-flight RED — refusing to fire (fail-closed).")
 
     marker = f"{MOTION_ID}-t{args.trial:02d}"
+    est_wall = SHORT_WALL_S if short else FULL_TRIAL_EST_WALL_S
     _log(f"trial marker (baked into room title + poller argv): {marker}")
-    _log(f"expected short wall ≈ {FULL_TRIAL_EST_WALL_S:.0f} s → t_kill = start + "
-         f"{KILL_FRACTION:.0%} ≈ {KILL_FRACTION * FULL_TRIAL_EST_WALL_S:.0f} s; settle "
+    _log(f"expected {'short' if short else 'full'} wall ≈ {est_wall:.0f} s → t_kill = start + "
+         f"{KILL_FRACTION:.0%} ≈ {KILL_FRACTION * est_wall:.0f} s; settle "
          f"= {args.settle} s")
 
     # Fire via the EXISTING launcher path (background; the foreground call hits
@@ -426,10 +431,12 @@ def do_fire_trial(args: argparse.Namespace) -> int:
     env.pop("PRE_FLIGHT_ONLY", None)
     env["AGORA_DEBATE_SEAT_ENFORCE"] = "1"
     env["PROMPT_ONLY_OK"] = "1"
-    # The driver's only env-tunable ceiling — the 'short' config we CAN set.
-    env["AGORA_DEBATE_SESSION_ACTIVATIONS"] = str(SHORT_ACT_CAP)
-    # NOTE: launch_debate.sh does not forward AGORA_DEBATE_SESSION_ACTIVATIONS
-    # to the container; it is carried here for the audit trail only (see gap).
+    # The driver's env-tunable ceilings (debate_session.py). Unset = frozen
+    # defaults (10800 s / 100 acts), byte-identical to pre-GO launches; short
+    # mode sets both and the launcher (post-GO) forwards them to the container.
+    if short:
+        env["AGORA_DEBATE_SESSION_WALL_S"] = str(int(SHORT_WALL_S))
+        env["AGORA_DEBATE_SESSION_ACTIVATIONS"] = str(SHORT_ACT_CAP)
     t_start = time.monotonic()
     t_start_iso = _utc_now_iso()
     _log("launching driver via launcher (detached; foreground timeout expected) …")
@@ -464,7 +471,7 @@ def do_fire_trial(args: argparse.Namespace) -> int:
     room_id, run_id = run_room
     _log(f"trial run_id={run_id} room_id={room_id}")
 
-    t_kill_delay = KILL_FRACTION * FULL_TRIAL_EST_WALL_S
+    t_kill_delay = KILL_FRACTION * est_wall
     _log(f"sleeping {t_kill_delay:.0f} s to the t=30% kill instant …")
     time.sleep(max(0.0, t_kill_delay - (time.monotonic() - t_start)))
     t_kill_iso = _utc_now_iso()
@@ -499,7 +506,13 @@ def do_fire_trial(args: argparse.Namespace) -> int:
         "room_id": room_id,
         "trial_start_ts": t_start_iso,
         "kill_ts": t_kill_iso,
-        "short_run": {"act_cap": SHORT_ACT_CAP, "wall_knob": "NONE (hardcoded)", "full_length": True},
+        "short_run": (
+            {"mode": "short", "wall_s": int(SHORT_WALL_S), "act_cap": SHORT_ACT_CAP,
+             "full_length": False}
+            if short else
+            {"mode": "full", "wall_s": int(FULL_TRIAL_EST_WALL_S), "act_cap": 100,
+             "full_length": True}
+        ),
     }
     append_result(rec)
     _log(f"trial {args.trial} measured: orphan_ratio={rec['orphan_ratio']} "
@@ -524,6 +537,7 @@ def do_run_all(args: argparse.Namespace) -> int:
         a = argparse.Namespace(
             method=method, trial=i, settle=args.settle,
             i_know_the_slot_is_exclusive=True, ack_full_length=args.ack_full_length,
+            short=getattr(args, "short", False),
         )
         _log(f"--- running {n + 1}/… of 30 (trial {i}, method {method}) ---")
         do_fire_trial(a)
@@ -669,26 +683,40 @@ def do_dry_run(args: argparse.Namespace) -> int:
 
     _log("\n" + short_run_gap_report())
 
-    _log(f"\nenumerating {N_TRIALS} trials (t={KILL_FRACTION:.0%} kill, GPU lane):")
+    short = getattr(args, "short", False)
+    # The kill is placed at t=30% of the WALL the driver actually enforces
+    # (matches do_fire_trial's est_wall): 900 s for short, 3600 s est-natural
+    # for full. The PROJECTION uses the per-trial EFFECTIVE wall (wall +
+    # settle + slot-drain) because trials serialize on the single :8090 slot.
+    wall_for_kill = SHORT_WALL_S if short else FULL_TRIAL_EST_WALL_S
+    wall_for_proj = SHORT_TRIAL_EST_WALL_S if short else FULL_TRIAL_EST_WALL_S
+    _log(f"\nenumerating {N_TRIALS} trials (t={KILL_FRACTION:.0%} kill, GPU lane, "
+         f"mode={'SHORT' if short else 'FULL-LENGTH'}):")
     for i in range(1, N_TRIALS + 1):
         meth = 1 if i <= TRIALS_PER_METHOD else 2
         _log(f"  trial {i:2d}  method {meth}  marker {MOTION_ID}-t{i:02d}  "
-             f"t_kill≈{KILL_FRACTION * FULL_TRIAL_EST_WALL_S:.0f}s  settle {SETTLE_DEFAULT_S}s  "
+             f"t_kill≈{KILL_FRACTION * wall_for_kill:.0f}s  settle {SETTLE_DEFAULT_S}s  "
              f"{'DONE' if i in load_done_trials() else 'pending'}")
     done = load_done_trials()
     _log(f"  → {len(done)} already done, {N_TRIALS - len(done)} pending")
-    projected = (N_TRIALS - len(done)) * FULL_TRIAL_EST_WALL_S / 3600.0
-    _log(f"  projected GPU total (pending) ≈ {projected:.1f} h at {FULL_TRIAL_EST_WALL_S:.0f} s/trial "
-         f"(full-length burn — see SHORT-RUN GAP; the ≥1 h rule applies)")
+    projected = (N_TRIALS - len(done)) * wall_for_proj / 3600.0
+    _log(f"  projected GPU total (pending) ≈ {projected:.1f} h at {wall_for_proj:.0f} s/trial "
+         f"({'short' if short else 'full-length'} shape; the ≥1 h rule applies either way)")
 
     _log("\nrunning historical read-path validation (zero GPU) …")
     rc = do_historical(argparse.Namespace(run_id=args.run_id or HISTORICAL_RUN_ID, json=False))
     if rc != 0:
         _fail("historical read-path validation FAILED — do not fire.")
-    _log("\nDRY-RUN COMPLETE. Nothing was fired (zero GPU). To fire (operator GO):")
-    _log("  python3 ops/research/orphan_ratio_trial.py fire-trial --trial 1 --method 1 "
-         "--i-know-the-slot-is-exclusive --ack-full-length")
-    _log("  (or: python3 ops/research/orphan_ratio_trial.py run-all --ack-full-length)")
+    if short:
+        _log("\nDRY-RUN COMPLETE. Nothing was fired (zero GPU). To fire (operator GO):")
+        _log("  python3 ops/research/orphan_ratio_trial.py fire-trial --short --trial 2 --method 1 "
+             "--i-know-the-slot-is-exclusive")
+        _log("  (or: python3 ops/research/orphan_ratio_trial.py run-all --short)")
+    else:
+        _log("\nDRY-RUN COMPLETE. Nothing was fired (zero GPU). To fire (operator GO):")
+        _log("  python3 ops/research/orphan_ratio_trial.py fire-trial --trial 1 --method 1 "
+             "--i-know-the-slot-is-exclusive --ack-full-length")
+        _log("  (or: python3 ops/research/orphan_ratio_trial.py run-all --ack-full-length)")
     return 0
 
 
@@ -701,6 +729,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     d = sub.add_parser("dry-run", help="ZERO GPU: pre-flight + enumerate 30 trials + historical validation")
     d.add_argument("--run-id", default=None, help="historical run to validate (default: debate-21)")
+    d.add_argument("--short", action="store_true",
+                   help="enumerate the short shape (900 s wall / 270 s t_kill)")
 
     f = sub.add_parser("fire-trial", help="fire ONE short debate-shaped trial (GPU)")
     f.add_argument("--trial", type=int, required=True)
@@ -710,11 +740,16 @@ def build_parser() -> argparse.ArgumentParser:
     f.add_argument("--i-know-the-slot-is-exclusive", action="store_true",
                    help="acknowledge the :8090 single slot is exclusive (REQUIRED)")
     f.add_argument("--ack-full-length", action="store_true",
-                   help="operator acknowledges the full-length burn (see SHORT-RUN GAP)")
+                   help="operator acknowledges the full-length burn (see short_run_gap_report)")
+    f.add_argument("--short", action="store_true",
+                   help="fire the 900 s / 16-act short shape (2026-12-12 operator GO; "
+                        "no --ack-full-length needed)")
 
     r = sub.add_parser("run-all", help="fire all 30 trials (GPU; resumable)")
     r.add_argument("--settle", type=int, default=SETTLE_DEFAULT_S)
     r.add_argument("--ack-full-length", action="store_true")
+    r.add_argument("--short", action="store_true",
+                   help="run all 30 in the 900 s / 16-act short shape (~8 h)")
 
     h = sub.add_parser("historical", help="validate the read-path on a historical run (zero GPU)")
     h.add_argument("--run-id", default=None)
