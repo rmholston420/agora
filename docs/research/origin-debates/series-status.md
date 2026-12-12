@@ -1,0 +1,70 @@
+# Origin-debates series: status + close protocol
+
+Series: 5 deep-arm (6 seats × 6 nudges) origin debates on the packaged
+Agora stack. Fire order: Uralic → Yeneseian → Ket → Altaian → Ashina.
+Started: 2026-12-12 ~15:07 UTC (Uralic re-fire; first fire was killed —
+see `uralic-postmortem-2of6-seats.md`).
+
+## Live chain (how the 5 fires happen)
+
+- **Supervisor**: `ops/research/debate_serial_supervisor.sh` (committed
+  `c166e36`) — waits for Uralic to terminate, verifies it, then chains
+  motions 2–5 via `launch_debate.sh` (full 12-point fail-closed
+  pre-flight per fire). **Fail-closed + resumable**: any failure → stops,
+  writes `ops/research/motions/STOP-<motion>.flag`, exits; a motion whose
+  `ops/research/adjudications/debate-<motion>/state.json` exists is skipped.
+  Log: `~/.hermes/cache/scratch/debate-series-supervisor.log`.
+- **Watchers**: 10-min DB ticks + stall/ceiling tripwires; pings on
+  `FIRE / VERIFY OK / ADVANCE / STOP / SERIES COMPLETE`.
+
+Per-debate verify gate (supervisor): launcher rc==0 AND
+`runs.state='completed'` AND **6/6 distinct seats fired** AND room archived.
+
+## Per-debate CLOSE protocol (run after each completes)
+
+1. `bash ops/research/close_debate.sh <motion-id> <room-id> <run-id>` —
+   seat-agnostic (builds the seat map live from `room_members`), emits the
+   paste-ready close block + G5 citation/self-correction scan.
+2. **Adjudication** (per user protocol): compare the synthesized result
+   against the gold-standard Perplexity results in
+   `goldstandard_simulated_origin_debates.md`; write the adjudication under
+   `ops/research/adjudications/debate-<motion>/`.
+3. **Bolt second opinion** (CPU :8092 — parallel-safe):
+   `uv run python ../ops/research/second_opinion_bolt.py --motion <ID_STRING> --artifact <ABS adjudication>`
+   (from `backend/`; slug-safe `--motion`). Per the calibration rule a Bolt
+   FALSE is actionable only with (a) code-level attribution + (b) committed
+   fix + (c) named re-test; claim grades (~89% supported) are the reliable
+   signal, overall FALSE (~48%) is a noisy dissenter.
+4. Log the row in `bolt_calibration_log.py` → `docs/research/bolt-calibration-log.md`
+   (rebuildable; re-run after each close).
+5. Commit + push: close block + adjudication + metrics bundle
+   (`<motion>-{transcript.md,state.json,metrics.json}` land under
+   `ops/research/adjudications/debate-<motion>/`).
+
+## Run registry (fill in as they close)
+
+| # | motion | room | run | elapsed | seats | completion_tok | state |
+|---|--------|------|-----|---------|-------|----------------|-------|
+| 1 | uralic-origin | 01a26b05-bdea-7a4c-823b-4dc780bdb489 | 01a26b05-bfe9-7659-84ac-97b19546f328 | — | 6/6 gate | — | active (round 4+ as of 2026-12-12 17:45 UTC) |
+| 2 | yeneseian-origin | — | — | — | — | — | queued (supervisor) |
+| 3 | ket-origin | — | — | — | — | — | queued |
+| 4 | altaian-origin | — | — | — | — | — | queued |
+| 5 | ashina-origin | — | — | — | — | — | queued |
+
+Killed first fire (reference only): room `01a26acb-db61…` / run
+`01a26acb-dd89…` (FAILED, operator_stop — 4h ceiling, fanout fix not yet in
+tree at that fire).
+
+## Hard rules in force for this series
+
+- No 8h+ burns (user rule): each debate ~5.5–6h < 8h ✓. Motion 18 + a-1
+  D-arm stay HELD.
+- No mid-run driver edits (launcher docker-cps at fire time).
+- `AGORA_DEBATE_ARM=deep AGORA_DEBATE_SEAT_ENFORCE=1` (launcher fails
+  closed without the latter).
+- Deep ceilings: 25200s wall / 8M tokens / 200 activations (`e98c7e3`).
+- Room cap stays 2 (worker env) — :8090 is --parallel 1, cap=6 buys zero
+  wall time; the compose `AGORA_ROOM_MAX_CONCURRENT: "6"` stays dormant.
+- Post-close cleanup happens automatically (driver archives the room);
+  check `non-archived rooms ≤ 5` before each supervisor fire (pre-flight
+  point 8 does this).
