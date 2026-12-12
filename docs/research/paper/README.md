@@ -15,10 +15,10 @@ Submission-ready draft of:
 
 ## Status
 
-- Drafted 2026-12-11 from repository state at the series close (41/41;
-  final series commit `4f62e67`; post-series motion 21 closed 2026-12-11).
-- **Not compiled; not committed** (commit handled separately per tasking).
-- No file outside `docs/research/paper/` was touched.
+- Drafted 2026-11 (final §8 update 2026-12-11 with the a-1 pilot outcome:
+  27.50 tok/s, 99% extraction, R5 no-rubric-flaw, PROMOTE); **committed** at
+  `4ae0f00`. Full D-arm run staged and HELD (operator GPU hold).
+- No file outside `docs/research/paper/` was touched by the draft.
 
 ## Provenance discipline
 
