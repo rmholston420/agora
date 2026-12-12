@@ -1,0 +1,22 @@
+{
+  "run_id": "01a26ba5-718e-7ca1-84c7-c945b66a3e2d",
+  "room_id": "01a26ba5-6f95-7cda-86da-e22ccd4e18d0",
+  "final_state": "completed",
+  "wall_seconds": 8284.3,
+  "wall_minutes": 138.1,
+  "post_count": 79,
+  "model_calls": {
+    "count": 150,
+    "prompt_tokens": 4789014,
+    "completion_tokens": 371674,
+    "total_tokens": 5160688
+  },
+  "seat_map": {
+    "01a26ba5-6ed3-7b5a-831f-666fd0a9fd14": "advocate-a",
+    "01a26ba5-6ef6-742d-848c-76565d03f46e": "advocate-b",
+    "01a26ba5-6f19-7430-854d-be2475bc4dbe": "advocate-c",
+    "01a26ba5-6f3b-73a2-866b-1e68125ea2fc": "linguistics-auditor",
+    "01a26ba5-6f5c-7c84-871a-220ec42ada43": "archaeogenetics-auditor",
+    "01a26ba5-6f7c-7e1c-820f-545387fc91f1": "judge"
+  }
+}

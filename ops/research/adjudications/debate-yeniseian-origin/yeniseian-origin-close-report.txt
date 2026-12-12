@@ -1,0 +1,38 @@
+### pre-filled metrics header (paste into yeniseian-origin-adjudication.md) ###
+
+| | |
+|---|---|
+| Wall | 8284.3 s ≈ **138.1 min** |
+| Posts | 73 raw 'SEAT:' rows (build_report n below is authoritative — agent-authors only) |
+| Model calls | 150 (driver metrics bundle — authoritative) |
+| Tokens | 4789014 prompt + 371674 completion = **~5.16M** (driver metrics bundle — authoritative) |
+
+### driver telemetry ###  n=72 {"in_seat": 72, "crosstalk": 0, "drift": 0, "other": 0} in_seat_rate=1.0 crosstalk_rate=0.0 drift_rate=0.0
+
+### CLI cross-check (MUST match driver) ###
+  "n": 72,
+    "in_seat": 72,
+    "crosstalk": 0,
+    "drift": 0,
+    "other": 0
+  "in_seat_rate": 1.0,
+  "crosstalk_rate": 0.0,
+  "drift_rate": 0.0,
+  "other_rate": 0.0,
+
+### seat map (agent_id=seat) ###
+01a26ba5-6ed3-7b5a-831f-666fd0a9fd14=advocate-a
+01a26ba5-6ef6-742d-848c-76565d03f46e=advocate-b
+01a26ba5-6f19-7430-854d-be2475bc4dbe=advocate-c
+01a26ba5-6f3b-73a2-866b-1e68125ea2fc=linguistics-auditor
+01a26ba5-6f5c-7c84-871a-220ec42ada43=archaeogenetics-auditor
+01a26ba5-6f7c-7e1c-820f-545387fc91f1=judge
+
+### G5 ###
+unique citations: 10.1038/s41586,10.1111/1467
+venue citations (MANUAL-CONFIRM — not in the arXiv/DOI gate): none (0 line(s))
+self-correction / unverif / retract markers: 31
+
+### guard #8 (pre-archive) ###  5
+
+### run/room ###  run=01a26ba5-718e-7ca1-84c7-c945b66a3e2d room=01a26ba5-6f95-7cda-86da-e22ccd4e18d0 state=completed

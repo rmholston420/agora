@@ -1,0 +1,65 @@
+{
+  "motion": "YENISEIAN-ORIGIN",
+  "claims": [
+    {
+      "claim": "No model identified a single Minusinsk Bronze Age culture as the birthplace, supporting the motion's negative claim.",
+      "grade": "supported",
+      "note": "Adjudication states 'no model identifies a single Bronze Age culture as the birthplace'."
+    },
+    {
+      "claim": "All three models placed the relevant Proto-Yeneseian events in or near the Cis-Baikal\u2013Upper Yenesei corridor.",
+      "grade": "supported",
+      "note": "Adjudication states the positive claim is 'CONSISTENT with all three models'."
+    },
+    {
+      "claim": "The evidence did not discriminate between models A, B, and C regarding origin.",
+      "grade": "supported",
+      "note": "Adjudication explicitly states the evidence 'does NOT discriminate between A, B, and C'."
+    },
+    {
+      "claim": "The citation 10.1038/s41586-025-09189-3 is real and correctly scoped for the 85\u201395% Cisbaikal_LNBA signal in RISE497.SG / RISE554.SG.",
+      "grade": "supported",
+      "note": "The artifact verifies this DOI as REAL and scopes it correctly."
+    },
+    {
+      "claim": "The citation 10.1111/1467-968X.12321 is real and its hydronymic reflexes align with the paper's four evidence-domains structure.",
+      "grade": "supported",
+      "note": "The artifact verifies this DOI as REAL and confirms the consistency of the six reflexes."
+    },
+    {
+      "claim": "Yanovich 2020's use in the transcript aligns with the abstract's statement that Dene\u2013Yeniseian is a disputed external hypothesis, not a premise.",
+      "grade": "supported",
+      "note": "The artifact states the transcript's use 'matches the abstract'."
+    },
+    {
+      "claim": "Vajda 2017 is real, and the transcript's abbreviation of the title is a nuance, not a gate trip.",
+      "grade": "supported",
+      "note": "The artifact verifies Vajda 2017 as REAL and explicitly grants nuance for the title abbreviation."
+    }
+  ],
+  "confidence_assessment": "The confidence in the factual claims regarding evidence verification (citations, model consistency, lack of discrimination) is high because the artifact self-reports successful, multi-layered verification procedures (CLI cross-check, live-verification, audit consensus). However, the confidence in the ultimate *scientific* truth of the corridor placement remains low, as the adjudication itself concludes the evidence is insufficient for confirmation.",
+  "strongest_surviving_alternative": "A specific, non-Minusinsk Bronze Age culture origin (e.g., associated with Cis-Baikal LNBA) remains a defensible framing, even if not proven, which the motion only rejects.",
+  "dissent_points": [
+    {
+      "point": "The verdict 'NEITHER confirmed NOR refuted' is overly cautious.",
+      "why": "The motion's negative claim (rejecting single-culture origin) is strongly supported by the in-round audit (F-3), which should shift the verdict away from absolute neutrality."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication correctly frames the motion as a defensible research framework rather than a proven fact. The robust process checks (G1-G5) and strong citation hygiene support the procedural integrity of the debate. The verdict appropriately reflects the evidence's limits, not the debate's execution quality.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-yeniseian-origin/yeniseian-origin-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 874,
+      "prompt_tokens": 3530,
+      "total_tokens": 4404,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

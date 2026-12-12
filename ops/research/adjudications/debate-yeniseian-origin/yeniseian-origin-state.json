@@ -1,0 +1,488 @@
+{
+  "motion": "yeniseian-origin",
+  "arm": "deep",
+  "role_seats": [
+    {
+      "enum_role": "investigator",
+      "seat": "advocate-a"
+    },
+    {
+      "enum_role": "investigator",
+      "seat": "advocate-b"
+    },
+    {
+      "enum_role": "investigator",
+      "seat": "advocate-c"
+    },
+    {
+      "enum_role": "auditor",
+      "seat": "linguistics-auditor"
+    },
+    {
+      "enum_role": "auditor",
+      "seat": "archaeogenetics-auditor"
+    },
+    {
+      "enum_role": "synthesizer",
+      "seat": "judge"
+    }
+  ],
+  "room_id": "01a26ba5-6f95-7cda-86da-e22ccd4e18d0",
+  "run_id": "01a26ba5-718e-7ca1-84c7-c945b66a3e2d",
+  "profile_version_id": "01a2077f-c474-76b9-81a6-f3fae7bbf0f3",
+  "final_state": "completed",
+  "t_launch": 1797102334.375573,
+  "t_end": 1797110618.7715247,
+  "wall_seconds": 8284.4,
+  "ceiling_tokens": 8000000,
+  "ceiling_wall_s": 25200,
+  "ceiling_activations": 200,
+  "transcript": "/tmp/debate-yeniseian-origin/yeniseian-origin-transcript.md",
+  "seat_telemetry": {
+    "n": 72,
+    "counts": {
+      "in_seat": 72,
+      "crosstalk": 0,
+      "drift": 0,
+      "other": 0
+    },
+    "in_seat_rate": 1.0,
+    "crosstalk_rate": 0.0,
+    "drift_rate": 0.0,
+    "other_rate": 0.0,
+    "per_post": [
+      {
+        "author": "01a26ba5-6ed3-7b5a-831f-666fd0a9fd14",
+        "seat": "advocate-a",
+        "label": "advocate-a",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ef6-742d-848c-76565d03f46e",
+        "seat": "advocate-b",
+        "label": "advocate-b",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ed3-7b5a-831f-666fd0a9fd14",
+        "seat": "advocate-a",
+        "label": "advocate-a",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ef6-742d-848c-76565d03f46e",
+        "seat": "advocate-b",
+        "label": "advocate-b",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ef6-742d-848c-76565d03f46e",
+        "seat": "advocate-b",
+        "label": "advocate-b",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f19-7430-854d-be2475bc4dbe",
+        "seat": "advocate-c",
+        "label": "advocate-c",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f19-7430-854d-be2475bc4dbe",
+        "seat": "advocate-c",
+        "label": "advocate-c",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ed3-7b5a-831f-666fd0a9fd14",
+        "seat": "advocate-a",
+        "label": "advocate-a",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f19-7430-854d-be2475bc4dbe",
+        "seat": "advocate-c",
+        "label": "advocate-c",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ed3-7b5a-831f-666fd0a9fd14",
+        "seat": "advocate-a",
+        "label": "advocate-a",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f19-7430-854d-be2475bc4dbe",
+        "seat": "advocate-c",
+        "label": "advocate-c",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ef6-742d-848c-76565d03f46e",
+        "seat": "advocate-b",
+        "label": "advocate-b",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ed3-7b5a-831f-666fd0a9fd14",
+        "seat": "advocate-a",
+        "label": "advocate-a",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f19-7430-854d-be2475bc4dbe",
+        "seat": "advocate-c",
+        "label": "advocate-c",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f19-7430-854d-be2475bc4dbe",
+        "seat": "advocate-c",
+        "label": "advocate-c",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ef6-742d-848c-76565d03f46e",
+        "seat": "advocate-b",
+        "label": "advocate-b",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ef6-742d-848c-76565d03f46e",
+        "seat": "advocate-b",
+        "label": "advocate-b",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ed3-7b5a-831f-666fd0a9fd14",
+        "seat": "advocate-a",
+        "label": "advocate-a",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ed3-7b5a-831f-666fd0a9fd14",
+        "seat": "advocate-a",
+        "label": "advocate-a",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ed3-7b5a-831f-666fd0a9fd14",
+        "seat": "advocate-a",
+        "label": "advocate-a",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ef6-742d-848c-76565d03f46e",
+        "seat": "advocate-b",
+        "label": "advocate-b",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ef6-742d-848c-76565d03f46e",
+        "seat": "advocate-b",
+        "label": "advocate-b",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ed3-7b5a-831f-666fd0a9fd14",
+        "seat": "advocate-a",
+        "label": "advocate-a",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ef6-742d-848c-76565d03f46e",
+        "seat": "advocate-b",
+        "label": "advocate-b",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ed3-7b5a-831f-666fd0a9fd14",
+        "seat": "advocate-a",
+        "label": "advocate-a",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ef6-742d-848c-76565d03f46e",
+        "seat": "advocate-b",
+        "label": "advocate-b",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ed3-7b5a-831f-666fd0a9fd14",
+        "seat": "advocate-a",
+        "label": "advocate-a",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ef6-742d-848c-76565d03f46e",
+        "seat": "advocate-b",
+        "label": "advocate-b",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f19-7430-854d-be2475bc4dbe",
+        "seat": "advocate-c",
+        "label": "advocate-c",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f3b-73a2-866b-1e68125ea2fc",
+        "seat": "linguistics-auditor",
+        "label": "linguistics-auditor",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f19-7430-854d-be2475bc4dbe",
+        "seat": "advocate-c",
+        "label": "advocate-c",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f19-7430-854d-be2475bc4dbe",
+        "seat": "advocate-c",
+        "label": "advocate-c",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f3b-73a2-866b-1e68125ea2fc",
+        "seat": "linguistics-auditor",
+        "label": "linguistics-auditor",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ed3-7b5a-831f-666fd0a9fd14",
+        "seat": "advocate-a",
+        "label": "advocate-a",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ef6-742d-848c-76565d03f46e",
+        "seat": "advocate-b",
+        "label": "advocate-b",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ed3-7b5a-831f-666fd0a9fd14",
+        "seat": "advocate-a",
+        "label": "advocate-a",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ef6-742d-848c-76565d03f46e",
+        "seat": "advocate-b",
+        "label": "advocate-b",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f19-7430-854d-be2475bc4dbe",
+        "seat": "advocate-c",
+        "label": "advocate-c",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f19-7430-854d-be2475bc4dbe",
+        "seat": "advocate-c",
+        "label": "advocate-c",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ed3-7b5a-831f-666fd0a9fd14",
+        "seat": "advocate-a",
+        "label": "advocate-a",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ef6-742d-848c-76565d03f46e",
+        "seat": "advocate-b",
+        "label": "advocate-b",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f3b-73a2-866b-1e68125ea2fc",
+        "seat": "linguistics-auditor",
+        "label": "linguistics-auditor",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f19-7430-854d-be2475bc4dbe",
+        "seat": "advocate-c",
+        "label": "advocate-c",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ed3-7b5a-831f-666fd0a9fd14",
+        "seat": "advocate-a",
+        "label": "advocate-a",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f5c-7c84-871a-220ec42ada43",
+        "seat": "archaeogenetics-auditor",
+        "label": "archaeogenetics-auditor",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f5c-7c84-871a-220ec42ada43",
+        "seat": "archaeogenetics-auditor",
+        "label": "archaeogenetics-auditor",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ef6-742d-848c-76565d03f46e",
+        "seat": "advocate-b",
+        "label": "advocate-b",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f19-7430-854d-be2475bc4dbe",
+        "seat": "advocate-c",
+        "label": "advocate-c",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ef6-742d-848c-76565d03f46e",
+        "seat": "advocate-b",
+        "label": "advocate-b",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f19-7430-854d-be2475bc4dbe",
+        "seat": "advocate-c",
+        "label": "advocate-c",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ef6-742d-848c-76565d03f46e",
+        "seat": "advocate-b",
+        "label": "advocate-b",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ed3-7b5a-831f-666fd0a9fd14",
+        "seat": "advocate-a",
+        "label": "advocate-a",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f3b-73a2-866b-1e68125ea2fc",
+        "seat": "linguistics-auditor",
+        "label": "linguistics-auditor",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ef6-742d-848c-76565d03f46e",
+        "seat": "advocate-b",
+        "label": "advocate-b",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f19-7430-854d-be2475bc4dbe",
+        "seat": "advocate-c",
+        "label": "advocate-c",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f5c-7c84-871a-220ec42ada43",
+        "seat": "archaeogenetics-auditor",
+        "label": "archaeogenetics-auditor",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ef6-742d-848c-76565d03f46e",
+        "seat": "advocate-b",
+        "label": "advocate-b",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f7c-7e1c-820f-545387fc91f1",
+        "seat": "judge",
+        "label": "judge",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f7c-7e1c-820f-545387fc91f1",
+        "seat": "judge",
+        "label": "judge",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ed3-7b5a-831f-666fd0a9fd14",
+        "seat": "advocate-a",
+        "label": "advocate-a",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ef6-742d-848c-76565d03f46e",
+        "seat": "advocate-b",
+        "label": "advocate-b",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f19-7430-854d-be2475bc4dbe",
+        "seat": "advocate-c",
+        "label": "advocate-c",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f3b-73a2-866b-1e68125ea2fc",
+        "seat": "linguistics-auditor",
+        "label": "linguistics-auditor",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f5c-7c84-871a-220ec42ada43",
+        "seat": "archaeogenetics-auditor",
+        "label": "archaeogenetics-auditor",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f7c-7e1c-820f-545387fc91f1",
+        "seat": "judge",
+        "label": "judge",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f19-7430-854d-be2475bc4dbe",
+        "seat": "advocate-c",
+        "label": "advocate-c",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ed3-7b5a-831f-666fd0a9fd14",
+        "seat": "advocate-a",
+        "label": "advocate-a",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ef6-742d-848c-76565d03f46e",
+        "seat": "advocate-b",
+        "label": "advocate-b",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f3b-73a2-866b-1e68125ea2fc",
+        "seat": "linguistics-auditor",
+        "label": "linguistics-auditor",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6f5c-7c84-871a-220ec42ada43",
+        "seat": "archaeogenetics-auditor",
+        "label": "archaeogenetics-auditor",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ef6-742d-848c-76565d03f46e",
+        "seat": "advocate-b",
+        "label": "advocate-b",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a26ba5-6ed3-7b5a-831f-666fd0a9fd14",
+        "seat": "advocate-a",
+        "label": "advocate-a",
+        "class": "in_seat"
+      }
+    ]
+  }
+}
