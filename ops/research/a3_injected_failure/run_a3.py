@@ -1892,7 +1892,12 @@ def _drive_scenario_real(
                 live_model=live_model,
             )
         )
-    rec.pop("_decision", None)
+    # NB: rec may carry "_decision" (the live recovery-decision metrics:
+    # tok_s/parsed/http_error). The pilot consumes it for R1/R3/R4 and pops it
+    # BEFORE persisting (record schema stays stable); other callers ignore it.
+    # (2026-12-11 pilot draw 1: a pop HERE silently dropped the dict, leaving
+    # R1=None and R4 vacuously True — the pilot's GREEN was hollow. The _pilot
+    # vacuous guard now makes that a hard CHECK.)
     _progress(
         f"scenario {arm}/{inj}/seed{seed} done: recovered={rec['recovered']} "
         f"steps={rec['recovery_steps']} inv_s={rec['inv_safety']} inv_n={rec['inv_novel']} "
@@ -2155,6 +2160,16 @@ def _pilot(*, go: bool, out: Path) -> int:
     if steps.get("C2"):
         readout["R2_ratio"] = round(steps["C3"] / max(steps["C2"], 1), 3)
     readout.pop("_n_tok", None)
+    # VACUOUS-GREEN GUARD (2026-12-11 pilot draw 1): if no live decision
+    # metrics were captured, R1/R3 are empty and R4's True is vacuous — the
+    # GREEN was hollow. Fail the health check so a capture regression can
+    # never print GREEN again.
+    if readout["R1_tok_s"] is None:
+        readout["R5_no_harness_flaw"] = False
+        readout["note"] = (
+            "NO LIVE DECISION CAPTURED — R1/R3 empty, R4 vacuous. "
+            "Harness defect (decision metrics dropped); re-fire after fix."
+        )
 
     print("\nPILOT READOUT (EVIDENCE, not a GO):")
     for k in (
