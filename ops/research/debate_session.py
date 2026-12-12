@@ -112,6 +112,25 @@ NUDGES: list[str] = [
 SESSION_WALL_S = int(os.environ.get("AGORA_DEBATE_SESSION_WALL_S", "10800") or 10800)
 SESSION_TOKENS = 5_000_000
 SESSION_ACTIVATIONS = int(os.environ.get("AGORA_DEBATE_SESSION_ACTIVATIONS", "100") or 100)
+
+#: 2026-12-12: the ``deep`` arm (6 seats x 6 rounds) out-runs the 4-seat x
+#: 3-round frozen ceilings above, so it carries its own (higher) ceilings.
+#: These are read ONLY by the deep arm (see ``_ceilings``) — the default /
+#: independent_briefs arms never touch them, so the 33/33 seat streak and
+#: every prior draw stay byte-identical. Env-overridable so a run that proves
+#: longer can be extended without a code change.
+DEEP_WALL_S = int(os.environ.get("AGORA_DEBATE_DEEP_WALL_S", "14400") or 14400)
+DEEP_TOKENS = int(os.environ.get("AGORA_DEBATE_DEEP_TOKENS", "8000000") or 8000000)
+DEEP_ACTIVATIONS = int(os.environ.get("AGORA_DEBATE_DEEP_ACTIVATIONS", "200") or 200)
+
+
+def _ceilings(arm: str) -> tuple[int, int, int]:
+    """``(wall_s, tokens, activations)`` for ``arm``. Non-deep arms return the
+    frozen module constants (byte-identical to every prior launch); the deep
+    arm returns its own higher ceilings."""
+    if arm == "deep":
+        return DEEP_WALL_S, DEEP_TOKENS, DEEP_ACTIVATIONS
+    return SESSION_WALL_S, SESSION_TOKENS, SESSION_ACTIVATIONS
 # ADR-0080: operator tool grant for every seat in this room. Debate motions
 # REQUIRE live web verification (D1 protocol); without a grant every seat's
 # web_search is denied and — pre-Fix-2 — the denial was invisible to the model.
@@ -195,13 +214,26 @@ def _seat_assignment_block(topic: str, seats: list[tuple[str, str]]) -> tuple[st
             ann[role] = handle
     lines = []
     assignments: list[tuple[str, str]] = []
+    # Deep-arm crosstalk guard (2026-12-12): when the enum_roles are NOT
+    # unique (the deep arm has investigator x3, auditor x2), the "if you are
+    # {enum_role}" key is ambiguous across seats, so key the row on the UNIQUE
+    # seat instead (the model's real identity is its bound seat). When the
+    # enum_roles ARE unique (the 4-seat default arm) this is False and the
+    # row stays byte-identical to the frozen 33/33 text.
+    dup_enum = len({e for e, _ in seats}) != len(seats)
     for i, (enum_role, handle) in enumerate(seats):
         if handle in ann.values():
             role = next(k for k, v in ann.items() if v == handle)
         elif len(seats) == len(D1_SEAT_ORDER):
             role = D1_SEAT_ORDER[i]
         else:
-            role = enum_role
+            # Deep arm (2026-12-12): the 6 seats are ALREADY unique and are
+            # the seats (advocate-a/b/c, linguistics-auditor,
+            # archaeogenetics-auditor, judge). There is no D2 annotation in
+            # the charter and no D1 order to match, so the unique seat IS the
+            # resolved role. (The pre-deep else would have collapsed the three
+            # advocates to enum_role "investigator" — a crosstalk class.)
+            role = handle
         assignments.append((handle, role))
         # C-2 fix (2026-12-09, G1 crosstalk): the row must be keyed on the
         # agent's OWN identity — its display_name is the enum_role
@@ -211,10 +243,14 @@ def _seat_assignment_block(topic: str, seats: list[tuple[str, str]]) -> tuple[st
         # the critic (self="critic") grabbed the first row ("advocate"), the
         # investigator back-filled the challenger brief, and the auditor +
         # synthesizer never opened (G1 trip). Name the agent directly.
-        lines.append(
-            f"- if you are **{enum_role}** (D1 label: {handle}): "
-            f"your seat is **{role}**"
-        )
+        if dup_enum:
+            # Deep arm: key on the unique seat (the model's bound identity).
+            lines.append(f"- if you are **{role}**: your seat is **{role}**")
+        else:
+            lines.append(
+                f"- if you are **{enum_role}** (D1 label: {handle}): "
+                f"your seat is **{role}**"
+            )
     # 04 fix (2026-12-09, G1 re-test): the C-2 block's negative framing
     # ("OVERRIDES the open self-claim mechanic; do NOT post a 'CLAIM: …'
     # line") directly contradicted charters that say seats are "claimed
@@ -233,10 +269,23 @@ def _seat_assignment_block(topic: str, seats: list[tuple[str, str]]) -> tuple[st
         "'fifth voice' instead of your assigned seat is not an option — "
         "your seat's round-1 opening is required of YOU specifically. "
         "\n" + "\n".join(lines) + "\n\n"
-        "ALL four seats — including the auditor's and the synthesizer's — "
-        "post an initial position with a confidence level in round 1. "
-        "\n\n"
     )
+    if len(seats) == 4:
+        # Frozen default-arm text — byte-identical to the 33/33 streak.
+        block += (
+            "ALL four seats — including the auditor's and the synthesizer's — "
+            "post an initial position with a confidence level in round 1. "
+            "\n\n"
+        )
+    else:
+        # Deep arm (2026-12-12): six seats; every one posts in round 1.
+        block += (
+            f"ALL {len(seats)} seats — including both auditors' and the "
+            "judge's — post their round-1 contribution. Each seat signs every "
+            "post with its OWN seat name and posts ONLY from its own seat; the "
+            "three advocates are DISTINCT seats (advocate-a, advocate-b, "
+            "advocate-c), not one shared 'advocate'.\n\n"
+        )
     return block, assignments
 
 
@@ -391,14 +440,16 @@ def _create_room(api: _Api, motion: str, topic: str, members: list[dict], stamp:
     return rid
 
 
-def _freeze_ceilings(api: _Api, room_id: str) -> None:
+def _freeze_ceilings(
+    api: _Api, room_id: str, wall_s: int, tokens: int, activations: int
+) -> None:
     st, body = api._req(
         "POST",
         f"/api/rooms/{room_id}/policy-versions",
         {
-            "session_max_wall_seconds": SESSION_WALL_S,
-            "session_max_tokens": SESSION_TOKENS,
-            "session_max_activations": SESSION_ACTIVATIONS,
+            "session_max_wall_seconds": wall_s,
+            "session_max_tokens": tokens,
+            "session_max_activations": activations,
             "room_social_tokens_per_utc_day": ROOM_SOCIAL_TOKENS,
             "room_social_activations_per_utc_day": ROOM_SOCIAL_ACTIVATIONS,
             "agent_social_tokens_per_utc_day": AGENT_SOCIAL_TOKENS,
@@ -415,7 +466,7 @@ def _freeze_ceilings(api: _Api, room_id: str) -> None:
         raise SystemExit(f"policy-version freeze failed (room={room_id}): {st} {body}")
 
 
-async def _open_session(room_id: str) -> str:
+async def _open_session(room_id: str, session_tokens: int = SESSION_TOKENS) -> str:
     from agora.core.errors import DomainError
     from agora.db.models import Run
     from agora.db.session import make_engine, make_session_factory
@@ -442,7 +493,7 @@ async def _open_session(room_id: str) -> str:
                     run.config_snapshot.get("granted_tools"),
                 )
             budget = run.config_snapshot.get("budget", {})
-            assert int(budget.get("max_tokens", 0)) >= SESSION_TOKENS, f"session budget not frozen: {budget}"
+            assert int(budget.get("max_tokens", 0)) >= session_tokens, f"session budget not frozen: {budget}"
             src = run.forum_policy_snapshot.get("source") if run.forum_policy_snapshot else None
             assert src == "policy_version", f"expected frozen policy_version, got {src}"
         _log(f"    session opened run={run_id} budget={budget}")
@@ -538,6 +589,13 @@ async def main() -> int:
         # non-voting ballast that only keep the room a valid 3-member
         # composition, so the synthesizer's self-rounds are unchanged.
         nudges_base = list(debate_arms.SINGLE_AGENT_NUDGES)
+    elif arm == "deep":
+        # 2026-12-12 operator "deepest" research-debate arm: six working seats
+        # (3 advocates + 2 auditors + judge) across the six-nudge protocol
+        # (five rounds + final synthesis). The round-1 nudge gets the driver's
+        # authoritative seat-assignment block prepended below (the deep
+        # branch of _seat_assignment_block), same as the default arm.
+        nudges_base = list(debate_arms.DEEP_NUDGES)
     else:
         nudges_base = [m + (debate_arms.INDEPENDENCE_NUDGE if arm == "independent_briefs" else "")
                        for m in NUDGES]
@@ -633,7 +691,7 @@ async def main() -> int:
         aid = _create_agent(api, handle, enum_role, pvid)
         agent_ids.append(aid)
         member = {"agent_id": aid, "role": enum_role, **({"muted": True} if d1_label in muted else {})}
-        if seat_enforce and arm in ("default", "independent_briefs"):
+        if seat_enforce and arm in ("default", "independent_briefs", "deep"):
             member["seat"] = seat_assignments[i][1]
         members.append(member)
         author_map[aid] = d1_label
@@ -646,10 +704,11 @@ async def main() -> int:
     room_id = _create_room(api, motion, topic, members, stamp)
     _log(f"  room={room_id}")
     _frame(api, room_id, topic)   # canonical §16.2 framing post — the motion reaches the seats via THIS, not the room.topic column
-    _freeze_ceilings(api, room_id)
-    _log(f"  ceilings frozen (session {SESSION_WALL_S}s/{SESSION_TOKENS // 1_000_000}M tok/100 act)")
+    wall_s, tokens, activations = _ceilings(arm)
+    _freeze_ceilings(api, room_id, wall_s, tokens, activations)
+    _log(f"  ceilings frozen (session {wall_s}s/{tokens // 1_000_000}M tok/{activations} act)")
 
-    run_id = await _open_session(room_id)
+    run_id = await _open_session(room_id, tokens)
     t_launch = time.time()
     for r, msg in enumerate(nudges):
         _log(f"  round {r + 1}/{len(nudges)}")
@@ -685,7 +744,7 @@ async def main() -> int:
     # (default, independent_briefs) carry resolvable seat assignments; the
     # single_agent / cost_baseline arms use non-working ballast seats and get
     # an explicit not_applicable marker instead of garbage counts.
-    if arm in ("default", "independent_briefs"):
+    if arm in ("default", "independent_briefs", "deep"):
         try:
             _seat_rows = await seat_telemetry.fetch_post_rows(room_id)
             _seat_of_agent = {
@@ -717,7 +776,9 @@ async def main() -> int:
                 "t_launch": t_launch,
                 "t_end": time.time(),
                 "wall_seconds": round(time.time() - t_launch, 1),
-                "ceiling_tokens": SESSION_TOKENS,
+                "ceiling_tokens": tokens,
+                "ceiling_wall_s": wall_s,
+                "ceiling_activations": activations,
                 "transcript": transcript,
                 "seat_telemetry": seat_report,
             },

@@ -25,6 +25,23 @@ The four arms differ ONLY in seat count + round-1 independence convention:
                            platform visibility scoping in ``context_loader.py``
                            (separate product work, own ADR). Listed for
                            completeness of the 02 design.
+- ``deep``               — 2026-12-12 operator-requested "deepest" research
+                           debate (origin-debate series): SIX working seats
+                           (three model advocates + linguistics/history
+                           auditor + archaeogenetics auditor + synthesis
+                           judge) across a SIX-nudge protocol (five rounds +
+                           final synthesis). Composed as an ``open_forum``
+                           room (ADR-0039: 3-6 members, any role mix), so it
+                           is compositionally valid with NO backend change.
+                           Every seat is UNIQUE (advocate-a/b/c are distinct
+                           bound seats), which is what the ADR-0083
+                           B'-platform identity channel requires — the three
+                           advocates share the ``investigator`` enum role but
+                           carry distinct seats, so they can tell themselves
+                           apart. Select with ``AGORA_DEBATE_ARM=deep`` +
+                           ``AGORA_DEBATE_SEAT_ENFORCE=1``. The default
+                           4-seat / 3-round path is byte-identical (the
+                           33/33 seat streak is untouched).
 
 Selection: ``AGORA_DEBATE_ARM`` env var at driver launch (default ``default``).
 Pre-registration discipline: the motion MANIFEST (which motions, which arms,
@@ -61,6 +78,118 @@ COST_BASELINE_SEATS = [
     ("auditor", "observer-2"),
 ]
 
+#: 2026-12-12 operator "deepest" research-debate arm (origin-debate series).
+#: Six WORKING seats, each a UNIQUE bound seat (the ADR-0083 identity channel
+#: requires uniqueness — see the module docstring). The three advocates share
+#: the ``investigator`` enum role (a valid open_forum mix, ADR-0039) but carry
+#: DISTINCT seats, so they can tell themselves apart in a visible room.
+#: (enum role, unique seat)
+DEEP_SEATS = [
+    ("investigator", "advocate-a"),
+    ("investigator", "advocate-b"),
+    ("investigator", "advocate-c"),
+    ("auditor", "linguistics-auditor"),
+    ("auditor", "archaeogenetics-auditor"),
+    ("synthesizer", "judge"),
+]
+
+#: The six-nudge protocol (five rounds + final synthesis). Matches the
+#: operator's origin-debate dossier round structure EXACTLY: independent
+#: openings -> shared evidence ledger -> cross-examination -> adversarial
+#: tests of the strongest rival -> revised models -> judge synthesis.
+#: The round-1 nudge has the driver's authoritative seat-assignment block
+#: prepended (debate_session.main), same as the default arm.
+DEEP_NUDGES: list[str] = [
+    (
+        "Round 1 (independent opening models): the room's MOTION, its scope, "
+        "the six seats, the evidence discipline, and the round protocol are in "
+        "the operator FRAMING post above — read it first; it is the "
+        "authoritative charter (do not rely on memory). Each of the THREE "
+        "ADVOCATES states its initial model of the question, the evidence for "
+        "it, and its OWN weakest necessary assumption — written as if the "
+        "other seats' openings do not yet exist. The TWO AUDITORS each post "
+        "the domain checklist they will hold the debate to (linguistics/"
+        "history: forms, sound correspondences, source chronology, translation "
+        "provenance, ethnonym usage; archaeogenetics/archaeology: sample "
+        "attribution, calibrated dates, source proxies, model "
+        "non-uniqueness, sampling bias). The JUDGE posts the adjudication "
+        "framework: the competing models, the pre-committed discriminating "
+        "tests, and the explicit inference limits (which conclusions a single "
+        "source, sample, or haplogroup CANNOT support). Consensus is NOT "
+        "required; no winner is assumed."
+    ),
+    (
+        "Round 2 (shared evidence ledger): build ONE shared ledger. Every "
+        "advocate adds its load-bearing claims as ledger entries, EACH: claim "
+        "/ source (author, year, DOI, precise passage or table) / evidence "
+        "class / observation (what is actually measured) / inference (what "
+        "history is drawn from it) / date (sample date vs event date vs "
+        "source-composition date kept separate) / dependence (shared samples "
+        "or reused translations) / at least one alternative / confidence with "
+        "a reason / the test that could move it. The TWO AUDITORS verify "
+        "quotations and citations against live primary sources (use web "
+        "search) and REJECT or quarantine any entry whose citation is "
+        "untraceable or conflates observation with interpretation. The JUDGE "
+        "confirms which entries survive and which are quarantined."
+    ),
+    (
+        "Round 3 (cross-examination): cross-examine the WEAKEST INFERENCE "
+        "BRIDGE, not the weakest seat. Each advocate attacks the rival model's "
+        "load-bearing bridge that it judges weakest, and must state what "
+        "evidence would change its own conclusion. The linguistics/history "
+        "auditor checks forms, sound correspondences, chronology, and "
+        "source-independence across the ledger. The archaeogenetics auditor "
+        "checks sample attribution, calibrated dates, source proxies, model "
+        "non-uniqueness (an admixture coefficient is a model output, not a "
+        "genealogy), and sampling bias. Every seat re-states what would "
+        "materially change its position."
+    ),
+    (
+        "Round 4 (adversarial tests): each advocate must now test the "
+        "STRONGEST version of its RIVAL's model — steelman it, then attempt "
+        "to falsify it with a concrete discriminating test (an observable "
+        "that one model predicts and the other does not). An advocate that "
+        "cannot produce such a test says so explicitly. The auditors rule on "
+        "whether each proposed test is actually discriminating (predicts "
+        "different outcomes for different models) or merely generic. The JUDGE "
+        "tracks which claims SURVIVED the strongest adversarial pass and which "
+        "collapsed."
+    ),
+    (
+        "Round 5 (revised models): each seat posts its REVISED position, "
+        "naming exactly what changed since round 1, what did NOT change, and "
+        "why — claims that changed only under a citation, not under "
+        "pressure, are retracted or downgraded. The two auditors post their "
+        "final domain assessments (which ledger entries are sound, which "
+        "remain quarantined, and the domain's most load-bearing unresolved "
+        "item). No new claims are introduced this round — only revisions of "
+        "what was already argued."
+    ),
+    (
+        "FINAL (synthesis — the JUDGE posts, then every seat signs off): the "
+        "JUDGE posts (a) a layered map separating the ROBUST conclusions "
+        "(survived the strongest adversarial pass, citation-verified) from "
+        "FAVORED interpretations (better-supported but not settled) from "
+        "UNRESOLVED alternatives (the discriminating tests that would settle "
+        "them, each as a concrete observation); (b) an explicit INFERENCE "
+        "LADDER — for the debate's central question, which levels are "
+        "supported (individual / close ancestry / wider group / founding "
+        "lineage / exact locality / language / name), which are not, and why "
+        "each step above a supported level is NOT established; (c) the single "
+        "most valuable NEXT discriminating observation for each unresolved "
+        "item. The JUDGE does NOT declare a winner if the evidence does not "
+        "discriminate — 'present evidence does not discriminate between the "
+        "models' is a valid, expected result when accompanied by the concrete "
+        "discriminating test. Historical probabilities are NEVER assigned. "
+        "Each advocate then posts one line confirming its final position; "
+        "each auditor one line confirming its final domain assessment. Then "
+        "the JUDGE adds a final section headed '## Candidate follow-up "
+        "motions' (up to 3, same format as the multi-seat protocol): "
+        "statement, trigger evidence, scope boundary, load-bearing gate — "
+        "candidates for operator curation only."
+    ),
+]
+
 
 def resolve_arm() -> str:
     arm = os.environ.get("AGORA_DEBATE_ARM", "default").strip().lower()
@@ -70,12 +199,13 @@ def resolve_arm() -> str:
         "single_agent",
         "cost_baseline",
         "sealed_platform",
+        "deep",
     ):
         # Fail closed: a typo must not silently run the wrong arm of an
         # experiment whose decision rule depends on arm identity.
         raise SystemExit(
             f"AGORA_DEBATE_ARM={arm!r} not one of default|independent_briefs|"
-            f"single_agent|cost_baseline|sealed_platform (sealed_platform is "
+            f"single_agent|cost_baseline|sealed_platform|deep (sealed_platform is "
             f"platform work, not ops-runnable)"
         )
     return arm
@@ -86,6 +216,8 @@ def seats_for(arm: str) -> list[tuple[str, str]]:
         return SINGLE_AGENT_SEATS
     if arm == "cost_baseline":
         return COST_BASELINE_SEATS
+    if arm == "deep":
+        return DEEP_SEATS
     if arm in ("default", "independent_briefs"):
         return DEFAULT_SEATS
     raise SystemExit(f"arm {arm!r} is not ops-runnable")
