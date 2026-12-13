@@ -222,18 +222,183 @@ if [ -n "${AGORA_DEBATE_SESSION_ACTIVATIONS:-}" ]; then
   note "short-run activation cap: ${AGORA_DEBATE_SESSION_ACTIVATIONS} (frozen default 100)"
 fi
 mkdir -p "$HOST_OUT"
-docker exec \
-  -e AGORA_DEBATE_API="http://127.0.0.1:8400" \
-  -e AGORA_DEBATE_PROFILE_VERSION_ID="$PVID" \
-  -e AGORA_DEBATE_MOTION="$MOTION" \
-  -e AGORA_DEBATE_MOTION_PATH="/tmp/debate-$MOTION.md" \
-  -e AGORA_DEBATE_OUT="$CONT_OUT" \
-  "${ARM_ENV_ARGS[@]}" \
-  "${SEAT_ENV_ARGS[@]}" \
-  "${SHORT_ENV_ARGS[@]}" \
-  agora-app-api python /tmp/debate_session.py
 
-rc=$?
+# ADR-0084 (2026-12-13, motion-18 30/30 closeout): client disconnect CANCELS
+# the run — it does not just detach the viewer. The driver is fired as a
+# backgrounded host `docker exec` client (the container-side driver SURVIVES
+# client death — probe-verified in motion 18: reparented, keeps running); the
+# watchdog below binds the run's lifetime to this client:
+#   * run goes terminal -> wait the 3-predicate drain (run -> activations ->
+#     room archived), the same drain the motion-18 harness proved;
+#   * client dies first (SIGKILL / host timeout / operator close) AND the run
+#     is still live after a grace window -> issue the graceful operator-stop
+#     (§15.4, the path method 2 proved), then the same drain;
+#   * teardown stuck (run terminal, activations drained, room unarchived for
+#     >600s) -> issue the archive command directly (the driver's own teardown
+#     endpoint) so a crashed driver cannot pin the next pre-flight's point 8.
+# The DRAIN_BOUND_S bound counts from CLIENT DEATH, not from fire: while the
+# client is alive and the run is active, the operator is watching and the
+# run's own wall/cap bounds it (normal 1-2h operation, unchanged).
+# Opt-out (the marked durable case, ADR-0084): AGORA_DEBATE_DETACHED=1
+# restores the pre-ADR-0084 semantics (fire, wait on the client, never stop)
+# for intentional fire-and-forget launches. Note: the motion-18 harness's
+# method-1 (hard client kill) measurements predate this watchdog; reproducing
+# the pre-ADR orphan semantics requires AGORA_DEBATE_DETACHED=1.
+EXEC_ARGS=(-e AGORA_DEBATE_API="http://127.0.0.1:8400"
+  -e AGORA_DEBATE_PROFILE_VERSION_ID="$PVID"
+  -e AGORA_DEBATE_MOTION="$MOTION"
+  -e AGORA_DEBATE_MOTION_PATH="/tmp/debate-$MOTION.md"
+  -e AGORA_DEBATE_OUT="$CONT_OUT")
+
+if [ "${AGORA_DEBATE_DETACHED:-0}" = "1" ]; then
+  note "ADR-0084: AGORA_DEBATE_DETACHED=1 — marked durable case (pre-ADR semantics: no stop-on-disconnect)"
+  docker exec \
+    "${EXEC_ARGS[@]}" \
+    "${ARM_ENV_ARGS[@]}" \
+    "${SEAT_ENV_ARGS[@]}" \
+    "${SHORT_ENV_ARGS[@]}" \
+    agora-app-api python /tmp/debate_session.py &
+  EXEC_PID=$!
+  wait "$EXEC_PID" || rc=$?
+else
+  docker exec \
+    "${EXEC_ARGS[@]}" \
+    "${ARM_ENV_ARGS[@]}" \
+    "${SEAT_ENV_ARGS[@]}" \
+    "${SHORT_ENV_ARGS[@]}" \
+    agora-app-api python /tmp/debate_session.py &
+  EXEC_PID=$!
+  note "driver fired (host exec client pid=$EXEC_PID); ADR-0084 watchdog armed"
+
+  # Discover this motion's run + room. Point 7 guarantees 0 active runs
+  # pre-fire, so the newest active forum_session run is ours — the same
+  # discovery (with title-marker check) the motion-18 harness uses.
+  RUN_ID=""; ROOM_ID=""
+  for _ in $(seq 1 24); do
+    ROW=$(PG "select r.id, r.room_id, rm.title from runs r join rooms rm on rm.id = r.room_id where r.state in ('active','awaiting_operator') and r.kind = 'forum_session' order by r.started_at desc limit 1;" 2>/dev/null || true)
+    if [ -n "$ROW" ]; then
+      RUN_ID="${ROW%%|*}"; _rest="${ROW#*|}"; ROOM_ID="${_rest%%|*}"; _title="${_rest#*|}"
+      case "$_title" in
+        *"$MOTION"*) ;;
+        *) note "WARNING: run $RUN_ID title '$_title' lacks marker '$MOTION' (watching anyway)" ;;
+      esac
+      break
+    fi
+    sleep 5
+  done
+  if [ -z "$RUN_ID" ]; then
+    note "WARNING: no active forum_session run appeared within 120 s — skipping the watchdog (client-failure path)"
+    wait "$EXEC_PID" || rc=$?
+  else
+    note "watching run $RUN_ID (room $ROOM_ID)"
+    DISCONNECT_GRACE_S="${AGORA_DEBATE_DISCONNECT_GRACE_S:-90}"
+    DRAIN_BOUND_S="${AGORA_DEBATE_DRAIN_BOUND_S:-1800}"
+    ARCHIVE_GRACE_S="${AGORA_DEBATE_ARCHIVE_GRACE_S:-600}"
+    CLIENT_DEAD_AT=""; STOPPED=0; UNARCHIVED_AT=""
+    while :; do
+      NOW=$(date +%s)
+      if [ -n "$CLIENT_DEAD_AT" ] && [ $((NOW - CLIENT_DEAD_AT)) -gt "$DRAIN_BOUND_S" ]; then
+        fail "ADR-0084: run $RUN_ID did not drain within ${DRAIN_BOUND_S}s of the client dying (stop issued: $STOPPED) — RED: unbounded run"
+      fi
+      STATE=$(PG "select state::text from runs where id = '$RUN_ID';" 2>/dev/null || true)
+      if [ -z "$STATE" ]; then sleep 15; continue; fi
+      case "$STATE" in
+        active|awaiting_operator)
+          if ! kill -0 "$EXEC_PID" 2>/dev/null; then
+            if [ -z "$CLIENT_DEAD_AT" ]; then
+              CLIENT_DEAD_AT=$NOW
+              note "ADR-0084: host exec client gone (run still $STATE) — ${DISCONNECT_GRACE_S}s grace before stop"
+            fi
+            if [ $((NOW - CLIENT_DEAD_AT)) -ge "$DISCONNECT_GRACE_S" ] && [ "$STOPPED" -eq 0 ]; then
+              TOK=$(docker exec agora-app-worker sh -c 'printenv AGORA_OPERATOR_TOKEN' 2>/dev/null || true)
+              if [ -z "$TOK" ]; then
+                fail "ADR-0084: could not read AGORA_OPERATOR_TOKEN from the worker"
+              fi
+              CODE="000"
+              for _attempt in 1 2 3; do
+                IKEY=$(cat /proc/sys/kernel/random/uuid)
+                CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+                  -H "Authorization: Bearer $TOK" -H "Idempotency-Key: $IKEY" \
+                  -H 'Content-Type: application/json' -d '{}' \
+                  "http://127.0.0.1:18400/api/rooms/$ROOM_ID/commands/stop" 2>/dev/null || echo 000)
+                if [ "$CODE" = "200" ] || [ "$CODE" = "422" ]; then break; fi
+                note "ADR-0084: stop attempt $_attempt returned HTTP $CODE — retrying in 30s"
+                sleep 30
+              done
+              if [ "$CODE" = "200" ] || [ "$CODE" = "422" ]; then
+                STOPPED=1
+                note "ADR-0084: client disconnected, run still $STATE -> graceful operator-stop issued (HTTP $CODE)"
+              else
+                fail "ADR-0084: graceful stop failed after 3 attempts (last HTTP $CODE) — RED: the run cannot be cancelled"
+              fi
+            fi
+          fi
+          ;;
+        *)
+          NA=$(PG "select count(*) from activations where state in ('queued','running');" 2>/dev/null || true)
+          if [ "$NA" != "0" ]; then
+            note "ADR-0084: run terminal ($STATE) but $NA activation(s) still reconciling — waiting"
+            sleep 15; continue
+          fi
+          RA=$(PG "select count(*) from rooms where id = '$ROOM_ID' and archived_at is null;" 2>/dev/null || true)
+          if [ "$RA" != "0" ]; then
+            if [ -z "$UNARCHIVED_AT" ]; then UNARCHIVED_AT=$NOW; fi
+            if [ $((NOW - UNARCHIVED_AT)) -ge "$ARCHIVE_GRACE_S" ]; then
+              TOK=$(docker exec agora-app-worker sh -c 'printenv AGORA_OPERATOR_TOKEN' 2>/dev/null || true)
+              IKEY=$(cat /proc/sys/kernel/random/uuid)
+              CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+                -H "Authorization: Bearer $TOK" -H "Idempotency-Key: $IKEY" \
+                -H 'Content-Type: application/json' -d '{}' \
+                "http://127.0.0.1:18400/api/rooms/$ROOM_ID/commands/archive" 2>/dev/null || echo 000)
+              if [ "$CODE" = "200" ] || [ "$CODE" = "201" ] || [ "$CODE" = "204" ] || [ "$CODE" = "422" ]; then
+                note "ADR-0084: teardown stuck -> room archived directly (HTTP $CODE)"
+              else
+                note "ADR-0084: direct archive attempt HTTP $CODE (will retry after another ${ARCHIVE_GRACE_S}s)"
+              fi
+              UNARCHIVED_AT=$NOW
+            fi
+            sleep 15; continue
+          fi
+          break
+          ;;
+      esac
+      sleep 15
+    done
+    note "ADR-0084: drain complete (run terminal, 0 live activations, room archived; final run state=$STATE)"
+    # Bounded reap: if the container-side driver is hung in post-stop teardown
+    # the client will not exit — after the reap bound proceed to the output
+    # pull (outputs may be partial) rather than blocking forever. Killing the
+    # host exec client after drain is safe: run terminal + room archived means
+    # the driver's full pipeline (transcript -> telemetry -> metrics ->
+    # archive) already landed; a still-alive client is a hung tail.
+    REAP_BOUND_S="${AGORA_DEBATE_REAP_BOUND_S:-300}"
+    REAP_KILLED=0
+    W_END=$(( $(date +%s) + REAP_BOUND_S ))
+    while kill -0 "$EXEC_PID" 2>/dev/null; do
+      if [ "$(date +%s)" -ge "$W_END" ]; then
+        note "WARNING: host exec client still alive ${REAP_BOUND_S}s after drain — killing the exec client (driver teardown hung; outputs may be partial)"
+        kill -KILL "$EXEC_PID" 2>/dev/null || true
+        REAP_KILLED=1
+        break
+      fi
+      sleep 5
+    done
+    CLIENT_RC=0
+    wait "$EXEC_PID" || CLIENT_RC=$?
+    # A client death the watchdog caused (bounded reap after a complete drain)
+    # is a self-inflicted success — the drain (run terminal + room archived)
+    # is the success criterion, not the client's exit code.
+    if [ "$REAP_KILLED" -eq 1 ]; then CLIENT_RC=0; fi
+    # ADR-0084 policy: a client death that the watchdog bounded (stop issued,
+    # drain complete) is a SUCCESS — the bounded stop is the whole point.
+    # A driver failure with no stop (natural failure path) propagates its rc.
+    if [ "$STOPPED" -eq 1 ] || [ "$CLIENT_RC" -eq 0 ]; then
+      rc=0
+    else
+      rc=$CLIENT_RC
+    fi
+  fi
+fi
 note "=== driver exit=$rc at $(date '+%Y-%m-%d %H:%M:%S %Z') ==="
 
 # Pull the outputs out.

@@ -434,6 +434,15 @@ def do_fire_trial(args: argparse.Namespace) -> tuple[str, str] | None:
     env = dict(os.environ)
     env.pop("PRE_FLIGHT_ONLY", None)
     env["AGORA_DEBATE_SEAT_ENFORCE"] = "1"
+    # ADR-0084 (2026-12-13): this harness IS the run's client and
+    # DELIBERATELY kills/detaches it (method 1 = SIGKILL at t=270s, method
+    # 2 = graceful operator-stop) to MEASURE post-kill orphan work. That
+    # is exactly the marked-durable case ADR-0084 preserves the pre-ADR
+    # detach semantics for — without this flag the launcher's new
+    # stop-on-disconnect watchdog would detect the client death and
+    # graceful-stop the run 90s later, invalidating the orphan
+    # measurement. Frozen protocol: the client must not auto-cancel.
+    env["AGORA_DEBATE_DETACHED"] = "1"
     env["PROMPT_ONLY_OK"] = "1"
     # The driver's env-tunable ceilings (debate_session.py). Unset = frozen
     # defaults (10800 s / 100 acts), byte-identical to pre-GO launches; short
