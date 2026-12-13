@@ -1,8 +1,14 @@
 # ADR-0084: Client Disconnect Cancels the Run (Not Just Detaches the Viewer)
 
-> **Status:** Accepted (motion-18 closeout complete 2026-12-13, 30/30 —
-> verdict (c) structured-primary, pooled orphan ratio 0.2813; see
-> `docs/research/motion18-orphan-ratio-closeout.md`).
+> **Status:** Implemented (`b16f57e`, 2026-12-13): `ops/research/launch_debate.sh`
+> now fires the driver as a backgrounded host `docker exec` client and a
+> watchdog makes the client lifetime the stop signal — 3-predicate drain on
+> natural completion, graceful operator-stop 90s after an early client death,
+> direct-archive fallback for a stuck teardown, and `AGORA_DEBATE_DETACHED=1`
+> as the marked durable case. The Motion-18 harness opts into that flag (it
+> kills its own client by design to measure orphan work).
+> Motion-18 30/30 verdict (c) structured-primary, pooled orphan ratio 0.2813 —
+> see `docs/research/motion18-orphan-ratio-closeout.md`.
 > **Date:** 2026-12-13
 > **Deciders:** operator (Lama) + Charles (Hermes)
 
