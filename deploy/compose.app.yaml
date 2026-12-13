@@ -229,6 +229,10 @@ services:
       AGORA_EMBED_BASE_URL: "http://host.docker.internal:8095/v1"
       AGORA_EMBED_MODEL: "qwen3-embedding-0.6b"
       AGORA_EMBED_DIM: "1024"
+      # CPU embedding is slower per call than a network fetch: a full
+      # 64-passage batch (~59K chars) measures ~71 s — the web-fetcher's
+      # 30 s deadline made every batch time out (0 rows embedded).
+      AGORA_EMBED_TIMEOUT_S: "120"
       AGORA_LIBRARY_SEARCH_MODE: ${AGORA_LIBRARY_SEARCH_MODE:-hybrid}
       AGORA_MODEL_FAKE: "false"
       AGORA_MODEL_BASE_URL: http://host.docker.internal:8090/v1

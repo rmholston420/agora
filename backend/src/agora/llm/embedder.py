@@ -154,7 +154,7 @@ def make_embedder(settings: AgoraSettings) -> Embedder | None:
         model=settings.AGORA_EMBED_MODEL,
         api_key=settings.AGORA_EMBED_API_KEY,
         dim=settings.AGORA_EMBED_DIM,
-        timeout_s=settings.AGORA_FETCH_TOTAL_DEADLINE_S,
+        timeout_s=settings.AGORA_EMBED_TIMEOUT_S,
     )
 
 

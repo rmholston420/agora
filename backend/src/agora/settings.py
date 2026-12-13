@@ -132,6 +132,14 @@ class AgoraSettings(BaseSettings):
     #: embedder. `hybrid`/`vector` require an enabled embedder and degrade
     #: to FTS per call when it fails (ADR-0036 §4).
     AGORA_LIBRARY_SEARCH_MODE: str = Field(default="fts", pattern="^(fts|hybrid|vector)$")
+    #: ADR-0036 §1 / P9.1: per-call embed deadline (httpx timeout).
+    #: Distinct from AGORA_FETCH_TOTAL_DEADLINE_S (the web-fetcher's 30 s
+    #: envelope) — a CPU embedding model is slower per call than a network
+    #: fetch: a full 64-passage batch (~59K chars) on
+    #: Qwen3-Embedding-0.6B (llama.cpp, 16 cores) measures ~71 s, which
+    #: exceeds 30 s and made EVERY backfill batch time out (0 rows
+    #: embedded). 120 s default = 1.7x the measured 64-batch cost.
+    AGORA_EMBED_TIMEOUT_S: float = Field(default=120.0, gt=0)
 
     # --- search & fetch (SEC-4: distinct destination policies) ---
     AGORA_SEARCH_PROVIDER: str = Field(default="fake", pattern="^(fake|searxng|tavily)$")
