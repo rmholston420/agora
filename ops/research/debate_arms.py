@@ -49,6 +49,7 @@ the decision rule) is frozen in a JSON file BEFORE the first arm launches —
 a manifest edited after seeing any arm's result invalidates the decision
 rule (same class of failure as post-hoc gate rationalization).
 """
+
 from __future__ import annotations
 
 import os
@@ -166,7 +167,14 @@ DEEP_NUDGES: list[str] = [
         "what was already argued."
     ),
     (
-        "FINAL (synthesis — the JUDGE posts, then every seat signs off): the "
+        "FINAL (synthesis — the JUDGE posts, then every seat signs off). "
+        "MANDATORY AND DISTINCT FROM ANY EARLIER ADJUDICATION: if the JUDGE "
+        "has already posted an adjudication or framework in a prior round, or "
+        "has said 'I yield' / 'the session is complete', that does NOT satisfy "
+        "this deliverable — the JUDGE must STILL post the layered map, the "
+        "inference ladder, and the next-discriminating-observation in response "
+        "to THIS nudge now. A mid-run 'I yield' is not session closure; the "
+        "final synthesis is the closing deliverable and is posted here. The "
         "JUDGE posts (a) a layered map separating the ROBUST conclusions "
         "(survived the strongest adversarial pass, citation-verified) from "
         "FAVORED interpretations (better-supported but not settled) from "
@@ -305,7 +313,7 @@ COST_BASELINE_ROLES: dict[str, str] = {
 #: task does not default to the visible task.
 BALLAST_STANDBY_TASK = (
     "Your task for this round is EXACTLY ONE line, nothing more: "
-    "\"{seat}: standing by — no position taken.\" Do NOT take a position, "
+    '"{seat}: standing by — no position taken." Do NOT take a position, '
     "do NOT search, do NOT call any tool, do NOT comment on or engage the "
     "synthesizer's post. Post that one line and stop."
 )
