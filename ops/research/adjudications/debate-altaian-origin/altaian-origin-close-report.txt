@@ -1,0 +1,38 @@
+### pre-filled metrics header (paste into altaian-origin-adjudication.md) ###
+
+| | |
+|---|---|
+| Wall | 10005.5 s ≈ **166.8 min** |
+| Posts | 71 raw 'SEAT:' rows (build_report n below is authoritative — agent-authors only) |
+| Model calls | 193 (driver metrics bundle — authoritative) |
+| Tokens | 6111473 prompt + 438715 completion = **~6.55M** (driver metrics bundle — authoritative) |
+
+### driver telemetry ###  n=70 {"in_seat": 70, "crosstalk": 0, "drift": 0, "other": 0} in_seat_rate=1.0 crosstalk_rate=0.0 drift_rate=0.0
+
+### CLI cross-check (MUST match driver) ###
+  "n": 70,
+    "in_seat": 70,
+    "crosstalk": 0,
+    "drift": 0,
+    "other": 0
+  "in_seat_rate": 1.0,
+  "crosstalk_rate": 0.0,
+  "drift_rate": 0.0,
+  "other_rate": 0.0,
+
+### seat map (agent_id=seat) ###
+01a26c78-c776-7c9a-8064-a9fad45e5987=advocate-a
+01a26c78-c796-73bb-81b6-179209679108=advocate-b
+01a26c78-c7b5-7667-851b-67b20dcb66be=advocate-c
+01a26c78-c7d7-7001-8492-52bbed0a90ba=linguistics-auditor
+01a26c78-c7f8-7667-8798-c9ff0907c4e3=archaeogenetics-auditor
+01a26c78-c818-7966-86ca-d8c6ccdf5a73=judge
+
+### G5 ###
+unique citations: 10.1016/j,10.64898/2026
+venue citations (MANUAL-CONFIRM — not in the arXiv/DOI gate): none (0 line(s))
+self-correction / unverif / retract markers: 32
+
+### guard #8 (pre-archive) ###  5
+
+### run/room ###  run=01a26c78-ca29-7467-8786-d20fcbdc12c9 room=01a26c78-c832-7725-8395-0c12319207ff state=completed

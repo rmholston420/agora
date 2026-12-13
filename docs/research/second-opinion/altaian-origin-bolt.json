@@ -1,0 +1,50 @@
+{
+  "motion": "Northern and southern Altaian ethnogenesis requires distinct regional histories of continuity, migration, and Turkic language shift rather than a single common medieval founder population.",
+  "claims": [
+    {
+      "claim": "The judge's rubric scored the regional substrate model (A) highest (17) and the single common founder model (B) lowest (15).",
+      "grade": "supported",
+      "note": "Explicitly stated in Section G4 and the Verdict summary."
+    },
+    {
+      "claim": "The judge explicitly stated that the evidence did not discriminate and declined to declare a winner.",
+      "grade": "supported",
+      "note": "Cited in the Judge's disposition and the Verdict section."
+    },
+    {
+      "claim": "The judge named specific pending empirical tests: genome-wide F_ST, 6x6 subgroup matrix, and residual Moran's I.",
+      "grade": "supported",
+      "note": "Listed in the Judge's disposition as unresolved items."
+    },
+    {
+      "claim": "Only two DOIs appeared in the transcript, and both were verified as real and correctly characterized.",
+      "grade": "supported",
+      "note": "Confirmed by the G5 table in the adjudication artifact."
+    }
+  ],
+  "confidence_assessment": "The confidence in the factual record of the debate process (telemetry, citation verification, rubric scores) is very high due to multiple cross-checks (G1, G2, G3). However, the confidence in the 'PARTIALLY SUPPORTED' verdict is low because the core empirical discrimination required to establish *validity* was explicitly pending.",
+  "strongest_surviving_alternative": "Model C (repeated regional fusion), which was part of the trichotomy but appears less weighted in the final verdict justification than the A vs B tension.",
+  "dissent_points": [
+    {
+      "point": "The verdict of PARTIALLY SUPPORTED relies on rubric preference, not evidence.",
+      "why": "The judge explicitly rejected converting the two-point rubric gap into a verdict, noting it reflects 'ANCHOR' not 'VALIDITY'; empirical discrimination was pending."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The audit confirms the procedural adherence and the factual record of the debate, including the pending nature of crucial evidence. The verdict improperly elevates a rubric-favored structure over the judge's explicit declaration that the evidence was insufficient for a determination.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-altaian-origin/altaian-origin-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 1205,
+      "prompt_tokens": 3346,
+      "total_tokens": 4551,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}
