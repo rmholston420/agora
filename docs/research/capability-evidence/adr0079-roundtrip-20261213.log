@@ -1,0 +1,17 @@
+[ok  step 0] API healthy at http://127.0.0.1:18400
+[ok  step 0] battery sampling-controls-20261213T133019Z.json: control='seed' VERIFIED (A/B differ -> control affects the draw)
+[ok  step 0] lane FREE (http://127.0.0.1:8090/v1)
+[ok  step 1] scratch profile rt-0079-30581a76 (version 01a26fa6) requires 'seed'
+[ok  step 2] probe A BLOCKED (blocking=('seed',)) — CFG-005 fail-closed default live
+[ok  step 3] record 01a26fa6 stored (lane_match=true, verdict=verified)
+[ok  step 4] idempotent replay byte-identical (same record id)
+[ok  step 5] GET /verifications lists the record (lane_match=true)
+[ok  step 6] probe B ALLOWED — the gate opened from the stored record (blocked->allowed)
+[ok  step 7] probe C BLOCKED again — (delete)->blocked confirmed
+[ok  step 8] scratch profile rt-0079-30581a76 removed
+
+=== ADR-0079 LIVE ROUND-TRIP: PASS ===
+control='seed' lane=http://127.0.0.1:8090/v1 model=qwen3.8-27b-code
+blocked (0 records) -> verified record -> allowed -> delete -> blocked
+
+[cleanup] scratch rows for rt-0079-30581a76 purged (best-effort; check on RED)
