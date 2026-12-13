@@ -1,6 +1,6 @@
 # Evidence-Governed Multi-Agent Debate as a Tier-2 Decision Engine: A 41-Motion Field Study of the Agora Platform
 
-**Status:** submission-ready draft (numbers re-counted against repository state at 2026-12-12) · **Series state:** 41/41 motions closed (final series commit `4f62e67`; post-series flagship motion 21 closed 2026-12-11) · **a-1 state:** pilot complete (PROMOTE, 2026-12-11), full D-arm run staged and held (standing operator hold on 8+ h :8090 burns); A/B/C k-map frozen 2026-12-12 · **a-3 state:** CLOSED with erratum 2026-12-12 (NOT CONFIRMED at the frozen strict-< P1; P1′ calibrated rule pre-registered, `bacba4f`) · **Bolt lane:** series calibration log committed 2026-12-12 (50 draws, `e50ce94`)
+**Status:** submission-ready draft (numbers re-counted against repository state at 2026-12-12) · **Series state:** 41/41 motions closed (final series commit `4f62e67`; post-series flagship motion 21 closed 2026-12-11; post-series origin-debates deep arm 4/5 closed 2026-12-13 — Uralic/Yeniseian/Ket/Altaian, Appendix C, 5th live) · **a-1 state:** pilot complete (PROMOTE, 2026-12-11), full D-arm run staged and held (standing operator hold on 8+ h :8090 burns); A/B/C k-map frozen 2026-12-12 · **a-3 state:** CLOSED with erratum 2026-12-12 (NOT CONFIRMED at the frozen strict-< P1; P1′ calibrated rule pre-registered, `bacba4f`) · **Bolt lane:** series calibration log committed 2026-12-12 (50 draws, `e50ce94`)
 
 **Primary data sources (all paths relative to the Agora repository root):**
 `docs/research/debate-series-index.md` (per-motion master index) ·
@@ -880,6 +880,97 @@ omitted here to avoid transcription risk and are available per motion at
   §18 synthesis contract); `docs/adr/0078…0083` (this paper's backbone);
   `docs/adr/sdx-036…039` (forum invalid-class decomposition, the source of the
   attempt-12 lever work).
+
+---
+
+## Appendix C — Post-series flagship: the five-debate origin-debates deep arm
+
+Like the post-series flagship motion 21 (§4.1), this section reports a
+post-series extension of the same governed-debate class; it does **not** change
+the 41-motion core count or the §4 field results. It is reported at its
+in-flight state (4 of 5 closed, the 5th live at draft time) so the record is
+complete as the chain lands; the 5th row is filled in on close.
+
+**The object.** Five deep-arm debates — 6 bound seats × 6-nudge protocol
+(3 advocates + 2 auditors + a judge, five rounds + final synthesis) on one
+origin question each — fired serially on the packaged stack by a fail-closed
+supervisor (`ops/research/debate_serial_supervisor.sh`, `c166e36`) with a
+12-point pre-flight per fire. Each debate is a single model (Qwen3.8-27B,
+:8090, one slot), ~1.5–2.8 h, well under the operator's standing hold on 8+ h
+burns. The deep arm is the series' largest composition (6 working seats) and the
+first to require the platform-level fanout freeze (§2.3, `event_wake_recipients_max`
+frozen at the seat count — the 2-of-6 round-1 fanout trip recorded in the
+Uralic post-mortem) plus the B′ seat-enforcement flag (§3.3).
+
+**Verdict distribution (4 closed).** The deep arm's live judges were, if
+anything, *more* agnostic than the 41-motion series' typical "option (c)
+provisional + one decisive experiment" reflex — three of the four returned a
+no-winner / partially-supported posture rather than a settled verdict:
+
+| # | Motion | Wall | Posts | Calls | Total tok | Verdict (live judge) | Gold-standard conv. | Bolt |
+|---|--------|------|-------|-------|-----------|----------------------|--------------------|------|
+| 1 | Uralic | 10,061s (2.8h) | 73 | 146 | 4,680,906 | **SUPPORTED** (corridor East Siberia→Altai-Sayan→Ob-Yenisei→Volga-Kama) | STRONG | AGREES (label note) |
+| 2 | Yeniseian | 8,284s (2.3h) | 79 | 150 | 5,160,688 | **NEITHER** confirmed NOR refuted (negative half SUPPORTED) | STRONG | AGREES (calibration) |
+| 3 | Ket | 5,558s (92.6m) | 51 | 113 | 3,966,889 | **PARTIALLY SUPPORTED** (A/B tied, C null-default) | PARTIAL (2/3) | AGREES (scale) |
+| 4 | Altaian | 10,006s (2.8h) | 77 | 193 | 6,550,188 | **PARTIALLY SUPPORTED** (motion structure rubric-top) | PARTIAL | **FALSE** (4/4 supported — rationale) |
+| 5 | Ashina | live | — | — | — | in progress | — | — |
+
+**Closed-arm totals (1–4):** wall 33,909s (9.4 h), 280 posts, 602 model calls,
+**20,358,671 total tokens** (1,376,560 completion). Seat telemetry held the
+B′ floor on every draw: **in_seat 1.000 / crosstalk 0.000 / drift 0.000**
+(n=66, 72, 44, 70). G5: **0 fabricated citations across all 4 closed debates** —
+the sole nuance in the arm is Ket's 2 DOI/venue misattributions (a real paper
+cited under the DOI of a different one), which per §4.3 is a recorded nuance,
+not a G5 fail, and confined to a non-load-bearing "mechanism prior" entry.
+
+**The meta-pattern the arm adds.** The live judges diverged from the
+gold-standard Perplexity verdicts *only on the verdict label*, not on substance:
+gold "accepted" vs live "SUPPORTED" (Uralic, match); gold "accepted" vs live
+"NEITHER" (Yeniseian); gold "layered is best" vs live "no winner, construction
+stage" (Ket); gold "accepted" vs live "no winner" (Altaian). A PARTIAL gold
+convergence on a clean 6/6 debate consistently meant the live judge was more
+agnostic about *which structure to favor* — not that the debate was weak. This
+is the series' "option (c) provisional" reflex (P1) taken to its agnostic
+extreme on an open-origin question with no decisive in-room test, and it is the
+deep arm's substantive contribution to §4.2's verdict-distribution picture.
+
+**Bolt: a fourth dissent class, and the arm's highest-value second opinion.**
+The 4-closed draws extended the Bolt dissent taxonomy (§4.4) from three to four
+classes. Uralic/Yeniseian/Ket were the existing label / calibration /
+scale-calibration classes (all "AGREES" at the file level, one reading-note
+dissent each, no change). **Altaian was the first `agrees_with_primary_verdict
+= FALSE` of the arm** — and unlike the label-only FALSEs, its four claim grades
+were all `supported` (the factual record was fully verified) while the overall
+dissent was substantive: *"the verdict of PARTIALLY SUPPORTED relies on rubric
+preference, not evidence; the judge explicitly rejected converting the two-point
+rubric gap into a verdict ('ANCHOR not VALIDITY')."* Per the dissent calibration
+rule (§3.3), this was not a re-run trigger (the debate ran clean: 6/6, 0
+crosstalk, 0 fabricated) but an adjudication-rationale repair: the grade was
+re-grounded on the judge's six citation-verified robust observations (the
+"distinct regional histories" half) plus the single-common-founder being
+unconfirmed (the "rather than a single founder" half), with the rubric gap
+demoted to corroborating-only, and the grade (PARTIALLY SUPPORTED) unchanged.
+Net: the arm's most valuable Bolt outcome caught a real rationale weakness, not
+a label quibble. (Series calibration after Altaian: 54 motions, 284 claims,
+88.7% supported, 25 FALSE — `docs/research/bolt-calibration-log.md`.)
+
+**In-flight (Ashina).** The 5th debate (ashina-origin, run
+`01a26d11-8648-7e31-81a6-98cc73a473ca`) fired 2026-12-13 ~01:43 UTC under the
+same 6-seat/6-nudge protocol and the same fail-closed supervisor verify gate
+(rc==0 ∧ completed ∧ 6/6 seats ∧ archived). Its close (adjudication, gold
+convergence, Bolt) follows the identical §4 recipe on landing; this appendix is
+updated then with its row and the closed-arm totals re-counted over 5.
+
+**Artifacts.** Per-debate bundles under
+`ops/research/adjudications/debate-<motion>/` (adjudication, transcript,
+`metrics.json`, `state.json`, close report); gold-standard reference and
+convergence criteria in `docs/research/origin-debates/goldstandard-verdicts-staged.md`
+(`00e8304`) and `.../adjudication-criteria.md` (S70h pre-committed); run registry
+and close protocol in `docs/research/origin-debates/series-status.md`; series
+close hash per motion: Uralic `f2582ed`, Yeniseian `64ddd48`, Ket `26cf107`,
+Altaian `45fe873`.
+
+---
 
 *Drafting note: this paper is written from repository state at 2026-12-11 and
 re-counted against the repository at 2026-12-12 (the day of the Bolt series
