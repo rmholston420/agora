@@ -1,7 +1,8 @@
 # ADR-0084: Client Disconnect Cancels the Run (Not Just Detaches the Viewer)
 
-> **Status:** Accepted (pending motion-18 final 30/30 closeout — verdict already
-> locked at 22/30; see `docs/research/motion18-orphan-ratio-closeout.md`).
+> **Status:** Accepted (motion-18 closeout complete 2026-12-13, 30/30 —
+> verdict (c) structured-primary, pooled orphan ratio 0.2813; see
+> `docs/research/motion18-orphan-ratio-closeout.md`).
 > **Date:** 2026-12-13
 > **Deciders:** operator (Lama) + Charles (Hermes)
 
