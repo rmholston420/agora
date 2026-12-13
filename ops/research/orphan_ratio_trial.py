@@ -391,7 +391,10 @@ def short_run_gap_report() -> str:
     )
 
 
-def do_fire_trial(args: argparse.Namespace) -> int:
+def do_fire_trial(args: argparse.Namespace) -> str | None:
+    """Fire one trial. Returns the trial's run_id (the caller must wait for
+    it to drain the single :8090 slot before the next fire), or None when the
+    trial was skipped (already recorded — nothing is live)."""
     if args.method not in (1, 2):
         _fail("--method must be 1 or 2")
     if not (1 <= args.trial <= N_TRIALS):
@@ -400,7 +403,7 @@ def do_fire_trial(args: argparse.Namespace) -> int:
     done = load_done_trials()
     if args.trial in done:
         _log(f"trial {args.trial} already in {RESULTS.name} — skipping (resumable)")
-        return 0
+        return None
 
     mode = "SHORT" if getattr(args, "short", False) else "FULL-LENGTH"
     _log(f"=== fire-trial N={args.trial} method={args.method} mode={mode} (GPU) ===")
@@ -523,16 +526,51 @@ def do_fire_trial(args: argparse.Namespace) -> int:
         proc.wait(timeout=10)
     except subprocess.TimeoutExpired:
         proc.kill()
-    return 0
+    return run_id
+
+
+def wait_run_drained(run_id: str, timeout_s: float = 720.0, poll_s: float = 15.0) -> bool:
+    """Wait until a trial's run leaves (active, awaiting_operator).
+
+    Method-1 trials survive their client kill by design: the container-side
+    driver runs to the 900 s wall / 16-act cap AFTER the measurement read
+    (kill + 125 s). The next trial's 12-point pre-flight (point 7) REFUSES
+    while that run is still active — that is the intended slot serialization,
+    but the harness must WAIT for it, not abort. Budget: at read time
+    (~T+395 s) the run has <= ~505 s of wall left plus the 120 s reconcile
+    grace, so 720 s from the read is a safe bound. A run still alive past the
+    bound is a genuine RED (an unbounded unwatched run is a platform failure,
+    not a metric) and the caller fails closed. READ-ONLY psql only.
+    """
+    r = run_id.replace("'", "''")
+    state = ""
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        state = pg_one(f"select state::text from runs where id = '{r}';").strip()
+        if state and state not in ("active", "awaiting_operator"):
+            _log(f"previous run {run_id} drained (state={state})")
+            return True
+        time.sleep(poll_s)
+    _log(f"run {run_id} still not drained after {timeout_s:.0f} s (last state={state!r})")
+    return False
 
 
 def do_run_all(args: argparse.Namespace) -> int:
     done = load_done_trials()
     n = 0
+    pending_run: str | None = None
     for i in range(1, N_TRIALS + 1):
         if i in done:
             _log(f"trial {i} already done — skipping")
             continue
+        # Slot serialization: the PREVIOUS trial's run (especially method 1,
+        # which survives its client kill) may still be active when its
+        # measurement was read. Its next trial's pre-flight (point 7) refuses
+        # on an active run, so wait for the drain BEFORE the next fire.
+        if pending_run is not None and not wait_run_drained(pending_run):
+            _fail(f"previous run {pending_run} did not drain within 720 s — "
+                  f"aborting fail-closed; re-fire to resume from trial {i}")
+        pending_run = None
         method = 1 if i <= TRIALS_PER_METHOD else 2
         a = argparse.Namespace(
             method=method, trial=i, settle=args.settle,
@@ -540,8 +578,11 @@ def do_run_all(args: argparse.Namespace) -> int:
             short=getattr(args, "short", False),
         )
         _log(f"--- running {n + 1}/… of 30 (trial {i}, method {method}) ---")
-        do_fire_trial(a)
+        run_id = do_fire_trial(a)
+        pending_run = run_id
         n += 1
+    if pending_run is not None and not wait_run_drained(pending_run):
+        _fail(f"final run {pending_run} did not drain within 720 s")
     _log(f"run-all finished: fired {n} new trials")
     return 0
 
@@ -767,7 +808,8 @@ def main() -> int:
     if args.cmd == "dry-run":
         return do_dry_run(args)
     if args.cmd == "fire-trial":
-        return do_fire_trial(args)
+        do_fire_trial(args)  # returns the run_id (used only by run-all)
+        return 0
     if args.cmd == "run-all":
         return do_run_all(args)
     if args.cmd == "historical":
