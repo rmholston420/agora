@@ -55,9 +55,17 @@ mismatch-nuance class, none fabricated).
    the other three as no-code-change reading-notes).
 
 ## HELD GPU work (do NOT fire without explicit user OK — all exceed the 8h threshold)
-- **Motion 18 30-trial round** (~8.7 h). Fire-ready; 12-pt pre-flight current.
 - **a-1 D-arm** (~30 h). Pre-flight dry-run passed.
 - **a-1 A/B/C arms** (~2.7–3 d). k-map frozen; needs D first.
+
+## CLOSED after this handoff (2026-12-13)
+- **Motion 18 30-trial round — COMPLETE (30/30).** Verdict **(c) structured-primary**;
+  pooled orphan ratio 0.2813; graceful-stop orphans +3.2pp vs hard-kill.
+  Results `052ea9b`, closeout + ADR-0084 `32818d7`.
+- **ADR-0084 (client disconnect cancels the run) — IMPLEMENTED** in
+  `launch_debate.sh` (stop-on-disconnect watchdog; `b16f57e`+`8882f77`).
+  The M18 harness opts into `AGORA_DEBATE_DETACHED=1` to preserve the frozen
+  orphan measurement.
 
 ## USER standing rules (in force)
 - NO 8h+ GPU burns (use :8090 freely otherwise; 12-pt pre-flight before ≥1h burns).

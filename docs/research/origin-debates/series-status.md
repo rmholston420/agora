@@ -57,8 +57,9 @@ tree at that fire).
 
 ## Hard rules in force for this series
 
-- No 8h+ burns (user rule): each debate ~5.5–6h < 8h ✓. Motion 18 + a-1
-  D-arm stay HELD.
+- No 8h+ burns (user rule): each debate ~5.5–6h < 8h ✓. a-1 D-arm stays
+  HELD (Motion 18 closed 2026-12-13 — `052ea9b`/`32818d7`; ADR-0084 watchdog
+  implemented `b16f57e`).
 - No mid-run driver edits (launcher docker-cps at fire time).
 - `AGORA_DEBATE_ARM=deep AGORA_DEBATE_SEAT_ENFORCE=1` (launcher fails
   closed without the latter).
