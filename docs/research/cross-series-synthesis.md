@@ -29,7 +29,7 @@
 | 12 | Preference/scope UX | Preference-scope model + boundary batch + undo (c) | EXP REQ | — | T |
 | 13 | (D3) | PASS (full) | — | — | F |
 | 14 | Unit-of-work | Option (c): hybrid + explicit exceptions policy | — | — | F |
-| 15 | (D3) | PASS (full) | — | — | — |
+| 15 | (D3) | CLOSED — A/B/C/D completion-gate ablation (5 draws): self-check sufficient (0% accepted-but-wrong, all subsets; floor note) | — | — | — |
 | 16 | (calibration) | PASS (full); ρ decision open | EXP REQ | — | T |
 | 17 | Migration rule | CLOSED (probe executed: runtime-primary at data-entry edge + cap-hit cost clause adopted per Bolt refinement) | — | — | T |
 | 18 | Workflow classification (default) | Option (c); **PRIMARY default RESOLVED: (c) structured-primary** (orphan-ratio 30-trial, 2026-12-13; ADR-0084) | CLOSED | — | F |

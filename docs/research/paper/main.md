@@ -477,7 +477,10 @@ Existence Test** → remaining batches → 16).
 **Postscript (2026-12-13):** the proposed order held — **Motion 17's
 migration probe ran and closed** (runtime-primary at the data-entry edge,
 cap-hit cost clause adopted per the Bolt refinement;
-`17-probe-results.md` §11), and **Motion 18 ran and
+`17-probe-results.md` §11), **Motion 15's A/B/C/D completion-gate
+ablation closed** (5 draws × 16 cells: self-check sufficient, 0%
+accepted-but-wrong on all four subsets, floor note —
+`motion15-ablation/CLOSE-OUT.md`), and **Motion 18 ran and
 closed** as its 30-trial orphan-ratio ablation: verdict **(c)
 structured-primary**, pooled orphan ratio **0.2813**, and a two-method
 contrast showing graceful-stop orphans *more* (+3.2pp) than hard-kill. The
@@ -816,7 +819,7 @@ gate verdict is PASS for all 41.
 | 12 | D3 | Tiered preference-scope governance + undo first-class | EXP REQ (3-arm battery) | T |
 | 13 | D3 | Worktree = sole authority; semantic RAG augmentation | EXP REQ (battery v3) | F |
 | 14 | D3 | Slice-and-handoff default + named exception policy | EXP REQ (compute-matched battery) | F |
-| 15 | D3 | Risk-tiered four-status gates; option (c) | EXP REQ (A/B/C ablation) | — |
+| 15 | D3 | Risk-tiered four-status gates; option (c) | CLOSED (A/B/C/D ablation 5-draw: self-check sufficient, 0% accepted-but-wrong all subsets; `motion15-ablation/CLOSE-OUT.md`) | — |
 | 16 | D3 | Two-step config selection + overfit guard; ρ decision tree | EXP REQ (ρ vs SWE-bench) | T |
 | 17 | D3 | Partition by edge class, primacy by failure mode | CLOSED (probe: runtime-primary at data-entry + cap-hit cost clause, `17-probe-results.md` §11) | T |
 | 18 | D3 | Three-class task-lifetime hierarchy; PRIMARY resolved: (c) structured-primary | **CLOSED** (orphan_ratio 30-trial, 2026-12-13; ADR-0084) | F |

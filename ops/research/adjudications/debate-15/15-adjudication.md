@@ -134,9 +134,15 @@ is exactly this caveat).
   task on the shared 192k :8090 slot (incl. bounce-loop) + requirement-
   enumeration Jaccard overlap. Until measured, the risk line is a policy choice
   provisionally set HIGH, not an evidence-based calibration.
-- **ADR status: experiment required.** The structural design is settled; the
-  specific line + modality-per-tier is not, and no amount of debate substitutes
-  for the local measurement.
+- **ADR status: experiment required → CLOSED (2026-12-13).** The A/B/C/D
+  ablation ran (5 draws × 4 conditions × 4 tasks = 80/80,
+  `ops/research/motion15-ablation/`) and the frozen flip rule was applied:
+  Condition A accepted-but-wrong = **0% on all four subsets** (< 5%) →
+  **SELF-CHECK SUFFICIENT** (with floor note, n=5/cell). Closeout:
+  `ops/research/motion15-ablation/CLOSE-OUT.md`. The structural design is
+  settled; the specific line + modality-per-tier calibration now has a
+  measured anchor (gate arms cost +3.6% to +511% extra tokens; B false-rejects
+  a valid candidate once in five).
 - **Smallest experiment:** the A/B/C compute-matched ablation (Condition A
   self-check; Condition B same-model modality-shifted review; Condition C
   behavioral test generated from the requirement with implementation hidden),
