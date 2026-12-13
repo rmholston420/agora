@@ -46,7 +46,7 @@ async def _run(
             before = await unembedded_count(session)
         # Loop until nothing left or a pass embeds nothing (bounded).
         result = BackfillResult(scanned=0, embedded=0, failed_batches=0)
-        for _ in range(1000):
+        for pass_no in range(1000):
             async with factory() as session:
                 step = await embed_backfill(
                     session,
@@ -59,6 +59,12 @@ async def _run(
                 scanned=result.scanned + step.scanned,
                 embedded=result.embedded + step.embedded,
                 failed_batches=result.failed_batches + step.failed_batches,
+            )
+            print(
+                f"[pass {pass_no + 1}] embedded_so_far={result.embedded} "
+                f"this_pass={step.embedded} failed_batches={step.failed_batches} "
+                f"scanned={step.scanned}",
+                flush=True,
             )
             if step.embedded == 0:
                 break

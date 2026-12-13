@@ -15,12 +15,16 @@ here); both read and write go through raw SQL.
 from __future__ import annotations
 
 import json
+import logging
+import time
 from dataclasses import dataclass
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agora.llm.embedder import MAX_EMBED_BATCH, Embedder
+
+logger = logging.getLogger("agora.embed_backfill")
 
 
 @dataclass(frozen=True)
@@ -59,11 +63,17 @@ async def embed_backfill(
     failed_batches = 0
     for i in range(0, len(fetched), batch_size):
         chunk = fetched[i : i + batch_size]
+        t0 = time.perf_counter()
         res = await embedder.embed([row.text for row in chunk])
+        dt = time.perf_counter() - t0
         if res.outcome != "ok" or len(res.vectors) != len(chunk):
             # ADR-0036 §4: a failed batch leaves its rows NULL; the FTS
             # leg still covers them. Continue with the next batch.
             failed_batches += 1
+            logger.info(
+                "embed_backfill: batch %d FAILED after %.1fs (%d rows, %d chars) — leaving NULL",
+                i // batch_size + 1, dt, len(chunk), sum(len(r.text) for r in chunk),
+            )
             continue
         for row, vec in zip(chunk, res.vectors, strict=True):
             await session.execute(
@@ -72,6 +82,10 @@ async def embed_backfill(
             )
         await session.flush()
         embedded += len(chunk)
+        logger.info(
+            "embed_backfill: batch %d OK %.1fs (%d rows, %d chars)",
+            i // batch_size + 1, dt, len(chunk), sum(len(r.text) for r in chunk),
+        )
     return BackfillResult(scanned=scanned, embedded=embedded, failed_batches=failed_batches)
 
 
