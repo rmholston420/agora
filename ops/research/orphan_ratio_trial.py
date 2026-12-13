@@ -530,7 +530,8 @@ def do_fire_trial(args: argparse.Namespace) -> str | None:
 
 
 def wait_run_drained(run_id: str, timeout_s: float = 720.0, poll_s: float = 15.0) -> bool:
-    """Wait until a trial's run leaves (active, awaiting_operator).
+    """Wait until a trial's run leaves (active, awaiting_operator) AND its
+    activations are all terminal.
 
     Method-1 trials survive their client kill by design: the container-side
     driver runs to the 900 s wall / 16-act cap AFTER the measurement read
@@ -540,16 +541,34 @@ def wait_run_drained(run_id: str, timeout_s: float = 720.0, poll_s: float = 15.0
     (~T+395 s) the run has <= ~505 s of wall left plus the 120 s reconcile
     grace, so 720 s from the read is a safe bound. A run still alive past the
     bound is a genuine RED (an unbounded unwatched run is a platform failure,
-    not a metric) and the caller fails closed. READ-ONLY psql only.
+    not a metric) and the caller fails closed.
+
+    The ACTIVATION wait is the second half of the 2026-12-13 lesson: the
+    run row went terminal ~30 s BEFORE its last activation finished
+    reconciling (grace still settling), so a run-row-only wait lets the next
+    pre-flight's point-7 activation sub-check RED on a just-drained run.
+    Point 7 counts queued/running activations DB-wide, so this waits on the
+    same global predicate. READ-ONLY psql only.
     """
     r = run_id.replace("'", "''")
     state = ""
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
         state = pg_one(f"select state::text from runs where id = '{r}';").strip()
-        if state and state not in ("active", "awaiting_operator"):
-            _log(f"previous run {run_id} drained (state={state})")
+        if state and state in ("active", "awaiting_operator"):
+            time.sleep(poll_s)
+            continue
+        if not state:
+            time.sleep(poll_s)
+            continue
+        n_live = pg_one(
+            "select count(*) from activations where state in ('queued','running');"
+        ).strip()
+        if n_live == "0":
+            _log(f"previous run {run_id} drained (state={state}, 0 live activations)")
             return True
+        _log(f"run {run_id} terminal ({state}) but {n_live} activation(s) still "
+             f"reconciling — waiting")
         time.sleep(poll_s)
     _log(f"run {run_id} still not drained after {timeout_s:.0f} s (last state={state!r})")
     return False
