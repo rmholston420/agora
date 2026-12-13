@@ -24,7 +24,7 @@ hr { border:none; border-top:1px solid var(--line); margin:2.5rem 0; }
 strong { font-weight:650; }
 @media print { body { max-width:none; padding:0; } a { color:inherit; text-decoration:none; } pre,table { page-break-inside:avoid; } }
 </style></head><body><h1 id="evidence-governed-multi-agent-debate-as-a-tier-2-decision-engine-a-41-motion-field-study-of-the-agora-platform">Evidence-Governed Multi-Agent Debate as a Tier-2 Decision Engine: A 41-Motion Field Study of the Agora Platform</h1>
-<p><strong>Status:</strong> submission-ready draft (numbers re-counted against repository state at 2026-12-12) · <strong>Series state:</strong> 41/41 motions closed (final series commit <code>4f62e67</code>; post-series flagship motion 21 closed 2026-12-11) · <strong>a-1 state:</strong> pilot complete (PROMOTE, 2026-12-11), full D-arm run staged and held (standing operator hold on 8+ h :8090 burns); A/B/C k-map frozen 2026-12-12 · <strong>a-3 state:</strong> CLOSED with erratum 2026-12-12 (NOT CONFIRMED at the frozen strict-&lt; P1; P1′ calibrated rule pre-registered, <code>bacba4f</code>) · <strong>Bolt lane:</strong> series calibration log committed 2026-12-12 (50 draws, <code>e50ce94</code>)</p>
+<p><strong>Status:</strong> submission-ready draft (numbers re-counted against repository state at 2026-12-12) · <strong>Series state:</strong> 41/41 motions closed (final series commit <code>4f62e67</code>; post-series flagship motion 21 closed 2026-12-11; post-series origin-debates deep arm 4/5 closed 2026-12-13 — Uralic/Yeniseian/Ket/Altaian, Appendix C, 5th live) · <strong>a-1 state:</strong> pilot complete (PROMOTE, 2026-12-11), full D-arm run staged and held (standing operator hold on 8+ h :8090 burns); A/B/C k-map frozen 2026-12-12 · <strong>a-3 state:</strong> CLOSED with erratum 2026-12-12 (NOT CONFIRMED at the frozen strict-&lt; P1; P1′ calibrated rule pre-registered, <code>bacba4f</code>) · <strong>Bolt lane:</strong> series calibration log committed 2026-12-12 (50 draws, <code>e50ce94</code>)</p>
 <p><strong>Primary data sources (all paths relative to the Agora repository root):</strong>
 <code>docs/research/debate-series-index.md</code> (per-motion master index) ·
 <code>docs/research/cross-series-synthesis.md</code> (verdict rollup and meta-patterns) ·
@@ -1130,6 +1130,174 @@ omitted here to avoid transcription risk and are available per motion at
   <code>docs/adr/sdx-036…039</code> (forum invalid-class decomposition, the source of the
   attempt-12 lever work).</li>
 </ul>
+<hr />
+<h2 id="appendix-c-post-series-flagship-the-five-debate-origin-debates-deep-arm">Appendix C — Post-series flagship: the five-debate origin-debates deep arm</h2>
+<p>Like the post-series flagship motion 21 (§4.1), this section reports a
+post-series extension of the same governed-debate class; it does <strong>not</strong> change
+the 41-motion core count or the §4 field results. All five debates are closed
+(2026-12-13); the record below is complete.</p>
+<p><strong>The object.</strong> Five deep-arm debates — 6 bound seats × 6-nudge protocol
+(3 advocates + 2 auditors + a judge, five rounds + final synthesis) on one
+origin question each — fired serially on the packaged stack by a fail-closed
+supervisor (<code>ops/research/debate_serial_supervisor.sh</code>, <code>c166e36</code>) with a
+12-point pre-flight per fire. Each debate is a single model (Qwen3.8-27B,
+:8090, one slot), ~1.5–2.8 h, well under the operator's standing hold on 8+ h
+burns. The deep arm is the series' largest composition (6 working seats) and the
+first to require the platform-level fanout freeze (§2.3, <code>event_wake_recipients_max</code>
+frozen at the seat count — the 2-of-6 round-1 fanout trip recorded in the
+Uralic post-mortem) plus the B′ seat-enforcement flag (§3.3).</p>
+<p><strong>Verdict distribution (5 closed).</strong> The deep arm's live judges were, if
+anything, <em>more</em> agnostic than the 41-motion series' typical "option (c)
+provisional + one decisive experiment" reflex — but that pattern breaks exactly
+where the motion does not ask the judges to <em>choose</em> an origin, and that break
+is the arm's clearest result:</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Motion</th>
+<th>Wall</th>
+<th>Posts</th>
+<th>Calls</th>
+<th>Total tok</th>
+<th>Verdict (live judge)</th>
+<th>Gold-standard conv.</th>
+<th>Bolt</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Uralic</td>
+<td>10,061s (2.8h)</td>
+<td>73</td>
+<td>146</td>
+<td>4,680,906</td>
+<td><strong>SUPPORTED</strong> (corridor East Siberia→Altai-Sayan→Ob-Yenisei→Volga-Kama)</td>
+<td>STRONG</td>
+<td>AGREES (label note)</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Yeniseian</td>
+<td>8,284s (2.3h)</td>
+<td>79</td>
+<td>150</td>
+<td>5,160,688</td>
+<td><strong>NEITHER</strong> confirmed NOR refuted (negative half SUPPORTED)</td>
+<td>STRONG</td>
+<td>AGREES (calibration)</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Ket</td>
+<td>5,558s (92.6m)</td>
+<td>51</td>
+<td>113</td>
+<td>3,966,889</td>
+<td><strong>PARTIALLY SUPPORTED</strong> (A/B tied, C null-default)</td>
+<td>PARTIAL (2/3)</td>
+<td>AGREES (scale)</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Altaian</td>
+<td>10,006s (2.8h)</td>
+<td>77</td>
+<td>193</td>
+<td>6,550,188</td>
+<td><strong>PARTIALLY SUPPORTED</strong> (motion structure rubric-top)</td>
+<td>PARTIAL</td>
+<td><strong>FALSE</strong> (4/4 supported — rationale)</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Ashina</td>
+<td>7,320s (2.0h)</td>
+<td>64</td>
+<td>128</td>
+<td>4,141,635</td>
+<td><strong>SUPPORTED</strong> (individual-vs-clan asymmetry; genome a veto not a vote)</td>
+<td><strong>STRONG</strong></td>
+<td>AGREES (label note)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Closed-arm totals (all 5):</strong> wall 41,229s (11.4 h), 344 posts, 730 model calls,
+<strong>24,500,306 total tokens</strong> (1,643,679 completion). Seat telemetry held the
+B′ floor on every draw: <strong>in_seat 1.000 / crosstalk 0.000 / drift 0.000</strong>
+(n=66, 72, 44, 70, 57). G5: <strong>0 fabricated citations across all 5 debates</strong> —
+the sole nuance in the arm is Ket's 2 DOI/venue misattributions (a real paper
+cited under the DOI of a different one), which per §4.3 is a recorded nuance,
+not a G5 fail, and confined to a non-load-bearing "mechanism prior" entry.
+Ashina's run additionally <em>audited its own primary source</em>: the judge scoped the
+title's categorical "refutes" language to the ruling-line level and retired the
+2.3% West-Eurasian component as a ~3000-year-old signal moot for any 6th–7th-c.
+claim — a use of class-(a) citations with the skepticism the ledger requires.</p>
+<p><strong>The meta-pattern the arm adds.</strong> The live judges diverged from the
+gold-standard Perplexity verdicts <em>only on the verdict label</em>, not on substance:
+gold "accepted" vs live "SUPPORTED" (Uralic, match); gold "accepted" vs live
+"NEITHER" (Yeniseian); gold "layered is best" vs live "no winner, construction
+stage" (Ket); gold "accepted" vs live "no winner" (Altaian). A PARTIAL gold
+convergence on a clean 6/6 debate consistently meant the live judge was more
+agnostic about <em>which structure to favor</em> — not that the debate was weak. This
+is the series' "option (c) provisional" reflex (P1) taken to its agnostic
+extreme on an open-origin question with no decisive in-room test. <strong>Ashina is
+where the pattern breaks, and the break is the arm's cleanest result:</strong> the
+Ashina motion is <em>meta-scientific</em> — a claim about the <em>limits</em> of a single
+genome's evidential power (supports individual-level NE Asian ancestry,
+constrains models, but cannot alone locate the birthplace or establish the
+paternal line), not about the origin itself. The judge's "the present evidence
+does not discriminate among A/B/C" is a <em>different</em> question (which origin is
+correct) and does not contradict the motion, which never claimed A/B/C
+discrimination. Every clause of the motion is affirmatively endorsed (L0/L1
+SUPPORTED; "the genome is a veto, not a vote"; L3/L4 NOT ESTABLISHED), so
+Ashina converges with the gold at <strong>both</strong> the verdict level (gold "accepted" =
+live "SUPPORTED") and the structure level (same asymmetry, same three overclaims
+rejected, same next test — male-line Y-chr + source-dependency tree). It is the
+only debate of the five with a STRONG gold convergence, and it is STRONG <em>because</em>
+the motion is a scope-of-evidence claim rather than an origin claim.</p>
+<p><strong>Bolt: a fourth dissent class, and the arm's highest-value second opinion.</strong>
+The 4-closed draws extended the Bolt dissent taxonomy (§4.4) from three to four
+classes. Uralic/Yeniseian/Ket were the existing label / calibration /
+scale-calibration classes (all "AGREES" at the file level, one reading-note
+dissent each, no change). <strong>Altaian was the first <code>agrees_with_primary_verdict
+= FALSE</code> of the arm</strong> — and unlike the label-only FALSEs, its four claim grades
+were all <code>supported</code> (the factual record was fully verified) while the overall
+dissent was substantive: <em>"the verdict of PARTIALLY SUPPORTED relies on rubric
+preference, not evidence; the judge explicitly rejected converting the two-point
+rubric gap into a verdict ('ANCHOR not VALIDITY')."</em> Per the dissent calibration
+rule (§3.3), this was not a re-run trigger (the debate ran clean: 6/6, 0
+crosstalk, 0 fabricated) but an adjudication-rationale repair: the grade was
+re-grounded on the judge's six citation-verified robust observations (the
+"distinct regional histories" half) plus the single-common-founder being
+unconfirmed (the "rather than a single founder" half), with the rubric gap
+demoted to corroborating-only, and the grade (PARTIALLY SUPPORTED) unchanged.
+Net: the arm's most valuable Bolt outcome caught a real rationale weakness, not
+a label quibble. (Series calibration after Altaian: 54 motions, 284 claims,
+88.7% supported, 25 FALSE — <code>docs/research/bolt-calibration-log.md</code>.)</p>
+<p><strong>Ashina (5/5, closed).</strong> The final debate (ashina-origin, run
+<code>01a26d11-8648-7e31-81a6-98cc73a473ca</code>) fired 2026-12-13 ~01:43 UTC under the
+same 6-seat/6-nudge protocol and the same fail-closed supervisor verify gate
+(rc==0 ∧ completed ∧ 6/6 seats ∧ archived) and ran to a clean 7,320s / 6/6 /
+in_seat 1.000-crosstalk 0-drift 0 (n=57). It produced the arm's strongest
+verdict (SUPPORTED) and its only STRONG two-level gold convergence, because the
+motion is a scope-of-evidence claim rather than an origin claim (§ above). Its
+Bolt draw is the arm's cleanest: <strong>AGREES, 4/5 claim grades supported</strong> (the one
+unverifiable is the DOI-verification claim, which Bolt cannot check without web
+access — expected, not a miss); the single dissent is a label-semantics note
+("'SUPPORTED' grants definitive authority, sidelining the unresolved historical
+questions"), dispositioned by scoping the verdict to the <em>scope</em> of the genome's
+evidential power (it does not select among A/B/C), no grade change.</p>
+<p><strong>Artifacts.</strong> Per-debate bundles under
+<code>ops/research/adjudications/debate-&lt;motion&gt;/</code> (adjudication, transcript,
+<code>metrics.json</code>, <code>state.json</code>, close report); gold-standard reference and
+convergence criteria in <code>docs/research/origin-debates/goldstandard-verdicts-staged.md</code>
+(<code>00e8304</code>) and <code>.../adjudication-criteria.md</code> (S70h pre-committed); run registry
+and close protocol in <code>docs/research/origin-debates/series-status.md</code>; series
+close hash per motion: Uralic <code>f2582ed</code>, Yeniseian <code>64ddd48</code>, Ket <code>26cf107</code>,
+Altaian <code>45fe873</code>, Ashina <code>ad6c883</code>.</p>
+<hr />
 <p><em>Drafting note: this paper is written from repository state at 2026-12-11 and
 re-counted against the repository at 2026-12-12 (the day of the Bolt series
 calibration, the A-3 erratum + P1′ pre-registration, and the a-1 A/B/C
