@@ -391,10 +391,11 @@ def short_run_gap_report() -> str:
     )
 
 
-def do_fire_trial(args: argparse.Namespace) -> str | None:
-    """Fire one trial. Returns the trial's run_id (the caller must wait for
-    it to drain the single :8090 slot before the next fire), or None when the
-    trial was skipped (already recorded — nothing is live)."""
+def do_fire_trial(args: argparse.Namespace) -> tuple[str, str] | None:
+    """Fire one trial. Returns (run_id, room_id) — the caller must wait for
+    the run to drain the single :8090 slot AND the room to archive before the
+    next fire — or None when the trial was skipped (already recorded —
+    nothing is live)."""
     if args.method not in (1, 2):
         _fail("--method must be 1 or 2")
     if not (1 <= args.trial <= N_TRIALS):
@@ -526,12 +527,13 @@ def do_fire_trial(args: argparse.Namespace) -> str | None:
         proc.wait(timeout=10)
     except subprocess.TimeoutExpired:
         proc.kill()
-    return run_id
+    return (run_id, room_id)
 
 
-def wait_run_drained(run_id: str, timeout_s: float = 720.0, poll_s: float = 15.0) -> bool:
-    """Wait until a trial's run leaves (active, awaiting_operator) AND its
-    activations are all terminal.
+def wait_run_drained(run_id: str, room_id: str | None = None, timeout_s: float = 1200.0, poll_s: float = 15.0) -> bool:
+    """Wait until a trial's run leaves (active, awaiting_operator), its
+    activations are all terminal, AND (when room_id is given) its room is
+    archived.
 
     Method-1 trials survive their client kill by design: the container-side
     driver runs to the 900 s wall / 16-act cap AFTER the measurement read
@@ -539,7 +541,9 @@ def wait_run_drained(run_id: str, timeout_s: float = 720.0, poll_s: float = 15.0
     while that run is still active — that is the intended slot serialization,
     but the harness must WAIT for it, not abort. Budget: at read time
     (~T+395 s) the run has <= ~505 s of wall left plus the 120 s reconcile
-    grace, so 720 s from the read is a safe bound. A run still alive past the
+    grace, so the 1200 s overall bound from the read covers the run wall +
+    reconcile + the driver's post-stop teardown (trial 17 measured ~14 min
+    stop→archive). A run still alive past the
     bound is a genuine RED (an unbounded unwatched run is a platform failure,
     not a metric) and the caller fails closed.
 
@@ -548,9 +552,17 @@ def wait_run_drained(run_id: str, timeout_s: float = 720.0, poll_s: float = 15.0
     reconciling (grace still settling), so a run-row-only wait lets the next
     pre-flight's point-7 activation sub-check RED on a just-drained run.
     Point 7 counts queued/running activations DB-wide, so this waits on the
-    same global predicate. READ-ONLY psql only.
+    same global predicate.
+
+    The ROOM-ARCHIVE wait is the third half (method 2, trial 17→18): the
+    driver archives the room in its POST-STOP teardown (transcript extraction
+    first), which lands minutes after the run row goes terminal. The next
+    pre-flight's point 8 (<=5 non-archived open_forum/hybrid rooms) counts
+    it while the driver is still finishing — so wait on the same room
+    predicate point 8 uses. READ-ONLY psql only.
     """
     r = run_id.replace("'", "''")
+    room_r = room_id.replace("'", "''") if room_id else None
     state = ""
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
@@ -564,12 +576,24 @@ def wait_run_drained(run_id: str, timeout_s: float = 720.0, poll_s: float = 15.0
         n_live = pg_one(
             "select count(*) from activations where state in ('queued','running');"
         ).strip()
-        if n_live == "0":
-            _log(f"previous run {run_id} drained (state={state}, 0 live activations)")
-            return True
-        _log(f"run {run_id} terminal ({state}) but {n_live} activation(s) still "
-             f"reconciling — waiting")
-        time.sleep(poll_s)
+        if n_live != "0":
+            _log(f"run {run_id} terminal ({state}) but {n_live} activation(s) still "
+                 f"reconciling — waiting")
+            time.sleep(poll_s)
+            continue
+        if room_r:
+            room_arch = pg_one(
+                "select count(*) from rooms where id = '" + room_r + "' "
+                "and archived_at is null;"
+            ).strip()
+            if room_arch != "0":
+                _log(f"run {run_id} drained ({state}) but room still unarchived "
+                     f"(driver teardown in progress) — waiting")
+                time.sleep(poll_s)
+                continue
+        _log(f"previous run {run_id} drained (state={state}, 0 live activations"
+             + (", room archived" if room_r else "") + ")")
+        return True
     _log(f"run {run_id} still not drained after {timeout_s:.0f} s (last state={state!r})")
     return False
 
@@ -577,7 +601,7 @@ def wait_run_drained(run_id: str, timeout_s: float = 720.0, poll_s: float = 15.0
 def do_run_all(args: argparse.Namespace) -> int:
     done = load_done_trials()
     n = 0
-    pending_run: str | None = None
+    pending_run: tuple[str, str] | None = None
     for i in range(1, N_TRIALS + 1):
         if i in done:
             _log(f"trial {i} already done — skipping")
@@ -586,8 +610,8 @@ def do_run_all(args: argparse.Namespace) -> int:
         # which survives its client kill) may still be active when its
         # measurement was read. Its next trial's pre-flight (point 7) refuses
         # on an active run, so wait for the drain BEFORE the next fire.
-        if pending_run is not None and not wait_run_drained(pending_run):
-            _fail(f"previous run {pending_run} did not drain within 720 s — "
+        if pending_run is not None and not wait_run_drained(*pending_run):
+            _fail(f"previous run {pending_run[0]} did not drain within 1200 s — "
                   f"aborting fail-closed; re-fire to resume from trial {i}")
         pending_run = None
         method = 1 if i <= TRIALS_PER_METHOD else 2
@@ -597,11 +621,10 @@ def do_run_all(args: argparse.Namespace) -> int:
             short=getattr(args, "short", False),
         )
         _log(f"--- running {n + 1}/… of 30 (trial {i}, method {method}) ---")
-        run_id = do_fire_trial(a)
-        pending_run = run_id
+        pending_run = do_fire_trial(a)
         n += 1
-    if pending_run is not None and not wait_run_drained(pending_run):
-        _fail(f"final run {pending_run} did not drain within 720 s")
+    if pending_run is not None and not wait_run_drained(*pending_run):
+        _fail(f"final run {pending_run[0]} did not drain within 1200 s")
     _log(f"run-all finished: fired {n} new trials")
     return 0
 
@@ -827,7 +850,7 @@ def main() -> int:
     if args.cmd == "dry-run":
         return do_dry_run(args)
     if args.cmd == "fire-trial":
-        do_fire_trial(args)  # returns the run_id (used only by run-all)
+        do_fire_trial(args)  # returns (run_id, room_id) — used only by run-all
         return 0
     if args.cmd == "run-all":
         return do_run_all(args)
