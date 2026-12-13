@@ -486,6 +486,12 @@ structured-primary**, pooled orphan ratio **0.2813**, and a two-method
 contrast showing graceful-stop orphans *more* (+3.2pp) than hard-kill. The
 structural reading is now **ADR-0084** (client disconnect cancels the run,
 not just detaches the viewer), implemented in `launch_debate.sh`. See §5.3.
+And **Motion 06's 150-query battery NO-GO'd at its own pre-committed
+feasibility gate** (0 romanization queries in the historical log) and
+closed via the infeasibility fallback — a measured production-FTS
+baseline (S1 56% / S3 11% recall on the real query log) stands in for the
+battery; RRF fusion remains provisional (`motion06-rrf-feasibility-and-
+fallback.md`).
 
 ---
 
@@ -810,7 +816,7 @@ gate verdict is PASS for all 41.
 | 03 | D3 | Option (c): store owns status/recovery; transcript = evidence | EXP REQ (F6 test) | T |
 | 04 | D3 | Option (c): 2–3 personas + one structural axis | EXP REQ (67-pass) | T |
 | 05 | D3 | Retrieval-first vs long-context fill; option (c) adaptive routing | EXP REQ (ARA) | T |
-| 06 | D3 | Two-gate provisional: RRF default, no reranker before measurement | EXP REQ (150-query battery) | F |
+| 06 | D3 | Two-gate provisional: RRF default, no reranker before measurement | CLOSED via pre-committed infeasibility fallback (gate NO-GO: 0 S2 queries in log; production-FTS baseline measured: S1 56%, S3 11% recall) | F |
 | 07 | D3 | GraphRAG specialist adoption gate (conservative provisional) | EXP REQ (calibration anchor) | F |
 | 08 | D3 | Bounded adaptive controller; mechanical primary trigger | EXP REQ (4-arm/7-stratum) | F |
 | 09 | D3 | Claim-centered spine + non-coercive schema | EXP REQ (A/B/A/B study) | T |

@@ -77,7 +77,18 @@ displayed precision is flat — undetectable):
   dense-only ablation, reranker deferred, production monitoring)
   *immediately without further debate*. Per-stratum win/tie/fail map
   required. Named re-tunable knobs: RRF k, reranker K, fusion method.
-- **ADR status = EXPERIMENT REQUIRED** (150-query battery).
+- **ADR status = EXPERIMENT REQUIRED** (150-query battery) → **CLOSED
+  2026-12-13 via the pre-committed infeasibility fallback**: the §1
+  10-minute feasibility gate NO-GO'd (0 S2/romanization queries in the
+  entire historical local-retrieval log; corpus 2,407 passages / 496
+  sources). Fallback activated immediately per protocol §9: RRF fusion
+  stays provisional, dense-only is the operational ablation, reranker
+  deferred, production monitoring continues. A measured production-FTS
+  baseline over the real historical queries (S1 56%, S3 11% recall; the
+  identifier-stratum gap is real and probabilistic, not guaranteed) is
+  recorded in `ops/research/motion06-rrf-feasibility-and-fallback.md`.
+  Re-fire conditions are enumerated there (embedder now live on :8095 —
+  no longer a blocker).
 
 **Genuine residual (recorded, non-blocking):** "guaranteed" vs
 "probabilistic" framing of the identifier-stratum gap — affirmative:

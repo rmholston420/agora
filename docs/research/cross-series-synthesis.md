@@ -20,7 +20,7 @@
 | 03 | State-ownership map | Option (c), Tiers 2–3: store owns status/recovery, transcript = append-only evidence | EXP REQ | — | T |
 | 04 | Persona set vs evidence axis | Option (c): 2–3 personas + one diagnostic-dependent structural axis | EXP REQ | — | T |
 | 05 | (seat draw #1) | PASS (full); 0/0 seat telemetry | — | — | T |
-| 06 | Retrieval architecture | Two-gate provisional default, gated to 150-query battery | EXP REQ | — | F |
+| 06 | Retrieval architecture | Two-gate provisional default | CLOSED (infeasibility fallback, gate NO-GO; FTS baseline S1 56%/S3 11%) | — | F |
 | 07 | (GraphRAG) | Conservative provisional (c), pending calibration anchor | EXP REQ | — | F |
 | 08 | Autonomy bounding | Bounded adaptive controller (c), pending 4-arm/7-stratum | EXP REQ | — | F |
 | 09 | Oversight-task presentation | Claim-centered spine + non-coercive schema (c), pending A/B/A/B | EXP REQ | — | T |
