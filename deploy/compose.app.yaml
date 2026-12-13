@@ -213,6 +213,23 @@ services:
       # values as the durable fallback (inline + env_file, both on).
       AGORA_FETCH_ALLOW_PDF: ${AGORA_FETCH_ALLOW_PDF:-true}
       AGORA_FETCH_ALLOW_DOCUMENTS: ${AGORA_FETCH_ALLOW_DOCUMENTS:-true}
+      # P9.1 / ADR-0036: hybrid library search (RRF of the FTS leg + the
+      # vector leg). Standing capability (not a per-round lever), so inline
+      # defaults are the durable state — a plain recreate keeps hybrid on
+      # (per ADR-0082 the inline default is the source of truth; the
+      # operator can pin ${AGORA_LIBRARY_SEARCH_MODE:-fts} back with a
+      # shell export if ever needed). The endpoint is the CPU embedder
+      # llama-embedder-8095.service (Qwen3-Embedding-0.6B, 0.0.0.0:8095,
+      # restored 2026-12-13 — it previously lost its :8091 port to the
+      # Groot failsafe and sat dead; the sandbox-reach bind survives at
+      # 172.17.0.1:8095). SEC-4: host.docker.internal is trusted via
+      # AGORA_TRUSTED_LOCAL_HOSTS above; loopback-only, no cloud.
+      # Degrades fail-safe per ADR-0036 §4: any embedder failure on a call
+      # falls back to the FTS leg for that call (mode=fts_fallback).
+      AGORA_EMBED_BASE_URL: "http://host.docker.internal:8095/v1"
+      AGORA_EMBED_MODEL: "qwen3-embedding-0.6b"
+      AGORA_EMBED_DIM: "1024"
+      AGORA_LIBRARY_SEARCH_MODE: ${AGORA_LIBRARY_SEARCH_MODE:-hybrid}
       AGORA_MODEL_FAKE: "false"
       AGORA_MODEL_BASE_URL: http://host.docker.internal:8090/v1
       AGORA_MODEL_API_KEY: EMPTY
