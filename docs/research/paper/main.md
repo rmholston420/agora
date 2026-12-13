@@ -474,6 +474,13 @@ note, not a gate-affected discrepancy.)
 A proposed fire order is pre-declared (17 → 06 → 15/05 → 18 → **a-1 Tier-2
 Existence Test** → remaining batches → 16).
 
+**Postscript (2026-12-13):** the proposed order held — **Motion 18 ran and
+closed** as its 30-trial orphan-ratio ablation: verdict **(c)
+structured-primary**, pooled orphan ratio **0.2813**, and a two-method
+contrast showing graceful-stop orphans *more* (+3.2pp) than hard-kill. The
+structural reading is now **ADR-0084** (client disconnect cancels the run,
+not just detaches the viewer), implemented in `launch_debate.sh`. See §5.3.
+
 ---
 
 ## 5. Failure attribution: the validity catch
@@ -560,6 +567,15 @@ floor** of the gate (≤10% AND ≤10%).
   cross-check overrode the safety net; the 8-poll/8-min threshold was recorded as
   too tight for deep-run tails (index, B-3 watcher note).
 - **`fetch_url` HTML-only** (C-1) → ADR-0082 PDF/EPUB/DOCX (index, C-1 postscript).
+- **Motion 18 / ADR-0084 (post-paper, 2026-12-13):** the 30-trial
+  orphan-ratio ablation (verdict (c) structured-primary, pooled orphan
+  ratio 0.2813) showed the leak is the *absence of a cancellable parent
+  lifetime*, not the kill mechanism — graceful operator-stop orphans
+  **+3.2pp** more than hard client-kill (0.2983 vs 0.2667). ADR-0084
+  makes client disconnect **cancel the run** (not detach the viewer);
+  implemented as a stop-on-disconnect watchdog in `launch_debate.sh`
+  (`b16f57e`), with `AGORA_DEBATE_DETACHED=1` preserving the marked-durable
+  case (the M18 harness itself, which kills its client to measure the leak).
 
 ---
 
@@ -800,7 +816,7 @@ gate verdict is PASS for all 41.
 | 15 | D3 | Risk-tiered four-status gates; option (c) | EXP REQ (A/B/C ablation) | — |
 | 16 | D3 | Two-step config selection + overfit guard; ρ decision tree | EXP REQ (ρ vs SWE-bench) | T |
 | 17 | D3 | Partition by edge class, primacy by failure mode | Design: provisionally accepted; migration: EXP REQ | T |
-| 18 | D3 | Three-class task-lifetime hierarchy; PRIMARY unresolved by design | EXP REQ (orphan_ratio 30-trial) | F |
+| 18 | D3 | Three-class task-lifetime hierarchy; PRIMARY resolved: (c) structured-primary | **CLOSED** (orphan_ratio 30-trial, 2026-12-13; ADR-0084) | F |
 | 19 | D3 | Stable op identity + named delivery mode; durable ≠ exactly-once | Provisionally accepted (C1–C5) | F |
 | 20 | D3 | Invariants from 18/19 contracts; coverage = floor | EXP REQ (ablation) | T |
 | ane-1 | D2 | SUPPORTED as framing, NOT as empirical claim | — (hard pre-condition for EXP-1) | — |

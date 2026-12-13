@@ -448,6 +448,12 @@ GPU window" — we report the table count and flag the off-by-one as a record
 note, not a gate-affected discrepancy.)
 A proposed fire order is pre-declared (17 → 06 → 15/05 → 18 → <strong>a-1 Tier-2
 Existence Test</strong> → remaining batches → 16).</p>
+<p><strong>Postscript (2026-12-13):</strong> the proposed order held — <strong>Motion 18 ran and
+closed</strong> as its 30-trial orphan-ratio ablation: verdict <strong>(c)
+structured-primary</strong>, pooled orphan ratio <strong>0.2813</strong>, and a two-method
+contrast showing graceful-stop orphans <em>more</em> (+3.2pp) than hard-kill. The
+structural reading is now <strong>ADR-0084</strong> (client disconnect cancels the run,
+not just detaches the viewer), implemented in <code>launch_debate.sh</code>. See §5.3.</p>
 <hr />
 <h2 id="5-failure-attribution-the-validity-catch">5. Failure attribution: the validity catch</h2>
 <p>This section's case study is the strongest argument in the paper for the
@@ -569,6 +575,15 @@ floor</strong> of the gate (≤10% AND ≤10%).</p>
   cross-check overrode the safety net; the 8-poll/8-min threshold was recorded as
   too tight for deep-run tails (index, B-3 watcher note).</li>
 <li><strong><code>fetch_url</code> HTML-only</strong> (C-1) → ADR-0082 PDF/EPUB/DOCX (index, C-1 postscript).</li>
+<li><strong>Motion 18 / ADR-0084 (post-paper, 2026-12-13):</strong> the 30-trial
+  orphan-ratio ablation (verdict (c) structured-primary, pooled orphan
+  ratio 0.2813) showed the leak is the <em>absence of a cancellable parent
+  lifetime</em>, not the kill mechanism — graceful operator-stop orphans
+  <strong>+3.2pp</strong> more than hard client-kill (0.2983 vs 0.2667). ADR-0084
+  makes client disconnect <strong>cancel the run</strong> (not detach the viewer);
+  implemented as a stop-on-disconnect watchdog in <code>launch_debate.sh</code>
+  (<code>b16f57e</code>), with <code>AGORA_DEBATE_DETACHED=1</code> preserving the marked-durable
+  case (the M18 harness itself, which kills its client to measure the leak).</li>
 </ul>
 <hr />
 <h2 id="6-threats-to-validity">6. Threats to validity</h2>
@@ -905,8 +920,8 @@ gate verdict is PASS for all 41.</p>
 <tr>
 <td>18</td>
 <td>D3</td>
-<td>Three-class task-lifetime hierarchy; PRIMARY unresolved by design</td>
-<td>EXP REQ (orphan_ratio 30-trial)</td>
+<td>Three-class task-lifetime hierarchy; PRIMARY resolved: (c) structured-primary</td>
+<td><strong>CLOSED</strong> (orphan_ratio 30-trial, 2026-12-13; ADR-0084)</td>
 <td>F</td>
 </tr>
 <tr>
