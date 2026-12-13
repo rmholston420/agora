@@ -1,6 +1,6 @@
 # Bolt second-opinion lane — series calibration log
 
-*Generated 2026-12-13 02:15 UTC from `docs/research/second-opinion/*.json` (54 Bolt draws over 53 unique motions; a-3 has 2 draws).*
+*Generated 2026-12-13 03:55 UTC from `docs/research/second-opinion/*.json` (55 Bolt draws over 54 unique motions; a-3 has 2 draws).*
 
 ## What this log is (and is not)
 
@@ -111,12 +111,12 @@ is the durable part.
 
 ## Aggregates
 
-- **Bolt draws / unique motions:** 54 / 53
-- **Overall TRUE / FALSE:** 29 / 25
-- **FALSE (dissent) rate:** 46.3%
-- **Total claims:** 284  →  supported 252 (88.7%), unverifiable 25, unsupported 7
+- **Bolt draws / unique motions:** 55 / 54
+- **Overall TRUE / FALSE:** 30 / 25
+- **FALSE (dissent) rate:** 45.5%
+- **Total claims:** 289  →  supported 256 (88.6%), unverifiable 26, unsupported 7
 - **FALSE breakdown (24):** 3 with a factually-contradicted claim (unsupported>0 — check these) | 22 with NO contradicted claim (label-only / unverifiable-only dissents — non-blocking)
-- **Detector coverage:** a3_label_semantics=17, mixed_or_other=37
+- **Detector coverage:** a3_label_semantics=17, mixed_or_other=38
 
 ## Per-motion table
 
@@ -155,6 +155,7 @@ is the durable part.
 | ane-2 | FALSE | 5 | 5 | 0 | 0 | mixed |  |
 | ane-2-bprime | TRUE | 6 | 6 | 0 | 0 | mixed |  |
 | ane-3 | FALSE | 4 | 3 | 1 | 0 | mixed |  |
+| ashina-origin | TRUE | 5 | 4 | 1 | 0 | mixed |  |
 | b-1 | TRUE | 4 | 4 | 0 | 0 | mixed |  |
 | b-2 | TRUE | 5 | 4 | 1 | 0 | mixed |  |
 | b-3 | FALSE | 5 | 2 | 3 | 0 | mixed |  |

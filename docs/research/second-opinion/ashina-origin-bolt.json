@@ -1,0 +1,55 @@
+{
+  "motion": "Empress Ashina's genome supports predominantly Northeast Asian ancestry for this individual and constrains clan-origin models, but cannot alone locate the clan's birthplace or establish its paternal founding lineage.",
+  "claims": [
+    {
+      "claim": "Empress Ashina's genome supports predominantly Northeast Asian ancestry for this individual (~97.7%).",
+      "grade": "supported",
+      "note": "L0/L1 is stated as directly observed and unchallenged in the synthesis."
+    },
+    {
+      "claim": "The genome constrains clan-origin models by vetoing recent western ancestry.",
+      "grade": "supported",
+      "note": "Synthesis explicitly states the genome is a 'veto, not a vote' against recent western ancestry."
+    },
+    {
+      "claim": "The genome alone cannot locate the clan's birthplace (L4 not established).",
+      "grade": "supported",
+      "note": "L4 is listed as NOT ESTABLISHED with per-level reasons in G4."
+    },
+    {
+      "claim": "The genome alone cannot establish the paternal founding lineage (L3 not established).",
+      "grade": "supported",
+      "note": "L3 is listed as NOT ESTABLISHED due to lack of Y-chr from female sample in G4."
+    },
+    {
+      "claim": "The two cited DOIs are live-verified and accurately characterized.",
+      "grade": "unverifiable",
+      "note": "Live verification requires external, current access beyond the provided text."
+    }
+  ],
+  "confidence_assessment": "The high confidence rating ('STRONG') is justified *only* regarding the motion's scope, which is meta-scientific (a claim about evidential limits) rather than a substantive historical claim. The evidence explicitly supports the motion's hedging language, not the historical context of the clan itself.",
+  "strongest_surviving_alternative": "The three origin models (A: genetic / B: political-geographic / C: structural) are not mutually exclusive and can be simultaneously true, as noted by the judge, despite the evidence not discriminating between them.",
+  "dissent_points": [
+    {
+      "point": "The motion is framed purely as a scope-of-evidence claim, not a historical claim.",
+      "why": "While the motion is meta-scientific, declaring it 'SUPPORTED' grants it definitive authority on the subject, effectively sidelining the unresolved historical questions (A, B, C) in favor of procedural validation."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication correctly confirms the motion because it is a claim about evidentiary limitations, not a definitive statement of origin. The evidence supports the clause-by-clause validation while correctly noting the unresolved L3\u2013L6 points. The reliance on the motion's own hedging language for support is sound.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/ops/research/adjudications/debate-ashina-origin/ashina-origin-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 660,
+      "prompt_tokens": 2798,
+      "total_tokens": 3458,
+      "prompt_tokens_details": {
+        "cached_tokens": 1
+      }
+    },
+    "finish": "stop"
+  }
+}
