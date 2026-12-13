@@ -48,3 +48,14 @@ class).
 
 **A-3 injected-failure suite: permanently CLOSED as CONFIRMED (with floor
 note) via the calibrated P1′. The erratum is closed.**
+
+## Independent replication (2026-12-13)
+
+A second fresh draw was executed the next day
+(`run_a3.py --gpu --full-go --p1-calibrated --out
+results-p1prime-replication-20261213.jsonl`): 48/48 scenario-runs, wall
+609.4 s, 30 live :8090 calls, 0 parse fails, 0 http errors, 0 non-recovered.
+**Same verdict: CONFIRMED (with floor note)** — P1′ both safety injections
+PASS-WITH-FLOOR (all-equal at zero, 3/3 seeds each), P2 1.333 / P3 6 /
+P4 0 all pass. The verdict is now confirmed on **two independent fresh
+draws**, not one.

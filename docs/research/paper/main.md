@@ -1,6 +1,6 @@
 # Evidence-Governed Multi-Agent Debate as a Tier-2 Decision Engine: A 41-Motion Field Study of the Agora Platform
 
-**Status:** submission-ready draft (numbers re-counted against repository state at 2026-12-12) · **Series state:** 41/41 motions closed (final series commit `4f62e67`; post-series flagship motion 21 closed 2026-12-11; post-series origin-debates deep arm 4/5 closed 2026-12-13 — Uralic/Yeniseian/Ket/Altaian, Appendix C, 5th live) · **a-1 state:** pilot complete (PROMOTE, 2026-12-11), full D-arm run staged and held (standing operator hold on 8+ h :8090 burns); A/B/C k-map frozen 2026-12-12 · **a-3 state:** CLOSED with erratum 2026-12-12 (NOT CONFIRMED at the frozen strict-< P1; P1′ calibrated rule pre-registered, `bacba4f`) · **Bolt lane:** series calibration log committed 2026-12-12 (50 draws, `e50ce94`)
+**Status:** submission-ready draft (numbers re-counted against repository state at 2026-12-12) · **Series state:** 41/41 motions closed (final series commit `4f62e67`; post-series flagship motion 21 closed 2026-12-11; post-series origin-debates deep arm 4/5 closed 2026-12-13 — Uralic/Yeniseian/Ket/Altaian, Appendix C, 5th live) · **a-1 state:** pilot complete (PROMOTE, 2026-12-11), full D-arm run staged and held (standing operator hold on 8+ h :8090 burns); A/B/C k-map frozen 2026-12-12 · **a-3 state:** CLOSED 2026-12-12 — P1′ fresh-draw re-fire **CONFIRMED (with floor note)**, erratum closed (`602fcb0`); independent replication draw 2026-12-13 reproduces the verdict (`results-p1prime-replication-20261213.jsonl`) · **Bolt lane:** series calibration log committed 2026-12-12 (50 draws, `e50ce94`)
 
 **Primary data sources (all paths relative to the Agora repository root):**
 `docs/research/debate-series-index.md` (per-motion master index) ·
@@ -836,7 +836,7 @@ gate verdict is PASS for all 41.
 | b-4 | D1 | AFFIRMED with scope caveat (narrow: effectively undisputed; broad: open) | DATA REQ (usage corpus) | T |
 | a-1 | D1 | SUPPORTED as three-tier escalation; literal two-tier framing incomplete | EXP REQ (four-arm test = §8) | F (genuine) |
 | a-2 | D1 | Workload-qualified causal-pathway hypothesis (0.68–0.72) | — (Jaccard pilot named) | F |
-| a-3 | D1 | Authority Matrix v2 (3 columns); **CLOSED w/ erratum 2026-12-12 — NOT CONFIRMED at the frozen strict-< P1** (zero-floor: both arms equally safe, 0 violations; P1′ calibrated rule pre-registered `bacba4f`, re-fire staged) | — | F |
+| a-3 | D1 | Authority Matrix v2 (3 columns); **CLOSED 2026-12-12 — CONFIRMED (with floor note)** (P1′ fresh draw `602fcb0`; zero-floor: both arms equally safe, 0 violations; independent replication 2026-12-13) | — | F |
 | a-4 | D1 | Axis-neutral record schema; intermediate condition = named falsifier | — | — |
 | a-5 | D1 | Regime-conditional: verification-first in detectable+high-cost (0.80) | — | F |
 | c-1 | D1 | CONFIRMED+strengthened: snippet-vs-passage gap structural (two senses) | — | T |
@@ -1020,6 +1020,7 @@ differs from a direct file count, the most recent direct count is reported
 with its provenance: the Bolt lane is **50 draws / 26 T / 24 F** (re-counted
 2026-12-12, §4.4) — the synthesis's 36-draw 18/18 rollup and the 2026-12-11
 draft's 18/20 file-level figure both predate the post-series draws and are
-retained only for provenance. The a-3 verdict is reported at its post-erratum
-state (NOT CONFIRMED at the frozen strict-< P1; P1′ pre-registered), and the
-a-1 full run is reported as staged-and-held, not in-flight.*
+retained only for provenance. The a-3 verdict is reported at its closed
+state (CONFIRMED with floor note via the calibrated P1′ fresh draw,
+`602fcb0`), and the a-1 full run is reported as staged-and-held, not
+in-flight.*
