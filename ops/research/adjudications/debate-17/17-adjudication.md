@@ -95,7 +95,7 @@ boundary-cast-lint, per edge.
 | Component | Status |
 |---|---|
 | Design (partition, option c, failure-mode primacy, two-rule guard, taxonomy) | **Provisionally accepted** (4/4 convergence) |
-| Migration rule (specific edge order, per-edge guard config, stub sequencing) | **Experiment required** (probe resolves calibration) |
+| Migration rule (specific edge order, per-edge guard config, stub sequencing) | **REVISION ADOPTED** (probe executed + closed; runtime-primary at data-entry + cap-hit cost clause; see `17-probe-results.md` §11) |
 | Flip inequality | **Pre-registered** (empirical terms from probe; cost terms = operator judgment) |
 | cast() loophole + boundary-cast-lint | **Provisionally accepted as load-bearing** (non-optional at typed-primary edges) |
 

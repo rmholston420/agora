@@ -67,3 +67,50 @@ Source: `docs/research/second-opinion/17-probe-results-bolt.json`.
 **Net Bolt calibration:** AGREES (the probe confirms runtime primacy for
 value-drift at this edge). Its substantive refinement — carry the
 truncation/verbosity cost into the rule — matches finding #2 and is adopted.
+
+## 11. Migration rule — REVISION + ADR status update (deliverable §10)
+
+Per the protocol's deliverable, the probe converts the migration rule's
+"experiment required" status using its pre-committed criteria. Outcome:
+
+- **Partition:** clauses 1 & 2 (load-bearing) HOLD; clause 3 reads as the
+  intended negative control (C = A + B, additive, not cheaper than A alone).
+- **Primacy:** RESOLVED — runtime is primary at this value-dominant
+  data-entry edge (#6: 0.7 B/C vs 0.0 A).
+- **Guard:** non-triggering backstop here (0% leakage all arms) — its
+  catch-rate remains undemonstrated pending a leakage-inducing task set.
+- **Flip inequality:** no flip (LHS 0.0 < RHS 1.0, provisional weights).
+- **Bolt refinement (adopted):** the rule must carry the measured
+  truncation/verbosity cost, not only the error-catching benefit.
+
+**REVISED migration rule (data-entry / value-dominant edges), as
+executed:**
+
+1. Runtime validation is **primary** at the edge; the typed model is the
+   output contract at the internal edge (do not type the boundary to
+   *catch* value drift — a static checker catches 0 of it).
+2. Typed signatures + two-rule `Any`-erosion guard remain a **backstop**
+   at typed-primary (structural) edges; at data-entry edges they are
+   optional and their catch-rate is unproven on this task set.
+3. **Cap-hit cost is load-bearing (new, per Bolt refinement):** typing /
+   layering measurably increases completion verbosity → 2048-cap
+   truncation (cap-hit A=0.25, C=0.35 vs B=0.0). Any typed edit at this
+   edge must (a) carry a raised edit-output cap or (b) trim typed
+   verbosity — the trade is completeness (partial-edit B=0.25 vs
+   A/C=0.0) against truncation risk; choose per edge, record the choice.
+4. Sequencing unchanged: stubs → `disallow_any_expr` →
+   boundary-cast-lint, per edge.
+
+**ADR status (post-probe):**
+
+| Component | Status |
+|---|---|
+| Design (partition, option c, failure-mode primacy, two-rule guard, taxonomy) | **Accepted (revised)** — partition clauses 1–2 confirmed at the anchor edge; guard retained as backstop (catch-rate undemonstrated) |
+| Migration rule (per-edge order, guard config, stub sequencing) | **REVISION ADOPTED** — runtime-primary at data-entry + cap-hit cost clause (above); EXPERIMENT REQUIRED **CLOSED** for the anchor edge class |
+| Flip inequality | Pre-registered; evaluated — no flip (provisional weights) |
+| cast() loophole + boundary-cast-lint | Provisionally accepted as load-bearing (unchanged) |
+
+*Scope note:* the confirmation binds the **anchor edge class**
+(data-entry, value-dominant), bounded by the pre-probe boundary
+inventory; generalization to other edge classes remains per-edge, per
+the protocol's §9 (one boundary, not a whole-repo decree).

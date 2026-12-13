@@ -31,8 +31,8 @@
 | 14 | Unit-of-work | Option (c): hybrid + explicit exceptions policy | — | — | F |
 | 15 | (D3) | PASS (full) | — | — | — |
 | 16 | (calibration) | PASS (full); ρ decision open | EXP REQ | — | T |
-| 17 | Migration rule | Design provisionally accepted, migration rule set | — | — | T |
-| 18 | Workflow classification (default) | Option (c); **PRIMARY default remains UNRESOLVED** pending inventory | EXP REQ | — | F |
+| 17 | Migration rule | CLOSED (probe executed: runtime-primary at data-entry edge + cap-hit cost clause adopted per Bolt refinement) | — | — | T |
+| 18 | Workflow classification (default) | Option (c); **PRIMARY default RESOLVED: (c) structured-primary** (orphan-ratio 30-trial, 2026-12-13; ADR-0084) | CLOSED | — | F |
 | 19 | Durability contract | Stable op-identity + named delivery mode; at-least-once substrate, exactly-once per-tier | — | — | F |
 | 20 | Verification scheme | Invariants from 18/19 contracts; generated transition tests; per-fault regression | EXP REQ (ablation-gated) | — | T |
 | ane-1 | ANE origin framing | SUPPORTED as **framing** recommendation (narrow), NOT as empirical claim; "structured family" more honest default | — | narrow | — |
@@ -155,6 +155,9 @@ verdicts**: (1) the **gate verdict** (G1–G5 met, a decision artifact was produ
 **substantive verdict** (what the evidence actually supports). "PASS (full)" attaches only to
 (1). This forces the honest case — e.g. motion 18's PRIMARY default "remains unresolved" even
 though the gate PASSED (full) — to be written out rather than hidden behind a green gate.
+(That honest residue was later settled by the 30-trial orphan-ratio ablation → (c)
+structured-primary, ADR-0084, 2026-12-13 — the convention preserved the claim in a testable
+state in the meantime.)
 
 ### 3.3 Bolt second-opinion: 3 genuine FALSE classes + wording refinements
 Bolt (a 4B-class CPU model) was used as an independent second reader on 36 of 41. It agreed
@@ -209,8 +212,13 @@ emerged (each gated, not declared final):
   deterministic regression (20).
 - **Presentation:** layered progressive disclosure + user-selectable expert views (11);
   claim-centered spine with chat demoted to one channel (09).
-The honest residue: motion 18's **default classification for a new, unclassified workflow is
-still unresolved** — deferred to an inventory measurement, not argued to death.
+The former honest residue — motion 18's **default classification for a new,
+unclassified workflow** — is **RESOLVED** by the 30-trial orphan-ratio
+ablation (2026-12-13): verdict **(c) structured-primary** (pooled orphan
+ratio 0.2813; graceful-stop orphans +3.2pp vs hard-kill, so the leak is the
+absence of a cancellable parent lifetime, not the kill mechanism) →
+**ADR-0084** (client disconnect cancels the run), implemented in
+`launch_debate.sh` (`b16f57e`).
 
 ### 4.2 Archaeogenomics (ANE, IE) — "observation settled, interpretation is a tournament"
 The empirical dossiers are the cleanest demonstrations of P2/P3/P4/P5. The observation layers

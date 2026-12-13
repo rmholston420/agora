@@ -23,7 +23,8 @@ a:hover { text-decoration:underline; }
 hr { border:none; border-top:1px solid var(--line); margin:2.5rem 0; }
 strong { font-weight:650; }
 @media print { body { max-width:none; padding:0; } a { color:inherit; text-decoration:none; } pre,table { page-break-inside:avoid; } }
-</style></head><body><h1 id="evidence-governed-multi-agent-debate-as-a-tier-2-decision-engine-a-41-motion-field-study-of-the-agora-platform">Evidence-Governed Multi-Agent Debate as a Tier-2 Decision Engine: A 41-Motion Field Study of the Agora Platform</h1>
+</style></head><body>
+<h1 id="evidence-governed-multi-agent-debate-as-a-tier-2-decision-engine-a-41-motion-field-study-of-the-agora-platform">Evidence-Governed Multi-Agent Debate as a Tier-2 Decision Engine: A 41-Motion Field Study of the Agora Platform</h1>
 <p><strong>Status:</strong> submission-ready draft (numbers re-counted against repository state at 2026-12-12) · <strong>Series state:</strong> 41/41 motions closed (final series commit <code>4f62e67</code>; post-series flagship motion 21 closed 2026-12-11; post-series origin-debates deep arm 4/5 closed 2026-12-13 — Uralic/Yeniseian/Ket/Altaian, Appendix C, 5th live) · <strong>a-1 state:</strong> pilot complete (PROMOTE, 2026-12-11), full D-arm run staged and held (standing operator hold on 8+ h :8090 burns); A/B/C k-map frozen 2026-12-12 · <strong>a-3 state:</strong> CLOSED 2026-12-12 — P1′ fresh-draw re-fire <strong>CONFIRMED (with floor note)</strong>, erratum closed (<code>602fcb0</code>); independent replication draw 2026-12-13 reproduces the verdict (<code>results-p1prime-replication-20261213.jsonl</code>) · <strong>Bolt lane:</strong> series calibration log committed 2026-12-12 (50 draws, <code>e50ce94</code>)</p>
 <p><strong>Primary data sources (all paths relative to the Agora repository root):</strong>
 <code>docs/research/debate-series-index.md</code> (per-motion master index) ·
@@ -448,7 +449,10 @@ GPU window" — we report the table count and flag the off-by-one as a record
 note, not a gate-affected discrepancy.)
 A proposed fire order is pre-declared (17 → 06 → 15/05 → 18 → <strong>a-1 Tier-2
 Existence Test</strong> → remaining batches → 16).</p>
-<p><strong>Postscript (2026-12-13):</strong> the proposed order held — <strong>Motion 18 ran and
+<p><strong>Postscript (2026-12-13):</strong> the proposed order held — <strong>Motion 17's
+migration probe ran and closed</strong> (runtime-primary at the data-entry edge,
+cap-hit cost clause adopted per the Bolt refinement;
+<code>17-probe-results.md</code> §11), and <strong>Motion 18 ran and
 closed</strong> as its 30-trial orphan-ratio ablation: verdict <strong>(c)
 structured-primary</strong>, pooled orphan ratio <strong>0.2813</strong>, and a two-method
 contrast showing graceful-stop orphans <em>more</em> (+3.2pp) than hard-kill. The
@@ -467,16 +471,16 @@ verdict</strong> ("Arm D mis-scored even when perfectly reproducing the gold"; c
 R5/A3):</p>
 <ol>
 <li><strong>4 of the 12 frozen golds failed their own rubric</strong> (self-test 8/12, not 12/12).
-   Root causes were <em>scorer-rule</em> bugs, not rubric content:
-   - <strong>Nuance lists treated as required-sets:</strong> the nuance lists are <em>synonym
+   Root causes were <em>scorer-rule</em> bugs, not rubric content:</li>
+<li><strong>Nuance lists treated as required-sets:</strong> the nuance lists are <em>synonym
      sets</em> (four phrasings of one qualifier concept), but the rule required ALL
      present → ie-1/ie-3/b-3 golds scored "partial". Fix: ≥1 nuance phrase
-     suffices.
-   - <strong>Negation-blind wrong-signal matching:</strong> motion 06's gold literally says
+     suffices.</li>
+<li><strong>Negation-blind wrong-signal matching:</strong> motion 06's gold literally says
      "NOT retrieval-first unconditionally"; the <code>wrong_signal</code> matched the phrase
      <em>inside its own negation</em> → the gold scored "wrong". Fix: a 24-character
-     negation lookbehind — a wrong-signal fires only when un-negated.
-   - Verified both directions: gold self-test <strong>12/12</strong> (was 8/12), and 6/6
+     negation lookbehind — a wrong-signal fires only when un-negated.</li>
+<li>Verified both directions: gold self-test <strong>12/12</strong> (was 8/12), and 6/6
      adversarial genuinely-wrong answers <strong>still</strong> score wrong — "the fix
      tightened, not loosened".</li>
 <li><strong>Arm-symmetry bias:</strong> Arms A/B/C were graded on their one-line DECISION, Arm D
@@ -914,7 +918,7 @@ gate verdict is PASS for all 41.</p>
 <td>17</td>
 <td>D3</td>
 <td>Partition by edge class, primacy by failure mode</td>
-<td>Design: provisionally accepted; migration: EXP REQ</td>
+<td>CLOSED (probe: runtime-primary at data-entry + cap-hit cost clause, <code>17-probe-results.md</code> §11)</td>
 <td>T</td>
 </tr>
 <tr>
@@ -1324,4 +1328,6 @@ draft's 18/20 file-level figure both predate the post-series draws and are
 retained only for provenance. The a-3 verdict is reported at its closed
 state (CONFIRMED with floor note via the calibrated P1′ fresh draw,
 <code>602fcb0</code>), and the a-1 full run is reported as staged-and-held, not
-in-flight.</em></p></body></html>
+in-flight.</em></p>
+</body>
+</html>

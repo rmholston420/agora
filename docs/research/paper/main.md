@@ -474,7 +474,10 @@ note, not a gate-affected discrepancy.)
 A proposed fire order is pre-declared (17 → 06 → 15/05 → 18 → **a-1 Tier-2
 Existence Test** → remaining batches → 16).
 
-**Postscript (2026-12-13):** the proposed order held — **Motion 18 ran and
+**Postscript (2026-12-13):** the proposed order held — **Motion 17's
+migration probe ran and closed** (runtime-primary at the data-entry edge,
+cap-hit cost clause adopted per the Bolt refinement;
+`17-probe-results.md` §11), and **Motion 18 ran and
 closed** as its 30-trial orphan-ratio ablation: verdict **(c)
 structured-primary**, pooled orphan ratio **0.2813**, and a two-method
 contrast showing graceful-stop orphans *more* (+3.2pp) than hard-kill. The
@@ -815,7 +818,7 @@ gate verdict is PASS for all 41.
 | 14 | D3 | Slice-and-handoff default + named exception policy | EXP REQ (compute-matched battery) | F |
 | 15 | D3 | Risk-tiered four-status gates; option (c) | EXP REQ (A/B/C ablation) | — |
 | 16 | D3 | Two-step config selection + overfit guard; ρ decision tree | EXP REQ (ρ vs SWE-bench) | T |
-| 17 | D3 | Partition by edge class, primacy by failure mode | Design: provisionally accepted; migration: EXP REQ | T |
+| 17 | D3 | Partition by edge class, primacy by failure mode | CLOSED (probe: runtime-primary at data-entry + cap-hit cost clause, `17-probe-results.md` §11) | T |
 | 18 | D3 | Three-class task-lifetime hierarchy; PRIMARY resolved: (c) structured-primary | **CLOSED** (orphan_ratio 30-trial, 2026-12-13; ADR-0084) | F |
 | 19 | D3 | Stable op identity + named delivery mode; durable ≠ exactly-once | Provisionally accepted (C1–C5) | F |
 | 20 | D3 | Invariants from 18/19 contracts; coverage = floor | EXP REQ (ablation) | T |
