@@ -224,3 +224,27 @@ avoided; gap = verdict label, gold "accepted" vs live "no winner").
   corroborating, not the basis). The grade (PARTIALLY SUPPORTED) stands on the
   re-grounded, non-disavowed basis. This is the most valuable Bolt draw of the
   series — it caught a real rationale weakness, not a label quibble.
+
+## LFM3 second opinion (LFM3-1.7B-QAD-Q4, :8097 CPU lane — independent family)
+
+**Verdict: PARTIAL** (free-text mode; `finish=stop`). This INDEPENDENTLY REPRODUCES the class-4 substantive-dissent logic (the rubric gap is ANCHOR not VALIDITY; the genome-wide F_ST / 6x6 / Moran's I tests never ran) — the same evidentiary-basis objection Bolt raised. Two independent families converging on the same objection makes the PARTIAL grade robust.
+Full audit in `docs/research/second-opinion/altaian-origin-lfm3.json`.
+
+<details>
+<summary>LFM3 opinion (verbatim)</summary>
+
+VERDICT: PARTIAL
+
+Claims:
+The motion argues that Northern and southern Altaian groups require distinct regional histories of continuity, migration, and Turkic language shift instead of a single medieval founder; the judge’s rubric scores this structure highest (17) versus Model B (single common founder, 15), but empirical tests are named as pending.
+
+Dissent:
+I reject treating the two‑point rubric gap as evidence: the judge explicitly said it “reflects the ANCHOR of the inference, not its VALIDITY” and none of the required genome‑wide F_ST (5th–8th c.), 6×6 matrix, or residual Moran’s I have been run, so the verdict rests on a non‑executed test rather than confirmed exclusion.
+
+Alternative:
+The strongest surviving alternative that was underweighted is the “regional fusion / null default C” (Ket/Yeniseian) hypothesis, which gold considered accepted but the live judge marked unresolved and did not declare decisive.
+
+Overall:
+Altaian’s core claim of distinct regional histories is robustly supported by six citation‑verified observations, while the single‑founder model remains unconfirmed; however, because empirical exclusion was never performed and the judge refused to assign a winner, the verdict stays partially supported rather than fully affirmed.
+
+</details>

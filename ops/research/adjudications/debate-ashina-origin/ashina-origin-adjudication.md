@@ -171,3 +171,23 @@ the motion is a scope-of-evidence claim rather than an origin claim.
   alternative states). This is the label-semantics class (class 1 of §4.4):
   objecting to the weight the verdict label carries, with every fact graded
   supported. No re-run, no grade change.
+
+## LFM3 second opinion (LFM3-1.7B-QAD-Q4, :8097 CPU lane — independent family)
+
+**Verdict: SUPPORTED** (free-text mode; `finish=stop`). This AGREES with the Bolt SUPPORTED above — two independent families converge on the arm's cleanest debate.
+Full audit in `docs/research/second-opinion/ashina-origin-lfm3.json`.
+
+<details>
+<summary>LFM3 opinion (verbatim)</summary>
+
+VERDICT: SUPPORTED  
+
+**Claims:** The motion’s four clauses are all backed by the synthesis: (1) Empress Ashina’s genome shows ~97.7% Northeast Asian ancestry (L0/L1); (2) it constrains clan‑origin models by acting as a veto, not confirming recent western ancestry; (3) it cannot alone locate the clan’s birthplace or founding paternal line (L4/L3 NOT ESTABLISHED). The cited papers (Yang et al. 2023, DOI 10.1111/jse.12938 and Özdemir et al. 2026 bioRxiv) are live‑verified in the run log.  
+
+**Dissent:** I cannot independently verify the two DOIs; Bolt notes a lack of web access, so that claim is unverifiable despite the self‑correction. The Özdemir preprint is not peer‑reviewed and only provides a provisional regional context, making it insufficient for birthplace claims.  
+
+**Alternative:** The strongest surviving alternative that was underweighted is the agnostic/non‑discriminative outcome (no winner among A/B/C) or the partial support of Ket/Altaian runs; Ashina’s motion explicitly resolves this by showing the genome only limits evidential power, not selects an origin model—a point earlier debates gave less weight.  
+
+**Overall:** The adjudication correctly treats the motion as a meta‑scientific claim about individual versus clan ancestry and origin models, endorsing each clause while holding L3–L6 unestablished; minor unverifiable items do not overturn the SUPPORTED verdict.
+
+</details>

@@ -1,0 +1,22 @@
+{
+  "motion": "ashina-origin",
+  "verdict": "SUPPORTED",
+  "opinion": "VERDICT: SUPPORTED  \n\n**Claims:** The motion\u2019s four clauses are all backed by the synthesis: (1) Empress Ashina\u2019s genome shows ~97.7% Northeast Asian ancestry (L0/L1); (2) it constrains clan\u2011origin models by acting as a veto, not confirming recent western ancestry; (3) it cannot alone locate the clan\u2019s birthplace or founding paternal line (L4/L3 NOT ESTABLISHED). The cited papers (Yang et al. 2023, DOI\u202f10.1111/jse.12938 and \u00d6zdemir et al. 2026 bioRxiv) are live\u2011verified in the run log.  \n\n**Dissent:** I cannot independently verify the two DOIs; Bolt notes a lack of web access, so that claim is unverifiable despite the self\u2011correction. The \u00d6zdemir preprint is not peer\u2011reviewed and only provides a provisional regional context, making it insufficient for birthplace claims.  \n\n**Alternative:** The strongest surviving alternative that was underweighted is the agnostic/non\u2011discriminative outcome (no winner among A/B/C) or the partial support of Ket/Altaian runs; Ashina\u2019s motion explicitly resolves this by showing the genome only limits evidential power, not selects an origin model\u2014a point earlier debates gave less weight.  \n\n**Overall:** The adjudication correctly treats the motion as a meta\u2011scientific claim about individual versus clan ancestry and origin models, endorsing each clause while holding L3\u2013L6 unestablished; minor unverifiable items do not overturn the SUPPORTED verdict.",
+  "overall_assessment": "VERDICT: SUPPORTED  \n\n**Claims:** The motion\u2019s four clauses are all backed by the synthesis: (1) Empress Ashina\u2019s genome shows ~97.7% Northeast Asian ancestry (L0/L1); (2) it constrains clan\u2011origin models by acting as a veto, not confirming recent western ancestry; (3) it cannot alone locate the clan\u2019s birthplace or founding paternal line (L4/L3 NOT ESTABLISHED). The cited papers (Yang et al. 2023, DOI\u202f10.1111/jse.12938 and \u00d6zdemir et al. 2026 bioRxiv) are live\u2011verified in the run log.  \n\n**Dissent:** I cannot independently verify the two DOIs; Bolt notes a lack of web access, so that claim is unverifiable despite the self\u2011correction. The \u00d6zdemir preprint is not peer\u2011reviewed and only provides a provisional regional context, making it insufficient for birthplace claims.  \n\n**Alternative:** The strongest surviving alternative that was underweighted is the agnostic/non\u2011discriminative outcome (no winner among A/B/C) or the partial support of Ket/Altaian runs; Ashina\u2019s motion explicitly resolves this by showing the genome only limits evidential power, not selects an origin model\u2014a point earlier debates gave less weight.  \n\n**Overall:** The adjudication correctly treats the motion as a meta\u2011scientific claim about individual versus clan ancestry and origin models, endorsing each clause while holding L3\u2013L6 unestablished; minor unverifiable items do not overturn the SUPPORTED verdict.",
+  "_source": {
+    "model": "lfm3-1.7b-qad-q4",
+    "lane": "http://127.0.0.1:8097/v1",
+    "mode": "free-text (thinking model; not a structured-JSON auditor)",
+    "artifact": "ops/research/adjudications/debate-ashina-origin/ashina-origin-adjudication.md",
+    "evidence": null,
+    "finish": "stop",
+    "usage": {
+      "completion_tokens": 5374,
+      "prompt_tokens": 3192,
+      "total_tokens": 8566,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    }
+  }
+}

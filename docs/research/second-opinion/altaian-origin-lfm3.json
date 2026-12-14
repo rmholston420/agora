@@ -1,0 +1,22 @@
+{
+  "motion": "altaian-origin",
+  "verdict": "PARTIAL",
+  "opinion": "VERDICT: PARTIAL\n\nClaims:\nThe motion argues that Northern and southern Altaian groups require distinct regional histories of continuity, migration, and Turkic language shift instead of a single medieval founder; the judge\u2019s rubric scores this structure highest (17) versus Model\u202fB (single common founder, 15), but empirical tests are named as pending.\n\nDissent:\nI reject treating the two\u2011point rubric gap as evidence: the judge explicitly said it \u201creflects the ANCHOR of the inference, not its VALIDITY\u201d and none of the required genome\u2011wide F_ST (5th\u20138th\u202fc.), 6\u00d76 matrix, or residual Moran\u2019s I have been run, so the verdict rests on a non\u2011executed test rather than confirmed exclusion.\n\nAlternative:\nThe strongest surviving alternative that was underweighted is the \u201cregional fusion / null default C\u201d (Ket/Yeniseian) hypothesis, which gold considered accepted but the live judge marked unresolved and did not declare decisive.\n\nOverall:\nAltaian\u2019s core claim of distinct regional histories is robustly supported by six citation\u2011verified observations, while the single\u2011founder model remains unconfirmed; however, because empirical exclusion was never performed and the judge refused to assign a winner, the verdict stays partially supported rather than fully affirmed.",
+  "overall_assessment": "VERDICT: PARTIAL\n\nClaims:\nThe motion argues that Northern and southern Altaian groups require distinct regional histories of continuity, migration, and Turkic language shift instead of a single medieval founder; the judge\u2019s rubric scores this structure highest (17) versus Model\u202fB (single common founder, 15), but empirical tests are named as pending.\n\nDissent:\nI reject treating the two\u2011point rubric gap as evidence: the judge explicitly said it \u201creflects the ANCHOR of the inference, not its VALIDITY\u201d and none of the required genome\u2011wide F_ST (5th\u20138th\u202fc.), 6\u00d76 matrix, or residual Moran\u2019s I have been run, so the verdict rests on a non\u2011executed test rather than confirmed exclusion.\n\nAlternative:\nThe strongest surviving alternative that was underweighted is the \u201cregional fusion / null default C\u201d (Ket/Yeniseian) hypothesis, which gold considered accepted but the live judge marked unresolved and did not declare decisive.\n\nOverall:\nAltaian\u2019s core claim of distinct regional histories is robustly supported by six citation\u2011verified observations, while the single\u2011founder model remains unconfirmed; however, because empirical exclusion was never performed and the judge refused to assign a winner, the verdict stays partially supported rather than fully affirmed.",
+  "_source": {
+    "model": "lfm3-1.7b-qad-q4",
+    "lane": "http://127.0.0.1:8097/v1",
+    "mode": "free-text (thinking model; not a structured-JSON auditor)",
+    "artifact": "ops/research/adjudications/debate-altaian-origin/altaian-origin-adjudication.md",
+    "evidence": null,
+    "finish": "stop",
+    "usage": {
+      "completion_tokens": 2870,
+      "prompt_tokens": 4132,
+      "total_tokens": 7002,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    }
+  }
+}
