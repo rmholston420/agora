@@ -61,6 +61,7 @@ from agora.runtime.consequential_dispatcher import (
 from agora.runtime.dispatcher import ActivationDispatcher, DispatchReport
 from agora.runtime.gate import InferenceGate
 from agora.runtime.phase_exit import PhaseExitDriver
+from agora.runtime.reconcile_code_version import reconcile_on_recovery
 from agora.runtime.reconcile_dangling_budgets import reconcile_dangling_budgets
 from agora.runtime.reconcile_dead import make_live_status_reader, reconcile_dead_activations
 from agora.runtime.reconcile_detached import (
@@ -277,7 +278,32 @@ async def reconcile_on_startup(
 ) -> ReconcileReport:
     """Run the §9.5 startup reconciliation. Caller must have launched DBOS
     (``recover_workflows`` runs first, inside this function)."""
-    del mutation_service, settings
+    del mutation_service
+    # Motion 03-F6 / ADR-0015 option (c): the code-version recovery reconcile
+    # MUST run BEFORE recover_workflows re-enqueues the PENDING workflows — a
+    # flagged step's DBOS checkpoint is invalidated here so the recovery
+    # replay re-executes ONLY it (non-flagged steps' store authority stands).
+    # No-op unless AGORA_FEATURE_F6_CODE_RECONCILE is open (feature-gated
+    # inside); best-effort containment so a reconcile failure can never block
+    # startup recovery.
+    if settings.AGORA_FEATURE_F6_CODE_RECONCILE:
+        try:
+            f6_report = await reconcile_on_recovery(session_factory, settings)
+            if f6_report.activations:
+                import logging
+
+                logging.getLogger(__name__).info(
+                    "F6 code-version recovery reconcile: %s activation(s), "
+                    "%s flagged, %s invalidated, %s trust decision(s)",
+                    f6_report.activations,
+                    f6_report.flagged,
+                    f6_report.invalidated,
+                    f6_report.trust,
+                )
+        except Exception as exc:  # noqa: BLE001 - must not block startup
+            import logging
+
+            logging.getLogger(__name__).error("F6 recovery reconcile failed: %s", exc)
     # 1. Recover compatible workflows (pinned integration procedure):
     # re-enqueue this executor's PENDING workflows.
     handles = await DBOS.recover_workflows_async([executor_id])

@@ -79,6 +79,16 @@ class AgoraSettings(BaseSettings):
     #: after the window it is finalized as failed. A dead executor's terminal
     #: workflow is finalized immediately (it can never recover).
     AGORA_ACTIVATION_RECONCILE_GRACE_S: float = Field(default=120.0, ge=0)
+    #: Motion 03-F6 / ADR-0015 option (c): the code-version checkpoint +
+    #: reconciliation-rule wiring (F6-config-c). When on, every durable
+    #: activation step writes a ``code_checkpoints`` row (the step's
+    #: code-signature hash) and a worker-startup recovery pass reconciles the
+    #: checkpoint against the RUNNING code's step signatures, re-executing any
+    #: flagged step (bounded to MAX_REEXECUTE) through the frozen
+    #: ``core.reconciliation.reconcile`` rule. Off (default) until the live
+    #: burn opens it — the burn spec wires this on for the F6-config-c run.
+    #: Purely additive: off = no checkpoint rows, no reconcile pass.
+    AGORA_FEATURE_F6_CODE_RECONCILE: bool = Field(default=False)
     #: Outbox dispatcher: terminal-failure attempts before the §11.4
     #: exhaustion protocol (spec §11.4: "after ten failed attempts").
     AGORA_OUTBOX_MAX_ATTEMPTS: int = Field(default=10, ge=1)

@@ -56,6 +56,7 @@ from agora.db.models import (
 from agora.llm.embedder import make_embedder
 from agora.runtime.fault import arm_if_armed
 from agora.runtime.gate import InferenceGate
+from agora.runtime.reconcile_code_version import f6_instrumented
 from agora.services.budgets import ScopeLedger, social_scope_lease, tool_call_scope_refs
 from agora.services.mutations import MutationService
 from agora.services.tool_exec import ToolDeps, ToolExecResult, execute_tool
@@ -102,6 +103,15 @@ def _config_get(key: str) -> Any:
     return _wf._require(key)
 
 
+# Motion 03-F6 / ADR-0015 option (c): the code-version checkpoint decorator for
+# this durable tool step (a no-op unless AGORA_FEATURE_F6_CODE_RECONCILE is
+# open — see reconcile_code_version.checkpoint_step).
+_f6 = f6_instrumented(
+    get_settings=lambda: _config_get("settings"),
+    get_session_factory=lambda: _config_get("session_factory"),
+)
+
+
 def tool_gate_for(settings: AgoraSettings, *, base_key: int = TOOL_GATE_BASE_KEY) -> InferenceGate:
     """The cross-process research-tool capacity gate (§11.1: 2 slots by
     default) — its own dedicated connection, distinct keys from inference."""
@@ -109,6 +119,7 @@ def tool_gate_for(settings: AgoraSettings, *, base_key: int = TOOL_GATE_BASE_KEY
 
 
 @DBOS.step()
+@_f6
 async def execute_tool_step(
     activation_id: str, decision_number: int, tool: str, args_raw: dict[str, Any]
 ) -> ToolStepOut:

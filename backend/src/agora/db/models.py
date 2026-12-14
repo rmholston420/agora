@@ -2787,9 +2787,7 @@ class ModelControlVerification(Base):
     __tablename__ = "model_control_verifications"
     __table_args__ = (
         Index("ix_mcv_profile_control", "profile_version_id", "control"),
-        CheckConstraint(
-            "verdict IN ('verified','not_verified')", name="ck_mcv_verdict"
-        ),
+        CheckConstraint("verdict IN ('verified','not_verified')", name="ck_mcv_verdict"),
     )
     id: Mapped[str] = _uuid()
     profile_version_id: Mapped[str] = mapped_column(
@@ -2809,6 +2807,57 @@ class ModelControlVerification(Base):
     lane: Mapped[str] = mapped_column(String(512), nullable=False)
     model: Mapped[str] = mapped_column(String(255), nullable=False)
     run_utc: Mapped[str] = mapped_column(String(32), nullable=False)
+    created_at: Mapped[str] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class CodeCheckpoint(Base):
+    """Motion 03-F6 / ADR-0015 option (c): per-durable-step code-version
+    checkpoint (the F6-config-c checkpoint table).
+
+    One row per durable activation workflow step execution, keyed on
+    ``(activation_id, step_key, ordinal)``. It records the code-version hash
+    and the step's normalized code-signature hash that the step was
+    checkpointed under, so that on workflow RECOVERY the runtime can detect a
+    mid-run code-version change (the pre-registered F6 control: step 3's
+    signature changes ``String`` -> ``(String, Vec<String>)``, same name, same
+    count) and re-execute ONLY the flagged step — the option (c) boundary
+    policy the pure ``core.reconciliation.reconcile`` rule decides.
+
+    This is the table whose operational surface the H2 cost-proportionality
+    half estimates (``docs/research/motion03f6-h2-cost-proportionality.md``)
+    and whose rows the H1 live burn wires into ``reconcile()``. It is purely
+    additive: no enum, no change to any existing table; ``created_at`` is the
+    §6.1 house invariant.
+    """
+
+    __tablename__ = "code_checkpoints"
+    __table_args__ = (
+        UniqueConstraint("activation_id", "step_key", "ordinal", name="uq_code_checkpoint"),
+        Index("ix_code_checkpoints_activation", "activation_id"),
+    )
+    id: Mapped[str] = _uuid()
+    activation_id: Mapped[str] = mapped_column(
+        ForeignKey("activations.id", ondelete="CASCADE"), nullable=False
+    )
+    #: The DBOS step identity (its registered name, e.g. ``build_context_step``)
+    #: — display/lookup only; NEVER the flag basis (the flag is the hash).
+    step_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    #: Stable step key (the DBOS operation_outputs ``function_name``) so the
+    #: recovery pass can locate the step's checkpoint row to invalidate.
+    step_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    #: The step's ordinal position in the activation's step sequence (0-based).
+    ordinal: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: The code-version hash the step was checkpointed under (sha256 hex of the
+    #: running code's step signatures). None-safe: a row is always written with
+    #: a concrete hash, but the column is nullable so a pre-F6 row (no hash)
+    #: is never flagged as replay-incompatible.
+    code_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    #: The step's normalized code-signature hash (``code_signature_hash`` of
+    #: name + ordered param-type tuple) — the flag basis the recovery
+    #: comparison uses (spec: hash-driven, not name-driven).
+    signature_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

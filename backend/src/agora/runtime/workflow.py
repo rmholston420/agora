@@ -86,6 +86,7 @@ from agora.llm.gateway import (
 )
 from agora.runtime.context_loader import load_context_inputs, model_settings_for
 from agora.runtime.gate import InferenceGate
+from agora.runtime.reconcile_code_version import f6_instrumented
 from agora.runtime.tools import ToolStepOut, execute_tool_step
 from agora.services.budgets import (
     BudgetLedger,
@@ -108,6 +109,24 @@ from agora.telemetry import otel
 #: step order/identity must bump this; incompatible startup is blocked by
 #: the recovery reconcile (T3.7).
 WORKFLOW_VERSION = "1.0.0"
+
+#: Motion 03-F6 / ADR-0015 option (c): the activation's DURABLE step sequence,
+#: in workflow-execution order — the single source of truth for the F6
+#: code-version checkpoint (``reconcile_code_version``) so the checkpoint's
+#: per-step ordinal and the code-version hash (over these steps' signatures)
+#: are derived from the same list the workflow actually runs. The decision
+#: loop re-enters build/run/commit per decision (same function, fresh ordinal
+#: per call) — this list names the distinct durable steps, in order.
+ACTIVATION_STEP_ORDER: tuple[str, ...] = (
+    "start_activation_step",
+    "build_context_step",
+    "run_model_step",
+    "commit_batch_step",
+    "execute_tool_step",
+    "execute_forum_read_step",
+    "finalize_activation_step",
+    "finalize_rejected_epoch_step",
+)
 
 #: §10.2 safety margin: tested window - (reserved output + margin) is the
 #: data budget.
@@ -161,6 +180,15 @@ def _require(key: str) -> Any:
         return _config[key]
     except KeyError as exc:  # pragma: no cover - misconfiguration
         raise RuntimeError(f"runtime not configured: missing {key!r}") from exc
+
+
+# Motion 03-F6 / ADR-0015 option (c): the code-version checkpoint decorator for
+# the activation's durable steps. Applied UNDER @DBOS.step() on each step; a
+# no-op unless AGORA_FEATURE_F6_CODE_RECONCILE is open (see checkpoint_step).
+_f6 = f6_instrumented(
+    get_settings=lambda: _require("settings"),
+    get_session_factory=lambda: _require("session_factory"),
+)
 
 
 def _batch_validator(batch_json: str) -> bool:
@@ -317,6 +345,7 @@ async def _load_role(session: AsyncSession, activation: Activation) -> tuple[Rol
 
 
 @DBOS.step()
+@_f6
 async def start_activation_step(activation_id: str) -> dict[str, Any]:
     """queued -> running + ``activation.started`` (idempotent effect key)."""
     session_factory = _require("session_factory")
@@ -332,6 +361,7 @@ async def start_activation_step(activation_id: str) -> dict[str, Any]:
 
 
 @DBOS.step()
+@_f6
 async def build_context_step(activation_id: str, decision_number: int, repair_number: int) -> ContextStepOut:
     """Load visibility-filtered inputs, render + persist the exact bundle
     (§10.2/INV-12). Re-entrant: upsert keyed by (activation, decision,
@@ -656,6 +686,7 @@ def dispatch_target(
 
 
 @DBOS.step()
+@_f6
 async def run_model_step(
     activation_id: str, decision_number: int, repair_number: int, context: ContextStepOut
 ) -> ModelStepOut:
@@ -955,6 +986,7 @@ async def run_model_step(
 
 
 @DBOS.step()
+@_f6
 async def commit_batch_step(
     activation_id: str, decision_number: int, batch_json: str, fault_point: str | None = None
 ) -> DecisionStepOut:
@@ -1083,6 +1115,7 @@ async def commit_batch_step(
 
 
 @DBOS.step()
+@_f6
 async def execute_forum_read_step(
     activation_id: str,
     decision_number: int,
@@ -1361,6 +1394,7 @@ def _forum_post_row(p: Post) -> dict[str, Any]:
 
 
 @DBOS.step()
+@_f6
 async def finalize_rejected_epoch_step(activation_id: str, decision_number: int) -> dict[str, Any]:
     """§7.6 restricted finalization for a stale-epoch activation (T-EPOCH-2):
     state transition + accounting event ONLY — no publication of the
@@ -1375,6 +1409,7 @@ async def finalize_rejected_epoch_step(activation_id: str, decision_number: int)
 
 
 @DBOS.step()
+@_f6
 async def finalize_activation_step(
     activation_id: str, state: str, error: str | None, decision_counter: int
 ) -> dict[str, Any]:
