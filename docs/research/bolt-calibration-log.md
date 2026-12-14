@@ -1,6 +1,6 @@
 # Bolt second-opinion lane — series calibration log
 
-*Generated 2026-12-14 07:15 UTC from `docs/research/second-opinion/*.json` (56 Bolt draws over 55 unique motions; a-3 has 2 draws).*
+*Generated 2026-12-14 10:04 UTC from `docs/research/second-opinion/*.json` (56 Bolt draws over 55 unique motions; a-3 has 2 draws).*
 
 ## What this log is (and is not)
 
@@ -115,7 +115,7 @@ is the durable part.
 - **Overall TRUE / FALSE:** 30 / 26
 - **FALSE (dissent) rate:** 46.4%
 - **Total claims:** 294  →  supported 261 (88.8%), unverifiable 26, unsupported 7
-- **FALSE breakdown (24):** 3 with a factually-contradicted claim (unsupported>0 — check these) | 23 with NO contradicted claim (label-only / unverifiable-only dissents — non-blocking)
+- **FALSE breakdown (26):** 3 with a factually-contradicted claim (unsupported>0 — check these) | 23 with NO contradicted claim (label-only / unverifiable-only dissents — non-blocking)
 - **Detector coverage:** a3_label_semantics=18, mixed_or_other=38
 
 ## Per-motion table

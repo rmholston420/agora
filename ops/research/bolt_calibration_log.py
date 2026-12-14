@@ -279,7 +279,7 @@ def render(rows, st, generated_at):
         (f"- **Total claims:** {st['total_claims']}  →  supported "
          f"{st['tot_sup']} ({st['sup_rate']:.1%}), unverifiable {st['tot_unv']}, "
          f"unsupported {st['tot_uns']}"),
-        (f"- **FALSE breakdown (24):** {len(st['false_contested'])} with a factually-"
+        (f"- **FALSE breakdown ({len(st['false_rows'])}):** {len(st['false_contested'])} with a factually-"
          f"contradicted claim (unsupported>0 — check these) | "
          f"{len(st['false_rows'])-len(st['false_contested'])} with NO contradicted claim "
          f"(label-only / unverifiable-only dissents — non-blocking)"),

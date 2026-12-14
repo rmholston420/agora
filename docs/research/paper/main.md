@@ -1,6 +1,6 @@
 # Evidence-Governed Multi-Agent Debate as a Tier-2 Decision Engine: A 41-Motion Field Study of the Agora Platform
 
-**Status:** submission-ready draft (numbers re-counted against repository state at 2026-12-12) · **Series state:** 41/41 motions closed (final series commit `4f62e67`; post-series flagship motion 21 closed 2026-12-11; post-series origin-debates deep arm 4/5 closed 2026-12-13 — Uralic/Yeniseian/Ket/Altaian, Appendix C, 5th live) · **a-1 state:** pilot complete (PROMOTE, 2026-12-11), full D-arm run staged and held (standing operator hold on 8+ h :8090 burns); A/B/C k-map frozen 2026-12-12 · **a-3 state:** CLOSED 2026-12-12 — P1′ fresh-draw re-fire **CONFIRMED (with floor note)**, erratum closed (`602fcb0`); independent replication draw 2026-12-13 reproduces the verdict (`results-p1prime-replication-20261213.jsonl`) · **Bolt lane:** series calibration log committed 2026-12-12 (50 draws, `e50ce94`) · **M05 ARA:** Phase-1 local calibration anchor CLOSED 2026-12-14 (cost curve, break-even anchor, retrieval-first verdict; H1 pre-registered from the zero-GPU dry-run); **Phase-2 3-arm ablation CLOSED 2026-12-14 — H1 CONFIRMED** (54 salted cold draws, 0 cached; retrieval wins C1 at 1/59 the fill cost, fill recovers the starved cross-doc C3–C5; gate should be coverage-based, `03cd497` / `1348f2e` / `23acb1c`) — **Appendix D**
+**Status:** submission-ready draft (Bolt lane + ARA numbers re-counted against repository state at 2026-12-14) · **Series state:** 41/41 motions closed (final series commit `4f62e67`; post-series flagship motion 21 closed 2026-12-11; post-series origin-debates deep arm 4/5 closed 2026-12-13 — Uralic/Yeniseian/Ket/Altaian, Appendix C, 5th live) · **a-1 state:** pilot complete (PROMOTE, 2026-12-11), full D-arm run staged and held (standing operator hold on 8+ h :8090 burns); A/B/C k-map frozen 2026-12-12 · **a-3 state:** CLOSED 2026-12-12 — P1′ fresh-draw re-fire **CONFIRMED (with floor note)**, erratum closed (`602fcb0`); independent replication draw 2026-12-13 reproduces the verdict (`results-p1prime-replication-20261213.jsonl`) · **Bolt lane:** series calibration log re-counted 2026-12-14 (56 draws / 55 motions, 30 T / 26 F, 261/294 claims supported 88.8%) · **M05 ARA:** Phase-1 local calibration anchor CLOSED 2026-12-14 (cost curve, break-even anchor, retrieval-first verdict; H1 pre-registered from the zero-GPU dry-run); **Phase-2 3-arm ablation CLOSED 2026-12-14 — H1 CONFIRMED** (54 salted cold draws, 0 cached; retrieval wins C1 at 1/59 the fill cost, fill recovers the starved cross-doc C3–C5; gate should be coverage-based, `03cd497` / `1348f2e` / `23acb1c`) — **Appendix D**
 
 **Primary data sources (all paths relative to the Agora repository root):**
 `docs/research/debate-series-index.md` (per-motion master index) ·
@@ -381,13 +381,13 @@ PMLR 235") that the arXiv/DOI grep misses — is now part of `close_debate.sh`
 ### 4.4 Bolt second-opinion calibration
 
 Bolt (Nemotron-E4B, CPU, :8092) read the adjudication artifacts as an independent
-second reader. The series-level calibration (re-counted 2026-12-12 from every
-file in `docs/research/second-opinion/*.json` — **50 draws over 49 unique
+second reader. The series-level calibration (re-counted 2026-12-14 from every
+file in `docs/research/second-opinion/*.json` — **56 draws over 55 unique
 motions; a-3 carries two draws** — `docs/research/bolt-calibration-log.md`)
 finds that the lane's two outputs have **very different reliability**: its
-**claim grades** are overwhelmingly `supported` (236 of 265 claims, 89.1%;
-unsupported on only 5), while its overall verdict position
-(`agrees_with_primary_verdict`) comes back FALSE on **24 of 50 draws (48%)**.
+**claim grades** are overwhelmingly `supported` (261 of 294 claims, 88.8%;
+unsupported on only 7), while its overall verdict position
+(`agrees_with_primary_verdict`) comes back FALSE on **26 of 56 draws (46.4%)**.
 The bulk of those FALSEs are **label-only** — every fact graded `supported`
 yet still objecting to the verdict, almost always in the A-3 label-semantics
 class — and are non-blocking under the standing rule. **Headline: Bolt is a
@@ -395,7 +395,7 @@ reliable claim-auditor and a noisy verdict-dissenter.** (The synthesis's
 earlier rollup — 36 draws, 18 T / 18 F — predates the post-series draws and
 the IE-1 re-run; both accountings are reported with provenance.)
 
-**Record gap (re-counted 2026-12-12):** exactly **one** roster motion has no
+**Record gap (re-counted 2026-12-14):** exactly **one** roster motion has no
 per-motion Bolt file — **ie-2** (its second-reader record is the pooled
 `exp1-scale-verdict-bolt.json` covering the EXP-1 9-cell pilot, in which IE-2
 was a fired cell). The 7-motion gap named in the 2026-12-11 draft (02, 15,
@@ -422,7 +422,7 @@ The dissents were dispositioned, not tallied, into classes
    *understates* convergence). All were adopted as the standing header convention
    rather than as verdict changes.
 
-Calibration summary (2026-12-12 re-count): of the **24 FALSE draws**, **3
+Calibration summary (2026-12-14 re-count): of the **26 FALSE draws**, **3
 carry a factually-contradicted claim** (`unsupported` > 0) and were routed to
 manual adjudication — **14** (Bolt *misread*: the cited Anthropic work is a
 harness case study, "not a controlled comparison; no control arm"), **a-1**
@@ -866,11 +866,11 @@ and IE-1-rerun re-runs.)
 **Totals (counted from the sources above):** gate PASS 41/41; ADR status
 EXPERIMENT REQUIRED 21 (per the triage's per-motion tables), DATA REQUIRED 3
 (ie-5, b-2, b-3), CONFIRMED/ADOPTED-provisional for the methodological arc;
-Bolt files in `docs/research/second-opinion/`: **50 draws over 49 unique
-motions (a-3 has two: the Dec 9 original + Dec 11 re-draw)** = 26 TRUE / 24
-FALSE at file level (claim grades: 236/265 supported, 89.1%); 2 auxiliary
-(17-probe, EXP-1 pooled) + 1 post-series (motion 21) + 2 post-series re-draws
-(motion-15-5draw, motion-15) + 1 confirmation re-run (ane-2-bprime); the
+Bolt files in `docs/research/second-opinion/`: **56 draws over 55 unique
+motions (a-3 has two: the Dec 9 original + Dec 11 re-draw)** = 30 TRUE / 26
+FALSE at file level (claim grades: 261/294 supported, 88.8%); the per-motion
+files plus the auxiliary/re-draw set (17-probe, EXP-1 pooled, motion 21,
+motion-15-5draw, motion-15, ane-2-bprime) are all counted in that 56; the
 synthesis's 36-draw rollup (18 T / 18 F) predates these; no per-motion Bolt
 file: **1 (ie-2; it has the EXP-1 pooled record)** — series calibration log:
 `docs/research/bolt-calibration-log.md` (rebuildable:
@@ -1121,8 +1121,8 @@ re-counted against the repository at 2026-12-12 (the day of the Bolt series
 calibration, the A-3 erratum + P1′ pre-registration, and the a-1 A/B/C
 k-map freeze). Where the repository's own documents give an aggregate that
 differs from a direct file count, the most recent direct count is reported
-with its provenance: the Bolt lane is **50 draws / 26 T / 24 F** (re-counted
-2026-12-12, §4.4) — the synthesis's 36-draw 18/18 rollup and the 2026-12-11
+with its provenance: the Bolt lane is **56 draws / 30 T / 26 F** (re-counted
+2026-12-14, §4.4) — the synthesis's 36-draw 18/18 rollup and the 2026-12-11
 draft's 18/20 file-level figure both predate the post-series draws and are
 retained only for provenance. The a-3 verdict is reported at its closed
 state (CONFIRMED with floor note via the calibrated P1′ fresh draw,
