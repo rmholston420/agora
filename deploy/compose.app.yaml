@@ -177,6 +177,13 @@ services:
       # keeps every normal run byte-identical to pre-038; the attempt-12
       # launcher exports "true" (the round's single lever).
       AGORA_FORUM_PREFIX_SALVAGE: ${AGORA_FORUM_PREFIX_SALVAGE:-false}
+      # ADR-0015 (Motion 03-F6): code-reconciliation feature flag. Default
+      # "false" keeps every normal recreate byte-identical to the pre-F6
+      # baseline; ops/research/f6_live_burn.py exports "true" at fire time
+      # (the compose interpolation is what carries it into the container —
+      # a one-off export alone is dropped, per ADR-0082). The runtime_env
+      # guard in the burn driver asserts it landed.
+      AGORA_FEATURE_F6_CODE_RECONCILE: ${AGORA_FEATURE_F6_CODE_RECONCILE:-false}
       # ADR-SDX-039: skip-invalid salvage for CLASS (c) complete-JSON
       # schema-invalid batches (sibling of the prefix salvage — disjoint
       # corruption classes, independently attributable per lever). Each action
