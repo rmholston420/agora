@@ -69,6 +69,11 @@ LLAMA_8090 = "http://127.0.0.1:8090/health"
 # Host path (repo-relative) -> container path. The agora package imports from
 # site-packages (verified: /app/.venv/.../site-packages/agora), NOT /app/src.
 F6_INJECT = [
+    # The mechanical core module (commit 6fae7f9 — ANCESTOR of the wiring pin
+    # dbaa9bc but NOT in the packaged image; the image predates F6 core).
+    # reconcile_code_version imports it at module load — omitting it here was
+    # a live crash-loop (ModuleNotFoundError at worker start) caught 2026-12-14.
+    ("backend/src/agora/core/reconciliation.py", "core/reconciliation.py"),
     (
         "backend/src/agora/runtime/reconcile_code_version.py",
         "runtime/reconcile_code_version.py",
@@ -653,15 +658,39 @@ def _inject_f6_code() -> None:
     ).stdout.strip()
     if int(m or 0) < 1:
         _fail("post-inject: worker image still lacks the F6 marker (docker-cp failed)")
-    _log(f"  injected F6 code + migration into worker+api (marker present, grep={m})")
+    # Import-graph smoke check in the ACTUAL container environment: the marker
+    # grep above only proves the file landed, not that the module graph
+    # resolves. The 2026-12-14 crash loop (core/reconciliation.py missing from
+    # the inject set) passed the marker check and only died at worker start.
+    # Importing the worker module here fails fast, BEFORE any restart.
+    smoke = _run(
+        [
+            "docker",
+            "exec",
+            WORKER_CONTAINER,
+            "sh",
+            "-c",
+            "/app/.venv/bin/python -c 'import agora.runtime.worker'",
+        ],
+        cwd=AGORA,
+    )
+    if smoke.returncode != 0:
+        _fail(
+            "post-inject import smoke check FAILED (module graph does not resolve): "
+            + (smoke.stderr or smoke.stdout or "").strip()[:500]
+        )
+    _log(
+        f"  injected F6 code + migration into worker+api (marker present, grep={m}); import smoke check passed"
+    )
 
 
 def _recreate_worker_f6_open() -> None:
     """Recreate worker+searxng together (RERUN-5: sidecar must co-recreate) with
-    AGORA_FEATURE_F6_CODE_RECONCILE=true. The entrypoint migrates PG to f6cons
-    on start. The flag is NOT yet declared in compose.app.yaml, so inject it via
-    a one-off env — export in THIS process and pass through compose, then assert
-    the runtime_env guard (the NEW-FLAG-DRIVEN-LEVER catch)."""
+    AGORA_FEATURE_F6_CODE_RECONCILE=true. The flag is declared in
+    compose.app.yaml with a :-false baseline (ADR-0082: only declared vars
+    propagate into the container) and this function exports "true" in the
+    compose process's env so the interpolation carries it through. The
+    runtime_env guard in fire() asserts it landed."""
     env = dict(os.environ)
     env["AGORA_FEATURE_F6_CODE_RECONCILE"] = "true"
     up = subprocess.run(
