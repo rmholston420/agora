@@ -145,3 +145,34 @@ structural inference, not a quantified advantage.** No gate is affected
 (D1's G2-G5 concern protocol fidelity and citation integrity, not claim
 strength); the dissent is logged as the standing calibration on the 0.80
 figure. JSON: `docs/research/second-opinion/a-5.md-bolt.json`.
+
+## LFM3 second opinion (LFM3-1.7B-QAD-Q4, :8097 CPU lane — independent family)
+
+**Verdict: PARTIAL** (free-text mode; `finish=stop`, ? prompt tokens). Full audit in
+`docs/research/second-opinion/a-5-lfm3.json`.
+
+<details>
+<summary>LFM3 opinion (verbatim)</summary>
+
+VERDICT: PARTIAL
+
+Claims:
+- Seat telemetry (n=34, crosstalk 0, drift 0) shows a streak of 9/9 across D1/D2/D3; I have no access to driver.state.json or host CLI logs to confirm.
+- Gates G1–G5 all PASS with detailed confidence moves and cross‑examinations; the numbers (e.g., advocate 0.70→0.73) are plausible but not independently verifiable.
+- MAST citation FC1 = 41.77% matches arXiv:2503.13657 exactly, and v3 sub‑mode sum 6.2+8.2+9.1 = 23.5% corrects the earlier 21.3% internal inconsistency; I cannot check the paper.
+- Anthropic “Effective harnesses for long-running agents” (Nov 26 2025) confirms initializer‑agent + coding‑agent pattern and feature_list.json; source URL/date unverified.
+- FM‑2.6 reclassified from detectable to partially detectable because the trace‑level checker is a second LLM reasoning pass, blurring verification vs deliberation.
+- The motion’s allocation axis: verification should get more engineering effort than discussion for a fixed marginal budget.
+
+Dissent:
+- A‑5b (cost‑weighted regime‑split measurement) is listed only as a candidate follow‑up; no gate covers it, so the claim that “verification-first” buys more shipped correctness is unquantified.
+- FM‑2.6 reclassification shows the boundary between verification and infrastructure/deliberation is blurrier than the binary motion assumes, making the conditional verdict an inference rather than a measured advantage.
+- Confidence 0.80 for synthesizer is a seat prior, not a measured edge; Bolt correctly calls it a calibration note.
+
+Alternative:
+- The debate underweighted the need for A‑5b to convert the regime‑conditional result into a quantified boundary and also downplayed the upstream/no‑oracle regime where verification may be weak. A stronger alternative is “deliberation‑first or infrastructure‑first in novel hypothesis generation,” which the artifact flags as weaker.
+
+Overall:
+- Gates G1–G5 pass, citations are clean, but without the cost‑weighted measurement we cannot confirm that verification truly yields more shipped correctness than planning/discussion; thus the verdict holds only conditionally for detectable+high‑cost tasks and is not a universal claim. Partial support: core conditional logic is sound, yet missing quantification undermines its strength.
+
+</details>

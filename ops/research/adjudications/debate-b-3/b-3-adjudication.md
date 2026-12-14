@@ -175,3 +175,23 @@ prose over-claim, the fix is committed with this section, and the re-test is inh
 (Q1 is the named decisive test, so any re-draw must carry it). Not an A-3 label case
 (it is not "gate verdict vs motion settlement"); not a gate trip (no fabricated
 citation, no seat swap, no gate-gaming).
+
+## LFM3 second opinion (LFM3-1.7B-QAD-Q4, :8097 CPU lane — independent family)
+
+**Verdict: NOT SUPPORTED** (free-text mode; `finish=stop`, ? prompt tokens). Full audit in
+`docs/research/second-opinion/b-3-lfm3.json`.
+
+<details>
+<summary>LFM3 opinion (verbatim)</summary>
+
+VERDICT: NOT SUPPORTED  
+
+**Claims:** The adjudication holds that Motion B‑3 (“a defensible Buddhist account of cognition requires a conventional reflexive‑awareness…”) is not supported; Reading A (the term *svasaṃvedana* must appear) fails because the Jñānagarbha map gives an internally coherent, non‑reflexive account. All gate verdicts (G1–G5) are marked MET, and the watcher’s “stall” was a normal late‑stage completion confirmed by manual cross‑check. Seat telemetry shows 27/27 in‑seat with zero crosstalk or drift.  
+
+**Dissent:** I doubt that the Jñānagarbha map truly lacks any reflexive label, since its internal coherence cannot be verified without reading it. The “defensible = internally coherent” standard may also be too weak to rule out a first‑person term, and G5’s year error (Kellner 2011 vs 2010) suggests a metadata slip that could weaken the no‑fabricated‑citations claim.  
+
+**Alternative:** The strongest surviving counterexample underweighted is the Jñānagarbha argument map: it stands alone as an independent, self‑contained account at the conventional tier and omits *svasaṃvedana* entirely. This counterexample does not depend on the unresolved P3 classification or Q1.  
+
+**Overall:** I maintain NOT SUPPORTED for the motion as stated because Reading A is refuted by an independent map, yet I dissent from declaring the whole case dead: Reading B is trivially true and Q1/Q2 remain open, so the adjudication should stay DATA REQUIRED until the Tarkajvālā P3 passage’s classification is clarified.
+
+</details>

@@ -133,3 +133,32 @@ DOIs on 2026-12-10: `10.1057/s41599-025-04986-7` = Kassian & Starostin 2025,
 Kuritsyna & Saenko 2021, *Linguistics* 59(4):949–979, "Rapid radiation of the inner
 Indo-European languages" (De Gruyter, published online June 18, 2021). G5 stands at
 **0 fabricated**. Not an A-3 label case, not a gate trip.
+
+## LFM3 second opinion (LFM3-1.7B-QAD-Q4, :8097 CPU lane — independent family)
+
+**Verdict: NOT SUPPORTED** (free-text mode; `finish=stop`, ? prompt tokens). Full audit in
+`docs/research/second-opinion/ie-5-lfm3.json`.
+
+<details>
+<summary>LFM3 opinion (verbatim)</summary>
+
+VERDICT: NOT SUPPORTED
+
+Claims:
+- Motion IE‑5 asserts that a “network” model is required for the D1 data, i.e., that tree + one contact edge is insufficient and a full network backbone plus edges are needed.  
+- Seat telemetry shows 24/24 agents in seat, zero crosstalk or drift across all four posts; the CLI cross‑check matches driver exactly (claims MET).  
+- Gate verdicts G1–G5 are all marked MET: independent R1 briefs, both halves of “tree suffices” and “network required”, clean stratum discipline, complete decision artifact shape, and zero fabricated citations.  
+- The “1500‑year gap” between Inner IE and Balto‑Slavic breakups is said to be a CI artifact; the room states the minimum gap is 476 years (claim of correction).
+
+Dissent:
+- I challenge the empirical equivalence claim that “tree + 1 edge” and “network with a backbone” are empirically equivalent here: the text labels this as terminological, but it rests on an unstated gradient (one donor, one zone, one gradient) whose existence is not independently demonstrated.  
+- The DOI live‑verification for G5 (Kassian & Starostin 2025 and the 2021 *Linguistics* paper) is asserted but not shown in the supplied evidence; I cannot confirm they are real or that the auditor verified them, so this provenance point remains unverifiable.  
+- The “dialect‑continuum” reading of Q2 (phonology source describing a continuum from last centuries BCE to 1st millennium CE) is flagged as needing independent scholarly confirmation; no named author/venue appears in the input, so it stays underweighted.
+
+Alternative:
+- The strongest surviving alternative that was underweighted is the “dialect‑continuum” interpretation of Q2 (Balto‑Slavic accent), which posits gradual development from a dialect continuum rather than descent or system diffusion. This claim must be checked against a peer‑reviewed source naming an author; without it, the falsifiability gate on lexicostatistic CI is not satisfied.
+
+Overall:
+- The adjudication correctly resolves data‑level questions (mandatory backbone plus one justified contact edge) but does **not** support the motion that a network model is required; it only partially validates the methodological principle of testing for contact via a single directed edge. I therefore dissent from the primary verdict as “NOT SUPPORTED” and note the unresolved Q2 and unverified citations.
+
+</details>
