@@ -12,6 +12,8 @@ scope boundary / load-bearing gate.
 > (trust-decision count) is the metric-isolation motion.
 
 ## Candidate 1 — Reconciliation mechanicality + cost proportionality
+> **ADMITTED 2026-12-14** → pre-registered spec at `docs/research/motion03f6-reconciliation-mechanicality-spec.md` (operator; H1 mechanicality = live 2h F6-config-c, H2 cost ≤20% soft half; frozen advance/flip rule). Next-open after the M05 ARA.
+
 
 - **(i) Motion:** "The reconciliation rule for code-version-to-checkpoint
   mapping is **mechanical** (deterministic, bounded re-execution of ≤1 flagged
