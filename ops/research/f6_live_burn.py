@@ -996,24 +996,38 @@ def do_fire(args: argparse.Namespace) -> int:
 
 
 def _start_f6_room() -> str:
-    """Create + frame one small open_forum room (the run-volume baseline)."""
+    """Create + frame one small open_forum room (the run-volume baseline).
+
+    open_forum requires 3-6 members (composition guard, 2026-12-14: a 1-seat
+    room 422s). The F6 measurement is on the WORKER-side reconcile — member
+    count only needs to be enough for the room to run — so a 3-seat panel
+    (moderator/critic/investigator) on the same :8090 profile is the minimum
+    valid shape.
+    """
     pvid = os.environ.get(
         "AGORA_F6_PROFILE_VERSION_ID", "01a2077f-c474-76b9-81a6-f3fae7bbf0f3"
     )
     handle = f"f6burn-{datetime.now(UTC).strftime('%m%d%H%M%S')}"
-    st, body = api_req(
-        "POST",
-        "/api/agents",
-        {
-            "handle": handle,
-            "display_name": "F6 Auditor",
-            "default_role": "auditor",
-            "profile_version_id": pvid,
-        },
-    )
-    if st != 201:
-        _fail(f"agent create failed: {st} {body}")
-    agent_id = body["id"]
+    seats = [
+        ("chair", "moderator", "F6 Chair"),
+        ("critic", "critic", "F6 Critic"),
+        ("investigator", "investigator", "F6 Investigator"),
+    ]
+    members = []
+    for slug, role, name in seats:
+        st, body = api_req(
+            "POST",
+            "/api/agents",
+            {
+                "handle": f"{handle}-{slug}",
+                "display_name": name,
+                "default_role": role,
+                "profile_version_id": pvid,
+            },
+        )
+        if st != 201:
+            _fail(f"agent create failed ({slug}): {st} {body}")
+        members.append({"agent_id": body["id"], "role": role})
     st, body = api_req(
         "POST",
         "/api/rooms",
@@ -1021,7 +1035,7 @@ def _start_f6_room() -> str:
             "title": f"f6burn {handle}",
             "topic": "F6-config-c live reconciliation burn (ADR-0015 option c)",
             "mode": "open_forum",
-            "members": [{"agent_id": agent_id, "role": "auditor"}],
+            "members": members,
         },
     )
     if st != 201:
@@ -1042,7 +1056,7 @@ def _start_f6_room() -> str:
         _fail(f"room frame failed: {st} {body}")
     # nudge to start the dynamics (creates activations -> running workflows).
     api_req("POST", f"/api/rooms/{room}/commands/nudge", {"message": "Begin."})
-    _log(f"  room {room} created+framed+nudged (agent {agent_id})")
+    _log(f"  room {room} created+framed+nudged (3-seat panel)")
     return room
 
 
