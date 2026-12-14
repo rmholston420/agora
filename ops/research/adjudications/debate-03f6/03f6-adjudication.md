@@ -104,3 +104,27 @@ protects). Comfortably under the 20% threshold. The posts-only denominator
 - **Overall:** SUPPORTED — mechanical correctness is proven by comprehensive
   hermetic testing, H2 is satisfied; the pending live burn is a necessary,
   low-risk validation of operational cost only.
+
+## LFM3 second opinion (LFM3-1.7B-QAD-Q4, :8097 CPU lane — independent family)
+
+**Verdict: PARTIAL** (free-text mode; `finish=stop`, ? prompt tokens). Note: this DISSENTS from the Bolt SUPPORTED above — two independent families disagree, which is the highest-value configuration. Full audit in `docs/research/second-opinion/03f6-lfm3.json`.
+
+<details>
+<summary>LFM3 opinion (verbatim)</summary>
+
+VERDICT: PARTIAL
+
+Claims:
+- H2 cost‑proportionality is satisfied at 2.3% (12 MB code_checkpoints vs 502 MB replay‑evidence) and under the 20% threshold; hermetic unit, integration, and migration tests prove the frozen rule works as designed.
+- Bolt second opinion rates the overall outcome SUPPORTED for mechanical correctness, cost proportionality, and design adequacy.
+
+Dissent:
+- H1 live‑burn operational cost is still pending: the 2‑hour F6 config‑c live burn is operator‑gated and not yet fired, so we cannot verify event counts (5a/5b/5c) or that repair wall‑time stays within the 15‑min bound; details of `ops/research/f6_live_burn.py`, pre‑flight exit status, and commit hashes are unverified in the provided text.
+
+Alternative:
+- The debate underweighted risks such as environmental noise on the 15‑min repair window, mid‑run code changes triggering state transitions outside the frozen rule’s scope, and the outsized size of `context_bundles` (23.6× posts) that dominate total evidence volume.
+
+Overall:
+- Hermetic testing confirms the rule’s logic and H2 is met, but because H1 remains unmeasured due to the operator‑gated live burn, motion 03‑F6 option (c) cannot be fully advanced; thus the verdict is partial rather than fully supported.
+
+</details>

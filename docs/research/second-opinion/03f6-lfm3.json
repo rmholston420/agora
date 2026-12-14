@@ -1,0 +1,22 @@
+{
+  "motion": "03f6",
+  "verdict": "PARTIAL",
+  "opinion": "VERDICT: PARTIAL\n\nClaims:\n- H2 cost\u2011proportionality is satisfied at 2.3% (12\u202fMB code_checkpoints vs 502\u202fMB replay\u2011evidence) and under the 20% threshold; hermetic unit, integration, and migration tests prove the frozen rule works as designed.\n- Bolt second opinion rates the overall outcome SUPPORTED for mechanical correctness, cost proportionality, and design adequacy.\n\nDissent:\n- H1 live\u2011burn operational cost is still pending: the 2\u2011hour F6 config\u2011c live burn is operator\u2011gated and not yet fired, so we cannot verify event counts (5a/5b/5c) or that repair wall\u2011time stays within the 15\u2011min bound; details of `ops/research/f6_live_burn.py`, pre\u2011flight exit status, and commit hashes are unverified in the provided text.\n\nAlternative:\n- The debate underweighted risks such as environmental noise on the 15\u2011min repair window, mid\u2011run code changes triggering state transitions outside the frozen rule\u2019s scope, and the outsized size of `context_bundles` (23.6\u00d7 posts) that dominate total evidence volume.\n\nOverall:\n- Hermetic testing confirms the rule\u2019s logic and H2 is met, but because H1 remains unmeasured due to the operator\u2011gated live burn, motion 03\u2011F6 option (c) cannot be fully advanced; thus the verdict is partial rather than fully supported.",
+  "overall_assessment": "VERDICT: PARTIAL\n\nClaims:\n- H2 cost\u2011proportionality is satisfied at 2.3% (12\u202fMB code_checkpoints vs 502\u202fMB replay\u2011evidence) and under the 20% threshold; hermetic unit, integration, and migration tests prove the frozen rule works as designed.\n- Bolt second opinion rates the overall outcome SUPPORTED for mechanical correctness, cost proportionality, and design adequacy.\n\nDissent:\n- H1 live\u2011burn operational cost is still pending: the 2\u2011hour F6 config\u2011c live burn is operator\u2011gated and not yet fired, so we cannot verify event counts (5a/5b/5c) or that repair wall\u2011time stays within the 15\u2011min bound; details of `ops/research/f6_live_burn.py`, pre\u2011flight exit status, and commit hashes are unverified in the provided text.\n\nAlternative:\n- The debate underweighted risks such as environmental noise on the 15\u2011min repair window, mid\u2011run code changes triggering state transitions outside the frozen rule\u2019s scope, and the outsized size of `context_bundles` (23.6\u00d7 posts) that dominate total evidence volume.\n\nOverall:\n- Hermetic testing confirms the rule\u2019s logic and H2 is met, but because H1 remains unmeasured due to the operator\u2011gated live burn, motion 03\u2011F6 option (c) cannot be fully advanced; thus the verdict is partial rather than fully supported.",
+  "_source": {
+    "model": "lfm3-1.7b-qad-q4",
+    "lane": "http://127.0.0.1:8097/v1",
+    "mode": "free-text (thinking model; not a structured-JSON auditor)",
+    "artifact": "ops/research/adjudications/debate-03f6/03f6-adjudication.md",
+    "evidence": null,
+    "finish": "stop",
+    "usage": {
+      "completion_tokens": 3686,
+      "prompt_tokens": 2028,
+      "total_tokens": 5714,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    }
+  }
+}
