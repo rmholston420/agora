@@ -858,7 +858,10 @@ def do_fire(args: argparse.Namespace) -> int:
     #    files SURVIVE a restart (they would not survive a recreate).
     _log("step 2: injecting F6 code + migration, then restarting the worker …")
     _inject_f6_code()
-    _run(["docker", "restart", WORKER_CONTAINER], cwd=AGORA)
+    # RERUN-5 applies to RESTARTS too: searxng is network_mode: service:worker,
+    # so `docker restart` on the worker alone kills the sidecar's network
+    # namespace (point 5 went RED at the 2026-12-14 re-fire). Co-restart both.
+    _run(["docker", "restart", WORKER_CONTAINER, SEARXNG_CONTAINER], cwd=AGORA)
     _wait_worker_healthy()
     base = _run(
         [
@@ -888,6 +891,23 @@ def do_fire(args: argparse.Namespace) -> int:
     _log(f"  packaged PG head after worker restart = {head} (expect {F6_REV})")
     if head != F6_REV:
         _fail(f"migration did not land on {F6_REV} (head={head})")
+    # Post-restart sidecar guard (RERUN-5): if the co-restart still left
+    # searxng unreachable, fail NOW rather than burn a cycle to point 5.
+    time.sleep(5)
+    s = _run(
+        [
+            "docker",
+            "exec",
+            WORKER_CONTAINER,
+            "sh",
+            "-c",
+            'curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:8080/search?q=x&format=json"',
+        ],
+        cwd=AGORA,
+    ).stdout.strip()
+    if s != "200":
+        _fail(f"post-restart in-worker searxng = {s} (200 required — sidecar dead)")
+    _log("  post-restart in-worker searxng = 200 (sidecar alive)")
     # 3. start one live forum run at current run volume (:8090 primary).
     _log("step 3: starting one live forum run (F6-config-c shape) …")
     room = _start_f6_room()
