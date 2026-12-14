@@ -160,8 +160,11 @@ structured-primary, ADR-0084, 2026-12-13 — the convention preserved the claim 
 state in the meantime.)
 
 ### 3.3 Bolt second-opinion: 3 genuine FALSE classes + wording refinements
-Bolt (a 4B-class CPU model) was used as an independent second reader on 36 of 41. It agreed
-on ~25 and dissented on ~11. The dissents fell into **three genuinely useful classes** (not
+Bolt (a 4B-class CPU model) was used as an independent second reader on every roster
+motion (56 draws / 55 unique motions after post-series adds — the authoritative
+re-count is `docs/research/bolt-calibration-log.md`: 30 T / 26 F, 261/294 claims
+supported, 88.8%; the original 41-series rollup was 36 draws, ~25 agree / ~11
+dissent). The dissents fell into **three genuinely useful classes** (not
 noise), all engaged honestly:
 1. **Genuine epistemic refinement** — ie-4 (argument-from-absence: the "necessary node" rests
    partly on absence of a specified competitor, which is weaker than it reads).
@@ -175,13 +178,16 @@ accepted and the adjudication wording fixed. (Two dissents were honestly *reject
 misreads — a-1's "overstates finality" cited the artifact's own "provisionally thresholded"
 language back against it.)
 
-### 3.4 ADR-0083 seat enforcement: 32/32 confirmation draws, all 0/0
+### 3.4 ADR-0083 seat enforcement: 33/33 confirmation draws, all 0/0
 The B′-platform fix (seat on `RoomMember.seat` → frozen into `forum_participation` as the
-agent's in-room identity, gated by `AGORA_DEBATE_SEAT_ENFORCE`) was confirmed across **32
-draws, every one 0/0** crosstalk/drift (driver hook and independent CLI agree). This is the
-post-mortem of the original ANE-2 failure, where a 2-of-4 seat wipeout *broke the synthesis
-deliverable* (the pre-B′ baseline). The identity-binding held for the entire post-fix series —
-the process-side result that most directly validates the method under scrutiny in a-1.
+agent's in-room identity, gated by `AGORA_DEBATE_SEAT_ENFORCE`) was confirmed across **33
+draws, every one 0/0** crosstalk/drift (driver hook and independent CLI agree) — 32 through
+series close + the post-series motion 21 (see `docs/research/debate-series-index.md`). This
+is the post-mortem of the original ANE-2 failure, where a 2-of-4 seat wipeout *broke the
+synthesis deliverable* (the pre-B′ baseline). The identity-binding held for the entire
+post-fix series — the process-side result that most directly validates the method under
+scrutiny in a-1. The post-series origin-debates deep arm (5 debates, paper Appendix C) held
+the same 1.000/0.000/0.000 floor on every draw (n=66/72/44/70/57), extending the streak.
 
 ### 3.5 The meta-result (a-1) is self-consistent
 The final motion evaluated the *method itself*: should multi-agent debate be the default?
@@ -280,11 +286,45 @@ results:
    escalation, not default — and the operator ran it exactly that way. The 41 motions are
    themselves the evidence for the three-tier policy (every one was a Tier-2 draw fired on
    adversarial-uncertainty, not difficulty).
-4. **Reliability held end-to-end.** 0 fabricated citations in 41 motions; 32/32 zero seat
-   crosstalk post-ADR-0083; an independent 4B reader caught 3 genuine internal-consistency /
+4. **Reliability held end-to-end.** 0 fabricated citations in 41 motions; 33/33 zero seat
+   crosstalk post-ADR-0083 (32 through series close + motion 21; the origin-debates deep arm
+   held the same floor on all 5); an independent 4B reader caught 3 genuine internal-consistency /
    epistemic issues that the primary adjudicator then fixed.
 
-**Open items handed forward** (the deliberate "defer the number" residue): motion 18's
-default-workflow classification (inventory), ie-4's transmission mechanism (new data), ie-5 /
-b-2 / b-3's DATA-REQ specifics, and the A-1 four-arm matched-budget Tier-2-Existence test
-(the decisive experiment for the escalation policy itself).
+**Open items handed forward** (the deliberate "defer the number" residue): ie-4's transmission
+mechanism (new data), ie-5 / b-2 / b-3's DATA-REQ specifics, and the A-1 four-arm
+matched-budget Tier-2-Existence test (the decisive experiment for the escalation policy
+itself). Motion 18's default-workflow classification is no longer open — it closed
+2026-12-13 (30-trial orphan-ratio burn, ADR-0084: (c) structured-primary wins).
+
+---
+
+## 6. Post-series extensions (2026-12-11 → 2026-12-14)
+
+Extensions fired after the 41-motion close, on the same governed-debate class. They do not
+change the 41-motion core results; they extend them (paper Appendices C/D):
+
+- **Motion 21 (flagship, post-series)** — multi-model routing policy, closed 2026-12-11;
+  seat floor held (33/33 streak).
+- **Origin-debates deep arm (5 debates, closed 2026-12-13)** — Uralic / Yeniseian / Ket /
+  Altaian / Ashina, 6 bound seats × 6-nudge protocol, 11.4 h wall, 344 posts, 730 calls,
+  24.5M tokens. Verdicts: SUPPORTED / NEITHER-neg-SUPPORTED / PARTIAL / PARTIAL / SUPPORTED;
+  0 fabricated citations across all 5. The live judges diverged from the gold standard only
+  on the verdict *label* (more agnostic), not substance — and Ashina (a scope-of-evidence,
+  meta-scientific motion) is the clean two-level convergence. Bolt produced the arm's first
+  `agrees=False` (Altaian, all claims supported, rationale dissent) — a fourth dissent class,
+  dispositioned as an adjudication-rationale repair (rubric gap demoted to corroborating).
+- **Motion 05 ARA (Phase 1 + Phase 2, closed 2026-12-14)** — the routing question
+  (retrieval-first vs long-context fill) settled by measurement on the actual :8090 slot.
+  Phase 1: local cost-curve calibration anchor (retrieval-first is the cheap default).
+  Phase 2: valid salted n=3 3-arm ablation — **H1 CONFIRMED**: single-shot top-8 retrieval
+  is provably coverage-starved on the cross-doc / contradictory / multi-hop cases
+  (omission_rate 1.0 on C3/C4/C5) while fill recovers them; retrieval wins the single-doc
+  case (C1) at 1/59 the fill prefill cost. Verdict: option (c) adaptive, with a
+  **coverage-based** escalation gate (not length-based). The first unsalted burn was
+  42/54 cache-poisoned and the harness's `cached>2%` guard correctly voided it — the
+  measurement machinery catching its own validity threat, the series' canonical pattern.
+- **Motion 10 re-draw (post-series confirmation, closed 2026-12-14)** — re-fired the
+  already-closed motion 10 (risk/reversibility/scope tiering, EXPERIMENT REQUIRED) to
+  confirm; same verdict (PASS full GATE / EXPERIMENT REQUIRED), closing the 3 design gaps
+  draw #23 left open. Bolt: A-3 label-semantics FALSE (consistent with draw #23).
