@@ -7,8 +7,15 @@ cannot be settled from cloud evidence — it must be measured against the
 *local* 192k :8090 slot. The ARA is that measurement. **Status: Phase 1 (local calibration anchor) COMPLETE 2026-12-14**
 (`docs/research/ara-phase1-calibration-closeout.md`; results in
 `ops/research/ara-calibration/results.jsonl`, n=3/cell, salted prompts per
-`6f61938`). Phase 2 (arm ablation) NOT yet executed — it requires the case
-set + agent harness + SearXNG and the exclusive :8090 slot (operator GO).
+`6f61938`). **Phase 2 (arm ablation) COMPLETE 2026-12-14 — H1 CONFIRMED**
+(valid salted n=3, 54/54 cold draws, 0 cached; close-out
+`docs/research/ara-phase2-closeout.md`, results
+`ops/research/ara-ablation/results.jsonl` + `scores.jsonl`). Verdict:
+retrieval-first is the cheap default (wins C1 at 1/59 the fill cost); escalation
+to fill is necessary + justified on the cross-doc / contradictory / multi-hop
+cases (C3–C5) where single-shot retrieval is provably starved (omission_rate
+1.0); the adaptive gate should be **coverage-based** (did top-8 surface the
+required sources?), not length-based.
 
 ## 1. Question (single, falsifiable)
 

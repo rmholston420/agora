@@ -339,7 +339,15 @@ def _fire(draws: int) -> None:
                 if (case["id"], arm, d) in done:
                     print(f"  skip {case['id']}/{arm} draw {d}", flush=True)
                     continue
-                prompt = _arm_prompt(arm, case)
+                # per-(case,arm,draw) head-marker salt (Phase-1 fix, ported): the
+                # slot's persistent prefix cache matches the prompt HEAD, so a
+                # unique salt forces every draw to be a true cold prefill. Without
+                # it, draw-2/3 of each cell (and the adaptive arm, whose body is
+                # byte-identical to retrieval/fill by the gate) serve from cache
+                # and poison the time columns. Short tag, prepended; the model
+                # ignores it and answers the question.
+                salt = f"ARA2-{case['id']}-{arm}-d{d} "
+                prompt = salt + _arm_prompt(arm, case)
                 m0 = _get_metrics()
                 req = urllib.request.Request(
                     f"{BASE}/v1/chat/completions",

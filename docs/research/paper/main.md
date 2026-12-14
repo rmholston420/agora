@@ -1,6 +1,6 @@
 # Evidence-Governed Multi-Agent Debate as a Tier-2 Decision Engine: A 41-Motion Field Study of the Agora Platform
 
-**Status:** submission-ready draft (numbers re-counted against repository state at 2026-12-12) · **Series state:** 41/41 motions closed (final series commit `4f62e67`; post-series flagship motion 21 closed 2026-12-11; post-series origin-debates deep arm 4/5 closed 2026-12-13 — Uralic/Yeniseian/Ket/Altaian, Appendix C, 5th live) · **a-1 state:** pilot complete (PROMOTE, 2026-12-11), full D-arm run staged and held (standing operator hold on 8+ h :8090 burns); A/B/C k-map frozen 2026-12-12 · **a-3 state:** CLOSED 2026-12-12 — P1′ fresh-draw re-fire **CONFIRMED (with floor note)**, erratum closed (`602fcb0`); independent replication draw 2026-12-13 reproduces the verdict (`results-p1prime-replication-20261213.jsonl`) · **Bolt lane:** series calibration log committed 2026-12-12 (50 draws, `e50ce94`) · **M05 ARA:** Phase-1 local calibration anchor CLOSED 2026-12-14 (cost curve, break-even anchor, retrieval-first verdict; H1 pre-registered from the zero-GPU dry-run; Phase-2 3-arm ablation staged + one-fire ready, `03cd497` / `1348f2e` / `23acb1c`) — **Appendix D**
+**Status:** submission-ready draft (numbers re-counted against repository state at 2026-12-12) · **Series state:** 41/41 motions closed (final series commit `4f62e67`; post-series flagship motion 21 closed 2026-12-11; post-series origin-debates deep arm 4/5 closed 2026-12-13 — Uralic/Yeniseian/Ket/Altaian, Appendix C, 5th live) · **a-1 state:** pilot complete (PROMOTE, 2026-12-11), full D-arm run staged and held (standing operator hold on 8+ h :8090 burns); A/B/C k-map frozen 2026-12-12 · **a-3 state:** CLOSED 2026-12-12 — P1′ fresh-draw re-fire **CONFIRMED (with floor note)**, erratum closed (`602fcb0`); independent replication draw 2026-12-13 reproduces the verdict (`results-p1prime-replication-20261213.jsonl`) · **Bolt lane:** series calibration log committed 2026-12-12 (50 draws, `e50ce94`) · **M05 ARA:** Phase-1 local calibration anchor CLOSED 2026-12-14 (cost curve, break-even anchor, retrieval-first verdict; H1 pre-registered from the zero-GPU dry-run); **Phase-2 3-arm ablation CLOSED 2026-12-14 — H1 CONFIRMED** (54 salted cold draws, 0 cached; retrieval wins C1 at 1/59 the fill cost, fill recovers the starved cross-doc C3–C5; gate should be coverage-based, `03cd497` / `1348f2e` / `23acb1c`) — **Appendix D**
 
 **Primary data sources (all paths relative to the Agora repository root):**
 `docs/research/debate-series-index.md` (per-motion master index) ·
@@ -1098,13 +1098,21 @@ recovers C3–C6 cheaply (few targeted re-queries) or must pay the full
 fill cost.
 
 **Status.** Phase 1 is **CLOSED** (close-out `ara-phase1-calibration-closeout.md`,
-commit `03cd497`). Phase 2 (the 3-arm ablation on the 6 grounded cases) is
-**staged and one-fire ready**: harness `ara_phase2_ablate.py` (`--dry-run` /
-`--fire` / `--score`), frozen case set `ara_phase2_cases.json`, frozen gold
-`ara_phase2_gold.json` (pre-committed per protocol, `1348f2e`), and the `--score`
-judge on the independent Bolt lane (:8092, per-claim support + omission rate,
-parallel-safe with :8090). The `--fire` path is fail-closed and requires the
-exclusive :8090 slot; it fires in the next GPU window.
+commit `03cd497`). **Phase 2 is CLOSED 2026-12-14 — H1 CONFIRMED.** The 3-arm
+ablation (retrieval / fill / adaptive × 6 cases × 3 draws = 54 salted cold draws,
+0 rejected / 0 cached; the first unsalted burn was 42/54 cache-poisoned and the
+harness's `cached>2%` guard correctly voided it — preserved as
+`results-cache-poisoned-firstrun.jsonl`) was scored by the independent Bolt :8092
+lane. Result (`ara-phase2-closeout.md`, `ara-ablation/results.jsonl` +
+`scores.jsonl`): single-shot top-8 retrieval is **provably starved** on the
+cross-doc / contradictory / multi-hop cases — it cites **zero** required sources
+(`omission_rate=1.0`) on C3/C4/C5 while fill recovers all of them (acc C3 0.666
+vs 0.191; C4 0.833 vs 0.000; C5 0.533 vs 0.200) — and retrieval **wins the
+single-doc case** (C1 0.593 vs 0.407) at **1/59 the fill prefill cost** (667 ms
+vs 39,333 ms). This grounds the **option (c) adaptive** verdict: retrieval-first
+is the cheap default; escalation to fill is necessary and justified exactly where
+single-shot retrieval is coverage-starved; and the gate should be **coverage-based**
+(did top-8 surface the required sources?), not length-based.
 
 ---
 
