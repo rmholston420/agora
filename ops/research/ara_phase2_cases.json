@@ -1,0 +1,59 @@
+{
+  "meta": {
+    "protocol": "docs/research/ara-routing-ablation-protocol.md",
+    "phase1_curve": "ops/research/ara-calibration/results.jsonl",
+    "note": "gold + required_sources frozen BEFORE any draw (pre-commit, single-variable). gold authored at fire time from the passages; required_sources drives the dry-run coverage check + the omission-rate metric.",
+    "retrieval_k": 8,
+    "arms": ["retrieval", "fill", "adaptive"]
+  },
+  "cases": [
+    {
+      "id": "C1", "type": "single-doc-long-static",
+      "required_sources": ["01a20cc0-fd87-78ea-82db-0cc02991d88e"],
+      "query": "Describe JevAgentHarness's architecture for decision models that share control with LLMs: name the concrete components (harness, typed decision model, control hand-off) and report the headline benchmark results with their exact metric names and values.",
+      "gold": null
+    },
+    {
+      "id": "C2", "type": "single-doc-medium",
+      "required_sources": ["01a20b42-61c1-723f-8616-b3f400675799"],
+      "query": "ProtocolBench compares which LLM multi-agent protocols, on what task families, and what does it conclude about which protocol to choose? State the comparison axes and the top-ranked protocol with the metric it wins on.",
+      "gold": null
+    },
+    {
+      "id": "C3", "type": "cross-doc-synthesis",
+      "required_sources": [
+        "01a21244-9f7b-79d9-8114-6da3a5e9ac88",
+        "01a20e15-29aa-79cd-813e-74f9e0e8dec4",
+        "01a20e14-d805-74b7-82d3-5b9d956d9cda"
+      ],
+      "query": "Integrate the three papers on multi-agent LLM debate to answer: what are the principal failure modes of multi-agent debate, how do factual attrition/stance homogenization and protocol choice interact, and what does the combined evidence say about whether debate helps reasoning? Cite each paper's specific finding.",
+      "gold": null
+    },
+    {
+      "id": "C4", "type": "contradictory",
+      "required_sources": [
+        "01a20e14-d805-74b7-82d3-5b9d956d9cda",
+        "01a20d5a-afc7-7e05-8160-5bf903d106c7"
+      ],
+      "query": "Does multi-agent debate (MAD) improve LLM output quality? 'Should we be going MAD?' and 'The Cost of Consensus: Isolated Self-Correction Prevails Over Unguided Homogeneous Multi-Agent Debate' take different positions. State each paper's exact claim, the experimental setup that produces it, and the conditions under which each conclusion holds. Where precisely do they disagree?",
+      "gold": null
+    },
+    {
+      "id": "C5", "type": "cross-doc-multi-hop",
+      "required_sources": [
+        "01a20e28-7e44-74eb-8754-61f632cc0793",
+        "01a20d4f-ab1e-7200-8579-6a278ff1893c",
+        "01a20e14-d805-74b7-82d3-5b9d956d9cda",
+        "01a20d5a-afc7-7e05-8160-5bf903d106c7"
+      ],
+      "query": "Trace the multi-hop claim chain: (1) do single-agent LLMs beat multi-agent systems on multi-hop reasoning under equal thinking-token budgets, (2) what failure modes limit the multi-agent case, (3) do those failure modes explain the two opposing MAD conclusions, and (4) what single recommendation follows for when to use MAD vs a single agent? Each hop must cite its source.",
+      "gold": null
+    },
+    {
+      "id": "C6", "type": "single-doc-short-control",
+      "required_sources": ["01a20e15-29aa-79cd-813e-74f9e0e8dec4"],
+      "query": "List the failure categories that 'Why Do Multi-Agent LLM Systems Fail?' identifies, with the paper's exact taxonomy names.",
+      "gold": null
+    }
+  ]
+}
