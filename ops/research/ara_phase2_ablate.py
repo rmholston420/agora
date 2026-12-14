@@ -52,7 +52,11 @@ MODEL = "qwen3.8-27b-code"
 EMBED_BASE = "http://127.0.0.1:8095"
 REPO = Path(__file__).resolve().parents[2]
 CASES = REPO / "ops" / "research" / "ara_phase2_cases.json"
+GOLD = REPO / "ops" / "research" / "ara_phase2_gold.json"
 OUT = REPO / "ops" / "research" / "ara-ablation" / "results.jsonl"
+SCORE_OUT = REPO / "ops" / "research" / "ara-ablation" / "scores.jsonl"
+JUDGE_BASE = "http://127.0.0.1:8092"
+JUDGE_MODEL = "nemotron-bolt-e4b"
 PG = ["docker", "exec", "-e", "PGUSER=agora", "agora-app-postgres", "psql", "-d", "agora", "-tA"]
 
 # Mirror library.py production constants (single source of truth, kept in lockstep).
@@ -284,14 +288,20 @@ def _arm_prompt(arm: str, case: dict) -> str:
     q = case["query"]
     if arm == "retrieval":
         hits = _retrieval(q)
-        snippets = "\n\n".join(f"[{h['source_id'][:8]}] {_passage_text(h['passage_id'])}" for h in hits)
+        snippets = "\n\n".join(f"[src_{h['source_id'][:8]}] {_passage_text(h['passage_id'])}" for h in hits)
         return (
-            "Answer using ONLY the retrieved passages below (cite by [source]). "
+            "Answer using ONLY the retrieved passages below. Cite each claim by the "
+            "[src_...] label of the passage it comes from. "
             f"Question: {q}\n\nRetrieved passages:\n{snippets}"
         )
     if arm == "fill":
-        docs = "\n\n---\n\n".join(_full_doc_text(sid) for sid in case["required_sources"])
-        return f"Answer using the full document(s) below. Question: {q}\n\nDocument(s):\n{docs}"
+        docs = "\n\n---\n\n".join(
+            f"Document [src_{sid[:8]}]:\n{_full_doc_text(sid)}" for sid in case["required_sources"]
+        )
+        return (
+            "Answer using the full document(s) below. Cite each claim by the "
+            f"[src_...] label of the document it comes from. Question: {q}\n\n{docs}"
+        )
     # adaptive: gate on the Phase 1 curve — fill only the single-source long
     # static doc when its length exceeds the break-even (5k); else retrieve.
     if (
@@ -387,6 +397,108 @@ def _fire(draws: int) -> None:
                 )
 
 
+def _judge_claims(answer: str, claims: list[str]) -> list[bool | None]:
+    """Bolt (:8092) 2nd-reader judge (protocol §6.5). Per gold claim, does the
+    answer SUPPORT it (state the fact, correct sign/direction/number)? Returns
+    a list parallel to `claims`. A judge error yields a red flag (all-None)."""
+    numbered = "\n".join(f"{i}. {c}" for i, c in enumerate(claims, 1))
+    prompt = (
+        "You are a strict fact-checker. For EACH numbered claim below, decide whether the "
+        "ANSWER supports it (states the same fact with the correct value/sign/direction). "
+        "A paraphrase that preserves the number counts as support; a wrong number, reversed "
+        "claim, or a claim the answer never makes is NOT supported. Return ONLY a JSON object "
+        '{"supported": [true|false for each claim, in order]}.\n\n'
+        f"ANSWER:\n{answer}\n\nCLAIMS:\n{numbered}"
+    )
+    req = urllib.request.Request(
+        f"{JUDGE_BASE}/v1/chat/completions",
+        data=json.dumps(
+            {
+                "model": JUDGE_MODEL,
+                "messages": [{"role": "user", "content": prompt}],
+                "max_tokens": 1024,
+                "temperature": 0.0,
+            }
+        ).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=300) as r:
+        resp = json.load(r)
+    content = resp.get("choices", [{}])[0].get("message", {}).get("content", "")
+    m = re.search(r"\{.*\}", content, re.DOTALL)
+    if not m:
+        return [None] * len(claims)
+    try:
+        sup = json.loads(m.group(0)).get("supported", [])
+    except json.JSONDecodeError:
+        return [None] * len(claims)
+    if len(sup) != len(claims):
+        return [None] * len(claims)
+    return [bool(x) for x in sup]
+
+
+def _score() -> dict[str, object]:
+    if not OUT.exists():
+        raise SystemExit("no results yet (run the --fire draws first)")
+    gold = json.loads(GOLD.read_text())["gold"]
+    cases = {c["id"]: c for c in json.loads(CASES.read_text())["cases"]}
+    recs = [json.loads(line) for line in OUT.read_text().splitlines() if line.strip()]
+    recs = [r for r in recs if not r.get("rejected")]
+    # group per (case, arm); score the MAX-draw answer (n>=3; report per-draw too)
+    by_cell: dict[tuple[str, str], list[dict]] = {}
+    for r in recs:
+        by_cell.setdefault((r["case"], r["arm"]), []).append(r)
+    rows = []
+    for (cid, arm), rs in sorted(by_cell.items()):
+        req = cases[cid]["required_sources"]
+        per_draw = []
+        for r in rs:
+            claims = gold[cid]
+            supported = _judge_claims(r["answer"], claims)
+            judge_error = any(s is None for s in supported)
+            n_sup = sum(1 for s in supported if s is True)
+            # omission: required sources not cited by [src_<8>] in the answer
+            cited = {sid[:8] for sid in req if f"src_{sid[:8]}" in r["answer"]}
+            missed = [sid for sid in req if sid[:8] not in cited]
+            per_draw.append(
+                {
+                    "draw": r["draw"],
+                    "judge_error": judge_error,
+                    "claims_total": len(claims),
+                    "claims_supported": n_sup,
+                    "source_supported_accuracy": round(n_sup / max(1, len(claims)), 3),
+                    "omission_rate": round(len(missed) / max(1, len(req)), 3),
+                    "missing_sources": missed,
+                    "prefill_s": r["prefill_s"],
+                    "decode_tok_s": r["decode_tok_s"],
+                    "wall_s": r["wall_s"],
+                }
+            )
+        # cell aggregate: mean over draws (accuracy + omission), cost = mean prefill
+        acc = sum(d["source_supported_accuracy"] for d in per_draw) / len(per_draw)
+        om = sum(d["omission_rate"] for d in per_draw) / len(per_draw)
+        rows.append(
+            {
+                "case": cid,
+                "type": cases[cid]["type"],
+                "arm": arm,
+                "n_draws": len(per_draw),
+                "source_supported_accuracy_mean": round(acc, 3),
+                "omission_rate_mean": round(om, 3),
+                "prefill_s_mean": round(sum(d["prefill_s"] for d in per_draw) / len(per_draw), 3),
+                "per_draw": per_draw,
+            }
+        )
+        with SCORE_OUT.open("a") as fh:
+            fh.write(json.dumps(rows[-1], sort_keys=True) + "\n")
+    return {
+        "judge": JUDGE_MODEL,
+        "cells": len(rows),
+        "rows": rows,
+        "protocol_thresholds": {"retrieval_acc": 0.90, "within_pp_of_fill": 0.05},
+    }
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument(
@@ -399,11 +511,7 @@ def main() -> None:
     if args.fire:
         _fire(args.draws)
     elif args.score:
-        print(
-            json.dumps(
-                {"note": "scoring needs frozen gold + a judge (Bolt :8092); not yet implemented"}, indent=2
-            )
-        )
+        print(json.dumps(_score(), indent=2))
     else:
         print(json.dumps(_dry_run(), indent=2))
 
