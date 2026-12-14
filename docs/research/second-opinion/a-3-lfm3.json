@@ -1,0 +1,22 @@
+{
+  "motion": "a-3",
+  "verdict": "NOT SUPPORTED",
+  "opinion": "VERDICT: NOT SUPPORTED\n\nClaims: The gate results G1\u2013G5 are reported as passed, but the decision artifact explicitly labels the boundary \u201cPROPOSED \u2026 pending confirmation by the injected\u2011failure suite\u201d and caps all seat confidences at 0.75\u20130.80 for that reason; moreover, claim G3 that all five decisive tests actually worked contradicts the record stating the injected\u2011failure experiment is a research\u2011program task not run in\u2011room.\n\nDissent: I reject the primary verdict \u201cPASS (FULL)\u201d as asserting settlement of the motion\u2019s location of agent autonomy; the artifact treats it as a charter gate outcome, not a settled substantive conclusion, and therefore overstates the evidence base.\n\nAlternative: The strongest surviving alternative that the debate underweighted is a workload\u2011conditional gradient rather than a fixed hard partition (the unresolved G4 disagreement), which remains an open question about flexible vs. rigid authority mapping.\n\nOverall: While seat discipline and process adherence are rigorously documented, the boundary between agent strategy and deterministic infrastructure is still pending confirmation from the injected\u2011failure suite, so the \u201cPASS (FULL)\u201d verdict does not substantively resolve where agent autonomy ends.",
+  "overall_assessment": "VERDICT: NOT SUPPORTED\n\nClaims: The gate results G1\u2013G5 are reported as passed, but the decision artifact explicitly labels the boundary \u201cPROPOSED \u2026 pending confirmation by the injected\u2011failure suite\u201d and caps all seat confidences at 0.75\u20130.80 for that reason; moreover, claim G3 that all five decisive tests actually worked contradicts the record stating the injected\u2011failure experiment is a research\u2011program task not run in\u2011room.\n\nDissent: I reject the primary verdict \u201cPASS (FULL)\u201d as asserting settlement of the motion\u2019s location of agent autonomy; the artifact treats it as a charter gate outcome, not a settled substantive conclusion, and therefore overstates the evidence base.\n\nAlternative: The strongest surviving alternative that the debate underweighted is a workload\u2011conditional gradient rather than a fixed hard partition (the unresolved G4 disagreement), which remains an open question about flexible vs. rigid authority mapping.\n\nOverall: While seat discipline and process adherence are rigorously documented, the boundary between agent strategy and deterministic infrastructure is still pending confirmation from the injected\u2011failure suite, so the \u201cPASS (FULL)\u201d verdict does not substantively resolve where agent autonomy ends.",
+  "_source": {
+    "model": "lfm3-1.7b-qad-q4",
+    "lane": "http://127.0.0.1:8097/v1",
+    "mode": "free-text (thinking model; not a structured-JSON auditor)",
+    "artifact": "ops/research/adjudications/debate-a-3/a-3-adjudication.md",
+    "evidence": null,
+    "finish": "stop",
+    "usage": {
+      "completion_tokens": 4865,
+      "prompt_tokens": 2792,
+      "total_tokens": 7657,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    }
+  }
+}

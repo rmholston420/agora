@@ -160,3 +160,24 @@ three-tier-policy points are affirmed (the core of the adjudication); the finali
 objection is the misread above. **Net: NOT a pure A-3 case (dissent 1 is a genuine
 refinement, accepted), NOT a gate trip; verdict unchanged (SUPPORTED as a three-tier
 escalation policy, thresholds provisional pending the four-arm calibration).**
+
+
+## LFM3-1.7B second opinion (:8097, 2026-12-14)
+
+- **verdict: SUPPORTED** (finish=stop; independent family — LFM3 QAD-Q4 CPU lane, free-text mode per ops/research/second_opinion_lfm3.py)
+
+> VERDICT: SUPPORTED
+
+Claims:
+The adjudication holds that Motion A‑1 is a substantive escalation policy rather than the default architecture; it defines three tiers (Tier 0 single‑agent baseline, Tier 1 parallel sampling + majority aggregation, Tier 2 adversarial multi‑agent debate) and states that Smit’s comparison targets Tier 1, not raw single‑agent runs. It also affirms “debate ≠ parallel inquiry” and requires matched‑budget comparisons to charge per‑task cost to the debate arm.
+
+Dissent:
+Bolt argued the verdict overstates finality by treating a provisional four‑arm calibration as settled; this misreads the adjudication’s own wording (“structurally definitive, provisionally thresholded”) and ignores the unresolved Tier 2 existence test. The only genuine challenge is that Bolt missed the correction of “routing” versus “escalation,” which the record already accepts.
+
+Alternative:
+The strongest surviving alternative is the challenger’s mid‑task fallback: for open‑evidence tasks the primary invocation path is to escalate at mid‑task when single‑agent runs show adversarial uncertainty, making pre‑task Tier 2 fires rare and limiting it to a minority of cases.
+
+Overall:
+Thus the motion is SUPPORTED as an optional three‑tier escalation policy with thresholds provisional pending calibration; key discipline points hold and G5 citation integrity passes. The adjudication correctly narrowed scope and remains structurally definitive, though empirical Tier 2 existence requires the four‑arm experiment.
+
+Artifact: docs/research/second-opinion/a-1-lfm3.json

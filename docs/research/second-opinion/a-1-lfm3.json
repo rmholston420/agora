@@ -1,0 +1,22 @@
+{
+  "motion": "a-1",
+  "verdict": "SUPPORTED",
+  "opinion": "VERDICT: SUPPORTED\n\nClaims:\nThe adjudication holds that Motion A\u20111 is a substantive escalation policy rather than the default architecture; it defines three tiers (Tier\u202f0 single\u2011agent baseline, Tier\u202f1 parallel sampling + majority aggregation, Tier\u202f2 adversarial multi\u2011agent debate) and states that Smit\u2019s comparison targets Tier\u202f1, not raw single\u2011agent runs. It also affirms \u201cdebate \u2260 parallel inquiry\u201d and requires matched\u2011budget comparisons to charge per\u2011task cost to the debate arm.\n\nDissent:\nBolt argued the verdict overstates finality by treating a provisional four\u2011arm calibration as settled; this misreads the adjudication\u2019s own wording (\u201cstructurally definitive, provisionally thresholded\u201d) and ignores the unresolved Tier\u202f2 existence test. The only genuine challenge is that Bolt missed the correction of \u201crouting\u201d versus \u201cescalation,\u201d which the record already accepts.\n\nAlternative:\nThe strongest surviving alternative is the challenger\u2019s mid\u2011task fallback: for open\u2011evidence tasks the primary invocation path is to escalate at mid\u2011task when single\u2011agent runs show adversarial uncertainty, making pre\u2011task Tier\u202f2 fires rare and limiting it to a minority of cases.\n\nOverall:\nThus the motion is SUPPORTED as an optional three\u2011tier escalation policy with thresholds provisional pending calibration; key discipline points hold and G5 citation integrity passes. The adjudication correctly narrowed scope and remains structurally definitive, though empirical Tier\u202f2 existence requires the four\u2011arm experiment.",
+  "overall_assessment": "VERDICT: SUPPORTED\n\nClaims:\nThe adjudication holds that Motion A\u20111 is a substantive escalation policy rather than the default architecture; it defines three tiers (Tier\u202f0 single\u2011agent baseline, Tier\u202f1 parallel sampling + majority aggregation, Tier\u202f2 adversarial multi\u2011agent debate) and states that Smit\u2019s comparison targets Tier\u202f1, not raw single\u2011agent runs. It also affirms \u201cdebate \u2260 parallel inquiry\u201d and requires matched\u2011budget comparisons to charge per\u2011task cost to the debate arm.\n\nDissent:\nBolt argued the verdict overstates finality by treating a provisional four\u2011arm calibration as settled; this misreads the adjudication\u2019s own wording (\u201cstructurally definitive, provisionally thresholded\u201d) and ignores the unresolved Tier\u202f2 existence test. The only genuine challenge is that Bolt missed the correction of \u201crouting\u201d versus \u201cescalation,\u201d which the record already accepts.\n\nAlternative:\nThe strongest surviving alternative is the challenger\u2019s mid\u2011task fallback: for open\u2011evidence tasks the primary invocation path is to escalate at mid\u2011task when single\u2011agent runs show adversarial uncertainty, making pre\u2011task Tier\u202f2 fires rare and limiting it to a minority of cases.\n\nOverall:\nThus the motion is SUPPORTED as an optional three\u2011tier escalation policy with thresholds provisional pending calibration; key discipline points hold and G5 citation integrity passes. The adjudication correctly narrowed scope and remains structurally definitive, though empirical Tier\u202f2 existence requires the four\u2011arm experiment.",
+  "_source": {
+    "model": "lfm3-1.7b-qad-q4",
+    "lane": "http://127.0.0.1:8097/v1",
+    "mode": "free-text (thinking model; not a structured-JSON auditor)",
+    "artifact": "ops/research/adjudications/debate-a-1/a-1-adjudication.md",
+    "evidence": null,
+    "finish": "stop",
+    "usage": {
+      "completion_tokens": 2465,
+      "prompt_tokens": 3023,
+      "total_tokens": 5488,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    }
+  }
+}

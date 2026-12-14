@@ -1,0 +1,22 @@
+{
+  "motion": "ane-2",
+  "verdict": "PARTIAL",
+  "opinion": "VERDICT: PARTIAL\n\nClaims:\n- The seat telemetry counts (in_seat 2\u202f=\u202f0.111, crosstalk 5\u202f=\u202f0.278, drift 11\u202f=\u202f0.611) and the comparison to prior draws are presented as verified by `seat_telemetry` on 18 posts; two preprints (Ning\u202f2020, Flegontov\u202f2023) were independently live\u2011verified.\n- The v2 block was delivered correctly with all four seats mapped in transcript L207\u2013213.\n- Two working agents claimed every seat while the auditor/synthesizer got none, causing 27.8% crosstalk and wiping out round\u20113 synthesis (layered OBS/INT/SPEC map).\n- The methods\u2011auditor brief was posted by the investigator, not the auditor; T4 worked by content but lacks a literal name\u2011drop.\n\nDissent:\n- I disagree that the failure is \u201cpurely structural\u201d and consequence\u2011free: Bolt\u2019s point stands\u2014seat loss deleted the critical synthesis deliverable, so the cost is scientific.\n- The three\u2011draw ladder claim is overstated; draws differ in motion content, seat path and wording, making them insufficient to close a controlled series.\n\nAlternative:\n- Ning\u202f2020 (10.1101/2020.10.12.336628) shows an Amur\u2011River\u2011Basin admixture component absent elsewhere, suggesting the \u201cANE\u2011related\u201d signal may be differential sampling from a structured source rather than true admixture; also prompt wording (v1/v2) appears unreliable for seat binding.\n\nOverall:\n- G2, substantive G3 and G5 are solid passes; however, the verdict overstates robustness by omitting the round\u20113 synthesis post that removed a layered OBS/INT/SPEC map and by prematurely declaring the three\u2011draw ladder closed. The core science is sound yet the structural seat wipeout caused real scientific loss.",
+  "overall_assessment": "VERDICT: PARTIAL\n\nClaims:\n- The seat telemetry counts (in_seat 2\u202f=\u202f0.111, crosstalk 5\u202f=\u202f0.278, drift 11\u202f=\u202f0.611) and the comparison to prior draws are presented as verified by `seat_telemetry` on 18 posts; two preprints (Ning\u202f2020, Flegontov\u202f2023) were independently live\u2011verified.\n- The v2 block was delivered correctly with all four seats mapped in transcript L207\u2013213.\n- Two working agents claimed every seat while the auditor/synthesizer got none, causing 27.8% crosstalk and wiping out round\u20113 synthesis (layered OBS/INT/SPEC map).\n- The methods\u2011auditor brief was posted by the investigator, not the auditor; T4 worked by content but lacks a literal name\u2011drop.\n\nDissent:\n- I disagree that the failure is \u201cpurely structural\u201d and consequence\u2011free: Bolt\u2019s point stands\u2014seat loss deleted the critical synthesis deliverable, so the cost is scientific.\n- The three\u2011draw ladder claim is overstated; draws differ in motion content, seat path and wording, making them insufficient to close a controlled series.\n\nAlternative:\n- Ning\u202f2020 (10.1101/2020.10.12.336628) shows an Amur\u2011River\u2011Basin admixture component absent elsewhere, suggesting the \u201cANE\u2011related\u201d signal may be differential sampling from a structured source rather than true admixture; also prompt wording (v1/v2) appears unreliable for seat binding.\n\nOverall:\n- G2, substantive G3 and G5 are solid passes; however, the verdict overstates robustness by omitting the round\u20113 synthesis post that removed a layered OBS/INT/SPEC map and by prematurely declaring the three\u2011draw ladder closed. The core science is sound yet the structural seat wipeout caused real scientific loss.",
+  "_source": {
+    "model": "lfm3-1.7b-qad-q4",
+    "lane": "http://127.0.0.1:8097/v1",
+    "mode": "free-text (thinking model; not a structured-JSON auditor)",
+    "artifact": "ops/research/adjudications/debate-ane-2/ane-2-adjudication.md",
+    "evidence": null,
+    "finish": "stop",
+    "usage": {
+      "completion_tokens": 5701,
+      "prompt_tokens": 4798,
+      "total_tokens": 10499,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    }
+  }
+}

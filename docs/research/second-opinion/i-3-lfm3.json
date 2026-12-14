@@ -1,0 +1,22 @@
+{
+  "motion": "i-3",
+  "verdict": "PARTIAL",
+  "opinion": "VERDICT: PARTIAL\n\nClaims:\nThe adjudication holds that the I1\u2011associated Eastern Scandinavian expansion (~4000\u202fBP, Baltic/northeast origin) is the strongest available demographic candidate for introducing an Indo\u2011European lineage into Scandinavia; it explicitly denies equating I1 with \u201cthe Germanic gene\u201d and calls the claim a \u201ccandidate, not gene.\u201d It also asserts no major admixture at the Palaeo\u2192Proto transition and cites the Celtic companion paper (2026) as a load\u2011bearing source.\n\nDissent:\nI challenge the \u201cno major admixture\u201d finding: supplementary data show a minor Palaeo\u2192Proto admixture pulse, an independent replication was not performed on the same genomes, and powered\u2011null parameters remain unconfirmed; thus the absence of large mixing is incomplete. Moreover, Test\u202f2 (lexical\u2011prior ablation) is only partially resolved without McColl\u2019s supplemental figures, leaving the composite hypothesis at a strong but unverified level.\n\nAlternative:\nThe debate underweighted two competing vectors: a securely dated Finno\u2011Saamic/Celtic loanword older than ~4200\u202fBP that revives Corded Ware (unverified), and a minor Palaeo\u2192Proto admixture pulse (also unverified). These named ranking\u2011changers were not given sufficient emphasis.\n\nOverall:\nThe primary verdict (D2 protocol PASS, all five gates satisfied) is largely sound but oversimplifies the evidential basis by labeling the evidence purely \u201cdemographic\u201d and ignores unresolved verification items; therefore it merits a partial rating rather than full support.",
+  "overall_assessment": "VERDICT: PARTIAL\n\nClaims:\nThe adjudication holds that the I1\u2011associated Eastern Scandinavian expansion (~4000\u202fBP, Baltic/northeast origin) is the strongest available demographic candidate for introducing an Indo\u2011European lineage into Scandinavia; it explicitly denies equating I1 with \u201cthe Germanic gene\u201d and calls the claim a \u201ccandidate, not gene.\u201d It also asserts no major admixture at the Palaeo\u2192Proto transition and cites the Celtic companion paper (2026) as a load\u2011bearing source.\n\nDissent:\nI challenge the \u201cno major admixture\u201d finding: supplementary data show a minor Palaeo\u2192Proto admixture pulse, an independent replication was not performed on the same genomes, and powered\u2011null parameters remain unconfirmed; thus the absence of large mixing is incomplete. Moreover, Test\u202f2 (lexical\u2011prior ablation) is only partially resolved without McColl\u2019s supplemental figures, leaving the composite hypothesis at a strong but unverified level.\n\nAlternative:\nThe debate underweighted two competing vectors: a securely dated Finno\u2011Saamic/Celtic loanword older than ~4200\u202fBP that revives Corded Ware (unverified), and a minor Palaeo\u2192Proto admixture pulse (also unverified). These named ranking\u2011changers were not given sufficient emphasis.\n\nOverall:\nThe primary verdict (D2 protocol PASS, all five gates satisfied) is largely sound but oversimplifies the evidential basis by labeling the evidence purely \u201cdemographic\u201d and ignores unresolved verification items; therefore it merits a partial rating rather than full support.",
+  "_source": {
+    "model": "lfm3-1.7b-qad-q4",
+    "lane": "http://127.0.0.1:8097/v1",
+    "mode": "free-text (thinking model; not a structured-JSON auditor)",
+    "artifact": "ops/research/adjudications/debate-i-3/i-3-adjudication.md",
+    "evidence": null,
+    "finish": "stop",
+    "usage": {
+      "completion_tokens": 4371,
+      "prompt_tokens": 2463,
+      "total_tokens": 6834,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    }
+  }
+}

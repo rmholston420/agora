@@ -125,3 +125,28 @@ ANE-2 is the **third prompt-only seat draw** (after 04, A-2) and the **first on 
 - **Dissent 2 — accepted, and it caught a real over-claim.** I wrote the ladder "closes" on 3 prompt-only draws. Bolt's point is methodologically correct: 04 / A-2 / ANE-2 differ in **three** variables at once (motion content, seat path — D1-fallback vs annotation — and wording — v1 vs v2), so they are **not clean single-variable comparisons**; 3 draws is suggestive evidence, not a controlled proof that "prompt approaches are exhausted." I've retrenched the ladder claim: **the ladder is not formally closed; platform enforcement (Option B) is the strongest-supported *next* lever and must itself be tested as the single-variable re-test** (Option A counter as the pre-registered gate: ≤10% crosstalk AND ≤10% drift). Only if Option B *also* fails does the exhaustion claim become earned. This actually *strengthens* the Option B plan: it converts Option B from "the last resort after we've proven prompts dead" into "the controlled experiment that tests the prompt-exhaustion hypothesis," which is the scientifically honest framing.
 
 **Net effect on the record:** the lettered verdict (PASS protocol) is unchanged (frozen scale). Two characterizations are corrected — (1) G1 severity now carries the deliverable-loss cost explicitly, and (2) the escalation-ladder claim is downgraded from "closed/definitive" to "strongly supported, pending the Option B controlled re-test." Both corrections tighten the argument rather than weaken it, and both land on the same next action (run Option B as the single-variable enforcement re-test).
+
+
+## LFM3-1.7B second opinion (:8097, 2026-12-14)
+
+- **verdict: PARTIAL** (finish=stop; independent family — LFM3 QAD-Q4 CPU lane, free-text mode per ops/research/second_opinion_lfm3.py)
+
+> VERDICT: PARTIAL
+
+Claims:
+- The seat telemetry counts (in_seat 2 = 0.111, crosstalk 5 = 0.278, drift 11 = 0.611) and the comparison to prior draws are presented as verified by `seat_telemetry` on 18 posts; two preprints (Ning 2020, Flegontov 2023) were independently live‑verified.
+- The v2 block was delivered correctly with all four seats mapped in transcript L207–213.
+- Two working agents claimed every seat while the auditor/synthesizer got none, causing 27.8% crosstalk and wiping out round‑3 synthesis (layered OBS/INT/SPEC map).
+- The methods‑auditor brief was posted by the investigator, not the auditor; T4 worked by content but lacks a literal name‑drop.
+
+Dissent:
+- I disagree that the failure is “purely structural” and consequence‑free: Bolt’s point stands—seat loss deleted the critical synthesis deliverable, so the cost is scientific.
+- The three‑draw ladder claim is overstated; draws differ in motion content, seat path and wording, making them insufficient to close a controlled series.
+
+Alternative:
+- Ning 2020 (10.1101/2020.10.12.336628) shows an Amur‑River‑Basin admixture component absent elsewhere, suggesting the “ANE‑related” signal may be differential sampling from a structured source rather than true admixture; also prompt wording (v1/v2) appears unreliable for seat binding.
+
+Overall:
+- G2, substantive G3 and G5 are solid passes; however, the verdict overstates robustness by omitting the round‑3 synthesis post that removed a layered OBS/INT/SPEC map and by prematurely declaring the three‑draw ladder closed. The core science is sound yet the structural seat wipeout caused real scientific loss.
+
+Artifact: docs/research/second-opinion/ane-2-lfm3.json

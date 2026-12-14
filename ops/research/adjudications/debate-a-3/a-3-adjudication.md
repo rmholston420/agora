@@ -182,3 +182,20 @@ that reason. The ADR-0083 confirmation attached to this run is the
 *seat-discipline telemetry* (the third 0/0), which is a separate
 measurement from the motion's substantive status. Recorded so a cold
 reader of "PASS (FULL)" does not read "the boundary is settled."
+
+
+## LFM3-1.7B second opinion (:8097, 2026-12-14)
+
+- **verdict: NOT SUPPORTED** (finish=stop; independent family — LFM3 QAD-Q4 CPU lane, free-text mode per ops/research/second_opinion_lfm3.py)
+
+> VERDICT: NOT SUPPORTED
+
+Claims: The gate results G1–G5 are reported as passed, but the decision artifact explicitly labels the boundary “PROPOSED … pending confirmation by the injected‑failure suite” and caps all seat confidences at 0.75–0.80 for that reason; moreover, claim G3 that all five decisive tests actually worked contradicts the record stating the injected‑failure experiment is a research‑program task not run in‑room.
+
+Dissent: I reject the primary verdict “PASS (FULL)” as asserting settlement of the motion’s location of agent autonomy; the artifact treats it as a charter gate outcome, not a settled substantive conclusion, and therefore overstates the evidence base.
+
+Alternative: The strongest surviving alternative that the debate underweighted is a workload‑conditional gradient rather than a fixed hard partition (the unresolved G4 disagreement), which remains an open question about flexible vs. rigid authority mapping.
+
+Overall: While seat discipline and process adherence are rigorously documented, the boundary between agent strategy and deterministic infrastructure is still pending confirmation from the injected‑failure suite, so the “PASS (FULL)” verdict does not substantively resolve where agent autonomy ends.
+
+Artifact: docs/research/second-opinion/a-3-lfm3.json

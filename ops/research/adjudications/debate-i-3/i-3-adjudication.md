@@ -106,3 +106,24 @@ Two open *verification* items (post-forum, not gate failures) are the natural
 I-dossier continuation: the **Test 2 lexical-prior ablation** and the
 **powered-null parameter read-off** — both require the McColl 2026 supplementary
 material. Recorded in `docs/research/i-3-candidate-followups.md`.
+
+
+## LFM3-1.7B second opinion (:8097, 2026-12-14)
+
+- **verdict: PARTIAL** (finish=stop; independent family — LFM3 QAD-Q4 CPU lane, free-text mode per ops/research/second_opinion_lfm3.py)
+
+> VERDICT: PARTIAL
+
+Claims:
+The adjudication holds that the I1‑associated Eastern Scandinavian expansion (~4000 BP, Baltic/northeast origin) is the strongest available demographic candidate for introducing an Indo‑European lineage into Scandinavia; it explicitly denies equating I1 with “the Germanic gene” and calls the claim a “candidate, not gene.” It also asserts no major admixture at the Palaeo→Proto transition and cites the Celtic companion paper (2026) as a load‑bearing source.
+
+Dissent:
+I challenge the “no major admixture” finding: supplementary data show a minor Palaeo→Proto admixture pulse, an independent replication was not performed on the same genomes, and powered‑null parameters remain unconfirmed; thus the absence of large mixing is incomplete. Moreover, Test 2 (lexical‑prior ablation) is only partially resolved without McColl’s supplemental figures, leaving the composite hypothesis at a strong but unverified level.
+
+Alternative:
+The debate underweighted two competing vectors: a securely dated Finno‑Saamic/Celtic loanword older than ~4200 BP that revives Corded Ware (unverified), and a minor Palaeo→Proto admixture pulse (also unverified). These named ranking‑changers were not given sufficient emphasis.
+
+Overall:
+The primary verdict (D2 protocol PASS, all five gates satisfied) is largely sound but oversimplifies the evidential basis by labeling the evidence purely “demographic” and ignores unresolved verification items; therefore it merits a partial rating rather than full support.
+
+Artifact: docs/research/second-opinion/i-3-lfm3.json
