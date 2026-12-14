@@ -1,6 +1,6 @@
 # Bolt second-opinion lane — series calibration log
 
-*Generated 2026-12-13 03:55 UTC from `docs/research/second-opinion/*.json` (55 Bolt draws over 54 unique motions; a-3 has 2 draws).*
+*Generated 2026-12-14 07:15 UTC from `docs/research/second-opinion/*.json` (56 Bolt draws over 55 unique motions; a-3 has 2 draws).*
 
 ## What this log is (and is not)
 
@@ -111,12 +111,12 @@ is the durable part.
 
 ## Aggregates
 
-- **Bolt draws / unique motions:** 55 / 54
-- **Overall TRUE / FALSE:** 30 / 25
-- **FALSE (dissent) rate:** 45.5%
-- **Total claims:** 289  →  supported 256 (88.6%), unverifiable 26, unsupported 7
-- **FALSE breakdown (24):** 3 with a factually-contradicted claim (unsupported>0 — check these) | 22 with NO contradicted claim (label-only / unverifiable-only dissents — non-blocking)
-- **Detector coverage:** a3_label_semantics=17, mixed_or_other=38
+- **Bolt draws / unique motions:** 56 / 55
+- **Overall TRUE / FALSE:** 30 / 26
+- **FALSE (dissent) rate:** 46.4%
+- **Total claims:** 294  →  supported 261 (88.8%), unverifiable 26, unsupported 7
+- **FALSE breakdown (24):** 3 with a factually-contradicted claim (unsupported>0 — check these) | 23 with NO contradicted claim (label-only / unverifiable-only dissents — non-blocking)
+- **Detector coverage:** a3_label_semantics=18, mixed_or_other=38
 
 ## Per-motion table
 
@@ -173,6 +173,7 @@ is the durable part.
 | ie-4 | FALSE | 4 | 3 | 1 | 0 | mixed |  |
 | ie-5 | TRUE | 5 | 4 | 1 | 0 | mixed |  |
 | ket-origin | TRUE | 4 | 1 | 1 | 2 | mixed |  |
+| m10 | FALSE | 5 | 5 | 0 | 0 | a3-label | yes |
 | motion-15-5draw | FALSE | 7 | 7 | 0 | 0 | mixed |  |
 | motion-15 | TRUE | 6 | 5 | 0 | 1 | mixed |  |
 | uralic-origin | TRUE | 4 | 4 | 0 | 0 | a3-label |  |
@@ -180,7 +181,7 @@ is the durable part.
 
 ### Label-only false-dissents (non-blocking misreads, A-3 class)
 
-`07`, `08`, `10`, `19`, `21`, `a-3`, `a-5`, `ane-1`
+`07`, `08`, `10`, `19`, `21`, `a-3`, `a-5`, `ane-1`, `m10`
 
 ### FALSE with a contested claim (substantive candidates → manual, classes 2–4)
 

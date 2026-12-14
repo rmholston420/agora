@@ -1,0 +1,55 @@
+{
+  "motion": "m10",
+  "claims": [
+    {
+      "claim": "The debate run took 89.4 minutes (5363.3 s) with 45 agent-authors and 77 model calls.",
+      "grade": "supported",
+      "note": "Supported by the Metrics table in the adjudication artifact."
+    },
+    {
+      "claim": "The seat discipline was perfect: 45/45 in_seat, 0 crosstalk, and 0 drift.",
+      "grade": "supported",
+      "note": "Supported by the Metrics table and ADR-0083 statement."
+    },
+    {
+      "claim": "The verdict is PASS (full, GATE) but the substantive ADR status is EXPERIMENT REQUIRED.",
+      "grade": "supported",
+      "note": "Directly stated in the Verdict section."
+    },
+    {
+      "claim": "The re-draw closed three design gaps from draw #23: composition rule, error budget, and classifier audit.",
+      "grade": "supported",
+      "note": "Stated explicitly under 'Convergent mechanism' and 'Stability across draws'."
+    },
+    {
+      "claim": "One external citation, arXiv:2605.24309, was verified as real in the arXiv/DOI gate.",
+      "grade": "supported",
+      "note": "Supported by G5 citation summary."
+    }
+  ],
+  "confidence_assessment": "The synthesizer's 0.95 confidence is overstated because while the *mechanism* is structurally complete and stable, the primary operational question\u2014whether the tiered approach adds *net value* over uniform/two-tier for the specific operator\u2014remains empirically unresolved and contingent upon the sandbox run. Structural completion does not equate to empirical success.",
+  "strongest_surviving_alternative": "The challenger's two-tier system (read auto-proceed, write-approve, path-scope, drift monitor).",
+  "dissent_points": [
+    {
+      "point": "The convergence on 'design-level close' should not be conflated with policy resolution.",
+      "why": "The primary verdict frames the mechanism as 'closed' while simultaneously declaring the ADR 'EXPERIMENT REQUIRED,' suggesting a conceptual conflation between design soundness and empirical utility."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The artifact successfully documents the stabilization of the design mechanism across draws and accurately identifies the scope gap (empirical value). However, the high confidence rating is not justified given that the central operational question remains dependent on external, unexecuted sandbox data.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-m10/m10-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 1699,
+      "prompt_tokens": 2664,
+      "total_tokens": 4363,
+      "prompt_tokens_details": {
+        "cached_tokens": 1
+      }
+    },
+    "finish": "stop"
+  }
+}
