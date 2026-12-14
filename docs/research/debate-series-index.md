@@ -66,7 +66,17 @@ suggested sequence within itself).
 > was the compaction miscount. **Post-series (2026-12-11): MOTION 21 (routing
 > policy, D3 flagship, draw #33) CLOSED — PASS (full), ADR EXPERIMENT
 > REQUIRED; the series count (41) is unchanged — 21 is a post-series
-> flagship, not series motion #42.**
+> flagship, not series motion #42.
+>
+> **POST-SERIES CONFIRMATION BATCH (2026-12-14):** charter re-drafts
+> `ops/research/motion04-charter.md`, `motion08-charter.md`, `motion10-charter.md`
+> (dated 2026-12-14, listing "Class-B batch" fire order 04 → 13 → 14 → 10 → 08 →
+> 02 → 03 → 07) are **re-draw confirmations of already-CLOSED series motions,
+> NOT new series motions** — 04 (CLOSED 2026-12-09, PASS (protocol), pre-streak),
+> 10 (CLOSED 2026-12-10, draw #23, re-drawn 2026-12-14 as `MOTION 10 RE-DRAW` below),
+> and 08 (CLOSED 2026-12-10, draw #21) all predate these charters. The series
+> count (41) stays unchanged; re-draws are recorded as post-series confirmation
+> entries, as motion 10's already is.**
 
 **IE-3 (D1, Anatolian route) — CLOSED 2026-12-10: PASS (full, gate). ADR-0083 confirmation draw #26 (D1 path, 10th D1 draw), 0/0.**
 Run `01a26239-676f` (room `01a26239-6589`), 42.9 min / 24 posts / 50 calls / ~1.58M
