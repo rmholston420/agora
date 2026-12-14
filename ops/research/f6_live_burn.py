@@ -848,10 +848,41 @@ def do_fire(args: argparse.Namespace) -> int:
     #    with a :-false baseline — ADR-0082: only declared vars propagate; the
     #    runtime_env guard asserts it landed). NOTE: --force-recreate wipes any
     #    docker-cp'd content, so the F6 code lands AFTER this, in step 2.
-    _log(
-        "step 1: recreating worker+searxng with AGORA_FEATURE_F6_CODE_RECONCILE=true …"
-    )
-    _recreate_worker_f6_open()
+    #    IDEMPOTENT RE-FIRE: if PG is already at f6cons (a prior partial fire
+    #    applied the migration), a fresh recreate would roll the code back to
+    #    the image, which cannot resolve the f6cons revision -> entrypoint
+    #    crash loop (caught live 2026-12-14). Skip the recreate; step 2's
+    #    inject + co-restart converges the current worker.
+    head_before = pg_one("select version_num from alembic_version;")
+    if head_before == F6_REV:
+        # The running worker must still carry the flag (a prior fire set it);
+        # if it was recreated at baseline, force it back on before step 2.
+        fl = _run(
+            [
+                "docker",
+                "exec",
+                WORKER_CONTAINER,
+                "sh",
+                "-c",
+                "printenv AGORA_FEATURE_F6_CODE_RECONCILE",
+            ],
+            cwd=AGORA,
+            timeout=30,
+        ).stdout.strip()
+        if fl != "true":
+            _fail(
+                f"idempotent re-fire: worker flag={fl!r} (need 'true') — "
+                "recreate with the lever open first (or check compose env)"
+            )
+        _log(
+            f"step 1 skipped: packaged PG already at {F6_REV} (idempotent re-fire) — "
+            "step 2 re-injects + co-restarts the current worker"
+        )
+    else:
+        _log(
+            "step 1: recreating worker+searxng with AGORA_FEATURE_F6_CODE_RECONCILE=true …"
+        )
+        _recreate_worker_f6_open()
     # 2. inject the F6 code + migration into the recreated worker+api, then
     #    restart the worker — a plain restart re-runs the entrypoint (alembic
     #    upgrade head applies f6cons, advisory-locked) and the docker-cp'd
