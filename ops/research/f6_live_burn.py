@@ -43,6 +43,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -607,6 +608,10 @@ def api_req(method: str, path: str, body: dict | None = None) -> tuple[int, dict
     req = urllib.request.Request(HOST_API_BASE + path, data=data, method=method)
     req.add_header("Content-Type", "application/json")
     req.add_header("Authorization", f"Bearer {operator_token()}")
+    # Mutation endpoints (POST/PUT/PATCH/DELETE) REQUIRE an Idempotency-Key
+    # header (422 without it) — same contract as the model-profile API.
+    if method != "GET":
+        req.add_header("Idempotency-Key", uuid.uuid4().hex)
     try:
         with urllib.request.urlopen(req, timeout=60) as resp:
             return resp.status, json.loads(resp.read().decode() or "{}")
