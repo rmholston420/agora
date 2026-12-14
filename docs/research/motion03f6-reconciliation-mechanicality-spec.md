@@ -61,7 +61,10 @@ Estimate checkpoint-table operational surface (migration + retention + backup)
 at current run volume (18 debate runs + 30 orphan trials + soak traffic) and
 express as a fraction of the transcript store's existing surface. Pass ≤ 20%.
 This half is estimation-based (no live burn required) and reported alongside
-the H1 result; it cannot carry the decision alone.
+the H1 result; it cannot carry the decision alone. **ESTIMATED 2026-12-14 —
+PASS (2.3% of the full evidence surface: posts + context_bundles +
+model_responses; the posts-only 62.4% reading is a denominator artifact, see
+`docs/research/motion03f6-h2-cost-proportionality.md`).**
 
 ## Execution plan
 
