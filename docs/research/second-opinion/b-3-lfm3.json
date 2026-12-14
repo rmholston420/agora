@@ -1,0 +1,22 @@
+{
+  "motion": "B-3",
+  "verdict": "NOT SUPPORTED",
+  "opinion": "VERDICT: NOT SUPPORTED  \n\n**Claims:** The adjudication holds that Motion B\u20113 (\u201ca defensible Buddhist account of cognition requires a conventional reflexive\u2011awareness\u2026\u201d) is not supported; Reading\u202fA (the term *svasa\u1e43vedana* must appear) fails because the J\u00f1\u0101nagarbha map gives an internally coherent, non\u2011reflexive account. All gate verdicts (G1\u2013G5) are marked MET, and the watcher\u2019s \u201cstall\u201d was a normal late\u2011stage completion confirmed by manual cross\u2011check. Seat telemetry shows 27/27 in\u2011seat with zero crosstalk or drift.  \n\n**Dissent:** I doubt that the J\u00f1\u0101nagarbha map truly lacks any reflexive label, since its internal coherence cannot be verified without reading it. The \u201cdefensible = internally coherent\u201d standard may also be too weak to rule out a first\u2011person term, and G5\u2019s year error (Kellner 2011 vs 2010) suggests a metadata slip that could weaken the no\u2011fabricated\u2011citations claim.  \n\n**Alternative:** The strongest surviving counterexample underweighted is the J\u00f1\u0101nagarbha argument map: it stands alone as an independent, self\u2011contained account at the conventional tier and omits *svasa\u1e43vedana* entirely. This counterexample does not depend on the unresolved P3 classification or Q1.  \n\n**Overall:** I maintain NOT SUPPORTED for the motion as stated because Reading\u202fA is refuted by an independent map, yet I dissent from declaring the whole case dead: Reading\u202fB is trivially true and Q1/Q2 remain open, so the adjudication should stay DATA REQUIRED until the Tarkajv\u0101l\u0101 P3 passage\u2019s classification is clarified.",
+  "overall_assessment": "VERDICT: NOT SUPPORTED  \n\n**Claims:** The adjudication holds that Motion B\u20113 (\u201ca defensible Buddhist account of cognition requires a conventional reflexive\u2011awareness\u2026\u201d) is not supported; Reading\u202fA (the term *svasa\u1e43vedana* must appear) fails because the J\u00f1\u0101nagarbha map gives an internally coherent, non\u2011reflexive account. All gate verdicts (G1\u2013G5) are marked MET, and the watcher\u2019s \u201cstall\u201d was a normal late\u2011stage completion confirmed by manual cross\u2011check. Seat telemetry shows 27/27 in\u2011seat with zero crosstalk or drift.  \n\n**Dissent:** I doubt that the J\u00f1\u0101nagarbha map truly lacks any reflexive label, since its internal coherence cannot be verified without reading it. The \u201cdefensible = internally coherent\u201d standard may also be too weak to rule out a first\u2011person term, and G5\u2019s year error (Kellner 2011 vs 2010) suggests a metadata slip that could weaken the no\u2011fabricated\u2011citations claim.  \n\n**Alternative:** The strongest surviving counterexample underweighted is the J\u00f1\u0101nagarbha argument map: it stands alone as an independent, self\u2011contained account at the conventional tier and omits *svasa\u1e43vedana* entirely. This counterexample does not depend on the unresolved P3 classification or Q1.  \n\n**Overall:** I maintain NOT SUPPORTED for the motion as stated because Reading\u202fA is refuted by an independent map, yet I dissent from declaring the whole case dead: Reading\u202fB is trivially true and Q1/Q2 remain open, so the adjudication should stay DATA REQUIRED until the Tarkajv\u0101l\u0101 P3 passage\u2019s classification is clarified.",
+  "_source": {
+    "model": "lfm3-1.7b-qad-q4",
+    "lane": "http://127.0.0.1:8097/v1",
+    "mode": "free-text (thinking model; not a structured-JSON auditor)",
+    "artifact": "ops/research/adjudications/debate-b-3/b-3-adjudication.md",
+    "evidence": null,
+    "finish": "stop",
+    "usage": {
+      "completion_tokens": 4266,
+      "prompt_tokens": 3347,
+      "total_tokens": 7613,
+      "prompt_tokens_details": {
+        "cached_tokens": 3343
+      }
+    }
+  }
+}
