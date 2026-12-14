@@ -76,6 +76,27 @@ the H1 result; it cannot carry the decision alone.
 (item 1 of the 2026-12-14 top-10), since the ARA is the shorter
 exclusive-slot claim.**
 
+## Mechanical core (BUILT 2026-12-14, lane-safe)
+
+The rule's semantics are isolated as pure domain logic so the live burn
+measures only operational cost (5a/5b/5c), not logic:
+
+- `backend/src/agora/core/reconciliation.py` — `reconcile()` (option (c)
+  boundary policy: code-version hash mismatch → flag → re-execute flagged,
+  bounded to `MAX_REEXECUTE=1`; store authority stands for non-flagged),
+  `code_signature_hash()`, `detect_by_name()` (the deliberately-insufficient
+  detector), `verify_control()` (the pre-registered F6 control as a checkable
+  assertion bundle), frozen ADVANCE/FLIP thresholds in one place.
+- `backend/tests/unit/test_reconciliation.py` — 9 contract tests pinning the
+  frozen rule: the F6 control isolation (hash-detects=True, name-detects=
+  False), the 1-step F6 scenario (ADVANCE, 5c=0), determinism-on-re-run,
+  the >50%-flagged FLIP (5c=1, operator-trust-required), no-op / no-checkpoint
+  cases. 9/9 green (hermetic scratch DB).
+
+The live F6-config-c run wires a real code-version hash + real checkpoint
+rows into `reconcile()` and stamps the final ADVANCE/FLIP per the frozen rule
+(the repair ≤ 15 min half is the only live-measured term).
+
 ## Evidence so far
 
 - `03-adjudication.md` §G3 (D3 element 4: smallest experiment + acceptance
