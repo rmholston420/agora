@@ -102,6 +102,7 @@ rows into `reconcile()` and stamps the final ADVANCE/FLIP per the frozen rule
 
 ## Evidence so far
 
+- **H2 cost-proportionality: PASS (2.3% ≤ 20%)** — `motion03f6-h2-cost-proportionality.md`. The soft half is measured from the real packaged surfaces (no live burn): `code_checkpoints` ≈ 12 MB full-history vs the 502 MB full replay-evidence surface (posts + context_bundles + model_responses) = **2.3%**. This half is CLOSED; the live burn measures only H1 (5a/5b/5c mechanicality + repair wall-time), so the burn commit is results-only.
 - `03-adjudication.md` §G3 (D3 element 4: smallest experiment + acceptance
   criteria, F6-config-c pre-registered) — the room independently converged
   on this test across all four seats.
