@@ -96,30 +96,41 @@ def _tokenize(text: str) -> int:
         return len(json.load(r)["tokens"])
 
 
-def _prompt_for(target: int) -> tuple[str, int]:
+def _prompt_for(target: int, salt: str = "") -> tuple[str, int]:
     """Filler text tokenized to exactly `target` tokens (trims at word-ish
-    boundaries; tolerance is exact — _tokenize is authoritative)."""
-    reps = target // 100 + 3
-    text = (_FILLER * reps)[: target * 4]  # chars budget ~4x tokens
-    # Trim to the largest prefix whose token count <= target, then top up.
+    boundaries; tolerance is exact — _tokenize is authoritative).
+
+    `salt` is a head marker (e.g. "S2") for cache isolation: the slot's
+    persistent prefix cache matches the prompt HEAD, so a unique salt makes
+    every draw a true cold prefill. The body is sized target - salt_n so
+    the total stays exact (salt_n = actual token count of salt + space).
+    """
+    if salt:
+        prefix = salt + " "
+    else:
+        prefix = ""
+    body_target = target - _tokenize(prefix) if prefix else target
+    reps = body_target // 100 + 3
+    text = (_FILLER * reps)[: body_target * 4]  # chars budget ~4x tokens
+    # Trim to the largest prefix whose COMBINED token count <= target, then
+    # top up (combined — boundary effects at the salt seam make the additive
+    # salt-count off by ~1).
     lo, hi = 0, len(text)
     best = ""
     while lo <= hi:
         mid = (lo + hi) // 2
-        n = _tokenize(text[:mid])
-        if n <= target:
+        if _tokenize(prefix + text[:mid]) <= target:
             best, lo = text[:mid], mid + 1
         else:
             hi = mid - 1
-    n = _tokenize(best)
-    while n < target:  # top up word-by-word from the filler
-        add = "pad"
-        if _tokenize(best + " " + add) <= target:
-            best += " " + add
-            n += 1
+    while _tokenize(prefix + best) < target:  # top up word-by-word
+        cand = best + " pad"
+        if _tokenize(prefix + cand) <= target:
+            best = cand
         else:
             break
-    return best, _tokenize(best)
+    body = prefix + best
+    return body, _tokenize(body)
 
 
 def _preflight() -> list[str]:
@@ -187,7 +198,7 @@ def _existing(out: Path) -> set[tuple[int, int]]:
 
 
 def _one_draw(length: int, draw: int) -> dict:
-    prompt, n_tok = _prompt_for(length)
+    prompt, n_tok = _prompt_for(length, salt=f"S{draw}")
     if n_tok != length:
         raise SystemExit(f"FATAL: cannot hit exactly {length} tokens (got {n_tok})")
     m0 = _get_metrics()
@@ -221,6 +232,7 @@ def _one_draw(length: int, draw: int) -> dict:
     rec = {
         "length": length,
         "draw": draw,
+        "prompt_salt": f"S{draw}",
         "prompt_tokens": prompt_tok,
         "completion_tokens": gen_tok,
         "cached_tokens": cached,
