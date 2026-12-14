@@ -334,6 +334,24 @@ async def _wf_status(wf_uuid: str) -> str | None:
     return row["status"] if row else None
 
 
+async def _wait_wf_status(wf_uuid: str, *, timeout: float = 10.0) -> str | None:
+    """Poll to the terminal DBOS status. The app `activation` flips to
+    `completed` the instant the finalize step commits, but DBOS writes
+    `workflow_status=SUCCESS` a few ms LATER (after the workflow fn
+    returns) — a single-shot read right after the activation poll can land
+    in that gap and false-fail. (F6 recovery-test lesson, 2026-12-14.)"""
+    import time as _t
+
+    deadline = _t.monotonic() + timeout
+    while True:
+        status = await _wf_status(wf_uuid)
+        if status in ("SUCCESS", "ERROR", "CANCELLED"):
+            return status
+        if _t.monotonic() >= deadline:
+            return status
+        await asyncio.sleep(0.2)
+
+
 async def _wf_row_count(wf_uuid: str) -> int:
     conn = await asyncpg.connect(_dbos_url())
     try:
@@ -577,7 +595,7 @@ async def test_trec1_crash_during_inference(session_factory, settings, tmp_path:
             async with session_factory() as session:
                 a = (await session.execute(select(Activation).where(Activation.id == act_id))).scalar_one()
             assert a.state is ActivationState.completed
-            assert await _wf_status(f"act:{act_id}") == "SUCCESS"
+            assert await _wait_wf_status(f"act:{act_id}") == "SUCCESS"
         finally:
             await rw.stop()
 
@@ -640,7 +658,7 @@ async def test_trec2_crash_after_domain_commit(session_factory, settings, tmp_pa
             async with session_factory() as session:
                 a = (await session.execute(select(Activation).where(Activation.id == act_id))).scalar_one()
             assert a.state is ActivationState.completed
-            assert await _wf_status(f"act:{act_id}") == "SUCCESS"
+            assert await _wait_wf_status(f"act:{act_id}") == "SUCCESS"
         finally:
             await rw.stop()
 
@@ -707,7 +725,7 @@ async def test_trec3_crash_after_enqueue(session_factory, settings, tmp_path: Pa
             # One logical activation: exactly one DBOS workflow row for the
             # stable ID, and it succeeded.
             assert await _wf_row_count(f"act:{act_id}") == 1
-            assert await _wf_status(f"act:{act_id}") == "SUCCESS"
+            assert await _wait_wf_status(f"act:{act_id}") == "SUCCESS"
             row = await _outbox_row(session_factory, dedup)
             assert row.state is OutboxState.dispatched
         finally:
