@@ -33,8 +33,8 @@ At the gate level, all 41 motions passed their pre-committed gates
 (`docs/research/cross-series-synthesis.md`, §1). At the reliability level, the
 series records **0 fabricated citations across all 41 motions** (G5; id. §3.1), a
 **33/33 zero-crosstalk/zero-drift seat-enforcement streak** after ADR-0083 (id. §3.4;
-`docs/research/debate-series-index.md`), and a second-opinion layer of **38 Bolt files
-covering series draws, 18 agreeing / 20 dissenting at the file level** (counted
+`docs/research/debate-series-index.md`), and a second-opinion layer of **56 Bolt
+draws over 55 motions, 30 agreeing / 26 dissenting at the file level** (counted
 directly from `docs/research/second-opinion/*.json`; the synthesis's 36-draw rollup
 table reports 18/18; §4.4). Every dissent was dispositioned by a
 written calibration rule — code-level attribution, committed fix, named re-test — rather
