@@ -1,6 +1,6 @@
 # Evidence-Governed Multi-Agent Debate as a Tier-2 Decision Engine: A 41-Motion Field Study of the Agora Platform
 
-**Status:** submission-ready draft (numbers re-counted against repository state at 2026-12-12) · **Series state:** 41/41 motions closed (final series commit `4f62e67`; post-series flagship motion 21 closed 2026-12-11; post-series origin-debates deep arm 4/5 closed 2026-12-13 — Uralic/Yeniseian/Ket/Altaian, Appendix C, 5th live) · **a-1 state:** pilot complete (PROMOTE, 2026-12-11), full D-arm run staged and held (standing operator hold on 8+ h :8090 burns); A/B/C k-map frozen 2026-12-12 · **a-3 state:** CLOSED 2026-12-12 — P1′ fresh-draw re-fire **CONFIRMED (with floor note)**, erratum closed (`602fcb0`); independent replication draw 2026-12-13 reproduces the verdict (`results-p1prime-replication-20261213.jsonl`) · **Bolt lane:** series calibration log committed 2026-12-12 (50 draws, `e50ce94`)
+**Status:** submission-ready draft (numbers re-counted against repository state at 2026-12-12) · **Series state:** 41/41 motions closed (final series commit `4f62e67`; post-series flagship motion 21 closed 2026-12-11; post-series origin-debates deep arm 4/5 closed 2026-12-13 — Uralic/Yeniseian/Ket/Altaian, Appendix C, 5th live) · **a-1 state:** pilot complete (PROMOTE, 2026-12-11), full D-arm run staged and held (standing operator hold on 8+ h :8090 burns); A/B/C k-map frozen 2026-12-12 · **a-3 state:** CLOSED 2026-12-12 — P1′ fresh-draw re-fire **CONFIRMED (with floor note)**, erratum closed (`602fcb0`); independent replication draw 2026-12-13 reproduces the verdict (`results-p1prime-replication-20261213.jsonl`) · **Bolt lane:** series calibration log committed 2026-12-12 (50 draws, `e50ce94`) · **M05 ARA:** Phase-1 local calibration anchor CLOSED 2026-12-14 (cost curve, break-even anchor, retrieval-first verdict; H1 pre-registered from the zero-GPU dry-run; Phase-2 3-arm ablation staged + one-fire ready, `03cd497` / `1348f2e` / `23acb1c`) — **Appendix D**
 
 **Primary data sources (all paths relative to the Agora repository root):**
 `docs/research/debate-series-index.md` (per-motion master index) ·
@@ -1021,6 +1021,90 @@ convergence criteria in `docs/research/origin-debates/goldstandard-verdicts-stag
 and close protocol in `docs/research/origin-debates/series-status.md`; series
 close hash per motion: Uralic `f2582ed`, Yeniseian `64ddd48`, Ket `26cf107`,
 Altaian `45fe873`, Ashina `ad6c883`.
+
+---
+
+## Appendix D — Motion 05 ARA: Phase-1 local calibration anchor (closed 2026-12-14)
+
+Like Appendix C, this is a post-series extension and does not change the
+41-motion core count. Motion 05 (retrieval-first routing versus filling the
+long-context window) closed as EXPERIMENT REQUIRED with option (c) adaptive
+routing as the provisional verdict; its decisive experiment is the ARA
+(retrieval-vs-fill ablation, §4.6, `ara-routing-ablation-protocol.md`). Phase 1
+is the **local calibration anchor**: on the actual serving stack (Qwen3.8-27B,
+:8090, one 192k slot, the exact weights the series runs) it measures the
+per-length prefill/decode cost of the full-context **fill** arm, so the Phase-2
+adaptive gate (option c) can escalate to fill only when a single retrieval
+cannot reach coverage — a threshold chosen from measurement, not from
+advertised context length.
+
+**Method.** A single deterministic prompt of a fixed length is sent to :8090;
+the prefill phase is isolated by the serving-time split (prompt-processing vs
+generation) in `/metrics` and the server's completion log. Lengths {5,000,
+15,000, 30,000, 50,000} tokens × n=3 draws each, **per-draw salted** so the
+deterministic prompt cannot hit the prompt cache and poison a draw (the
+cache-poisoning fix, `6f61938`). 12 draws, 0 rejected, 0 cached, all
+finish=stop/length. **Total cost ~14 min on the exclusive slot — well under the
+8 h hold** (this is a probe, not a debate).
+
+**Result — the cost curve (n=3/cell, means):**
+
+| Fill length (tok) | prefill s | prefill tok/s | ms per 1k tok | decode tok/s |
+|---|---|---|---|---|
+| 50,000 | 26.0 | 1923.1 | **520.0** | 46.7 |
+| 30,000 | 13.67 | 2197.8 | 455.6 | 35.0 |
+| 15,000 | 6.67 | 2309.5 | 444.4 | 6.7* |
+| 5,000 | 2.33 | 2222.2 | 466.7 | 46.7 |
+
+(*15,000-cell decode mean is depressed by a short-output draw; the
+**prefill** column is the load-bearing one and is stable at ~445–520 ms per
+1k tokens, i.e. roughly linear at ~4.5 ms/1k with a super-linear penalty
+climbing to 520 ms/1k at 50k.)
+
+**Break-even anchor.** Against the measured retrieval arm (one hybrid RRF
+query + top-8 passage assembly + the small answer prompt ≈ **933 ms**), full-
+context fill is more expensive across the **entire** measured length range — the
+fill only reaches a 5,000-token fill (≈2,330 ms) at the smallest cell, and the
+ratio only widens above it. **Verdict: retrieval-first (option a) is the
+correct default**, and the adaptive gate (option c) should escalate to fill
+only when a single retrieval provably cannot reach coverage — the Phase-2
+ablation tests exactly that escalation.
+
+**H1 (pre-registered from the Phase-2 dry-run, ZERO :8090 spent).** Before any
+fire, the Phase-2 dry-run surfaced a corpus-level finding the ablation is
+designed to confirm or refute. The corpus is 496 sources / 2,407 passages with
+~40 near-duplicate multi-agent-LLM (MAD) papers (arXiv + ACL Anthology), so a
+generic "multi-agent LLM" query retrieves *a* MAD paper but buries the *specific
+required one* deep in the fused top-100. With the retrieval arm's default
+top-8 depth:
+
+| Case | Type | Required source rank (fused top-100) | top-8 covers? |
+|---|---|---|---|
+| C1 | single-doc | R1 | yes |
+| C2 | single-doc | R3 | yes |
+| C3 | cross-doc | R18, ABSENT, ABSENT | no |
+| C4 | contradictory | R86, R62 | no |
+| C5 | multi-hop | R17, R22, ABSENT, R21 | no |
+| C6 | short control | R15 | no |
+
+**H1:** single-shot top-8 retrieval covers single-document questions but is
+*starved* on cross-doc / contradictory / multi-hop / short-control cases, where
+the required source sits at rank 15–86 (or is an abstract-only ingestion,
+ABSENT). **Prediction:** the fill arm and an *iterative* retrieval arm beat
+single-shot top-8 exactly on C3–C6. Caveat, stated plainly: single-shot top-8
+is the *lower bound* of the retrieval class — the real agent does iterative
+retrieval, so the live test is whether the adaptive gate's escalation
+recovers C3–C6 cheaply (few targeted re-queries) or must pay the full
+fill cost.
+
+**Status.** Phase 1 is **CLOSED** (close-out `ara-phase1-calibration-closeout.md`,
+commit `03cd497`). Phase 2 (the 3-arm ablation on the 6 grounded cases) is
+**staged and one-fire ready**: harness `ara_phase2_ablate.py` (`--dry-run` /
+`--fire` / `--score`), frozen case set `ara_phase2_cases.json`, frozen gold
+`ara_phase2_gold.json` (pre-committed per protocol, `1348f2e`), and the `--score`
+judge on the independent Bolt lane (:8092, per-claim support + omission rate,
+parallel-safe with :8090). The `--fire` path is fail-closed and requires the
+exclusive :8090 slot; it fires in the next GPU window.
 
 ---
 
