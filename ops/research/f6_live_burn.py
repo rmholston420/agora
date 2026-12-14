@@ -810,16 +810,48 @@ def do_fire(args: argparse.Namespace) -> int:
         _log(
             f"resetting global_social day-scope (spent={spent}) via fire-path (this is a fire-mode write)"
         )
-    # 1. inject the F6 code + migration into the packaged worker+api.
-    _log("step 1: injecting F6 code + migration into worker+api …")
-    _inject_f6_code()
-    # 2. recreate worker+searxng with F6 open (entrypoint migrates PG to f6cons).
+    # 1. recreate worker+searxng with the F6 lever open (declared in compose
+    #    with a :-false baseline — ADR-0082: only declared vars propagate; the
+    #    runtime_env guard asserts it landed). NOTE: --force-recreate wipes any
+    #    docker-cp'd content, so the F6 code lands AFTER this, in step 2.
     _log(
-        "step 2: recreating worker+searxng with AGORA_FEATURE_F6_CODE_RECONCILE=true …"
+        "step 1: recreating worker+searxng with AGORA_FEATURE_F6_CODE_RECONCILE=true …"
     )
     _recreate_worker_f6_open()
+    # 2. inject the F6 code + migration into the recreated worker+api, then
+    #    restart the worker — a plain restart re-runs the entrypoint (alembic
+    #    upgrade head applies f6cons, advisory-locked) and the docker-cp'd
+    #    files SURVIVE a restart (they would not survive a recreate).
+    _log("step 2: injecting F6 code + migration, then restarting the worker …")
+    _inject_f6_code()
+    _run(["docker", "restart", WORKER_CONTAINER], cwd=AGORA)
+    _wait_worker_healthy()
+    base = _run(
+        [
+            "docker",
+            "exec",
+            WORKER_CONTAINER,
+            "sh",
+            "-c",
+            "/app/.venv/bin/python -c 'import agora,os; print(os.path.dirname(agora.__file__))'",
+        ],
+        cwd=AGORA,
+    ).stdout.strip()
+    m = _run(
+        [
+            "docker",
+            "exec",
+            WORKER_CONTAINER,
+            "sh",
+            "-c",
+            f"grep -c {F6_MARKER} {base}/settings.py",
+        ],
+        cwd=AGORA,
+    ).stdout.strip()
+    if int(m or 0) < 1:
+        _fail("post-restart: worker lost the F6 marker (injection did not survive)")
     head = pg_one("select version_num from alembic_version;")
-    _log(f"  packaged PG head after recreate = {head} (expect {F6_REV})")
+    _log(f"  packaged PG head after worker restart = {head} (expect {F6_REV})")
     if head != F6_REV:
         _fail(f"migration did not land on {F6_REV} (head={head})")
     # 3. start one live forum run at current run volume (:8090 primary).
