@@ -612,11 +612,21 @@ def api_req(method: str, path: str, body: dict | None = None) -> tuple[int, dict
     # header (422 without it) — same contract as the model-profile API.
     if method != "GET":
         req.add_header("Idempotency-Key", uuid.uuid4().hex)
+
+    def _parse(raw: bytes) -> dict:
+        txt = raw.decode(errors="replace").strip()
+        try:
+            return json.loads(txt or "{}")
+        except json.JSONDecodeError:
+            # Non-JSON error body (e.g. a bare 500 page) — keep the text so
+            # _fail can surface the real cause instead of a JSONDecodeError.
+            return {"code": "non_json", "raw": txt[:500]}
+
     try:
         with urllib.request.urlopen(req, timeout=60) as resp:
-            return resp.status, json.loads(resp.read().decode() or "{}")
+            return resp.status, _parse(resp.read())
     except urllib.error.HTTPError as e:
-        return e.code, json.loads(e.read().decode() or "{}")
+        return e.code, _parse(e.read())
 
 
 # --- the LIVE 2-hour F6-config-c burn (operator GO; NOT invoked by the build) ------
@@ -997,7 +1007,7 @@ def _start_f6_room() -> str:
         {
             "handle": handle,
             "display_name": "F6 Auditor",
-            "default_role": "F6 Auditor",
+            "default_role": "auditor",
             "profile_version_id": pvid,
         },
     )
@@ -1011,7 +1021,7 @@ def _start_f6_room() -> str:
             "title": f"f6burn {handle}",
             "topic": "F6-config-c live reconciliation burn (ADR-0015 option c)",
             "mode": "open_forum",
-            "members": [{"agent_id": agent_id, "role": "F6 Auditor"}],
+            "members": [{"agent_id": agent_id, "role": "auditor"}],
         },
     )
     if st != 201:
