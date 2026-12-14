@@ -1,0 +1,57 @@
+{
+  "meta": {
+    "frozen": "2026-12-14",
+    "note": "GOLD — frozen BEFORE any --fire draw (protocol §6.3, single-variable). Each case's gold is a list of checkable CLAIM POINTS grounded in the required source(s)' abstracts/intro (real passages, no paraphrase of the dossier). The --score pass (Bolt :8092 judge) scores, per claim, whether the arm's answer SUPPORTS it (source-supported accuracy = supported_claims / total_claims). Omission rate = required_sources not cited / required_sources. Do NOT edit after the first fire without a new pre-commit.",
+    "scoring": "supported_claim = the answer states the fact (metric name + value where given) with the correct sign/direction; a paraphrase that preserves the number counts; a wrong number or reversed claim does NOT."
+  },
+  "gold": {
+    "C1": [
+      "LLM agent harnesses call a large LLM at every step, making long tasks slow and costly; most calls end in a multiple-choice decision (e.g. which tool to call next)",
+      "Decision models (e.g. Jev) answer these decisions directly at a fraction of an LLM call's time and price",
+      "They build AgentDecisionBench, testing decision models from isolated questions up to control of a running agent, on public benchmarks and their DecisionGym environment",
+      "The decision model most accurate on isolated questions solved only 69.5% of agent tasks",
+      "Without a fitted confidence threshold, delegating tool choices lowered success by 19.0 points",
+      "JevAgentHarness fits a confidence threshold for each choice on the agent's own trajectories and lets the LLM decide below it",
+      "They train AgentDecision-4B (open 4B model) on post-mistake agent states with Jev's answers as labels",
+      "On tasks unlike training data: agent solved 91.5% with AgentDecision-4B vs 82.0% with Jev",
+      "On training-like tasks: 4B models made agents 81.1–89.0% cheaper and up to 2.5x faster without losing 3+ points of task success"
+    ],
+    "C2": [
+      "Compares agent protocols (A2A, ACP, ANP, Agora, etc.) along four measurable axes: task success, end-to-end latency, message/byte overhead, and robustness under failures",
+      "In the Streaming Queue scenario, overall completion time varies by up to 36.5% across protocols and mean end-to-end latency differs by 3.48 s",
+      "Under Fail-Storm Recovery, resilience differs consistently across protocols",
+      "They present ProtocolRouter, a lightweight constraint-aware router that selects per-scenario (or per-module) protocols from requirement and runtime signals",
+      "ProtocolRouter reduces Fail-Storm recovery time by up to 18.1% versus the best single-protocol baseline",
+      "They release ProtocolRouterBench to standardize constrained protocol-selection evaluation",
+      "The top 'choice' is the router (ProtocolRouter), not a single protocol — it wins on Fail-Storm recovery time (up to 18.1% reduction)"
+    ],
+    "C3": [
+      "[Deliberative Illusion] Multi-agent discussion produces the 'deliberative illusion': (1) factual attrition (progressive loss of issue-critical facts) and (2) stance homogenization (collapse of diverse positions toward consensus)",
+      "[Deliberative Illusion] They introduce DelibTrace, which decomposes each issue into atomic facts, labels issue-critical ones, and tracks their survival across discussion rounds",
+      "[Deliberative Illusion] Across ethical and news-based deliberation with three LLM families, discussion erases up to 72% of issue-critical facts — agents can 'agree more while knowing less'",
+      "[Why Do MAS Fail] They build MAST, the first multi-agent failure taxonomy: 14 unique failure modes clustered into 3 categories — (i) system design issues, (ii) inter-agent misalignment, (iii) task verification",
+      "[Why Do MAS Fail] MAST-Data = 1600+ annotated traces across 7 MAS frameworks; taxonomy validated at kappa=0.88 inter-annotator agreement",
+      "[Should we be going MAD] In their current form, multi-agent debating systems do NOT reliably outperform non-debate prompting (self-consistency, ensembling); with hyperparameter tuning (e.g. Multi-Persona) several MAD systems do better, i.e. MAD is more sensitive to hyperparameters and harder to optimize",
+      "[Integration] The failure modes (factual attrition, stance homogenization, and the 14 MAST modes) interact with protocol/strategy choice: consensus is NOT evidence of reliability, and debate only helps reasoning under specific tuned settings, not by default"
+    ],
+    "C4": [
+      "['Should we be going MAD?'] In its current form MAD does not reliably outperform non-debate prompting (self-consistency, ensembling); BUT with hyperparameter tuning — e.g. Multi-Persona, or adjusting agent agreement levels — it can surpass all the non-debate protocols evaluated. Condition for MAD to help: tuned (esp. agreement level / hyperparameters).",
+      "['The Cost of Consensus'] A controlled study of homogeneous teams of N=10 agents (Qwen2.5-7B, Llama-3.1-8B, Ministral-3-8B) over R=3 rounds on GSM-Hard and MMLU-Hard finds peer debate LOSES to isolated self-correction. Condition for MAD to hurt: homogeneous, unguided debate.",
+      "['The Cost of Consensus'] Three failure pathways: sycophantic conformity (modal adoption up to 85.5%), contextual fragility (vulnerability rate up to 70.0%), and consensus collapse (oracle gap up to 32.3 percentage points)",
+      "The precise disagreement: MAD helps when agents are heterogeneous and the protocol is tuned (agreement level), but hurts when debate is homogeneous and unguided; the two papers differ on the conditions (tuning + heterogeneity vs. homogeneous unguided), not on whether debate can help at all"
+    ],
+    "C5": [
+      "(1) [Single-Agent Outperforms] Under a fixed reasoning-token budget, single-agent systems (SAS) match or outperform multi-agent systems (MAS) on multi-hop reasoning; an information-theoretic (Data Processing Inequality) argument predicts SAS is more information-efficient, with MAS becoming competitive only when context utilization is degraded or more compute is spent",
+      "(1) [Single-Agent Outperforms] They identify artifacts in API-based budget control (esp. Gemini 2.5) and in standard benchmarks that can inflate apparent MAS gains",
+      "(2) [Talk Isn't Always Cheap] Debate can DECREASE accuracy over time even when stronger models outnumber weaker ones; models shift from correct to incorrect answers in response to peer reasoning (favoring agreement); contributing factors include sycophancy, social conformity, and model/task type",
+      "(3) The failure modes DO explain the two opposing MAD conclusions: the 'debate hurts' side (Cost of Consensus's conformity/fragility/collapse + Talk-Isn't-Cheap correct-to-incorrect shifts + Deliberative attrition) occurs with homogeneous/unguided debate, while the 'tuned MAD helps' side (Should-we-go-MAD's Multi-Persona / agreement-level gains) requires heterogeneity + tuning to avoid those failure modes",
+      "(4) Recommendation that follows: default to a single agent under equal token budgets (or isolated self-correction); use multi-agent debate only when it is tuned (agreement level), heterogeneous, and the task exceeds a single agent's effective context — not as a default"
+    ],
+    "C6": [
+      "MAST identifies 3 failure categories: (i) system design issues, (ii) inter-agent misalignment, (iii) task verification",
+      "These 3 categories contain 14 unique failure modes in total",
+      "The taxonomy is built from MAST-Data: 1600+ annotated traces across 7 MAS frameworks",
+      "MAST was developed from 150 traces with expert annotators at kappa=0.88 inter-annotator agreement"
+    ]
+  }
+}
