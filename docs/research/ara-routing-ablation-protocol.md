@@ -4,9 +4,11 @@
 (`ops/research/adjudications/debate-05/05-adjudication.md`). The forum
 concluded the routing question (retrieval-first vs long-context fill)
 cannot be settled from cloud evidence — it must be measured against the
-*local* 192k :8090 slot. The ARA is that measurement. **Status:
-PROTOCOL-STAGED, not yet executed** — it requires the exclusive :8090
-slot and ≥1 h GPU, so it waits for a free window (operator GO).
+*local* 192k :8090 slot. The ARA is that measurement. **Status: Phase 1 (local calibration anchor) COMPLETE 2026-12-14**
+(`docs/research/ara-phase1-calibration-closeout.md`; results in
+`ops/research/ara-calibration/results.jsonl`, n=3/cell, salted prompts per
+`6f61938`). Phase 2 (arm ablation) NOT yet executed — it requires the case
+set + agent harness + SearXNG and the exclusive :8090 slot (operator GO).
 
 ## 1. Question (single, falsifiable)
 
