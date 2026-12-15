@@ -208,3 +208,58 @@ a-1, not the evidence. Part A contributes its PASS leg to the two-part
 outcome; Part B (live injected-failover counterfactual, n=1) + a-1 complete it.
 
 Result artifact: `ops/research/adjudications/debate-21/21-part-a-result.json`.
+
+## Part B live injected-failover counterfactual (n=1) — 2026-12-15
+
+### Design (pre-registered, lines 72–151 above)
+- **Mechanism**: loopback failsafe proxy at `:8490` (`ops/research/motion21_partb_proxy.py`).
+  The proxy IS components 1+2+3 (lane log, failsafe chain with injection,
+  failover-as-evidence-event). Zero changes to `LiveGateway`/worker code —
+  worker + API repointed via `deploy/compose.m21b.yaml` override
+  (`AGORA_MODEL_BASE_URL=http://host.docker.internal:8490/v1`).
+- **Injection mark**: 20 completions (~50% of the 24–90 calibration band;
+  motion-21 reference = 40). First 20 → primary `:8090` (Qwen3.8-27B),
+  all after → failsafe `:8097` (LFM3-1.7B-QAD, 587 tok/s; `:8091` measured at
+  8 tok/s = disqualifying).
+- **Primary metric**: wall-clock including failover-recovery cost.
+  **Secondary (binary)**: primary-lane preservation (every completion attributed
+  to exactly one lane). **Tertiary (binary)**: comparability incident flag
+  (event boundary == injection mark, event emitted). G3 cost split pre-registered.
+- **Wall-clock framing**: primary-lane term is session-contended on the shared
+  single-parallel :8090 (all 41 prior burns same topology); the binary
+  components and the failover-recovery term (different lane, :8097) are
+  contention-CLEAN.
+- **Instrumentation validation**: `ops/research/motion21_partb_metrics_dryrun.py`
+  (committed) — 4 synthetic cases, all discriminate correctly (clean PASS/PASS;
+  unattributed completion → secondary FAIL; boundary drift → tertiary FAIL;
+  no-event → tertiary FAIL).
+
+### Platform-native finding (first fire, 2026-12-15)
+The first fire failed **fail-closed with 0 model calls** at the platform's own
+§21.5 capability infrastructure — a genuine Motion-21 result, not a harness bug:
+- **Per-version gate** (`workflow._profile_capability_ok`): keyed (PVID, family)
+  only — ENDPOINT-BLIND. The launcher PVID's forum+research reports passed.
+- **Boot tripwire** (`worker._endpoint_capability_demonstrated`): requires a
+  profile version whose **endpoint field == the worker's `AGORA_MODEL_BASE_URL`**
+  with a USABLE report. The repoint changed the endpoint to `:8490`, for which
+  no version existed → tripwire CLOSED at worker boot → every activation stopped
+  at `capability_blocked` before any HTTP call (proxy saw 0 POSTs; :8090 idle;
+  0 GPU burned).
+- **Conclusion**: an injected endpoint swap is NOT transparent to the platform.
+  The platform's own failsafe (same class Motion 21 tests) correctly fail-closed
+  on the swap until the new endpoint demonstrated capability. Recorded as a
+  genuine finding: capability demonstration is an ENDPOINT property, and the
+  boot tripwire enforces exactly that.
+- **Sanctioned fix**: earn a real §21.5 capability report for the `:8490`
+  endpoint (NOT a copy/fabricate) — ~70 fingerprinted probes through the proxy →
+  :8090, which also validates the proxy end-to-end. Forum report USABLE
+  (`01a2788a-487f-728f-8255-f0704da03d7f`) at 02:19 EST; research report pending.
+
+### Metrics (TBD — awaiting re-fire)
+- n_primary / n_failover / wall-clock split / secondary / tertiary: filled after
+  the post-report re-fire (proxy restarted `inject_after=20`, fresh counters).
+
+### Cleanup
+- Scratch profile `m21b-proxy-8490` (version `01a2787d-3b74-7b2f-806f-d363e13cf0d5`)
+  removed post-burn (FK order: reports → version → profile).
+- UFW `:8490` allowlist rules removed on restore.
