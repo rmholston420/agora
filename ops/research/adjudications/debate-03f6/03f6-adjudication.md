@@ -15,10 +15,18 @@ divergence, not an F6-core failure: F6 checkpointing works live (6
 `code_checkpoints` written under the widened code-version), but the worker's
 `executor_id` is random per launch (`runtime/worker.py:123`) so
 `recover_workflows_async([executor_id])` (`:309`) cannot see the prior process's
-PENDING workflows after a `docker restart` (`recovered=0`). A re-fire is NOT
-meaningful until a stable executor_id (fix A) or a union-of-executors recovery
-scope (fix B) lands — see `f6_live_burn_result.json` for the full evidence
-block. NOT ADVANCE / NOT FLIP — inconclusive-invalid.**
+PENDING workflows after a `docker restart` (`recovered=0`). **FIX LANDED
+2026-12-15 (commit 70edbf6, operator-authorized): A1 stable executor id
+(`AGORA_EXECUTOR_ID` compose lever, deterministic default `agora-app-worker`,
+hostname-stable fallback; verified live — the worker boots with
+`executor=agora-app-worker` across consecutive restarts) + A2 driver gate
+(the mid-run code change now lands only AFTER a `run_model_step` checkpoint
+row exists for a still-in-flight seat — the prior restart killed the seats
+before their ~110s model call completed, so there was no stored row to flag
+even with recovery fixed) + a fail-closed A1 guard (executor id asserted
+stable across the mid-run restart; an empty/changed id aborts before the GPU
+burn). Re-fire is now VALIDITY-READY (operator-gated; dry-run 12/12 GREEN,
+unit 2222 + integration green).** NOT ADVANCE / NOT FLIP — inconclusive-invalid (re-fire pending).**
 
 ## The frozen rule (mechanical core, in-tree)
 
