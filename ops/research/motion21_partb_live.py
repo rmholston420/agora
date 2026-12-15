@@ -62,6 +62,33 @@ INJECT_AFTER = int(os.environ.get("M21B_INJECT_AFTER", "20"))
 # pre-registered reference: motion-21 debate-class arm = 40 completions / ~50 min
 EXPECTED_COMPLETIONS_MIN, EXPECTED_COMPLETIONS_MAX = 24, 90
 
+# The host UFW firewall allowlists the agora-app subnets per-port (8090/8092/
+# 8095/8097 already present in ufw-user-input). Container->host traffic to a
+# NEW port is DROPPED until an allow rule exists, so the proxy port must be
+# allowlisted the same way the llama ports are. Added pre-burn, removed on
+# restore. Both agora-app nets: app-net 172.25.0.0/16, egress 172.26.0.0/16.
+UFW_NETS = ("172.25.0.0/16", "172.26.0.0/16")
+
+
+def _ufw_allow_proxy() -> None:
+    """Idempotently allow both agora-app nets -> host:PROXY_PORT (container can
+    reach the loopback proxy via host.docker.internal / gateway IP)."""
+    for net in UFW_NETS:
+        sh(
+            f"sudo -n ufw allow from {net} to any port {PROXY_PORT} proto tcp",
+            timeout=30,
+        )
+    log(f"    UFW: allowed {', '.join(UFW_NETS)} -> :{PROXY_PORT}")
+
+
+def _ufw_delete_proxy() -> None:
+    for net in UFW_NETS:
+        sh(
+            f"sudo -n ufw delete allow from {net} to any port {PROXY_PORT} proto tcp",
+            timeout=30,
+        )
+    log(f"    UFW: removed {', '.join(UFW_NETS)} -> :{PROXY_PORT}")
+
 
 def log(msg: str) -> None:
     print(f"[m21b] {msg}", flush=True)
@@ -165,12 +192,12 @@ def preflight() -> None:
         log("  4. proxy port :8490 already busy (reusing a running proxy)")
 
     # 5. 0 live run state (no active/queued activations) on the packaged DB.
+    # activation_state enum: queued/running/completed/failed/cancelled/rejected_epoch
+    # (no 'dispatched' value).
     n_runs = sql(
         "select count(*) from runs where state in ('active','awaiting_operator');"
     )
-    n_act = sql(
-        "select count(*) from activations where state in ('queued','running','dispatched');"
-    )
+    n_act = sql("select count(*) from activations where state in ('queued','running');")
     if n_runs == "0" and n_act == "0":
         log("  5. 0 live run state")
     else:
@@ -178,9 +205,10 @@ def preflight() -> None:
         log(f"  5. LIVE RUN STATE: runs={n_runs} activations={n_act}")
 
     # 6. global_social day budget 0/0 (a prior soak can exhaust it).
+    # resource_budget_scopes: scope_type + scope_key (no single 'scope' col).
     spent = sql(
         "select coalesce(spent->>'total','0') from resource_budget_scopes "
-        "where scope='global_social' and window_start::date=CURRENT_DATE limit 1;"
+        "where scope_type='global_social' and window_start::date=CURRENT_DATE limit 1;"
     )
     if spent in ("0", "0.0", ""):
         log("  6. global_social day budget clean")
@@ -217,9 +245,13 @@ def preflight() -> None:
         reds += 1
         log(f"  9. proxy not reachable host-side ({PROXY_HEALTH})")
     else:
+        # container->host to a fresh port is UFW-DROPPED until allowlisted the
+        # way the llama ports are; add the rule, then verify the worker path.
+        _ufw_allow_proxy()
         wreach = sh(
-            f"docker exec agora-app-worker sh -c 'curl -s -o /dev/null -w "
-            f"%{{http_code}} http://host.docker.internal:{PROXY_PORT}/health'"
+            f"docker exec agora-app-worker sh -c 'curl -s --max-time 6 -o /dev/null -w "
+            f"%{{http_code}} http://host.docker.internal:{PROXY_PORT}/health'",
+            timeout=20,
         ).strip()
         if wreach == "200":
             log("  9. proxy reachable from WORKER via host.docker.internal:8490")
@@ -336,8 +368,9 @@ def repoint() -> None:
     log("    sidecar 200 in recreated worker")
     # proxy reachable from the recreated worker.
     wreach = sh(
-        f"docker exec agora-app-worker sh -c 'curl -s -o /dev/null -w "
-        f"%{{http_code}} http://host.docker.internal:{PROXY_PORT}/health'"
+        f"docker exec agora-app-worker sh -c 'curl -s --max-time 6 -o /dev/null -w "
+        f"%{{http_code}} http://host.docker.internal:{PROXY_PORT}/health'",
+        timeout=20,
     ).strip()
     if wreach != "200":
         fail(f"proxy not reachable from recreated worker ({wreach})")
@@ -593,6 +626,9 @@ def restore() -> None:
         sh_ok(f"kill {pid}", timeout=10)
         os.remove(PROXY_PID)
         log(f"    proxy stopped (pid {pid}); logs preserved at {LANE_LOG}")
+    # remove the UFW allow rules added at pre-flight (mirror the llama-port
+    # allowlist; leave no new open hole on :8490).
+    _ufw_delete_proxy()
     log("    restore complete — stack back on :8090")
 
 
