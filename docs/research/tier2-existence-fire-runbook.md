@@ -34,7 +34,12 @@ debates search; budget is API quota, not GPU).
   (validated vs debate-21) → `d_decisions.jsonl`
 - `score_tier2_ablation.py` — scores all 4 arms vs frozen gold + the
   non-inferiority gate (C vs D) → `a-1-scoring-report.json`
-- `scoring-key.json` — frozen rubric (sha `2e442c5a`, byte-deterministic rebuild)
+- `scoring-key.json` — frozen rubric (file sha `8c389539`; the internal
+  `manifest_sha256` field is `a42b8fd0` in BOTH the manifest and the key —
+  chain-of-custody invariant). Note: an older revision of this file carried
+  sha `2e442c5a`; the pre-fire validity fix (gold-self-test 12/12 + arm-symmetry,
+  commit `bae282f`) rewrote the key, so verify against the CURRENT sha, not any
+  runbook value that may predate the fix.
 - `watch_tier2_d.sh` — D-arm stall watcher (80-min threshold)
 - `d_budget_reference.json` — D's per-task budget (12 tasks, avg 115.5K)
 

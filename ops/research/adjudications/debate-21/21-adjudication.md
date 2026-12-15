@@ -133,6 +133,14 @@ existing logs) — no lane contention.
    metric's designated window). No further experiment or design work is owed
    here. When a-1 D-arm lands: ≥20% → multi-section document; <20% → 7-line
    floor. One-line fill, no re-scoping (S70h).
+   FILL (on a-1 D-arm completion, no re-scoping): compute
+   routing_decisions_D = count of routing/failover decisions in the 36 D-arm
+   transcripts (extract from `ops/research/tier2-ablation/d-runs/` via
+   `extract_tier2_d.py`), routing_decisions_baseline = per-task mean of A/B/C
+   (from `a-1-scoring-report.json` secondary metrics), then
+   reduction = (baseline − D)/baseline × 100. Replace this line with:
+   "cognitive-load proxy = <X>% reduction (threshold ≥20%: <ADOPT multi-section
+   document | SHIP 7-line floor>)". Date + commit sha on the same line.
 ## Bolt second opinion
 
 Bolt-E4B (:8092 CPU) — `docs/research/second-opinion/21.md-bolt.json`:

@@ -35,8 +35,9 @@ series records **0 fabricated citations across all 41 motions** (G5; id. §3.1),
 **33/33 zero-crosstalk/zero-drift seat-enforcement streak** after ADR-0083 (id. §3.4;
 `docs/research/debate-series-index.md`), and a second-opinion layer of **56 Bolt
 draws over 55 motions, 30 agreeing / 26 dissenting at the file level** (counted
-directly from `docs/research/second-opinion/*.json`; the synthesis's 36-draw rollup
-table reports 18/18; §4.4). Every dissent was dispositioned by a
+directly from `docs/research/second-opinion/*.json` — that snapshot predates the
+post-series draws; the final re-count is **83 draws over 82 motions, 31 T / 27 F /
+25 undetermined**, §4.4; the synthesis's 36-draw rollup table reports 18/18). Every dissent was dispositioned by a
 written calibration rule — code-level attribution, committed fix, named re-test — rather
 than accepted or dismissed in chat (§3.3, §5). The substantive output is deliberately
 honest: the majority of motions end **EXPERIMENT REQUIRED** (21 of 41,
@@ -382,12 +383,15 @@ PMLR 235") that the arXiv/DOI grep misses — is now part of `close_debate.sh`
 
 Bolt (Nemotron-E4B, CPU, :8092) read the adjudication artifacts as an independent
 second reader. The series-level calibration (re-counted 2026-12-14 from every
-file in `docs/research/second-opinion/*.json` — **56 draws over 55 unique
+file in `docs/research/second-opinion/*.json` — **83 draws over 82 unique
 motions; a-3 carries two draws** — `docs/research/bolt-calibration-log.md`)
 finds that the lane's two outputs have **very different reliability**: its
-**claim grades** are overwhelmingly `supported` (261 of 294 claims, 88.8%;
-unsupported on only 7), while its overall verdict position
-(`agrees_with_primary_verdict`) comes back FALSE on **26 of 56 draws (46.4%)**.
+**claim grades** are overwhelmingly `supported` (267 of 303 claims, 88.1%;
+unsupported on 10 — the log's contested-claim section adjudicates all 10, and
+exactly one, the original a-3 draw, flagged a genuine overstatement),
+while its overall verdict position
+(`agrees_with_primary_verdict`) comes back FALSE on **27 of 58 determined
+draws (46.6%; 25 draws undetermined)**.
 The bulk of those FALSEs are **label-only** — every fact graded `supported`
 yet still objecting to the verdict, almost always in the A-3 label-semantics
 class — and are non-blocking under the standing rule. **Headline: Bolt is a
