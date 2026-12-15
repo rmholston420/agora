@@ -101,7 +101,9 @@ async def test_all_42_tables_present() -> None:
     # calibration mappings / operator ratings, migration sdx_0011).
     # 95 (ADR-0079: +1 model_control_verifications — the evidence-write
     # surface that opens the ADR-0078 fail-closed gate, migration sdx_0013).
-    assert len(expected) == 95
+    # 96 (ADR-0015 F6-config-c: +1 code_checkpoints — the widened
+    # code-version checkpoint store, migration f6cons).
+    assert len(expected) == 96
 
 
 @pytest.mark.parametrize(
@@ -208,7 +210,7 @@ def test_disposable_downgrade_upgrade() -> None:
             "AND table_name <> 'alembic_version'",
             db=dbname,
         )
-        assert tables == "95", f"disposable db table count {tables}"
+        assert tables == "96", f"disposable db table count {tables}"
         _alembic("downgrade", "base", env=env)
         tables = _psql(
             "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'agora' "
@@ -283,11 +285,12 @@ def test_make_migrate_idempotent() -> None:
 
     The head-pin must track the LATEST migration: every new head migration
     advances it (ADR-0079 -> sdx_0013, ADR-0081 -> a8f1c0081, ADR-0083 ->
-    b9c7a2e4d1f0). A stale pin here means a migration landed without updating
-    this assertion — advance it to the new head in the same commit."""
+    b9c7a2e4d1f0, ADR-0015 F6 -> f6cons). A stale pin here means a migration
+    landed without updating this assertion — advance it to the new head in the
+    same commit."""
     _alembic("upgrade", "head")
     cur = _alembic("current")
-    assert "b9c7a2e4d1f0" in cur  # ADR-0083 head: room_members.seat (B′-platform)
+    assert "f6cons" in cur  # ADR-0015 F6 head: code_checkpoints (widened code-version)
     assert "head" in cur
 
 

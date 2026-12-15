@@ -306,10 +306,10 @@ async def test_reproducibility_envelope_in_report(session_factory, engine, tmp_p
     repro["migration_head"] = await run_module._migration_head(engine)
     assert repro["workflow_version"] == run_module._workflow_version()
     assert repro["workflow_version"] != ""
-    # dev DB is at the SDX migration head (schema `agora`); ADR-0079 advanced
-    # the head from sdx_0012 (sampling lattice + effective-settings) to
-    # sdx_0013 (sampling-control verification records).
-    assert repro["migration_head"] == "sdx_0013"
+    # dev DB is at the F6 migration head (schema `agora`); ADR-0015 advanced
+    # the head from b9c7a2e4d1f0 (ADR-0083 room_members.seat) to
+    # f6cons (code_checkpoints — the widened code-version checkpoint store).
+    assert repro["migration_head"] == "f6cons"
     # nonsecret config present, and NO secret material leaked
     assert repro["model_fake"] in ("True", "False")
     assert repro["search_provider"] in ("fake", "searxng", "tavily")
@@ -325,7 +325,7 @@ async def test_reproducibility_envelope_in_report(session_factory, engine, tmp_p
     text = md_p.read_text(encoding="utf-8")
     assert "Workflow version" in text
     assert repro["workflow_version"] in text
-    assert "sdx_0013" in text  # migration head rendered
+    assert "f6cons" in text  # migration head rendered
     assert "Model mode (fake)" in text
     assert repro["search_provider"] in text
     # the forum kind is in the report (via the row) and the caveats survive
