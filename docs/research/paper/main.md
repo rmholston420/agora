@@ -1,6 +1,6 @@
 # Evidence-Governed Multi-Agent Debate as a Tier-2 Decision Engine: A 41-Motion Field Study of the Agora Platform
 
-**Status:** submission-ready draft (Bolt lane + ARA numbers re-counted against repository state at 2026-12-14) · **Series state:** 41/41 motions closed (final series commit `4f62e67`; post-series flagship motion 21 closed 2026-12-11; post-series origin-debates deep arm 4/5 closed 2026-12-13 — Uralic/Yeniseian/Ket/Altaian, Appendix C, 5th live) · **a-1 state:** pilot complete (PROMOTE, 2026-12-11), full D-arm run staged and held (standing operator hold on 8+ h :8090 burns); A/B/C k-map frozen 2026-12-12 · **a-3 state:** CLOSED 2026-12-12 — P1′ fresh-draw re-fire **CONFIRMED (with floor note)**, erratum closed (`602fcb0`); independent replication draw 2026-12-13 reproduces the verdict (`results-p1prime-replication-20261213.jsonl`) · **Bolt lane:** series calibration log re-counted 2026-12-14 (56 draws / 55 motions, 30 T / 26 F, 261/294 claims supported 88.8%) · **M05 ARA:** Phase-1 local calibration anchor CLOSED 2026-12-14 (cost curve, break-even anchor, retrieval-first verdict; H1 pre-registered from the zero-GPU dry-run); **Phase-2 3-arm ablation CLOSED 2026-12-14 — H1 CONFIRMED** (54 salted cold draws, 0 cached; retrieval wins C1 at 1/59 the fill cost, fill recovers the starved cross-doc C3–C5; gate should be coverage-based, `03cd497` / `1348f2e` / `23acb1c`) — **Appendix D**
+**Status:** submission-ready draft (Bolt lane + ARA numbers re-counted against repository state at 2026-12-14) · **Series state:** 41/41 motions closed (final series commit `4f62e67`; post-series flagship motion 21 closed 2026-12-11 (Part B injected-failover live n=1 closed 2026-12-15, ADR-0085); post-series origin-debates deep arm 4/5 closed 2026-12-13 — Uralic/Yeniseian/Ket/Altaian, Appendix C, 5th live) · **a-1 state:** pilot complete (PROMOTE, 2026-12-11), full D-arm run staged and held (standing operator hold on 8+ h :8090 burns); A/B/C k-map frozen 2026-12-12 · **a-3 state:** CLOSED 2026-12-12 — P1′ fresh-draw re-fire **CONFIRMED (with floor note)**, erratum closed (`602fcb0`); independent replication draw 2026-12-13 reproduces the verdict (`results-p1prime-replication-20261213.jsonl`) · **Bolt lane:** series calibration log re-counted 2026-12-14 (83 draws / 82 motions, 31 T / 27 F / 25 unknown, 267/303 claims supported 88.1%) · **M05 ARA:** Phase-1 local calibration anchor CLOSED 2026-12-14 (cost curve, break-even anchor, retrieval-first verdict; H1 pre-registered from the zero-GPU dry-run); **Phase-2 3-arm ablation CLOSED 2026-12-14 — H1 CONFIRMED** (54 salted cold draws, 0 cached; retrieval wins C1 at 1/59 the fill cost, fill recovers the starved cross-doc C3–C5; gate should be coverage-based, `03cd497` / `1348f2e` / `23acb1c`) — **Appendix D**
 
 **Primary data sources (all paths relative to the Agora repository root):**
 `docs/research/debate-series-index.md` (per-motion master index) ·
@@ -588,6 +588,29 @@ floor** of the gate (≤10% AND ≤10%).
   implemented as a stop-on-disconnect watchdog in `launch_debate.sh`
   (`b16f57e`), with `AGORA_DEBATE_DETACHED=1` preserving the marked-durable
   case (the M18 harness itself, which kills its client to measure the leak).
+- **Motion 21 Part B / ADR-0085 (post-paper, 2026-12-15):** the
+  injected-failover counterfactual (the series' last EXPERIMENT REQUIRED
+  leg) ran live as an n=1: a loopback :8490 failsafe proxy carried the
+  4-seat debate's first 20 completions on :8090, refused at the pre-registered
+  mark, and handed the arm to the :8097 LFM3 failsafe lane. Secondary
+  (lane preservation) PASS 29/29 attributed; tertiary (comparability flag)
+  PASS with exactly one failover-as-evidence-event at boundary 20; wall
+  6213s (951s primary-lane, session-contended; 5262s failover-recovery,
+  contention-clean). Verdict PROVISIONALLY ACCEPTED (option (c) routing
+  table + named overrides). Two platform-native findings are the durable
+  product: (1) the boot tripwire is endpoint-matched - an injected endpoint
+  swap fail-closes until the new endpoint demonstrates capability (the
+  first fire made 0 model calls); (2) per-call transport is PVID-scoped, not
+  worker-scoped (ADR-0041 `_resolve_gateway` - the worker-level repoint
+  controls only the tripwire gate; the seat PVID's endpoint field decides
+  transport - the second fire bypassed the proxy entirely and was caught
+  by the new pre-flight 11b-2 endpoint-equality gate). The primary practical
+  finding: failsafe-lane capacity is a first-order design property - no
+  current lane carries debate-class failover at seat-width 4, and ADR-0085
+  makes capacity >= seat-width a pre-flight gate (probe: `--parallel 1` =
+  1.0 effective slots / 4 reqs serialize to 65.6s; `--parallel 2` = 2.69
+  effective slots / 24.4s; :8097 raised live), with debate-class failover
+  defaulting to audit-only until a GPU-class lane exists.
 
 ---
 
