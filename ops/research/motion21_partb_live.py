@@ -397,6 +397,10 @@ def fire() -> None:
     # lane-routing counterfactual — the content is incidental, the routing is
     # the measurement.
     charter = _write_charter()
+    # The launcher takes arg 2 as a REPO-RELATIVE path (it does
+    # `docker cp "$AGORA/$MOTION_FILE" ...`), so pass the path relative to
+    # AGORA, not the absolute path.
+    charter_rel = f"ops/research/motions/{MOTION}.md"
     log(f"    charter: {charter} ({os.path.getsize(charter)} bytes)")
     # Withhold search (empty grant) -> purer lane/wall measure, no Tavily dep.
     env = {**os.environ, "AGORA_DEBATE_GRANT_TOOLS": ""}
@@ -405,7 +409,7 @@ def fire() -> None:
         f"unset AGORA_DATABASE_URL DBOS_SYSTEM_DATABASE_URL && "
         f'AGORA_DEBATE_GRANT_TOOLS="" AGORA_DEBATE_SEAT_ENFORCE=1 '
         f"AGORA_DEBATE_DETACHED=1 "
-        f"bash ops/research/launch_debate.sh {MOTION} {charter} "
+        f"bash ops/research/launch_debate.sh {MOTION} {charter_rel} "
         f"> {SC}/m21b-fire.log 2>&1"
     )
     # The launcher detaches the driver (ADR-0084) and returns; the foreground
