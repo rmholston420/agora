@@ -263,3 +263,28 @@ The first fire failed **fail-closed with 0 model calls** at the platform's own
 - Scratch profile `m21b-proxy-8490` (version `01a2787d-3b74-7b2f-806f-d363e13cf0d5`)
   removed post-burn (FK order: reports → version → profile).
 - UFW `:8490` allowlist rules removed on restore.
+
+### First live fire (degenerate — root-caused, 2026-12-15 08:01 UTC)
+The re-fire (post-capability-report) burned 21 model calls in 1347 s but the
+proxy logged **0 completions**. The :8090 journal's slot-release token counts
+matched the run's `model_calls` usage exactly (22507, 28624, …) — the debate
+was hitting :8090 **directly, bypassing the proxy**.
+- **Root cause** (`workflow._resolve_gateway`, P9.6/ADR-0041): per-call
+  dispatch resolves the gateway from the SEAT PVID's `endpoint` field, not the
+  worker-level `AGORA_MODEL_BASE_URL`. `profile_endpoint == default` → shared
+  boot gateway (would hit the proxy); any other trust-domain endpoint → a
+  FRESH per-call `LiveGateway` direct to that endpoint. The launcher
+  hardcodes seat PVID `01a2077f` (endpoint `:8090`) ≠ the repointed worker
+  default (`:8490`) → every seat opened its own direct-:8090 gateway.
+  Repointing the worker env controlled only the tripwire (gate), never the
+  transport (per-call routing).
+- **Fix** (committed): launcher PVID overridable via
+  `AGORA_DEBATE_PROFILE_VERSION_ID`; Part B seats use the `m21b-proxy-8490`
+  PVID (`01a2787d`, endpoint == worker default `:8490`) → "Default" branch →
+  shared boot gateway → proxy. Pre-flight 11b re-keyed to the seat PVID +
+  NEW 11b-2 endpoint-equality gate that would have fail-closed on this
+  bypass class before firing.
+- **Third genuine Motion-21 finding**: the platform's model routing is
+  PVID-SCOPED, not worker-scoped. A worker-level endpoint swap changes the
+  gate posture but not the transport; the transport follows the seat's
+  frozen profile version.
