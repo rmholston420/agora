@@ -746,7 +746,7 @@ def _recreate_worker_f6_open() -> None:
     if rt != "true":
         _fail(
             f"runtime_env guard FAILED — worker AGORA_FEATURE_F6_CODE_RECONCILE={rt!r} (expected 'true'). "
-            "The flag is undeclared in compose.app.yaml; the export did not propagate. Do NOT proceed."
+            "The flag must be 'true' in the recreated worker's env (export it in the compose process). Do NOT proceed."
         )
     _log(
         "  worker+searxng recreated, AGORA_FEATURE_F6_CODE_RECONCILE=true confirmed in worker env"
@@ -773,6 +773,32 @@ def _wait_worker_healthy(timeout_s: int = 240) -> None:
             _fail("worker became unhealthy during recreate")
         time.sleep(5)
     _fail(f"worker did not become healthy within {timeout_s}s")
+
+
+def _wait_searxng_healthy(timeout_s: int = 120) -> None:
+    """In-worker SearXNG guard (RERUN-5). SearXNG is network_mode:
+    service:worker, so any worker recreate/restart can drop the sidecar's
+    network namespace. Retry the in-worker curl until it returns 200 (or
+    fail-closed, so we never burn a GPU cycle to discover a dead sidecar)."""
+    deadline = time.monotonic() + timeout_s
+    last = ""
+    while time.monotonic() < deadline:
+        last = _run(
+            [
+                "docker",
+                "exec",
+                WORKER_CONTAINER,
+                "sh",
+                "-c",
+                'curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:8080/search?q=x&format=json"',
+            ],
+            cwd=AGORA,
+        ).stdout.strip()
+        if last == "200":
+            _log("  in-worker searxng = 200 (sidecar alive)")
+            return
+        time.sleep(4)
+    _fail(f"post-restart in-worker searxng = {last} (200 required — sidecar dead)")
 
 
 def _mid_run_code_change(run_id: str, room_id: str) -> None:
@@ -823,8 +849,10 @@ def _mid_run_code_change(run_id: str, room_id: str) -> None:
     _log(f"  mid-run F6 code change applied to worker image (run={run_id})")
     # Restart the worker -> the interrupted activation's workflow goes PENDING,
     # and the startup reconcile (F6 open) runs BEFORE recover_workflows.
+    # RERUN-5: searxng is network_mode: service:worker, so a WORKER-ONLY restart
+    # kills the sidecar (proven twice this session). Co-restart both.
     up = subprocess.run(
-        ["docker", "restart", WORKER_CONTAINER],
+        ["docker", "restart", WORKER_CONTAINER, SEARXNG_CONTAINER],
         check=False,
         capture_output=True,
         text=True,
@@ -832,9 +860,12 @@ def _mid_run_code_change(run_id: str, room_id: str) -> None:
         cwd=AGORA,
     )
     if up.returncode != 0:
-        _fail(f"worker restart failed: {up.stderr.strip()}")
+        _fail(f"worker+searxng restart failed: {up.stderr.strip()}")
     _wait_worker_healthy()
-    _log("  worker restarted; recovery reconcile ran against the widened signatures")
+    _wait_searxng_healthy()
+    _log(
+        "  worker+searxng restarted; recovery reconcile ran against the widened signatures"
+    )
 
 
 def do_fire(args: argparse.Namespace) -> int:
@@ -934,21 +965,7 @@ def do_fire(args: argparse.Namespace) -> int:
         _fail(f"migration did not land on {F6_REV} (head={head})")
     # Post-restart sidecar guard (RERUN-5): if the co-restart still left
     # searxng unreachable, fail NOW rather than burn a cycle to point 5.
-    time.sleep(5)
-    s = _run(
-        [
-            "docker",
-            "exec",
-            WORKER_CONTAINER,
-            "sh",
-            "-c",
-            'curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:8080/search?q=x&format=json"',
-        ],
-        cwd=AGORA,
-    ).stdout.strip()
-    if s != "200":
-        _fail(f"post-restart in-worker searxng = {s} (200 required — sidecar dead)")
-    _log("  post-restart in-worker searxng = 200 (sidecar alive)")
+    _wait_searxng_healthy()
     # 3. start one live forum run at current run volume (:8090 primary).
     _log("step 3: starting one live forum run (F6-config-c shape) …")
     room = _start_f6_room()
@@ -1054,10 +1071,97 @@ def _start_f6_room() -> str:
     )
     if st != 201:
         _fail(f"room frame failed: {st} {body}")
-    # nudge to start the dynamics (creates activations -> running workflows).
-    api_req("POST", f"/api/rooms/{room}/commands/nudge", {"message": "Begin."})
-    _log(f"  room {room} created+framed+nudged (3-seat panel)")
+    # Freeze live ceilings (debate_session canonical: POST /policy-versions).
+    # A frozen policy_version is what the forum_session snapshots; without it
+    # the session falls back to a default policy and the run can stall on a
+    # zero-ceiling scope.
+    st, body = api_req(
+        "POST",
+        f"/api/rooms/{room}/policy-versions",
+        {
+            "session_max_wall_seconds": 1800,
+            "session_max_tokens": 400000,
+            "session_max_activations": 40,
+            "room_social_tokens_per_utc_day": 400000,
+            "room_social_activations_per_utc_day": 40,
+            "agent_social_tokens_per_utc_day": 400000,
+            "agent_social_activations_per_utc_day": 40,
+            "global_social_tokens_per_utc_day": 2000000,
+            "new_threads_per_agent_per_utc_day": 100,
+            "posts_per_agent_per_utc_day": 100,
+            "new_proposals_per_agent_per_utc_day": 100,
+            "social_agent_cooldown_seconds": 0,
+            "thread_activations_per_15_minutes": 12,
+        },
+    )
+    if st != 201:
+        _fail(f"policy-version freeze failed: {st} {body}")
+    # Open the forum_session IN-PROCESS, INSIDE THE WORKER CONTAINER. There is
+    # no HTTP path to create_session; and it MUST run against the worker's own
+    # DB (docker-internal postgres:5432), NOT the host dev DB at 127.0.0.1:5435
+    # that .env.local points at (2189 vs 36593 rooms — different databases).
+    # The worker's F6-injected code + its own session factory are what the
+    # nudge->wake->activation scheduler reads, so the session must land there.
+    run_id = _open_f6_session_in_worker(room)
+    _log(f"  forum_session opened in-worker run={run_id}")
+    # Now the nudge actually drives dynamics (wakes -> activations).
+    st, body = api_req(
+        "POST",
+        f"/api/rooms/{room}/commands/nudge",
+        {"message": "Begin."},
+    )
+    if st != 200:
+        _fail(f"room nudge failed: {st} {body}")
+    _log(f"  room {room} created+framed+frozen+session+nudged (3-seat panel)")
     return room
+
+
+def _open_f6_session_in_worker(room_id: str) -> str:
+    """Open a forum_session against the WORKER's own DB via docker exec.
+
+    Proven 2026-12-14: in-worker create_session + nudge -> 3 wakes / 3
+    in-flight activations in 20s. The host-side create_session (debate_session
+    pattern) would hit the dev DB (127.0.0.1:5435) which the packaged worker
+    never reads, so the nudge would produce considered=N wakes=0.
+    """
+    script = (
+        "import os, asyncio\n"
+        "from agora.settings import AgoraSettings\n"
+        "from agora.db.session import make_engine, make_session_factory\n"
+        "from agora.services.forum_sessions import ForumSessionService\n"
+        "async def main():\n"
+        "    s = AgoraSettings(); e = make_engine(s); sf = make_session_factory(e)\n"
+        "    try:\n"
+        "        r = await ForumSessionService(sf, s).create_session(room_id=os.environ['F6ROOM'])\n"
+        "        if hasattr(r, 'code') or r is None:\n"
+        "            print('F6SESSION_ERR=' + repr(r)); return\n"
+        "        print('F6SESSION_RUNID=' + str(r['run_id']))\n"
+        "    finally:\n"
+        "        await e.dispose()\n"
+        "asyncio.run(main())\n"
+    )
+    out = _run(
+        [
+            "docker",
+            "exec",
+            "-e",
+            f"F6ROOM={room_id}",
+            WORKER_CONTAINER,
+            "/app/.venv/bin/python",
+            "-c",
+            script,
+        ],
+        cwd=AGORA,
+        timeout=60,
+    )
+    line = (out.stdout or "").strip().splitlines()
+    for ln in line:
+        if ln.startswith("F6SESSION_RUNID="):
+            return ln.split("=", 1)[1].strip()
+    _fail(
+        "in-worker forum_session did not open: "
+        + ((out.stdout or out.stderr or "").strip()[:400] or f"rc={out.returncode}")
+    )
 
 
 def _current_run_id(room: str) -> str:
