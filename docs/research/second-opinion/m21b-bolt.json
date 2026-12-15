@@ -1,0 +1,55 @@
+{
+  "motion": "Multi-model routing policy \u2014 a declared-key routing table as the primary discipline over implicit operator judgment.",
+  "claims": [
+    {
+      "claim": "Seat telemetry shows 40 model calls and ~1.28M tokens with driver/CLI agreement on in-seat 17/17 and zero crosstalk/drift.",
+      "grade": "supported",
+      "note": "Driver telemetry and CLI cross-check explicitly agree on these metrics in ADR-0083 gate."
+    },
+    {
+      "claim": "All five gates (G1-G5) passed, leading to the adoption of option (c) as infrastructure.",
+      "grade": "supported",
+      "note": "The adjudication artifact explicitly states 'PASS (full)' for all 5 gates and lists 5 adopted infrastructure components."
+    },
+    {
+      "claim": "The primary discipline question (table=default vs operator=primary) remained unresolved and was deferred to a two-part experiment.",
+      "grade": "supported",
+      "note": "The 'Primary-discipline question' section details unresolved confidence scores, and the ADR status is 'EXPERIMENT REQUIRED'."
+    },
+    {
+      "claim": "Part B live fire proved the 3-component mechanism end-to-end but identified the failsafe lane (:8097) as a capacity bottleneck.",
+      "grade": "supported",
+      "note": "The Part B finding section details the successful test and concludes the bottleneck issue with LFM3-1.7B."
+    },
+    {
+      "claim": "The final outcome was 'PROVISIONALLY ACCEPTED' based on Part B success, resolving the primary discipline.",
+      "grade": "unsupported",
+      "note": "The final outcome section states 'VERDICT: PROVISIONALLY ACCEPTED' only because the mapping treated Part A's cognitive leg as 'accounted for' despite Part A being 'PARTIAL'."
+    }
+  ],
+  "confidence_assessment": "The confidence levels (0.78, 0.76) assigned to the primary discipline question are reasonable reflections of the stated conflict, but the final leap to 'PROVISIONALLY ACCEPTED' in the Part B outcome mapping relies on an assumption about Part A's status that is not explicitly verified in the pre-registered map.",
+  "strongest_surviving_alternative": "Option (b) (operator judgment primary / 7-line floor) which Bolt correctly identifies as potentially 'the right discipline for this stack' despite no seat converging on it.",
+  "dissent_points": [
+    {
+      "point": "The verdict 'EXPERIMENT REQUIRED' is too passive; 4/4 consensus on option (c) + universal infrastructure support warrants 'provisionally accepted'.",
+      "why": "The adjudication correctly refines this: 'EXPERIMENT REQUIRED' applies only to the *primary-discipline* question, not the *unconditional infrastructure* adoption."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The final verdict of 'PROVISIONALLY ACCEPTED' is premature because it incorrectly resolves the primary discipline question based on an incomplete Part A status. While infrastructure adoption is clear, the core routing policy debate remains technically unresolved pending a definitive Part A outcome.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-21/21-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 740,
+      "prompt_tokens": 6441,
+      "total_tokens": 7181,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop"
+  }
+}

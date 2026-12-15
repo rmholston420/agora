@@ -1,6 +1,6 @@
 # Bolt second-opinion lane — series calibration log
 
-*Generated 2026-12-15 03:13 UTC from `docs/research/second-opinion/*.json` (82 Bolt draws over 81 unique motions; a-3 has 2 draws).*
+*Generated 2026-12-15 17:19 UTC from `docs/research/second-opinion/*.json` (83 Bolt draws over 82 unique motions; a-3 has 2 draws).*
 
 ## What this log is (and is not)
 
@@ -111,12 +111,12 @@ is the durable part.
 
 ## Aggregates
 
-- **Bolt draws / unique motions:** 82 / 81
-- **Overall TRUE / FALSE:** 31 / 26 (+25 unknown)
-- **FALSE (dissent) rate:** 31.7%
-- **Total claims:** 298  →  supported 263 (88.3%), unverifiable 26, unsupported 9
-- **FALSE breakdown (26):** 3 with a factually-contradicted claim (unsupported>0 — check these) | 23 with NO contradicted claim (label-only / unverifiable-only dissents — non-blocking)
-- **Detector coverage:** a3_label_semantics=18, agree=25, mixed_or_other=39
+- **Bolt draws / unique motions:** 83 / 82
+- **Overall TRUE / FALSE:** 31 / 27 (+25 unknown)
+- **FALSE (dissent) rate:** 32.5%
+- **Total claims:** 303  →  supported 267 (88.1%), unverifiable 26, unsupported 10
+- **FALSE breakdown (27):** 4 with a factually-contradicted claim (unsupported>0 — check these) | 23 with NO contradicted claim (label-only / unverifiable-only dissents — non-blocking)
+- **Detector coverage:** a3_label_semantics=18, agree=25, mixed_or_other=40
 
 ## Per-motion table
 
@@ -200,6 +200,7 @@ is the durable part.
 | ie-5 | TRUE | 5 | 4 | 1 | 0 | mixed |  |
 | ket-origin | TRUE | 4 | 1 | 1 | 2 | mixed |  |
 | m10 | FALSE | 5 | 5 | 0 | 0 | a3-label | yes |
+| m21b | FALSE | 5 | 4 | 0 | 1 | mixed |  |
 | motion-15-5draw | FALSE | 7 | 7 | 0 | 0 | mixed |  |
 | motion-15 | TRUE | 6 | 5 | 0 | 1 | mixed |  |
 | uralic-origin | TRUE | 4 | 4 | 0 | 0 | a3-label |  |
@@ -214,4 +215,5 @@ is the durable part.
 - `14` — 1 unsupported / 0 unverifiable — The primary verdict implies the framing axis is irrelevant to the policy outcome.
 - `a-1` — 1 unsupported / 0 unverifiable — The substantive verdict is 'supported' based on a three-tier policy.
 - `a-3` — 2 unsupported / 0 unverifiable — The final verdict is PASS (FULL) based only on in-room discipline.
+- `m21b` — 1 unsupported / 0 unverifiable — The verdict 'EXPERIMENT REQUIRED' is too passive; 4/4 consensus on option (c) + universal infrastructure support warrant
 

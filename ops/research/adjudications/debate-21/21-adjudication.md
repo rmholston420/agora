@@ -326,3 +326,18 @@ was hitting :8090 **directly, bypassing the proxy**.
   PVID-SCOPED, not worker-scoped. A worker-level endpoint swap changes the
   gate posture but not the transport; the transport follows the seat's
   frozen profile version.
+### Bolt M21B second opinion (:8092, 2026-12-15)
+`docs/research/second-opinion/m21b-bolt.json` — Bolt-E4B graded the Part B
+adjudication artifact (5 claims: 4 supported, 1 unsupported).
+- **Dissent (substantive, not the A-3 label class):** "PROVISIONALLY ACCEPTED
+  is premature because it resolves the primary-discipline question on an
+  incomplete Part A status (cognitive-load leg still DATA-REQUIRED)."
+- **Resolution (accepted-in-part, no verdict change):** the pre-registered
+  outcome map's "both pass" keys on the two DECISIVE experimental legs —
+  Part A evidence-comparability (PASS) + Part B (secondary+tertiary PASS) —
+  exactly the legs the map was pre-committed to adjudicate. The cognitive-load
+  leg is Part A's *second* metric, pre-assigned to the artifact-scope
+  follow-up (not the routing policy), and it rides on a-1 by construction.
+  The verdict's "provisionally" already encodes that condition; Bolt's
+  residual concern is recorded, and the calibration weight holds (overall
+  FALSE = noisy dissenter; claim grades = 4/5 supported).
