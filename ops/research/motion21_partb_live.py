@@ -340,6 +340,19 @@ def repoint() -> None:
     with open(OVERRIDE, "w", encoding="utf-8") as fh:
         fh.write(override)
     log(f"    override written: {OVERRIDE}")
+    # Rebuild the image BEFORE recreating: a stale agora-app:latest that lacks
+    # the DB's current alembic head crashes the entrypoint's `alembic upgrade
+    # head` on a fresh boot (restart loop -> unhealthy). The F6 live burn
+    # advanced the packaged DB to f6cons; the standing image can lag the tree.
+    # Building from the current tree keeps image and DB head in agreement, so
+    # the recreate's fresh boot migrates cleanly. (docker cp is wiped on
+    # recreate, so any new code must be baked in by this build anyway.)
+    sh(
+        f"set -a && . {AGORA}/.env.local && set +a && "
+        f"docker compose -f {AGORA}/deploy/compose.app.yaml build",
+        timeout=600,
+    )
+    log("    image rebuilt (matches current tree / DB head)")
     # source .env.local + re-export levers, then up -d (recreate api+worker).
     sh(
         f"set -a && . {AGORA}/.env.local && set +a && "
