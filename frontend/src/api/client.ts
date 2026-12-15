@@ -612,6 +612,154 @@ export interface SdxEvalReport {
   markdown: string;
 }
 
+// --- SDX S1 (T1.5/T1.6): roles + rotation policies (spec §11.2, §13, §14.5) ----
+
+/** A single room role assignment (spec §13 roster row; append-only, never deleted). */
+export interface SdxRoleAssignment {
+  id: string;
+  agent_id: string;
+  role_key: string;
+  role_version: number;
+  starts_at: string;
+  ends_at: string | null;
+  assigned_by_kind: string;
+  assigned_by_ref: string;
+  ended_reason: string | null;
+  /** "active" | "pending" — server splits on starts_at vs now. */
+  state: "active" | "pending";
+}
+
+/** GET /rooms/{id}/roles — active + pending assignments. */
+export interface SdxRoleRoster {
+  room_id: string;
+  active: SdxRoleAssignment[];
+  pending: SdxRoleAssignment[];
+}
+
+/** An approved role-rotation-policy version (newest per role first in the list). */
+export interface SdxRotationPolicy {
+  id: string;
+  room_id: string;
+  role_key: string;
+  version: number;
+  /** selector / seed / tiebreak (validated server-side). */
+  rule: Record<string, unknown>;
+  approved_by_operator_at: string;
+  created_at: string;
+}
+
+/** GET /rooms/{id}/role-rotation-policies. */
+export interface SdxRotationPolicyPage {
+  room_id: string;
+  policies: SdxRotationPolicy[];
+}
+
+// --- SDX S2 (T2.x): stances + sealed ballots (spec §13, §6.3) -------------------
+
+/** A stance revision (revision history of a single stance). */
+export interface SdxStanceRevision {
+  id: string;
+  revision: number;
+  position: string;
+  confidence: number;
+  rationale: string | null;
+  created_at: string;
+}
+
+/** One stance toward a target (operator console sees the full sealed payload). */
+export interface SdxStance {
+  stance_id: string;
+  agent_id: string;
+  target: { kind: string; id: string };
+  role_context: string | null;
+  position: string;
+  confidence: number;
+  rationale: string | null;
+  evidence_refs: string[];
+  /** "public" | "sealed". */
+  visibility: string;
+  created_at: string;
+  ballot_id: string | null;
+  revealed_at: string | null;
+  revisions: SdxStanceRevision[];
+}
+
+/** GET /targets/{kind}/{id}/stances. */
+export interface SdxStancesPage {
+  target: { kind: string; id: string };
+  stances: SdxStance[];
+}
+
+/** GET /rooms/{id}/ballots/{ballot_id}/seal-status — the sealed-ballot reveal window. */
+export interface SdxSealStatus {
+  ballot_id: string;
+  sealed_opens_at: string | null;
+  sealed_closes_at: string | null;
+  revealed_at: string | null;
+  sealed_stance_count: number;
+}
+
+// --- SDX S3 (T3.x): dynamics alerts + intervention policy (spec §13, T3.4) ------
+
+/** A dynamics alert (open/acknowledged/resolved/expired). */
+export interface SdxDynamicsAlert {
+  id: string;
+  alert_type: string;
+  scope_kind: string;
+  scope_id: string;
+  status: "open" | "acknowledged" | "resolved" | "expired";
+  recommendation: string | null;
+  metric_snapshot_ids: string[];
+  opened_at: string;
+  closed_at: string | null;
+}
+
+/** GET /rooms/{id}/dynamics/alerts. */
+export interface SdxAlertsPage {
+  room_id: string;
+  items: SdxDynamicsAlert[];
+}
+
+/** One intervention-policy version (append-only; highest version = current). */
+export interface SdxInterventionPolicy {
+  version: number;
+  rules: Record<string, unknown>;
+  evaluation_mode: string;
+  seed: string;
+  approved_by_operator_at: string;
+}
+
+/** GET /rooms/{id}/intervention-policy. */
+export interface SdxInterventionPolicyPage {
+  room_id: string;
+  current_version: number | null;
+  policies: SdxInterventionPolicy[];
+}
+
+// --- ADR-SDX-002: declared model lineage (NOT verified) -------------------------
+
+/** A declared model-lineage row for a profile version (DECLARED, not verified). */
+export interface ModelLineageOut {
+  profile_id: string;
+  profile_name: string;
+  profile_version_id: string;
+  profile_version: number;
+  family: string;
+  weights_id: string;
+  quant: string;
+  runtime: string;
+  system_prompt_hash: string | null;
+  sampling_class: string;
+  fingerprint: string;
+  declared: boolean;
+}
+
+/** GET /model-lineages. */
+export interface ModelLineagesPage {
+  items: ModelLineageOut[];
+  count: number;
+}
+
 export interface ActivationsPage {
   activations: ActivationOut[];
   limit: number;
@@ -755,6 +903,8 @@ export interface ProposalDetail {
   author_id: string;
   origin_thread_id: string | null;
   current_version: number;
+  /** SDX S2: the stance target_id (target_kind="proposal_version"). */
+  current_version_id: string;
   state: string;
   active_ballot_id: string | null;
   last_completed_ballot_id: string | null;
@@ -1379,6 +1529,82 @@ export const api = {
     postJson<typeof body, Record<string, unknown>>("/api/ratings", body, {
       idempotencyKey: newIdempotencyKey(),
     }),
+
+  // --- SDX S1 (T1.5/T1.6): roles + rotation policies --------------------------
+  // Operator-facing; mutations are idempotent (server requires the key).
+  getSdxRoles: (roomId: string, signal?: AbortSignal) =>
+    getJson<SdxRoleRoster>(`/api/rooms/${encodeURIComponent(roomId)}/roles`, signal),
+  assignSdxRole: (roomId: string, body: { agent_id: string; role_key: string }) =>
+    postJson<typeof body, Record<string, unknown>>(
+      `/api/rooms/${encodeURIComponent(roomId)}/roles`,
+      body,
+      { idempotencyKey: newIdempotencyKey() },
+    ),
+  endSdxRole: (roomId: string, assignmentId: string, body: { reason: string }) =>
+    postJson<typeof body, Record<string, unknown>>(
+      `/api/rooms/${encodeURIComponent(roomId)}/roles/${encodeURIComponent(assignmentId)}/end`,
+      body,
+      { idempotencyKey: newIdempotencyKey() },
+    ),
+  getSdxRotationPolicies: (roomId: string, signal?: AbortSignal) =>
+    getJson<SdxRotationPolicyPage>(
+      `/api/rooms/${encodeURIComponent(roomId)}/role-rotation-policies`,
+      signal,
+    ),
+  approveSdxRotationPolicy: (
+    roomId: string,
+    body: { role_key: string; rule: Record<string, unknown> },
+  ) =>
+    postJson<typeof body, Record<string, unknown>>(
+      `/api/rooms/${encodeURIComponent(roomId)}/role-rotation-policies`,
+      body,
+      { idempotencyKey: newIdempotencyKey() },
+    ),
+
+  // --- SDX S2 (T2.x): stances + sealed ballots ---------------------------------
+  getSdxStances: (targetKind: string, targetId: string, signal?: AbortSignal) =>
+    getJson<SdxStancesPage>(
+      `/api/targets/${encodeURIComponent(targetKind)}/${encodeURIComponent(targetId)}/stances`,
+      signal,
+    ),
+  getSdxSealStatus: (roomId: string, ballotId: string, signal?: AbortSignal) =>
+    getJson<SdxSealStatus>(
+      `/api/rooms/${encodeURIComponent(roomId)}/ballots/${encodeURIComponent(ballotId)}/seal-status`,
+      signal,
+    ),
+
+  // --- SDX S3 (T3.x): dynamics alerts + intervention policy --------------------
+  getSdxAlerts: (roomId: string, status?: string, signal?: AbortSignal) =>
+    getJson<SdxAlertsPage>(
+      `/api/rooms/${encodeURIComponent(roomId)}/dynamics/alerts${
+        status ? `?status=${encodeURIComponent(status)}` : ""
+      }`,
+      signal,
+    ),
+  ackSdxAlert: (roomId: string, alertId: string, action: "acknowledge" | "resolve") =>
+    postJson<{ action: string }, Record<string, unknown>>(
+      `/api/rooms/${encodeURIComponent(roomId)}/dynamics/alerts/${encodeURIComponent(alertId)}/ack`,
+      { action },
+      { idempotencyKey: newIdempotencyKey() },
+    ),
+  getSdxInterventionPolicy: (roomId: string, signal?: AbortSignal) =>
+    getJson<SdxInterventionPolicyPage>(
+      `/api/rooms/${encodeURIComponent(roomId)}/intervention-policy`,
+      signal,
+    ),
+  approveSdxInterventionPolicy: (
+    roomId: string,
+    body: { rules: Record<string, unknown>; evaluation_mode: string; seed?: string },
+  ) =>
+    postJson<typeof body, Record<string, unknown>>(
+      `/api/rooms/${encodeURIComponent(roomId)}/intervention-policy`,
+      body,
+      { idempotencyKey: newIdempotencyKey() },
+    ),
+
+  // --- ADR-SDX-002: declared model lineage -------------------------------------
+  getModelLineages: (signal?: AbortSignal) =>
+    getJson<ModelLineagesPage>("/api/model-lineages", signal),
 
   // --- run synthesis / closure (T4.6, §18.1) ---
   getRunSynthesis: (runId: string, signal?: AbortSignal) =>

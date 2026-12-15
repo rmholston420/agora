@@ -222,3 +222,72 @@ describe("endpoint shapes (read-only surface)", () => {
     expect(calls.map((c) => c.url)).toEqual(["/api/runs/run1", "/api/runs/run1/synthesis", "/api/activations/act1"]);
   });
 });
+
+describe("SDX governance endpoint shapes (roles / stances / dynamics / lineage)", () => {
+  it("role reads + mutations hit the right paths and send idempotency keys", async () => {
+    const { calls } = mockFetch(() => jsonOk({}));
+    await Promise.all([
+      api.getSdxRoles("r1"),
+      api.getSdxRotationPolicies("r1"),
+      api.assignSdxRole("r1", { agent_id: "a1", role_key: "dissenter" }),
+      api.endSdxRole("r1", "as1", { reason: "done" }),
+      api.approveSdxRotationPolicy("r1", { role_key: "scout", rule: { selector: "least_represented" } }),
+    ]);
+    expect(calls[0].url).toBe("/api/rooms/r1/roles");
+    expect(calls[1].url).toBe("/api/rooms/r1/role-rotation-policies");
+    expect(calls[2].init.method).toBe("POST");
+    expect(calls[2].url).toBe("/api/rooms/r1/roles");
+    expect(calls[3].url).toBe("/api/rooms/r1/roles/as1/end");
+    expect(calls[4].url).toBe("/api/rooms/r1/role-rotation-policies");
+    // the three mutations all carry an Idempotency-Key
+    for (const i of [2, 3, 4]) {
+      expect((calls[i].init.headers as Record<string, string>)["Idempotency-Key"]).toMatch(
+        /^[0-9a-f]{8}-/,
+      );
+    }
+  });
+
+  it("stances + seal-status reads hit the right paths", async () => {
+    const { calls } = mockFetch(() => jsonOk({}));
+    await Promise.all([
+      api.getSdxStances("proposal_version", "pv1"),
+      api.getSdxSealStatus("r1", "b1"),
+    ]);
+    expect(calls[0].url).toBe("/api/targets/proposal_version/pv1/stances");
+    expect(calls[1].url).toBe("/api/rooms/r1/ballots/b1/seal-status");
+  });
+
+  it("dynamics reads + alert ack + policy approve", async () => {
+    const { calls } = mockFetch(() => jsonOk({}));
+    await Promise.all([
+      api.getSdxAlerts("r1", "open"),
+      api.getSdxAlerts("r1"),
+      api.getSdxInterventionPolicy("r1"),
+      api.ackSdxAlert("r1", "al1", "resolve"),
+      api.approveSdxInterventionPolicy("r1", {
+        rules: { stall_minutes: 20 },
+        evaluation_mode: "shadow",
+        seed: "",
+      }),
+    ]);
+    expect(calls[0].url).toBe("/api/rooms/r1/dynamics/alerts?status=open");
+    expect(calls[1].url).toBe("/api/rooms/r1/dynamics/alerts");
+    expect(calls[2].url).toBe("/api/rooms/r1/intervention-policy");
+    expect(calls[3].url).toBe("/api/rooms/r1/dynamics/alerts/al1/ack");
+    expect(calls[3].init.method).toBe("POST");
+    expect(calls[4].url).toBe("/api/rooms/r1/intervention-policy");
+    // ack + policy approve both carry an Idempotency-Key
+    for (const i of [3, 4]) {
+      expect((calls[i].init.headers as Record<string, string>)["Idempotency-Key"]).toMatch(
+        /^[0-9a-f]{8}-/,
+      );
+    }
+  });
+
+  it("model lineages hit the read-only list path", async () => {
+    const { calls } = mockFetch(() => jsonOk({ items: [], count: 0 }));
+    await api.getModelLineages();
+    expect(calls[0].url).toBe("/api/model-lineages");
+    expect(calls[0].init.method).toBeUndefined();
+  });
+});

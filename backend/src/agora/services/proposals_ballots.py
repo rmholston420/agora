@@ -1498,6 +1498,8 @@ class ProposalBallotService:
                 "author_id": proposal.author_id,
                 "origin_thread_id": proposal.origin_thread_id,
                 "current_version": proposal.current_version,
+                # SDX S2: the stance target_id (target_kind="proposal_version").
+                "current_version_id": version.id,
                 "state": proposal.lifecycle_state,
                 "active_ballot_id": proposal.active_ballot_id,
                 "last_completed_ballot_id": proposal.last_completed_ballot_id,

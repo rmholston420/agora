@@ -16,6 +16,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type CapabilityReport } from "../api/client";
 import type { components } from "../api/generated/openapi";
+import { ModelLineages } from "../components/ModelLineages";
 
 type ProfileOut = components["schemas"]["ModelProfileOut"];
 
@@ -508,6 +509,8 @@ export function Models() {
         </>
       )}
       <ReportLookup />
+      {/* ADR-SDX-002: declared model lineage (DECLARED, not verified). */}
+      <ModelLineages />
     </main>
   );
 }

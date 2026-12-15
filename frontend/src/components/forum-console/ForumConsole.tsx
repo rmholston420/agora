@@ -39,6 +39,8 @@ import {
   socialRootKey,
   socialScopeReportKey,
 } from "./forum-console-model";
+import { SdxStances } from "../SdxStances";
+import { SdxSealStatus } from "../SdxSealStatus";
 
 export interface ForumConsoleFeed {
   /** The room stream's latest events (RoomDetail passes its cache slice). */
@@ -434,6 +436,10 @@ function ProposalCard({
           onVoted={onChanged}
         />
       )}
+      {/* SDX S2: stances toward this proposal version (target_kind=proposal_version). */}
+      {proposal.current_version_id && (
+        <SdxStances targetKind="proposal_version" targetId={proposal.current_version_id} roomId={roomId} />
+      )}
       <button type="button" className="muted" data-testid="proposal-close" onClick={onClose}>
         close
       </button>
@@ -617,6 +623,7 @@ function BallotTallyPanel({
         <p className="muted">Loading tally…</p>
       )}
       {error && <p role="alert" data-testid="ballot-error">{error}</p>}
+      {ballot && <SdxSealStatus roomId={roomId} ballotId={ballotId} />}
       {ballot?.state === "open" && (
         <div className="ballot-actions" data-testid="ballot-actions">
           <MemberSelect members={members} value={agentId} onChange={setAgentId} />

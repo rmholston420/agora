@@ -24,6 +24,8 @@ import { DynamicsGraph } from "../components/DynamicsGraph";
 import { SdxNorms } from "../components/SdxNorms";
 import { SdxModerationQueue } from "../components/SdxModerationQueue";
 import { SdxStanding } from "../components/SdxStanding";
+import { SdxRoles } from "../components/SdxRoles";
+import { SdxDynamics } from "../components/SdxDynamics";
 import { BudgetBars } from "../components/BudgetBars";
 import { SynthesisNotebook } from "../components/SynthesisNotebook";
 import { ClaimLedger } from "../components/ClaimLedger";
@@ -236,6 +238,10 @@ export function RoomDetail() {
       {/* SDX S5 (T5.1): standing table + A/B eval report + operator ratings.
        * Same server-side flag-gating pattern (422 → muted note). */}
       {room.data?.mode === "open_forum" && <SdxStanding roomId={roomId} />}
+      {/* SDX S1/S3: role roster + rotation policies, dynamics alerts + intervention policy.
+       * Same server-side flag-gating pattern (422 → muted note). */}
+      {room.data?.mode === "open_forum" && <SdxRoles roomId={roomId} />}
+      {room.data?.mode === "open_forum" && <SdxDynamics roomId={roomId} />}
 
       <OperatorComposer roomId={roomId} hasRun={room.data?.active_run_id !== null && room.data?.active_run_id !== undefined} />
 
