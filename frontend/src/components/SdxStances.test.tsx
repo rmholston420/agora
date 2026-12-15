@@ -38,14 +38,14 @@ const stances = {
       visibility: "public",
       created_at: "2026-12-01T00:00:00Z",
       ballot_id: null,
-      revealed_at: null,
       revisions: [
         {
-          id: "r1",
-          revision: 1,
+          revision_id: "r1",
           position: "neutral",
           confidence: 0.5,
-          rationale: "waiting for more data",
+          change_basis: "reconsidered",
+          justification_check: {},
+          unjustified_shift: false,
           created_at: "2026-11-30T00:00:00Z",
         },
       ],
@@ -62,7 +62,6 @@ const stances = {
       visibility: "sealed",
       created_at: "2026-12-01T00:00:00Z",
       ballot_id: "b1",
-      revealed_at: null,
       revisions: [],
     },
   ],
@@ -88,7 +87,7 @@ describe("SdxStances (T2.x)", () => {
     wrap();
     await screen.findByTestId("sdx-stance-s1-revisions");
     await user.click(screen.getByTestId("sdx-stance-s1-revisions"));
-    const rev = await screen.findByText(/waiting for more data/);
+    const rev = await screen.findByText(/reconsidered/);
     expect(rev).toBeTruthy();
   });
 

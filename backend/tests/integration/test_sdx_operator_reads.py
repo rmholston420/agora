@@ -420,6 +420,8 @@ def test_model_lineages_declared_not_verified(client: TestClient, seeded: dict) 
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["count"] == len(body["items"])
+    # `total` mirrors the unbounded count when no limit is requested.
+    assert body["total"] == body["count"]
     # Match by the unique fingerprint (the dev DB holds prior runs sharing the
     # family string).
     mine = [i for i in body["items"] if i["fingerprint"] == seeded["lineage_fingerprint"]]
@@ -431,3 +433,17 @@ def test_model_lineages_declared_not_verified(client: TestClient, seeded: dict) 
     assert item["quant"] == "Q4_K_M"
     assert item["runtime"] == "llama.cpp"
     assert item["profile_version"] is not None
+
+
+def test_model_lineages_limit_bounds_newest_first(client: TestClient, seeded: dict) -> None:
+    r = client.get("/api/model-lineages?limit=1")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert len(body["items"]) <= 1
+    assert body["count"] == len(body["items"])
+    assert body["total"] >= body["count"]
+    # Newest first: with a limit of 1 the seeded row (created this run) is
+    # the newest lineage in the hermetic DB.
+    assert body["items"][0]["fingerprint"] == seeded["lineage_fingerprint"]
+    # The limit is bounded (5000 max) — larger values are rejected.
+    assert client.get("/api/model-lineages?limit=99999").status_code == 422

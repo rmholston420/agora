@@ -22,7 +22,7 @@ import json
 import uuid
 from typing import Any, cast
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -425,12 +425,14 @@ async def create_profile(body: ModelProfileCreate, request: Request) -> Any:
 
 
 @model_lineages_router.get("")
-async def list_lineages(request: Request) -> Any:
-    """SDX §13: all lineage fingerprints, with family + cluster composition.
+async def list_lineages(request: Request, limit: int | None = Query(default=None, ge=1, le=5000)) -> Any:
+    """SDX §13: lineage fingerprints, with family + cluster composition.
 
     Read-only; no operator auth required for the LIST (the data is declared
     config, not secret). The console MUST show family as DECLARED, not
-    verified (ADR-SDX-002).
+    verified (ADR-SDX-002). Newest first; ``limit`` bounds the page (the
+    dev DB holds thousands of rows — the console wants the recent tail),
+    ``total`` is the unbounded count so the caller can tell the two apart.
     """
     async with session_scope(request.app.state.session_factory) as session:
         rows = (
@@ -441,9 +443,12 @@ async def list_lineages(request: Request) -> Any:
                     SdxModelLineage.profile_version_id == ModelProfileVersion.id,
                 )
                 .join(ModelProfile, ModelProfileVersion.profile_id == ModelProfile.id)
-                .order_by(SdxModelLineage.created_at)
+                .order_by(SdxModelLineage.created_at.desc())
             )
         ).all()
+        total = len(rows)
+        if limit is not None:
+            rows = rows[:limit]
         items = [
             {
                 "profile_id": prof.id,
@@ -461,7 +466,7 @@ async def list_lineages(request: Request) -> Any:
             }
             for lg, ver, prof in rows
         ]
-        return {"items": items, "count": len(items)}
+        return {"items": items, "count": len(items), "total": total}
 
 
 @router.put("/{profile_id}/lineage", status_code=201)
@@ -872,10 +877,9 @@ def _verification_out(row: ModelControlVerification, version: ModelProfileVersio
         "run_utc": row.run_utc,
         "created_at": _ts(row.created_at),
     }
-    out["lane_match"] = (
-        _sampling_api.lane_matches(row.lane, version.endpoint)
-        and _sampling_api.model_matches(row.model, version.model_id)
-    )
+    out["lane_match"] = _sampling_api.lane_matches(
+        row.lane, version.endpoint
+    ) and _sampling_api.model_matches(row.model, version.model_id)
     return out
 
 
@@ -906,12 +910,16 @@ async def list_verifications(profile_id: str, request: Request) -> Any:
         if version is None:
             raise common.not_found_http("model profile configuration version")
         rows = (
-            await session.execute(
-                select(ModelControlVerification)
-                .where(ModelControlVerification.profile_version_id == version.id)
-                .order_by(ModelControlVerification.created_at.asc(), ModelControlVerification.id.asc())
+            (
+                await session.execute(
+                    select(ModelControlVerification)
+                    .where(ModelControlVerification.profile_version_id == version.id)
+                    .order_by(ModelControlVerification.created_at.asc(), ModelControlVerification.id.asc())
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         return [_verification_out(r, version) for r in rows]
 
 

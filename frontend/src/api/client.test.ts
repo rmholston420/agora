@@ -284,10 +284,10 @@ describe("SDX governance endpoint shapes (roles / stances / dynamics / lineage)"
     }
   });
 
-  it("model lineages hit the read-only list path", async () => {
-    const { calls } = mockFetch(() => jsonOk({ items: [], count: 0 }));
+  it("model lineages hit the bounded read-only list path", async () => {
+    const { calls } = mockFetch(() => jsonOk({ items: [], count: 0, total: 0 }));
     await api.getModelLineages();
-    expect(calls[0].url).toBe("/api/model-lineages");
+    expect(calls[0].url).toBe("/api/model-lineages?limit=200");
     expect(calls[0].init.method).toBeUndefined();
   });
 });

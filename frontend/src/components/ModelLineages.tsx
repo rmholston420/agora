@@ -18,12 +18,15 @@ export function ModelLineages() {
       <h2>
         Model lineage{" "}
         <span className="muted" data-testid="lineages-count">
-          {lineages.data ? `${lineages.data.count} declared` : ""}
+          {lineages.data ? `${lineages.data.total} declared` : ""}
         </span>
       </h2>
       <p className="muted">
         Declared identity per profile version (family / weights / quant / runtime). DECLARED, not
         verified (ADR-SDX-002).
+        {lineages.data && lineages.data.count < lineages.data.total && (
+          <span data-testid="lineages-limited"> showing newest {lineages.data.count}</span>
+        )}
       </p>
       {lineages.isLoading ? (
         <p className="muted">Loading lineage…</p>

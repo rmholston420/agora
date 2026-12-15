@@ -128,8 +128,9 @@ export function SdxRoles({ roomId }: { roomId: string }) {
 
   if (roster.isLoading && policies.isLoading) return null;
   if (roster.error) return <FlagNote testId="sdx-roles-note" err={roster.error} />;
+  if (!roster.data) return null; // race: roster settled between checks
 
-  const data = roster.data!;
+  const data = roster.data;
   return (
     <section aria-label="roles" className="card sdx-roles">
       <h2>
@@ -196,13 +197,13 @@ export function SdxRoles({ roomId }: { roomId: string }) {
         <FlagNote testId="sdx-roles-pol-note" err={policies.error} />
       ) : policies.isLoading ? (
         <p className="muted">Loading rotation policies…</p>
-      ) : policies.data!.policies.length === 0 ? (
+      ) : policies.data?.policies.length === 0 ? (
         <p className="muted" data-testid="sdx-roles-pol-empty">
           No rotation policies approved.
         </p>
       ) : (
         <ul data-testid="sdx-rotation-policies">
-          {policies.data!.policies.map((p) => (
+          {(policies.data?.policies ?? []).map((p) => (
             <li key={p.id} data-testid={`sdx-rotation-policy-${p.id}`} data-role={p.role_key}>
               {p.role_key} <span className="muted">v{p.version}</span>{" "}
               <code data-testid={`sdx-rotation-policy-${p.id}-rule`}>{JSON.stringify(p.rule)}</code>{" "}

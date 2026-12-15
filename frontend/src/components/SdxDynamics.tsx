@@ -108,8 +108,9 @@ export function SdxDynamics({ roomId }: { roomId: string }) {
 
   if (alerts.isLoading && policy.isLoading) return null;
   if (alerts.error) return <FlagNote testId="sdx-dynamics-note" err={alerts.error} />;
+  if (!alerts.data) return null; // race: alerts settled between checks
 
-  const items = alerts.data!.items;
+  const items = alerts.data.items ?? [];
   return (
     <section aria-label="dynamics" className="card sdx-dynamics">
       <h2>
@@ -163,7 +164,10 @@ export function SdxDynamics({ roomId }: { roomId: string }) {
             <li key={p.version} data-testid={`sdx-intervention-policy-v${p.version}`} data-mode={p.evaluation_mode}>
               v{p.version} · {p.evaluation_mode}
               {p.seed && <span className="muted"> · seed {p.seed}</span>}{" "}
-              <code>{JSON.stringify(p.rules)}</code> <span className="muted">· {p.approved_by_operator_at}</span>
+              <code>{JSON.stringify(p.rules)}</code>{" "}
+              <span className="muted">
+                · {p.approved_by_operator_at ? `approved ${p.approved_by_operator_at}` : "approved —"}
+              </span>
             </li>
           ))}
         </ul>

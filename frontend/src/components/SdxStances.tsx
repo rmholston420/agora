@@ -61,13 +61,9 @@ export function SdxStances({
               <span className="muted">conf {s.confidence.toFixed(2)}</span>
               {s.role_context && <span className="muted"> · {s.role_context}</span>}
               {s.visibility === "sealed" ? (
-                s.revealed_at ? (
-                  <span className="muted"> · sealed → revealed {s.revealed_at}</span>
-                ) : (
-                  <span className="muted" data-testid={`sdx-stance-${s.stance_id}-sealed`}>
-                    · sealed (not yet revealed)
-                  </span>
-                )
+                <span className="muted" data-testid={`sdx-stance-${s.stance_id}-sealed`}>
+                  · sealed (not yet revealed)
+                </span>
               ) : (
                 s.rationale && <span> · {s.rationale}</span>
               )}
@@ -81,9 +77,14 @@ export function SdxStances({
                   </summary>
                   <ul>
                     {s.revisions.map((r) => (
-                      <li key={r.id}>
-                        rev {r.revision} · {r.position} · conf {r.confidence.toFixed(2)}
-                        {r.rationale && <span className="muted"> · {r.rationale}</span>}
+                      <li key={r.revision_id} data-unjustified={r.unjustified_shift}>
+                        {r.position} · conf {r.confidence.toFixed(2)}
+                        {r.change_basis && <span className="muted"> · {r.change_basis}</span>}
+                        {r.unjustified_shift && (
+                          <span className="stance-chip stance-oppose" data-testid={`revision-shift-${r.revision_id}`}>
+                            unjustified
+                          </span>
+                        )}
                       </li>
                     ))}
                   </ul>

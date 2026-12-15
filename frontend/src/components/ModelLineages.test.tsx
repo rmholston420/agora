@@ -22,9 +22,7 @@ function wrap() {
   return render(createElement(ModelLineages), { wrapper });
 }
 
-const lineages = {
-  count: 2,
-  items: [
+const lineageItems = [
     {
       profile_id: "pr1",
       profile_name: "Qwen 3.8 27B",
@@ -53,8 +51,8 @@ const lineages = {
       fingerprint: "fp-2",
       declared: true,
     },
-  ],
-} as never;
+  ];
+const lineages = { count: 2, total: 2, items: lineageItems } as never;
 
 describe("ModelLineages (ADR-SDX-002)", () => {
   it("renders each lineage row: name, version, family, quant/runtime, fingerprint", async () => {
@@ -80,10 +78,18 @@ describe("ModelLineages (ADR-SDX-002)", () => {
   });
 
   it("shows the empty state when no lineage is declared", async () => {
-    vi.spyOn(api, "getModelLineages").mockResolvedValue({ count: 0, items: [] } as never);
+    vi.spyOn(api, "getModelLineages").mockResolvedValue({ count: 0, total: 0, items: [] } as never);
     wrap();
     await screen.findByTestId("lineages-empty");
     expect(screen.queryByTestId("lineages-list")).toBeNull();
+  });
+
+  it("labels the newest-tail view when the page is limited", async () => {
+    vi.spyOn(api, "getModelLineages").mockResolvedValue({ count: 2, total: 1535, items: lineageItems } as never);
+    wrap();
+    await screen.findByText("1535 declared");
+    expect(screen.getByTestId("lineages-count").textContent).toContain("1535 declared");
+    expect(screen.getByTestId("lineages-limited").textContent).toContain("showing newest 2");
   });
 
   it("shows an error note on failure", async () => {

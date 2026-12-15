@@ -656,13 +656,15 @@ export interface SdxRotationPolicyPage {
 
 // --- SDX S2 (T2.x): stances + sealed ballots (spec §13, §6.3) -------------------
 
-/** A stance revision (revision history of a single stance). */
+/** A stance revision (revision history of a single stance). Wire shape per
+ * `StanceService._revision_rows` — change basis, not a rationale string. */
 export interface SdxStanceRevision {
-  id: string;
-  revision: number;
+  revision_id: string;
   position: string;
   confidence: number;
-  rationale: string | null;
+  change_basis: string | null;
+  justification_check: Record<string, unknown>;
+  unjustified_shift: boolean;
   created_at: string;
 }
 
@@ -680,7 +682,6 @@ export interface SdxStance {
   visibility: string;
   created_at: string;
   ballot_id: string | null;
-  revealed_at: string | null;
   revisions: SdxStanceRevision[];
 }
 
@@ -726,7 +727,8 @@ export interface SdxInterventionPolicy {
   rules: Record<string, unknown>;
   evaluation_mode: string;
   seed: string;
-  approved_by_operator_at: string;
+  approved_by_operator_at: string | null;
+  created_at: string;
 }
 
 /** GET /rooms/{id}/intervention-policy. */
@@ -754,10 +756,13 @@ export interface ModelLineageOut {
   declared: boolean;
 }
 
-/** GET /model-lineages. */
+/** GET /model-lineages?limit=N. `count` = rows on this page; `total` = the
+ * unbounded row count (the dev DB holds thousands; the console shows the
+ * newest tail only). */
 export interface ModelLineagesPage {
   items: ModelLineageOut[];
   count: number;
+  total: number;
 }
 
 export interface ActivationsPage {
@@ -1603,8 +1608,8 @@ export const api = {
     ),
 
   // --- ADR-SDX-002: declared model lineage -------------------------------------
-  getModelLineages: (signal?: AbortSignal) =>
-    getJson<ModelLineagesPage>("/api/model-lineages", signal),
+  getModelLineages: (signal?: AbortSignal, limit = 200) =>
+    getJson<ModelLineagesPage>(`/api/model-lineages?limit=${limit}`, signal),
 
   // --- run synthesis / closure (T4.6, §18.1) ---
   getRunSynthesis: (runId: string, signal?: AbortSignal) =>
