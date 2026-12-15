@@ -402,6 +402,7 @@ def fire() -> None:
     env = {**os.environ, "AGORA_DEBATE_GRANT_TOOLS": ""}
     cmd = (
         f"cd {AGORA} && set -a && . ./.env.local && set +a && "
+        f"unset AGORA_DATABASE_URL DBOS_SYSTEM_DATABASE_URL && "
         f'AGORA_DEBATE_GRANT_TOOLS="" AGORA_DEBATE_SEAT_ENFORCE=1 '
         f"AGORA_DEBATE_DETACHED=1 "
         f"bash ops/research/launch_debate.sh {MOTION} {charter} "
