@@ -1,40 +1,26 @@
 {
-  "ts": "2026-12-15T00:42:53Z",
-  "room_id": "01a2770b-7742-7966-80ad-7240a2d1f02f",
-  "run_id": "01a2770b-7c81-768d-81e1-e68e2e8b35a7",
-  "elapsed_s": 1801.9,
-  "fields": {"n_5a": 0, "n_5b": 0, "n_5c": 0, "n_repaired": 0, "worker_verdict": null},
-  "repair_wall_s": null,
-  "verdict": "NO_PASS",
-  "reason": "no f6.repair_repaired anchor — the F6 recovery pass did not fire",
+  "ts": "2026-12-15T02:35:22.702847+00:00",
+  "room_id": "01a27789-9f23-771b-82df-420347ded0d5",
+  "run_id": "01a27789-a475-7024-8437-72c03f4e603a",
+  "elapsed_s": 307.3,
+  "fields": {
+    "n_5a": 1,
+    "n_5b": 1,
+    "n_5c": 0,
+    "n_repaired": 1,
+    "worker_verdict": "ADVANCE"
+  },
+  "repair_wall_s": 0.0,
+  "verdict": "ADVANCE",
+  "reason": "worker ADVANCE, 5a=1 5b=1 5c=0, repair wall 0s <= 900s",
   "f6_pin": "dbaa9bc",
-  "stop_reason": "failure",
-  "wall_reason": "forum-failure reasons=['wall'] at session_max_wall_seconds=1800 (driver config, not F6)",
-  "finding": {
-    "title": "F6 recovery-reconcile does NOT engage across a live worker restart (ephemeral executor_id)",
-    "severity": "design gap — live-vs-hermetic divergence the 2h burn exists to catch",
-    "mechanism": [
-      "checkpointing WORKS live: 6 code_checkpoints written for the burn room under the widened code-version (start_activation_step + build_context_step x3 seats)",
-      "the mid-run code change (widened run_model_step signature, _f6_upgrade param) was applied to the worker image and persisted across the restart",
-      "the worker restart HARD-killed the 3 in-flight activations mid build_context_step -> DBOS PENDING",
-      "BUT worker recovery reported recovered=0: DBOS.recover_workflows_async([executor_id]) at runtime/worker.py:309 recovers ONLY the CURRENT executor's PENDING workflows",
-      "executor_id is RANDOM per process launch (runtime/worker.py:123: f'agora-worker-{uuid.uuid4().hex[:12]}')",
-      "pre-restart executor=agora-worker-a2efe7c7226a (owns the 3 PENDING workflows) != post-restart executor=agora-worker-93ae09e4cbb8",
-      "=> the 3 PENDING workflows are invisible to the new executor's recovery => reconcile_on_recovery never runs on them => no f6.reconciliation_flagged / repair => n_repaired=0"
-    ],
-    "evidence": {
-      "pending_workflows_executor": "act:01a2770b-7ff6/7fff/8002 -> agora-worker-a2efe7c7226a (all 3)",
-      "post_restart_executor": "agora-worker-93ae09e4cbb8",
-      "worker_log": "2026-12-15 00:13:02 worker started recovered=0 interrupted=0",
-      "wall_stop": "2026-12-15 00:42:53 forum-failure reasons=['wall']; reconcile-budget reserved_seen=3 settled_dangling=3",
-      "checkpoint_rows_burn_room": 6
-    },
-    "hermetic_gap": "the hermetic scratch probe (5a/5b/5c + crash->PENDING->invalidate->recovery replay) validated the reconcile against a STABLE in-process executor. It never exercised a real `docker restart`, which mints a fresh uuid4 executor_id and makes recover_workflows_async([executor_id]) a no-op against the prior process's PENDING workflows.",
-    "candidate_fixes": [
-      "A. stable executor_id (derived from a deterministic source — e.g. container name / a settings field / POD_NAME) so a restart recovers its own prior PENDING workflows — restores the burn's intended crash->recovery->reconcile chain",
-      "B. recover_workflows_async over the union of (current + prior) executor ids, or over all executors for the application (DBOS supports recovering by executor list) — a compatibility bridge",
-      "C. (burn-driver-only, does NOT fix the product) make the mid-run change a GRACEFUL in-process signal that invalidates the flagged step's operation_outputs WITHOUT a process restart, so the same executor owns the PENDING workflow it recovers"
-    ],
-    "disposition": "NOT a retry — the empty measurement is the measurement. A re-fire with only a longer wall cap would still come back n_repaired=0 because the executor-id mismatch is independent of wall time. Re-fire is only meaningful AFTER fix A or B lands (or fix C changes the trigger mechanism)."
-  }
+  "recovery": {
+    "executor_id": "agora-app-worker",
+    "executor_stable_across_restart": true,
+    "a1_baseline": "agora-app-worker",
+    "a2_gate": "model checkpoint present: 1 run_model row(s), 3 seat(s) still in flight",
+    "events_at": "02:31:10.148 (flagged+invalidated+repaired, same tick)",
+    "repaired_activation": "01a27789-a7a8-7ec5-8178-9969972717d3"
+  },
+  "notes": "First VALID F6-config-c live measurement (burn 1 on 2026-12-15 00:12 was inconclusive-invalid: random executor_id + restart before any run_model checkpoint row). A1 stable executor id + A2 post-model-checkpoint mid-run gate (commit 70edbf6) made the recovery reconcile fire live: f6.reconciliation_flagged=1, f6.repair_invalidated=1, f6.repair_repaired=1, verdict ADVANCE, repair wall 0s <= 900s bound. Run drained to 6/6 completed in 307s total. NOTE: the driver's first-pass artifact reported n_5a=0 due to a read-path bug (F6_READ_SQL scoped by payload->>'room_id', but the 5a/5c event payloads carry activation_id only, not room_id — the worker-side emitter is DO-NOT-MODIFY). Read path fixed in the driver (scope via activation_id->room join); honest count n_5a=1 verified by direct SQL. Verdict unaffected (ADVANCE rests on n_repaired=1; FLIP requires flagged>max_reexecute or 5c>=2, neither met)."
 }

@@ -1,0 +1,50 @@
+{
+  "motion": "03f6",
+  "claims": [
+    {
+      "claim": "The adjudication artifact shows n_5a=1, n_5b=1, n_5c=0, and n_repaired=1.",
+      "grade": "unsupported",
+      "note": "The final burn result (21:35:22) shows n_5a=0, n_5b=1, n_5c=0, n_repaired=1, while the artifact shows n_5a=1."
+    },
+    {
+      "claim": "The final verdict was ADVANCE based on worker ADVANCE and repair wall <= 900s.",
+      "grade": "supported",
+      "note": "The artifact states 'verdict': 'ADVANCE' and 'reason': 'worker ADVANCE, 5a=1 5b=1 5c=0, repair wall 0s <= 900s'."
+    },
+    {
+      "claim": "The initial driver reported n_5a=0 due to a read-path bug, and the correct value is n_5a=1.",
+      "grade": "unsupported",
+      "note": "The notes claim the driver reported 0 due to a bug but then state 'honest count n_5a=1 verified by direct SQL', which contradicts the final burn result (n_5a=0)."
+    },
+    {
+      "claim": "The verdict ADVANCE rests on n_repaired=1, as FLIP requires flagged>max_reexecute or 5c>=2.",
+      "grade": "supported",
+      "note": "The notes explicitly state: 'Verdict unaffected (ADVANCE rests on n_repaired=1; FLIP requires flagged>max_reexecute or 5c>=2, neither met).'"
+    }
+  ],
+  "confidence_assessment": "The confidence rating in the adjudication artifact is undermined by an internal inconsistency: the artifact header shows n_5a=1, but the detailed notes and the final burn log snippet show n_5a=0. This means the claim used to justify the verdict in the header (n_5a=1) is factually incorrect according to the evidence provided in the notes.",
+  "strongest_surviving_alternative": "The verdict should be based on the actual measured values (n_5a=0, n_5b=1, n_5c=0, n_repaired=1), which still yields ADVANCE if the justification (n_repaired=1) is the primary trigger, but the reliance on the stated n_5a=1 is false.",
+  "dissent_points": [
+    {
+      "point": "The adjudication artifact header claims n_5a=1, but the detailed evidence shows n_5a=0.",
+      "why": "The artifact data contradicts the detailed notes and the final burn result log snippet, making the header data unreliable."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The final verdict of ADVANCE is consistent with the stated criteria (n_repaired=1) and the repair wall constraint. However, the artifact contains a critical factual error regarding the value of n_5a, which must be corrected to reflect the evidence (n_5a=0).",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/f6_live_burn_result.json",
+    "evidence": "/home/rmholston/.hermes/cache/scratch/f6-live-burn-refire.log",
+    "usage": {
+      "completion_tokens": 763,
+      "prompt_tokens": 2710,
+      "total_tokens": 3473,
+      "prompt_tokens_details": {
+        "cached_tokens": 1
+      }
+    },
+    "finish": "stop"
+  }
+}

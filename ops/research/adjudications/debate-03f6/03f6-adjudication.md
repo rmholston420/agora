@@ -6,27 +6,40 @@ into the live path and measure its operational cost (H1) alongside the
 estimation-based cost-proportionality half (H2). Both halves must pass for (c)
 to advance.
 
-**Status: HERMETIC EVIDENCE COMPLETE (2026-12-14). H2 PASS. H1 live burn
-FIRED 2026-12-15 (19:12–20:43 local, 30-min live :8090 forum, 3-seat panel) —
-measurement INVALID by the frozen rule: `n_5a=0` because the recovery pass
-never fired, and 5c's validity precondition ("a countable integer event or the
-measurement is invalid") is not met. Root cause is a live-vs-hermetic
-divergence, not an F6-core failure: F6 checkpointing works live (6
-`code_checkpoints` written under the widened code-version), but the worker's
-`executor_id` is random per launch (`runtime/worker.py:123`) so
-`recover_workflows_async([executor_id])` (`:309`) cannot see the prior process's
-PENDING workflows after a `docker restart` (`recovered=0`). **FIX LANDED
-2026-12-15 (commit 70edbf6, operator-authorized): A1 stable executor id
-(`AGORA_EXECUTOR_ID` compose lever, deterministic default `agora-app-worker`,
-hostname-stable fallback; verified live — the worker boots with
-`executor=agora-app-worker` across consecutive restarts) + A2 driver gate
-(the mid-run code change now lands only AFTER a `run_model_step` checkpoint
-row exists for a still-in-flight seat — the prior restart killed the seats
-before their ~110s model call completed, so there was no stored row to flag
-even with recovery fixed) + a fail-closed A1 guard (executor id asserted
-stable across the mid-run restart; an empty/changed id aborts before the GPU
-burn). Re-fire is now VALIDITY-READY (operator-gated; dry-run 12/12 GREEN,
-unit 2222 + integration green).** NOT ADVANCE / NOT FLIP — inconclusive-invalid (re-fire pending).**
+**Status: CLOSED — H1 LIVE BURN PASS / ADVANCE (re-fire fired 2026-12-15
+21:30–21:35 local, 307s end-to-end, room `01a27789-9f23`, run `01a27789-a475`;
+H2 PASS 2.3% ≤ 20% per the §H2 block). Both halves pass → option (c) ADVANCES.**
+Measured (honest, direct-SQL verified): n_5a=1, n_5b=1, n_5c=0,
+n_repaired=1, worker verdict ADVANCE, repair wall 0s ≤ 900s bound; the recovery
+reconcile flagged the widened `run_model_step`, invalidated its DBOS checkpoint,
+and the recovery replay re-executed exactly that step (activation
+`01a27789-a7a8`), then the run drained to 6/6 completed.
+
+**Burn 1 (2026-12-15 19:12) was measurement INVALID** (n_5a=0, n_repaired=0):
+two live-vs-hermetic divergences, neither an F6-core failure — (1) the
+worker's `executor_id` was random per launch (`runtime/worker.py:123`) so
+`recover_workflows_async([executor_id])` (`:309`) could not see the prior
+process's PENDING workflows after a `docker restart` (`recovered=0`); (2) the
+mid-run restart landed ~21s after the seats' `build_context` rows, before the
+~110s `run_model` call completed, so no `run_model_step` checkpoint row existed
+to flag even with recovery fixed. **FIX LANDED 2026-12-15 (commit 70edbf6,
+operator-authorized): A1 stable executor id** (`AGORA_EXECUTOR_ID` compose
+lever, deterministic default `agora-app-worker`, hostname-stable fallback) +
+**A2 driver gate** (mid-run change lands only AFTER a `run_model_step`
+checkpoint row exists for a still-in-flight seat) + **fail-closed A1 guard**
+(executor id asserted stable across the mid-run restart; empty/changed aborts
+before the GPU burn). The re-fire proved the fix live: A1 baseline
+`executor=agora-app-worker`, guard OK, A2 gate "1 run_model row(s), 3 seat(s)
+still in flight", and the recovery pass fired (flagged/invalidated/repaired at
+02:31:10). Driver read-path bug found in the aftermath: `F6_READ_SQL` scoped by
+`payload->>'room_id'`, but the 5a/5c event payloads carry `activation_id` only
+(worker-side emitter is DO-NOT-MODIFY) → first-pass artifact reported n_5a=0;
+read path fixed (activation→room join), honest n_5a=1 by direct SQL. Verdict
+unaffected (ADVANCE rests on n_repaired=1; FLIP needs flagged>max_reexecute or
+5c≥2). Bolt second opinion on the live artifact: agrees_with_primary=True,
+verdict consistent with criteria (its n_5a=0 dissent is the artifact's own
+stale-field read, superseded by the corrected artifact + direct SQL). Evidence:
+`f6_live_burn_result.json` (re-fire) + `03f6-bolt.json`.**
 
 ## The frozen rule (mechanical core, in-tree)
 

@@ -452,7 +452,10 @@ select
   max(case when event_type='f6.repair_repaired' then payload->>'verdict' end) as worker_verdict
 from global_audit_events
 where actor_id='f6-reconcile'
-  and payload->>'room_id' = '{room}';
+  -- 5a/5c payloads carry NO room_id (worker-side emitter, pre-dates the key) —
+  -- they are room-scoped through the activation id. 5b/repaired carry room_id.
+  and (payload->>'room_id' = '{room}'
+       or payload->>'activation_id' in (select id::text from activations where room_id='{room}'));
 """
 
 CHECKPOINT_SQL = """
@@ -484,11 +487,14 @@ def read_f6_fields(room_id: str) -> dict:
 
 def read_repair_wall_s(room_id: str) -> float | None:
     """Wall seconds between the first 5a flag and the re-repaired anchor for the
-    room (None when no F6 pass has fired yet)."""
+    room (None when no F6 pass has fired yet). 5a rows carry no room_id —
+    scoped through the activation id (same scoping as F6_READ_SQL)."""
     raw = pg_one(
         "select extract(epoch from (max(created_at) - min(created_at))) "
         "from global_audit_events where actor_id='f6-reconcile' "
-        "and payload->>'room_id' = '{r}' and event_type in ('f6.reconciliation_flagged','f6.repair_repaired');".format(
+        "and (payload->>'room_id' = '{r}' "
+        "or payload->>'activation_id' in (select id::text from activations where room_id='{r}')) "
+        "and event_type in ('f6.reconciliation_flagged','f6.repair_repaired');".format(
             r=room_id.replace("'", "''")
         ),
     )
