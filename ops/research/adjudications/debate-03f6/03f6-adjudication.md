@@ -6,8 +6,19 @@ into the live path and measure its operational cost (H1) alongside the
 estimation-based cost-proportionality half (H2). Both halves must pass for (c)
 to advance.
 
-**Status: HERMETIC EVIDENCE COMPLETE (2026-12-14). H2 PASS. H1 live measurement
-PENDING — the 2-hour F6-config-c live burn is operator-gated and not yet fired.**
+**Status: HERMETIC EVIDENCE COMPLETE (2026-12-14). H2 PASS. H1 live burn
+FIRED 2026-12-15 (19:12–20:43 local, 30-min live :8090 forum, 3-seat panel) —
+measurement INVALID by the frozen rule: `n_5a=0` because the recovery pass
+never fired, and 5c's validity precondition ("a countable integer event or the
+measurement is invalid") is not met. Root cause is a live-vs-hermetic
+divergence, not an F6-core failure: F6 checkpointing works live (6
+`code_checkpoints` written under the widened code-version), but the worker's
+`executor_id` is random per launch (`runtime/worker.py:123`) so
+`recover_workflows_async([executor_id])` (`:309`) cannot see the prior process's
+PENDING workflows after a `docker restart` (`recovered=0`). A re-fire is NOT
+meaningful until a stable executor_id (fix A) or a union-of-executors recovery
+scope (fix B) lands — see `f6_live_burn_result.json` for the full evidence
+block. NOT ADVANCE / NOT FLIP — inconclusive-invalid.**
 
 ## The frozen rule (mechanical core, in-tree)
 

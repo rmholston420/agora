@@ -1079,7 +1079,7 @@ def _start_f6_room() -> str:
         "POST",
         f"/api/rooms/{room}/policy-versions",
         {
-            "session_max_wall_seconds": 1800,
+            "session_max_wall_seconds": 7200,
             "session_max_tokens": 400000,
             "session_max_activations": 40,
             "room_social_tokens_per_utc_day": 400000,
