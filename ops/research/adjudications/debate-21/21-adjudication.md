@@ -127,7 +127,12 @@ existing logs) — no lane contention.
    ≥20%, adopt the multi-section document; else ship the 7-line floor and
    revisit on next roster change. (Not a debate — a decision with the
    experiment's numbers in hand.)
-
+   PRE-STAGED (2026-12-15): the rule above is pre-registered and closed —
+   this follow-up needs ONLY a-1 D-arm's cognitive-load proxy number (the
+   ≥20% routing-decision reduction in a-1's D-arm vs A/B/C baseline, the
+   metric's designated window). No further experiment or design work is owed
+   here. When a-1 D-arm lands: ≥20% → multi-section document; <20% → 7-line
+   floor. One-line fill, no re-scoping (S70h).
 ## Bolt second opinion
 
 Bolt-E4B (:8092 CPU) — `docs/research/second-opinion/21.md-bolt.json`:
