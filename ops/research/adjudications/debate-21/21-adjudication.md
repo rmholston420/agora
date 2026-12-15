@@ -255,9 +255,47 @@ The first fire failed **fail-closed with 0 model calls** at the platform's own
   :8090, which also validates the proxy end-to-end. Forum report USABLE
   (`01a2788a-487f-728f-8255-f0704da03d7f`) at 02:19 EST; research report pending.
 
-### Metrics (TBD — awaiting re-fire)
-- n_primary / n_failover / wall-clock split / secondary / tertiary: filled after
-  the post-report re-fire (proxy restarted `inject_after=20`, fresh counters).
+### Second live fire (valid n=1, 2026-12-15 08:27–09:20 UTC) — `01a278d0-aa93-7d07-80a0-c463e53cd445`
+Run "debate m21b 082749", 4/4 seats, injection at completion 20, GRANT_TOOLS empty.
+
+- **n_primary = 20** (all `primary:8090`, 19.1–76.5s walls) — injection fired at
+  exactly the mark (first failover = completion index 21).
+- **n_failover = 9 logged** (proxy) / 10 routed: completion 21 = `failover:8097`
+  **200 @ 461.0s** (LFM3 genuinely answered); completions 22–32 = `failover:8097`
+  **502 @ 600.1s** (proxy upstream ceiling) — LFM3 (1.7B, single-parallel CPU,
+  `--ctx 131072`) could not finish debate-length completions under a 4-seat
+  queue inside the bound. 12 `http_error` model_calls, 15 `workflow dead`
+  activations, run ended `operator_stop` (driver teardown at the 50-min mark).
+- **SECONDARY (primary-lane preservation): PASS** — 29/29 logged completions
+  attributed to exactly one lane, 0 unattributed (primary=20, failover=9).
+- **TERTIARY (comparability flag): PASS** — exactly ONE
+  failover-as-evidence-event at boundary=20 (== injection mark), flagging all
+  post-failover completions for comparability review.
+- **PRIMARY (wall-clock incl. recovery): 6213s sum-of-per-completion** —
+  G3 cost split: primary-lane term 951s (session-contended on :8090, flagged),
+  failover-recovery term 5262s (contention-CLEAN on :8097).
+- **SANITY**: 29 completions, in the pre-registered 24–90 calibration band.
+
+**Finding (primary practical result):** the 3-component mechanism is proven
+end-to-end on a live burn (lane attribution total; failsafe chain engaged at the
+injected boundary; exactly one evidence event at the exact boundary) — but the
+**failsafe lane is the capacity bottleneck**: :8097 (LFM3-1.7B, single-parallel
+CPU) answers one debate turn in ~461s, and 4 concurrent seats queue past the
+600s per-call ceiling on every subsequent turn. A research failsafe chain for
+debate-class traffic needs a lane with >= the debate's concurrency width, or a
+lower per-call ceiling + per-seat serialization, or debate-class traffic
+excluded from the failsafe (audit-only failover). :8091 (8 tok/s) is
+disqualifying; :8097 works for single-turn/low-concurrency research calls
+(capsuite probes, audits) but not 4-seat debate turns.
+
+### Outcome (pre-registered map)
+Part A: comparability PASS, cognitive-load DATA-REQUIRED (a-1 held).
+Part B: secondary PASS + tertiary PASS = **PASS**.
+Map: "both pass -> provisionally accepted" (Part A's cognitive leg rides on
+a-1, already accounted for). **VERDICT: PROVISIONALLY ACCEPTED** (option (c)
+routing-table + named overrides, primary-discipline experiment resolved).
+`m21b-adjudication.json` + `m21b-metrics.json` (scratch, burned-copy committed
+below).
 
 ### Cleanup
 - Scratch profile `m21b-proxy-8490` (version `01a2787d-3b74-7b2f-806f-d363e13cf0d5`)

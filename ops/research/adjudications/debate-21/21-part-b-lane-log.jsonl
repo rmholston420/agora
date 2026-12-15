@@ -1,0 +1,32 @@
+{"completion_index": 1, "lane": "primary:8090", "status": 200, "wall_s": 32.889, "note": "", "prompt_tokens": 10944, "completion_tokens": 2251, "ts": 1797323304.9551032}
+{"completion_index": 2, "lane": "primary:8090", "status": 200, "wall_s": 34.942, "note": "", "prompt_tokens": 10956, "completion_tokens": 1492, "ts": 1797323339.9600654}
+{"completion_index": 3, "lane": "primary:8090", "status": 200, "wall_s": 32.848, "note": "", "prompt_tokens": 10944, "completion_tokens": 2561, "ts": 1797323372.8860352}
+{"completion_index": 4, "lane": "primary:8090", "status": 200, "wall_s": 19.076, "note": "", "prompt_tokens": 11099, "completion_tokens": 1787, "ts": 1797323391.9936445}
+{"completion_index": 5, "lane": "primary:8090", "status": 200, "wall_s": 19.343, "note": "", "prompt_tokens": 11258, "completion_tokens": 1960, "ts": 1797323411.3660748}
+{"completion_index": 6, "lane": "primary:8090", "status": 200, "wall_s": 46.764, "note": "", "prompt_tokens": 12695, "completion_tokens": 2640, "ts": 1797323458.1681738}
+{"completion_index": 7, "lane": "primary:8090", "status": 200, "wall_s": 46.301, "note": "", "prompt_tokens": 13322, "completion_tokens": 1713, "ts": 1797323504.5421255}
+{"completion_index": 8, "lane": "primary:8090", "status": 200, "wall_s": 47.686, "note": "", "prompt_tokens": 11941, "completion_tokens": 2458, "ts": 1797323552.2796729}
+{"completion_index": 9, "lane": "primary:8090", "status": 200, "wall_s": 51.781, "note": "", "prompt_tokens": 14437, "completion_tokens": 3038, "ts": 1797323604.1339192}
+{"completion_index": 10, "lane": "primary:8090", "status": 200, "wall_s": 62.439, "note": "", "prompt_tokens": 12680, "completion_tokens": 1979, "ts": 1797323666.6152148}
+{"completion_index": 11, "lane": "primary:8090", "status": 200, "wall_s": 76.49, "note": "", "prompt_tokens": 16105, "completion_tokens": 2161, "ts": 1797323743.1600637}
+{"completion_index": 12, "lane": "primary:8090", "status": 200, "wall_s": 56.57, "note": "", "prompt_tokens": 13971, "completion_tokens": 3142, "ts": 1797323799.800293}
+{"completion_index": 13, "lane": "primary:8090", "status": 200, "wall_s": 59.423, "note": "", "prompt_tokens": 15447, "completion_tokens": 2764, "ts": 1797323859.258039}
+{"completion_index": 14, "lane": "primary:8090", "status": 200, "wall_s": 52.631, "note": "", "prompt_tokens": 18935, "completion_tokens": 4126, "ts": 1797323911.9370115}
+{"completion_index": 15, "lane": "primary:8090", "status": 200, "wall_s": 65.723, "note": "", "prompt_tokens": 16979, "completion_tokens": 5507, "ts": 1797323977.7273047}
+{"completion_index": 16, "lane": "primary:8090", "status": 200, "wall_s": 48.425, "note": "", "prompt_tokens": 21320, "completion_tokens": 3689, "ts": 1797324026.2218635}
+{"completion_index": 17, "lane": "primary:8090", "status": 200, "wall_s": 44.081, "note": "", "prompt_tokens": 22375, "completion_tokens": 3090, "ts": 1797324070.3735018}
+{"completion_index": 18, "lane": "primary:8090", "status": 200, "wall_s": 60.46, "note": "", "prompt_tokens": 23205, "completion_tokens": 4664, "ts": 1797324130.891566}
+{"completion_index": 19, "lane": "primary:8090", "status": 200, "wall_s": 47.535, "note": "", "prompt_tokens": 17854, "completion_tokens": 3744, "ts": 1797324178.470232}
+{"completion_index": 20, "lane": "primary:8090", "status": 200, "wall_s": 45.386, "note": "", "prompt_tokens": 20037, "completion_tokens": 3270, "ts": 1797324223.9216104}
+{"completion_index": 21, "lane": "failover:8097", "status": 200, "wall_s": 460.953, "note": "injected-failover: primary down past mark, routed to failsafe", "prompt_tokens": 23723, "completion_tokens": 4933, "ts": 1797324684.9469755}
+{"completion_index": 22, "lane": "failover:8097", "status": 502, "wall_s": 600.102, "note": "injected-failover: primary down past mark, routed to failsafe", "prompt_tokens": null, "completion_tokens": null, "ts": 1797325004.2141354}
+{"completion_index": 23, "lane": "failover:8097", "status": 502, "wall_s": 600.1, "note": "injected-failover: primary down past mark, routed to failsafe", "prompt_tokens": null, "completion_tokens": null, "ts": 1797325184.3366425}
+{"completion_index": 24, "lane": "failover:8097", "status": 502, "wall_s": 600.1, "note": "injected-failover: primary down past mark, routed to failsafe", "prompt_tokens": null, "completion_tokens": null, "ts": 1797325364.4289854}
+{"completion_index": 25, "lane": "failover:8097", "status": 502, "wall_s": 600.1, "note": "injected-failover: primary down past mark, routed to failsafe", "prompt_tokens": null, "completion_tokens": null, "ts": 1797325544.5106428}
+{"completion_index": 26, "lane": "failover:8097", "status": 502, "wall_s": 600.101, "note": "injected-failover: primary down past mark, routed to failsafe", "prompt_tokens": null, "completion_tokens": null, "ts": 1797325724.6225045}
+{"completion_index": 27, "lane": "failover:8097", "status": 502, "wall_s": 600.099, "note": "injected-failover: primary down past mark, routed to failsafe", "prompt_tokens": null, "completion_tokens": null, "ts": 1797325920.6786551}
+{"completion_index": 28, "lane": "failover:8097", "status": 502, "wall_s": 600.101, "note": "injected-failover: primary down past mark, routed to failsafe", "prompt_tokens": null, "completion_tokens": null, "ts": 1797326100.7811828}
+{"completion_index": 29, "lane": "failover:8097", "status": 502, "wall_s": 600.1, "note": "injected-failover: primary down past mark, routed to failsafe", "prompt_tokens": null, "completion_tokens": null, "ts": 1797326280.8730705}
+{"completion_index": 30, "lane": "failover:8097", "status": 502, "wall_s": 600.102, "note": "injected-failover: primary down past mark, routed to failsafe", "prompt_tokens": null, "completion_tokens": null, "ts": 1797326465.496994}
+{"completion_index": 31, "lane": "failover:8097", "status": 502, "wall_s": 600.1, "note": "injected-failover: primary down past mark, routed to failsafe", "prompt_tokens": null, "completion_tokens": null, "ts": 1797326645.56932}
+{"completion_index": 32, "lane": "failover:8097", "status": 502, "wall_s": 600.1, "note": "injected-failover: primary down past mark, routed to failsafe", "prompt_tokens": null, "completion_tokens": null, "ts": 1797326825.664696}

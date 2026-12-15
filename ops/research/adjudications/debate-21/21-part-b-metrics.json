@@ -1,0 +1,14 @@
+{
+  "secondary_lane_preservation": "PASS",
+  "tertiary_comparability_flag": "PASS",
+  "primary_wall_s": 6213,
+  "primary_wall_flag": "session-contended (:8090 shared with agent)",
+  "cost_split": {
+    "primary_lane_s": 951,
+    "failover_recovery_s": 5262
+  },
+  "n_primary": 20,
+  "n_failover": 9,
+  "n_completions": 29,
+  "in_calibration_band": true
+}

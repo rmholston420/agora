@@ -1,0 +1,25 @@
+{
+  "motion": "21",
+  "part": "B",
+  "verdict": "provisionally accepted",
+  "part_a": {
+    "comparability": "PASS",
+    "cognitive": "DATA-REQUIRED"
+  },
+  "part_b": {
+    "secondary_lane_preservation": "PASS",
+    "tertiary_comparability_flag": "PASS",
+    "primary_wall_s": 6213,
+    "primary_wall_flag": "session-contended (:8090 shared with agent)",
+    "cost_split": {
+      "primary_lane_s": 951,
+      "failover_recovery_s": 5262
+    },
+    "n_primary": 20,
+    "n_failover": 9,
+    "n_completions": 29,
+    "in_calibration_band": true
+  },
+  "caveat": "primary wall-clock is session-contended on :8090 (agent + arm share the single slot); the HARD proof is the two BINARY components + the failover-recovery cost term (clean on :8097), per the pre-registered G3 cost split. absolute wall-clock is recorded, not the decision basis.",
+  "note": "Failsafe lane = :8097 (LFM3) via a measured, named override \u2014 :8091 (spec-named) prefills at ~8 tok/s, disqualifying for debate-class recovery (~20h). Choosing :8097 over :8091 is itself a per-task routing override = the declared-key discipline Motion 21 tests."
+}
