@@ -306,7 +306,11 @@ def run_arm(arm: str, tid: str, seed: int, k: int, done: set[tuple],
             continue
         if limit and g >= limit:
             break
-        resp = complete(prompt + salt(tid, seed, g), seed, f"{arm}-{g}", max_tokens, dry)
+        # Salt PREPENDED (2026-12-15, ARA-Phase-2 cache rule): llama.cpp's
+        # prefix cache matches the prompt HEAD, so an appended salt would
+        # serve draws 2..k from a warm cache and poison the pilot's R1
+        # tok/s readout. Head-salt makes each draw a true cold prefill.
+        resp = complete(salt(tid, seed, g) + prompt, seed, f"{arm}-{g}", max_tokens, dry)
         ans = extract_decision(resp["content"])
         emit({"arm": arm, "task_id": tid, "difficulty": task["difficulty"],
               "seed": seed, "gen": g, "k": k, "completion": resp,
