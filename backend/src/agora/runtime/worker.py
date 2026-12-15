@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import socket
 import time
 import uuid
 from collections.abc import Callable
@@ -90,6 +91,28 @@ def _utcnow_iso() -> str:
     return datetime.now(UTC).isoformat()
 
 
+def _default_executor_id(settings: AgoraSettings) -> str:
+    """Stable DBOS executor id for the default (non-explicit) path.
+
+    Motion 03-F6 / ADR-0015 (operator-authorized A1): the old random
+    per-launch id (``agora-worker-<uuid>``) meant a restarted worker could
+    not recover its OWN interrupted PENDING workflows — ``recover_workflows``
+    is executor-scoped, so a mid-run upgrade (a restart that leaves a PENDING
+    workflow) replayed nothing, and the F6 recovery reconcile had nothing to
+    repair. An explicit ``AGORA_EXECUTOR_ID`` wins; otherwise the id is
+    derived from the hostname, which a ``docker restart`` of the same
+    container preserves (so a restart sees the prior process's PENDINGs).
+    Random is a last resort only if the hostname is unavailable.
+    """
+    explicit = settings.AGORA_EXECUTOR_ID.strip()
+    if explicit:
+        return explicit
+    host = socket.gethostname().strip()
+    if host:
+        return f"agora-worker-{host}"
+    return f"agora-worker-{uuid.uuid4().hex[:12]}"
+
+
 @dataclass
 class ReconcileReport:
     """Summary of one startup reconciliation (§9.5) — assertable in tests."""
@@ -120,7 +143,11 @@ class Worker:
         self._session_factory = session_factory
         self._mutation = mutation_service
         self._gateway = gateway
-        self._executor_id = executor_id or f"agora-worker-{uuid.uuid4().hex[:12]}"
+        # A1 (Motion 03-F6 / ADR-0015, operator-authorized): stable DBOS
+        # executor id. Explicit arg (tests/fault-runner) > settings (which
+        # pydantic-settings populates from the AGORA_EXECUTOR_ID env) > a
+        # hostname-stable default (see _default_executor_id).
+        self._executor_id = executor_id or _default_executor_id(settings)
         # P9.6/ADR-0041: the deployment live-authorization tripwire — shared
         # by the boot-time gateway (P7) and every EXTERNAL endpoint gateway
         # resolved at dispatch (external dispatch is live dispatch).

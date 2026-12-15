@@ -801,7 +801,49 @@ def _wait_searxng_healthy(timeout_s: int = 120) -> None:
     _fail(f"post-restart in-worker searxng = {last} (200 required — sidecar dead)")
 
 
-def _mid_run_code_change(run_id: str, room_id: str) -> None:
+def _worker_executor_id() -> str:
+    """Read the executor id the running worker actually started with (from its
+    boot log line ``worker started: executor=X``). This is the A1 proof: the
+    id must be STABLE across the burn's restarts, else ``recover_workflows``
+    (executor-scoped) re-enqueues nothing and the F6 reconcile has no PENDING
+    workflow to repair — the 2026-12-15 burn's silent n_repaired=0."""
+    out = _run(
+        [
+            "docker",
+            "logs",
+            WORKER_CONTAINER,
+        ],
+        cwd=AGORA,
+        timeout=30,
+    )
+    lines = (out.stdout + "\n" + out.stderr).splitlines()
+    for line in reversed(lines):
+        if "worker started:" in line and "executor=" in line:
+            tok = line.split("executor=")[1].split()[0].strip()
+            return tok
+    return ""
+
+
+def _assert_stable_executor(baseline: str) -> None:
+    """Fail-closed A1 guard: the worker's executor id must be unchanged after a
+    restart. An empty baseline (no boot log found) is itself RED — we cannot
+    prove recovery will work, so do not burn a GPU cycle on a silent no-op."""
+    cur = _worker_executor_id()
+    if not baseline or not cur:
+        _fail(
+            f"executor-id guard RED: baseline={baseline!r} current={cur!r} — "
+            "cannot prove the restarted worker recovers its PENDING workflows"
+        )
+    if cur != baseline:
+        _fail(
+            f"executor-id guard RED: changed across restart ({baseline!r} -> {cur!r}) — "
+            "recover_workflows is executor-scoped, the PENDING workflows are invisible, "
+            "the F6 repair will not run"
+        )
+    _log(f"  executor-id guard OK: stable across restart ({cur})")
+
+
+def _mid_run_code_change(run_id: str, room_id: str, *, executor_baseline: str) -> None:
     """The pre-registered F6 code change, applied MID-RUN: widen the checkpointed
     steps' signatures in the running worker's workflow.py (the step-3 control
     shape — same name, widened param), then restart the worker so the recovery
@@ -863,6 +905,7 @@ def _mid_run_code_change(run_id: str, room_id: str) -> None:
         _fail(f"worker+searxng restart failed: {up.stderr.strip()}")
     _wait_worker_healthy()
     _wait_searxng_healthy()
+    _assert_stable_executor(executor_baseline)
     _log(
         "  worker+searxng restarted; recovery reconcile ran against the widened signatures"
     )
@@ -935,6 +978,15 @@ def do_fire(args: argparse.Namespace) -> int:
     # namespace (point 5 went RED at the 2026-12-14 re-fire). Co-restart both.
     _run(["docker", "restart", WORKER_CONTAINER, SEARXNG_CONTAINER], cwd=AGORA)
     _wait_worker_healthy()
+    # A1 baseline: the executor id the (stable-id) worker started with after the
+    # step-2 restart. The mid-run restart must keep it (else recovery is void).
+    executor_baseline = _worker_executor_id()
+    if not executor_baseline:
+        _fail(
+            "A1 guard RED (pre-burn): no 'worker started: executor=' line in the "
+            "worker log — cannot prove stable recovery, not burning the GPU slot"
+        )
+    _log(f"  A1 baseline: worker executor_id={executor_baseline}")
     base = _run(
         [
             "docker",
@@ -974,8 +1026,12 @@ def do_fire(args: argparse.Namespace) -> int:
     #    + triggers the recovery reconcile against the widened signatures).
     _log("step 4: waiting for mid-flight, then applying the mid-run F6 code change …")
     _wait_mid_flight(room)
+    # A2: the restart must land AFTER a run_model_step checkpoint row exists for
+    # an in-flight seat, else the widened step has no stored row to flag
+    # (n_5a=0) — proven invalid on the 2026-12-15 burn.
+    _wait_model_checkpoint(room)
     run_id = _current_run_id(room)
-    _mid_run_code_change(run_id, room)
+    _mid_run_code_change(run_id, room, executor_baseline=executor_baseline)
     # 5. wait for the run to drain (SUCCESS/terminal), then read the fields.
     _log("step 5: waiting for the run to drain …")
     _wait_drained(room, timeout_s=args.drain_s)
@@ -1188,6 +1244,47 @@ def _wait_mid_flight(room: str, timeout_s: int = 120) -> None:
             return
         time.sleep(5)
     _fail("no activations went in-flight before the mid-run code change window closed")
+
+
+def _wait_model_checkpoint(room: str, timeout_s: int = 1800) -> None:
+    """A2 gate: the mid-run code change must land AFTER at least one
+    ``run_model_step`` checkpoint row exists for a room activation that is
+    still in flight (running).
+
+    Why this is required (proven on the 2026-12-15 burn): ``code_checkpoints``
+    rows are written at step COMPLETION (the widened step is ``run_model_step``;
+    seat 3 of the burn: build_context 00:04:45 -> run_model row 00:06:35 = the
+    ~110s :8090 call). ``_flagged_by_signature`` only flags EXISTING rows whose
+    stored hash != the running hash, and the recovery reconcile only acts on
+    PENDING workflows — i.e. activations in flight at the restart. The burn's
+    first restart landed ~21s after the seats' build_context rows, before any
+    run_model row existed, so there was nothing to flag (n_5a=0) even though
+    the mechanism was otherwise healthy. Gating on run_model rows (and >=1
+    still-running seat) makes the restart land with a flaggable, recoverable
+    target.
+    """
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        rows = pg_one(
+            "select count(*) from code_checkpoints where step_name='run_model_step' "
+            "and activation_id in (select id from activations where room_id='{r}');"
+            .format(r=room.replace("'", "''"))
+        )
+        inflight = pg_one(
+            "select count(*) from activations where room_id='{r}' and state in ('queued','running');"
+            .format(r=room.replace("'", "''"))
+        )
+        if int(rows or 0) > 0 and int(inflight or 0) > 0:
+            _log(
+                f"  model checkpoint present: {rows} run_model row(s), "
+                f"{inflight} seat(s) still in flight"
+            )
+            return
+        time.sleep(10)
+    _fail(
+        "no run_model_step checkpoint row (with an in-flight seat) appeared before "
+        "the mid-run window closed — the restart would land with nothing to flag"
+    )
 
 
 def _wait_drained(room: str, timeout_s: float = 7200.0) -> None:

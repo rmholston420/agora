@@ -89,6 +89,14 @@ class AgoraSettings(BaseSettings):
     #: burn opens it — the burn spec wires this on for the F6-config-c run.
     #: Purely additive: off = no checkpoint rows, no reconcile pass.
     AGORA_FEATURE_F6_CODE_RECONCILE: bool = Field(default=False)
+    #: Motion 03-F6 / ADR-0015: explicit stable DBOS executor id for this
+    #: worker. When set, the worker uses it verbatim on every launch, so a
+    #: restart of the same deployment recovers its own interrupted PENDING
+    #: workflows (``recover_workflows`` is executor-scoped). Empty (default)
+    #: => the worker derives a hostname-stable id instead of the old random
+    #: per-launch one (a ``docker restart`` of the same container preserves
+    #: the hostname, so recovery still sees the prior process's PENDINGs).
+    AGORA_EXECUTOR_ID: str = Field(default="")
     #: Outbox dispatcher: terminal-failure attempts before the §11.4
     #: exhaustion protocol (spec §11.4: "after ten failed attempts").
     AGORA_OUTBOX_MAX_ATTEMPTS: int = Field(default=10, ge=1)

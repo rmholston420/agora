@@ -184,6 +184,15 @@ services:
       # a one-off export alone is dropped, per ADR-0082). The runtime_env
       # guard in the burn driver asserts it landed.
       AGORA_FEATURE_F6_CODE_RECONCILE: ${AGORA_FEATURE_F6_CODE_RECONCILE:-false}
+      # ADR-0015 (Motion 03-F6, operator-authorized A1): stable DBOS executor id.
+      # Default "agora-app-worker" is DETERMINISTIC for this deployment (the
+      # container name is fixed in compose), independent of the container
+      # hostname (which a --force-recreate changes). This makes a worker
+      # restart recover its OWN interrupted PENDING workflows (recover_workflows
+      # is executor-scoped) — the prerequisite for the F6 recovery reconcile to
+      # have a PENDING workflow to flag+repair. Recreate-proof inline default
+      # (ADR-0082 pattern). An explicit AGORA_EXECUTOR_ID export still wins.
+      AGORA_EXECUTOR_ID: ${AGORA_EXECUTOR_ID:-agora-app-worker}
       # ADR-SDX-039: skip-invalid salvage for CLASS (c) complete-JSON
       # schema-invalid batches (sibling of the prefix salvage — disjoint
       # corruption classes, independently attributable per lever). Each action
