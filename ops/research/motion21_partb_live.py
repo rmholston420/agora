@@ -70,8 +70,14 @@ EXPECTED_COMPLETIONS_MIN, EXPECTED_COMPLETIONS_MAX = 24, 90
 UFW_NETS = ("172.25.0.0/16", "172.26.0.0/16")
 
 
-# The launcher (launch_debate.sh) hardcodes this PVID for the debate seats.
-# Pre-flight 11b checks it has a usable FORUM report (endpoint-blind gate).
+# The launcher (launch_debate.sh) takes the seat PVID from
+# AGORA_DEBATE_PROFILE_VERSION_ID (falls back to the hardcoded :8090 PVID).
+# Part B sets it to the m21b-proxy-8490 version so its endpoint == the
+# worker's AGORA_MODEL_BASE_URL (:8490) -> workflow._resolve_gateway takes the
+# "Default" branch -> shared boot gateway -> proxy (NOT a fresh per-call
+# direct-to-endpoint gateway, which bypassed the proxy in the 2026-12-15 first
+# fire). Pre-flight 11b checks THIS PVID has a usable forum report.
+M21B_PVID = "01a2787d-3b74-7b2f-806f-d363e13cf0d5"
 LAUNCHER_PVID = "01a2077f-c474-76b9-81a6-f3fae7bbf0f3"
 
 
@@ -303,21 +309,39 @@ def preflight() -> None:
             f"profile version whose endpoint is {proxy_ep}, then re-run preflight."
         )
 
-    # 11b. the launcher's PVID has a usable FORUM report (seats dispatch as the
-    # forum family; the per-version gate workflow._profile_capability_ok is
-    # ENDPOINT-BLIND — keyed (PVID, family) only). Absent = every activation
-    # stops capability_blocked regardless of point 11.
+    # 11b. the SEAT PVID (M21B_PVID, exported by fire()) has a usable FORUM
+    # report — the per-version gate workflow._profile_capability_ok is
+    # ENDPOINT-BLIND, keyed (PVID, family) only. Its endpoint must ALSO equal
+    # the worker's AGORA_MODEL_BASE_URL so _resolve_gateway takes the "Default"
+    # branch (shared boot gateway -> proxy); 11b-2 asserts exactly that,
+    # because a mismatch silently opens per-seat direct-to-endpoint gateways
+    # that bypass the proxy (first fire, 2026-12-15: 21 model calls, 0 proxy
+    # completions, degenerate run).
     n_forum = sql(
         "select count(*) from capability_reports "
-        f"where profile_version_id='{LAUNCHER_PVID}' and family='forum' and usable;"
+        f"where profile_version_id='{M21B_PVID}' and family='forum' and usable;"
     )
     if n_forum != "0":
-        log("  11b. launcher PVID has a usable forum report (endpoint-blind gate)")
+        log("  11b. seat PVID has a usable forum report (endpoint-blind gate)")
     else:
         reds += 1
         log(
-            f"  11b. RED: launcher PVID {LAUNCHER_PVID} has no usable forum "
-            "report — forum dispatch is fail-closed"
+            f"  11b. RED: seat PVID {M21B_PVID} has no usable forum report — "
+            "forum dispatch is fail-closed"
+        )
+    seat_ep = sql(
+        "select rtrim(endpoint,'/') from model_profile_versions "
+        f"where id='{M21B_PVID}';"
+    ).strip()
+    if seat_ep == proxy_ep:
+        log(
+            f"  11b-2. seat PVID endpoint == worker default ({seat_ep}) -> shared gateway -> proxy"
+        )
+    else:
+        reds += 1
+        log(
+            f"  11b-2. RED: seat PVID endpoint {seat_ep} != {proxy_ep} — seats "
+            "would open per-call direct gateways, bypassing the proxy"
         )
 
     if reds:
@@ -453,7 +477,11 @@ def fire() -> None:
     charter_rel = f"ops/research/motions/{MOTION}.md"
     log(f"    charter: {charter} ({os.path.getsize(charter)} bytes)")
     # Withhold search (empty grant) -> purer lane/wall measure, no Tavily dep.
-    env = {**os.environ, "AGORA_DEBATE_GRANT_TOOLS": ""}
+    env = {
+        **os.environ,
+        "AGORA_DEBATE_GRANT_TOOLS": "",
+        "AGORA_DEBATE_PROFILE_VERSION_ID": M21B_PVID,
+    }
     cmd = (
         f"cd {AGORA} && set -a && . ./.env.local && set +a && "
         f"unset AGORA_DATABASE_URL DBOS_SYSTEM_DATABASE_URL && "

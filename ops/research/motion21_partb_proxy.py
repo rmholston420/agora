@@ -244,6 +244,24 @@ class _Handler(BaseHTTPRequestHandler):
     def log_message(self, format: str, *args: Any) -> None:  # silence access log
         pass
 
+    def do_GET(self) -> None:
+        if self.path.endswith("/health"):
+            body = json.dumps(
+                {
+                    "ok": True,
+                    "n_primary": CFG["state"]["n_primary"],
+                    "n_failover": CFG["state"]["n_failover"],
+                    "injected": CFG["state"]["injected"],
+                }
+            ).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(body)
+        else:
+            self.send_response(404)
+            self.end_headers()
+
     def do_POST(self) -> None:
         if not self.path.endswith("/chat/completions"):
             self.send_response(404)

@@ -30,7 +30,13 @@ set -euo pipefail
 AGORA=/home/rmholston/dev/agora
 MOTION="${1:?usage: launch_debate.sh <motion-id> <motion-file>}"
 MOTION_FILE="${2:?usage: launch_debate.sh <motion-id> <motion-file>}"
-PVID="01a2077f-c474-76b9-81a6-f3fae7bbf0f3"   # dev-default profile version (qwen3.8-27b-code)
+# Overridable via AGORA_DEBATE_PROFILE_VERSION_ID so a research proxy can route
+# seats through the shared boot gateway (PVID endpoint == AGORA_MODEL_BASE_URL
+# -> workflow._resolve_gateway "Default" branch -> shared gateway, not a fresh
+# per-call direct-to-endpoint gateway). Motion 21B, 2026-12-15: hardcoding the
+# :8090 PVID while the worker was repointed to :8490 made every seat open its
+# own direct-:8090 gateway, bypassing the proxy (0 completions logged).
+PVID="${AGORA_DEBATE_PROFILE_VERSION_ID:-01a2077f-c474-76b9-81a6-f3fae7bbf0f3}"   # dev-default (qwen3.8-27b-code)
 PIN="fd492db"   # r15 close (Lever 3 live) — must be an ancestor of HEAD
 OUT="$AGORA/ops/research/adjudications"
 mkdir -p "$OUT"
