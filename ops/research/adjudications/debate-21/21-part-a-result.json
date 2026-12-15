@@ -1,0 +1,18 @@
+{
+  "motion": "21",
+  "part": "A (zero-GPU retrospective)",
+  "primary_bundles_scanned": 71,
+  "evidence_comparability": {
+    "incident_count": 0,
+    "threshold": "<=1 PASS / >=3 FAIL",
+    "verdict": "PASS (0 incident(s), <=1)",
+    "event_hits": {},
+    "method_note": "event-based detector: a comparability incident requires a structured failover/lane-switch field in a primary-run bundle (component 3 instrumentation). The naive prose scan matched 0 bundles but was REJECTED as a false-positive source (motions 21/a-1/a-2/a-3/c-1/c-2 discuss routing failover as their DEBATE TOPIC). Structural check: the primary harness (ops/research/debate_session.py) runs the exclusive :8090 slot with no failover path, so a mid-run lane switch cannot occur in these burns."
+  },
+  "cognitive_load_proxy": {
+    "verdict": "DATA-REQUIRED (a-1 window HELD \u2014 no routing-decision count exists)",
+    "threshold": ">=20% reduction PASS / <5% FAIL (a-1 window)",
+    "note": "the designated measurement window is the a-1 burn, which is HELD (8h+ GPU rule). No routing-decision count exists; no proxy is used in its place (S70h)."
+  },
+  "part_a_outcome": "PARTIAL: evidence-comparability PASS (0 events); cognitive-load DATA-REQUIRED (a-1 held). Not both-pass (needs a-1) and not a fail (no metric met a FAIL threshold); the pre-registered outcome mapping has no branch for this shape -> the block is a-1, not the evidence."
+}

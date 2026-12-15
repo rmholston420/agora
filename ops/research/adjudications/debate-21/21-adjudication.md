@@ -182,3 +182,29 @@ The strongest surviving alternative underweighted is option (b) – treating ope
 
 Overall:
 All five gates pass and the five infrastructure components are unconditionally adopted now, but the core primary‑discipline question is still deferred to an experiment; therefore the verdict is partial – infrastructure is supported while the routing‑policy discipline itself remains unresolved.
+
+## Part A retrospective (zero-GPU) — 2026-12-14
+
+Ran `ops/research/motion21_part_a_retro.py` over the committed adjudication
+artifacts (71 primary-run state/metrics bundles; second-opinion `-bolt`/
+`-lfm3` files excluded as post-hoc auditor passes, not failovers).
+
+- **evidence-comparability: PASS (0 incidents)** — threshold ≤1 PASS / ≥3 FAIL.
+  Method: event-based detector (structured failover/lane-switch field in a
+  primary-run bundle = component-3 instrumentation). A naive prose scan
+  initially matched 20/71 bundles but was REJECTED as false positives — those
+  motions (21, a-1, a-2, a-3, c-1, c-2) discuss routing/failover as their
+  *debate topic*. Structural confirmation: the primary harness
+  (`ops/research/debate_session.py`) runs the exclusive :8090 slot with no
+  failover path, so a mid-run lane switch cannot occur in these burns.
+- **cognitive-load proxy: DATA-REQUIRED** — its designated measurement window
+  is the a-1 burn, which is HELD (8h+ GPU rule). No routing-decision count
+  exists; no proxy substituted (S70h).
+
+**Part A outcome: PARTIAL.** Not a clean both-pass (cognitive-load needs a-1)
+and not a fail (no metric met a FAIL threshold). The pre-registered outcome
+mapping has no branch for "one metric PASS + one DATA-REQUIRED" — the block is
+a-1, not the evidence. Part A contributes its PASS leg to the two-part
+outcome; Part B (live injected-failover counterfactual, n=1) + a-1 complete it.
+
+Result artifact: `ops/research/adjudications/debate-21/21-part-a-result.json`.
