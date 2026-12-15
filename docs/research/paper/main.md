@@ -824,6 +824,86 @@ series is built so that the answer, whichever way it lands, will be one.
 
 ---
 
+## 10. Limitations and future work
+
+The result above is a *governance* result, not a general claim that debate is
+better or cheaper. Its boundaries are stated plainly, because several of them
+are themselves the reason the next experiments were designed.
+
+**Limitations.**
+
+1. **The central cost question is unresolved by the current evidence.** The
+   a-1 four-arm ablation is the one designed to answer "does debate earn its
+   budget at matched cost," and it is staged (PROMOTE at the pilot) but **held**
+   at the operator's standing rule against 8+ h :8090 burns. Everything
+   reported here — 41/41 gates, the attributable-failure arc, the rubric
+   validity catch — is about the *process*, not the *cost-effectiveness*. The
+   Conclusion's "durable claim" is deliberately not a cost claim; a reviewer
+   reading it as one would be over-reaching the evidence.
+2. **n = 1 per motion, by construction.** "41 closed motions" is 41 *different*
+   motions, each fired once against its own pre-committed gate — not 41 trials
+   of one question. The seat-enforcement result (33/33) and the Motion 21B
+   injected-failover burn (lane attribution 29/29, one evidence event at
+   boundary 20) are single-draw per their design. The capacity numbers
+   (461 s first failover, 11×600 s 502s, ~2.5–3.0 effective slots) are a live
+   probe and an n=1 burn, not a distribution. The a-1's 36 runs/arm is where
+   n > 1 enters the series, and it has not yet run.
+3. **Single base model, at the operator's ceiling.** All 41 + Motion 21 ran on
+   Qwen3.8-27B at :8090. The Bolt layer is a 4B CPU *reader*, which bounds but
+   does not replace a like-for-like second 27B-class adjudicator. No
+   cross-model generalization is claimed (Threats §1).
+4. **Session-contended single slot.** :8090 is one 192k slot shared with the
+   operator's own agent inference. Wall-clock is managed by scheduling (an
+   *exclusive* window per experiment) and flagged where it bites, not modeled
+   as a covariate. The per-completion *behavior* metrics are contention-clean
+   (queue delay inflates wall-clock only, never a per-completion value); the
+   wall-clock ones are not, and are labeled as such (Motion 21B: 951 s
+   primary-lane wall flagged as contended, 5262 s failover-recovery as
+   clean).
+5. **Single human adjudicator.** Held-unverified flags, live verification, and
+   GO/NO-GO are one person, mitigated procedurally (a different-model Bolt
+   reader, mechanical dual telemetry, a calibration rule that requires a
+   committed artifact). This is a coherence result, not a correctness result
+   against an independent human panel (Threats §3, §5).
+6. **Platform-specific.** The governance findings (gates, second reader,
+   seat-enforcement, rubric self-test, failover-as-evidence) are about *this*
+   platform's design. Transfer to a different debate architecture or harness is
+   untested; the related-work contrast (§7) is the nearest external frame.
+
+**Future work.** Each item below is already staged or pre-registered — none is
+open-ended.
+
+1. **Fire the a-1 D-arm** (held; ~4–5 day single-slot burn, PROMOTE decision
+   already made at the pilot). This is the single load-bearing next step: it
+   resolves limitation (1) and supplies the n > 1 the series lacks. Protocol,
+   frozen key sha, and k-map are committed and unchanged.
+2. **Artifact-scope decision** (Motion 21 Part A, second leg, DATA-REQUIRED).
+   Pre-registered against the a-1 cognitive-load proxy: ≥20% routing-decision
+   reduction → adopt the multi-section document; <20% → ship the 7-line floor.
+   Needs only the a-1 number — one-line fill when (1) lands, no re-scoping.
+3. **A GPU-class failsafe lane** so *live* (not audit-only) debate-class
+   failover is capacity-feasible. ADR-0085 §3: :8097 @ `--parallel 2` covers
+   ~2.7 of 4 seats; a second 5090 or a reserved :8092 slot would close the gap.
+   The gate is now checkable, not assumed:
+   `preflight.py --mode live --failsafe-url <lane> --seat-width 4` (2026-12-15).
+4. **n > 1 for the failsafe mechanism.** Motion 21B proved the injected
+   failover at n=1; a small battery (3+ draws) would turn "the mechanism
+   works once" into "the mechanism is reproducible," and would let the
+   failover-recovery wall (5262 s clean) be reported as a mean, not a single.
+5. **A second 27B-class adjudicator** (not the 4B Bolt reader) for a true
+   cross-model validity check on the adjudication quality itself — the one
+   Threats item the current stack cannot close.
+6. **Model :8090 single-slot contention as a covariate** (currently managed by
+   scheduling) so wall-clock results carry a measured, not assumed, contented
+   correction.
+
+The through-line: the series was built so that each limitation has a named,
+pre-registered follow-up with a frozen decision rule, and the follow-ups share
+one bottleneck (the single :8090 slot). Firing (1) unblocks (2) directly and is
+the highest-leverage single act the series can still take.
+
+---
+
 ## Appendix A — Per-motion record (abridged)
 
 Source: `docs/research/debate-series-index.md` (full) and

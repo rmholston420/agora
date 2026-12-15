@@ -148,6 +148,22 @@ L3=$(docker exec agora-app-api sh -c "grep -c 'AGORA_FORUM_TRUNCATE_SALVAGE' /ap
 [ "${L3:-0}" -ge 1 ] || fail "api image lacks the r15 Lever-3 marker (image stale vs pin)"
 note "11. api image carries the r15 pin's markers (no rebuild needed)"
 
+# 11b. endpoint-equality (ADR-0041 _resolve_gateway; Motion 21B root cause,
+#     2026-12-15): the SEAT PVID's endpoint MUST equal the worker's
+#     AGORA_MODEL_BASE_URL. Per-call transport is PVID-scoped, not
+#     worker-scoped: if the seat PVID's endpoint != the worker default, each
+#     seat opens a FRESH per-call direct-to-endpoint gateway that bypasses the
+#     shared boot gateway (i.e. a research proxy). Symptom when violated: the
+#     run fires green, model_calls land, but 0 completions reach the proxy —
+#     the exact degenerate first/second Motion 21B fires. For a normal :8090
+#     launch the two are trivially equal (both :8090) so this is a no-op; it
+#     only bites on a worker repoint where the seat PVID wasn't matched.
+PVID_EP=$(PG "select rtrim(endpoint,'/') from model_profile_versions where id='$PVID';" 2>/dev/null || true)
+WKR_EP=$(docker exec agora-app-worker sh -c 'printenv AGORA_MODEL_BASE_URL' 2>/dev/null | sed 's:/*$::')
+[ -n "${PVID_EP:-}" ] || fail "could not read seat PVID $PVID endpoint from model_profile_versions"
+[ "${PVID_EP}" = "${WKR_EP}" ] || fail "seat PVID endpoint ($PVID_EP) != worker AGORA_MODEL_BASE_URL ($WKR_EP) — seats would open per-call direct gateways, bypassing the boot gateway/proxy"
+note "11b. seat PVID endpoint == worker default ($PVID_EP)"
+
 # 12. :8090 restart-ISA tripwire: the running pid owns the GPU context AND the
 #     ExecStart restart target is a CUDA build (a crash-restart picks up CUDA,
 #     not CPU).

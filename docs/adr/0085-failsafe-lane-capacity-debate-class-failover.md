@@ -52,14 +52,26 @@ unavoidable for debate-class completions.
 
 ## Consequences
 
-- :8097 service unit gets `--parallel 2` (one-line change, restart ~90s model load).
+- :8097 service unit gets `--parallel 2` (one-line change, restart ~90s model load). DONE 2026-12-15 (verified `n_slots = 2` live).
 - `launch_debate.sh` / pre-flight gains a failsafe-capacity check when
-  `AGORA_DEBATE_SEAT_ENFORCE=1` and a failsafe endpoint is designated.
+  `AGORA_DEBATE_SEAT_ENFORCE=1` and a failsafe endpoint is designated. **DONE
+  2026-12-15, `ops/research/preflight.py`** (standalone + importable): the
+  §1 numeric gate is a measured probe — `failsafe_capacity()` fires
+  `seat_width` concurrent debate-length completions at the failsafe lane and
+  REDs on `worst_wall * seat_width > timeout_s * safety(0.5)` OR
+  `effective_slots < seat_width` (the "no margin" §3 case). The mode lever is
+  fail-closed: `audit_only` (default) needs no capacity; `--mode live` requires
+  the measured gate. Live-verified 2026-12-15: audit_only → GREEN (no burn);
+  `--mode live --failsafe-url :8097 --seat-width 4` → RED (effective_slots
+  ~2.5–3.0 < 4, no margin); a mismatched seat-PVID/worker endpoint → RED
+  (endpoint-equality, also now launcher point 11b). This turns the Motion 21B
+  mid-burn 502 storm into a pre-fire RED.
 - Motion 21's "provisionally accepted" verdict stands: the mechanism is proven;
   the capacity constraint is now an explicit, checkable property rather than an
   implicit assumption.
 - If a GPU-class failsafe lane is ever added (e.g. a second 5090 or a shared
-  :8092 slot reserved for failover), re-run this measurement at seat-width 4.
+  :8092 slot reserved for failover), re-run this measurement at seat-width 4
+  via `preflight.py --mode live --failsafe-url <lane> --seat-width 4`.
 
 ## Alternatives considered
 
