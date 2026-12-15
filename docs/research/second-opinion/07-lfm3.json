@@ -1,0 +1,22 @@
+{
+  "motion": "07",
+  "verdict": "PARTIAL",
+  "opinion": "VERDICT: PARTIAL\n\nClaims:\n- Motion 07 pits GraphRAG (arXiv:2404.16130) against plain dense RAG for a single\u2011operator local KB and asks where the graph should sit relative to the 06 hybrid principal; cites run IDs `01a2606d-cfc3`/`01a2606d-cdd3`. The GraphRAG citation is listed as pre\u2011verified but its content cannot be checked here (unverifiable).  \n- Reported metrics (wall time \u224834.3\u202fmin, 26 posts, 53 model calls, ~1.52M tokens) and seat discipline 22/22/0/0 are taken as given.  \n- ADR\u20110083 draw #20 = 0/0 with streak 20/20; G1\u2013G5 details (round structure, convergence accounting, zero fabricated citations) are recorded.  \n- Decision artifact presents two candidate designs: (a) graph\u2011by\u2011default and (c) specialist adoption gate, with the calibration anchor (corpus snapshot + stratified query log) as the decisive unmeasured variable.  \n- The claim that \u201cthe graph surfaces connections the operator didn\u2019t know to ask about\u201d is labeled a SPECULATION; no usability data yet.\n\nDissent:\nI reject treating \u201cPASS (full, GATE)\u201d as a substantive settlement. The adjudication explicitly states PASS is only a procedural gate verdict and that ADR status remains EXPERIMENT REQUIRED until the calibration anchor is measured; thus Bolt\u2019s assertion that PASS implies resolution is incorrect.\n\nAlternative:\nThe debate underweighted workspace/discovery value (usability/navigation) and routing\u2011heuristic accuracy, both still speculative or unmeasured, while the missing calibration anchor is the prerequisite to collapse the design choice between (a) and (c).\n\nOverall:\nThe artifact meets all seat metrics and pre\u2011registered criteria but leaves the core design decision unresolved until calibration data are collected; therefore it yields a partial gate pass rather than full resolution of Motion\u202f07. The \u201cPASS (full, GATE)\u201d label is procedural only, not a substantive outcome.",
+  "overall_assessment": "VERDICT: PARTIAL\n\nClaims:\n- Motion 07 pits GraphRAG (arXiv:2404.16130) against plain dense RAG for a single\u2011operator local KB and asks where the graph should sit relative to the 06 hybrid principal; cites run IDs `01a2606d-cfc3`/`01a2606d-cdd3`. The GraphRAG citation is listed as pre\u2011verified but its content cannot be checked here (unverifiable).  \n- Reported metrics (wall time \u224834.3\u202fmin, 26 posts, 53 model calls, ~1.52M tokens) and seat discipline 22/22/0/0 are taken as given.  \n- ADR\u20110083 draw #20 = 0/0 with streak 20/20; G1\u2013G5 details (round structure, convergence accounting, zero fabricated citations) are recorded.  \n- Decision artifact presents two candidate designs: (a) graph\u2011by\u2011default and (c) specialist adoption gate, with the calibration anchor (corpus snapshot + stratified query log) as the decisive unmeasured variable.  \n- The claim that \u201cthe graph surfaces connections the operator didn\u2019t know to ask about\u201d is labeled a SPECULATION; no usability data yet.\n\nDissent:\nI reject treating \u201cPASS (full, GATE)\u201d as a substantive settlement. The adjudication explicitly states PASS is only a procedural gate verdict and that ADR status remains EXPERIMENT REQUIRED until the calibration anchor is measured; thus Bolt\u2019s assertion that PASS implies resolution is incorrect.\n\nAlternative:\nThe debate underweighted workspace/discovery value (usability/navigation) and routing\u2011heuristic accuracy, both still speculative or unmeasured, while the missing calibration anchor is the prerequisite to collapse the design choice between (a) and (c).\n\nOverall:\nThe artifact meets all seat metrics and pre\u2011registered criteria but leaves the core design decision unresolved until calibration data are collected; therefore it yields a partial gate pass rather than full resolution of Motion\u202f07. The \u201cPASS (full, GATE)\u201d label is procedural only, not a substantive outcome.",
+  "_source": {
+    "model": "lfm3-1.7b-qad-q4",
+    "lane": "http://127.0.0.1:8097/v1",
+    "mode": "free-text (thinking model; not a structured-JSON auditor)",
+    "artifact": "ops/research/adjudications/debate-07/07-adjudication.md",
+    "evidence": null,
+    "finish": "stop",
+    "usage": {
+      "completion_tokens": 7149,
+      "prompt_tokens": 2676,
+      "total_tokens": 9825,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    }
+  }
+}

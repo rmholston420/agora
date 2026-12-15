@@ -151,3 +151,21 @@ adjudication is refuted.
 
 `ops/research/adjudications/debate-18/` (this file + transcript + state),
 Bolt: `docs/research/second-opinion/18.md-bolt.json`.
+
+## LFM3-1.7B second opinion (:8097, 2026-12-14)
+
+- **verdict: PARTIAL** (finish=stop; independent family — LFM3 QAD-Q4 CPU lane, free-text mode per ops/research/second_opinion_lfm3.py)
+
+> VERDICT: PARTIAL
+
+Claims:
+The artifact asserts that `TaskGroup` has no `max_concurrency`, that bounded admission is a separate semaphore/queue rather than TaskGroup concurrency control, and calls the 2%/10% orphan thresholds “explicitly SPECULATION with no measurement.” It also declares the primary workflow default remains unresolved until the 30‑trial `orphan_ratio` pre‑gate. These are factual assertions about CPython behavior, infrastructure asymmetry, and decision rules.
+
+Dissent:
+I disagree that PASS (full) clears the substantive question; the adjudication itself states it is not a claim that the motion’s substance is settled and that the primary stays open pending `orphan_ratio`. Treating the gate as fully resolved overstates the outcome, especially since Bolt cannot independently confirm zero fabrication.
+
+Alternative:
+The strongest surviving alternative underweighted is (b) untracked‑primary (operator memory as supervisor for N≤5), which remains equally plausible until the orphan_ratio data are collected.
+
+Overall:
+Gates G1–G5 and the decision artifact hierarchy are sound, but the core primary issue—whether a leak exists in the default workflow—is unresolved; thus the verdict is only partially supported.

@@ -1,0 +1,22 @@
+{
+  "motion": "21",
+  "verdict": "PARTIAL",
+  "opinion": "VERDICT: PARTIAL\n\n**Claims:** The motion (D3) demands a declared\u2011key routing table as the primary discipline over implicit operator judgment for the GPU\u2011spend layer; seat telemetry (ADR\u20110083) reports 40 model calls and ~1.28\u202fM tokens with driver/CLI agreement on in\u2011seat 17/17 and zero crosstalk/drift, but these figures are presented as authoritative without independent source links; Gates G1\u2013G5 all PASS and the decision adopts option (c) \u2013 declared\u2011key table + named overrides, failover\u2011as\u2011evidence \u2013 as infrastructure.\n\n**Dissent:** I dispute that primary\u2011discipline is \u201cunresolved\u201d because Bolt\u2019s second opinion argues EXPERIMENT REQUIRED is too passive and should be provisionally accepted pending experiment results; the token count and model\u2011call totals lack verifiable sources, and seat\u2011map resolution via driver telemetry cannot be independently confirmed.\n\n**Alternative:** The strongest surviving alternative underweighted is option (b) \u2013 treating operator judgment as primary or using a 7\u2011line config floor versus a multi\u2011section ceiling \u2013 which Bolt correctly calls \u201cthe right discipline for this stack,\u201d yet no seat converged on it, leaving that choice untested.\n\n**Overall:** All five gates pass and the five infrastructure components are unconditionally adopted now, but the core primary\u2011discipline question is still deferred to an experiment; therefore the verdict is partial \u2013 infrastructure is supported while the routing\u2011policy discipline itself remains unresolved.",
+  "overall_assessment": "VERDICT: PARTIAL\n\n**Claims:** The motion (D3) demands a declared\u2011key routing table as the primary discipline over implicit operator judgment for the GPU\u2011spend layer; seat telemetry (ADR\u20110083) reports 40 model calls and ~1.28\u202fM tokens with driver/CLI agreement on in\u2011seat 17/17 and zero crosstalk/drift, but these figures are presented as authoritative without independent source links; Gates G1\u2013G5 all PASS and the decision adopts option (c) \u2013 declared\u2011key table + named overrides, failover\u2011as\u2011evidence \u2013 as infrastructure.\n\n**Dissent:** I dispute that primary\u2011discipline is \u201cunresolved\u201d because Bolt\u2019s second opinion argues EXPERIMENT REQUIRED is too passive and should be provisionally accepted pending experiment results; the token count and model\u2011call totals lack verifiable sources, and seat\u2011map resolution via driver telemetry cannot be independently confirmed.\n\n**Alternative:** The strongest surviving alternative underweighted is option (b) \u2013 treating operator judgment as primary or using a 7\u2011line config floor versus a multi\u2011section ceiling \u2013 which Bolt correctly calls \u201cthe right discipline for this stack,\u201d yet no seat converged on it, leaving that choice untested.\n\n**Overall:** All five gates pass and the five infrastructure components are unconditionally adopted now, but the core primary\u2011discipline question is still deferred to an experiment; therefore the verdict is partial \u2013 infrastructure is supported while the routing\u2011policy discipline itself remains unresolved.",
+  "_source": {
+    "model": "lfm3-1.7b-qad-q4",
+    "lane": "http://127.0.0.1:8097/v1",
+    "mode": "free-text (thinking model; not a structured-JSON auditor)",
+    "artifact": "ops/research/adjudications/debate-21/21-adjudication.md",
+    "evidence": null,
+    "finish": "stop",
+    "usage": {
+      "completion_tokens": 4160,
+      "prompt_tokens": 2975,
+      "total_tokens": 7135,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    }
+  }
+}

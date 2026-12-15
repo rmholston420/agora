@@ -1,0 +1,22 @@
+{
+  "motion": "a-2",
+  "verdict": "PARTIAL",
+  "opinion": "VERDICT: PARTIAL\n\nClaims: A\u20112 asserts v2 is only a partial fix (not full), that 100% of posts carry `SEAT:` labels, three seats opened in\u2011seat on round\u202f1, specific crosstalk mappings (critic\u2192advocate, synthesizer\u2192evidence\u2011auditor, etc.), drift to \u201cparticipant\u201d mode from cross\u2011exam onward, and that G1\u2019s literal trip is harness/emergent; it also claims evidence\u2011acquisition diversity yields more useful disagreement than persona diversity.\n\nDissent: I dispute the \u201cprotocol PASS\u201d verdict because the G1 trip shows systematic mis\u2011mapping of agents to seats and a shift to participant mode from round\u202f1, so seat binding fails beyond format compliance and requires platform enforcement (ADR\u20110081) rather than just a protocol pass.\n\nAlternative: The strongest surviving alternative underweighted is the engine\u2011artifact hypothesis that the reliability gap may stem from SearXNG ranking rather than an epistemic property of evidence acquisition; the Jaccard pilot remains unverifiable.\n\nOverall: Therefore A\u20112 passes format and many tests (G2\u2013G5) yet fails seat binding, making it a partial improvement not a full fix; I would reject \u201cprotocol PASS\u201d as final verdict and demand enforcement of each agent\u2019s seat identity via platform rules.",
+  "overall_assessment": "VERDICT: PARTIAL\n\nClaims: A\u20112 asserts v2 is only a partial fix (not full), that 100% of posts carry `SEAT:` labels, three seats opened in\u2011seat on round\u202f1, specific crosstalk mappings (critic\u2192advocate, synthesizer\u2192evidence\u2011auditor, etc.), drift to \u201cparticipant\u201d mode from cross\u2011exam onward, and that G1\u2019s literal trip is harness/emergent; it also claims evidence\u2011acquisition diversity yields more useful disagreement than persona diversity.\n\nDissent: I dispute the \u201cprotocol PASS\u201d verdict because the G1 trip shows systematic mis\u2011mapping of agents to seats and a shift to participant mode from round\u202f1, so seat binding fails beyond format compliance and requires platform enforcement (ADR\u20110081) rather than just a protocol pass.\n\nAlternative: The strongest surviving alternative underweighted is the engine\u2011artifact hypothesis that the reliability gap may stem from SearXNG ranking rather than an epistemic property of evidence acquisition; the Jaccard pilot remains unverifiable.\n\nOverall: Therefore A\u20112 passes format and many tests (G2\u2013G5) yet fails seat binding, making it a partial improvement not a full fix; I would reject \u201cprotocol PASS\u201d as final verdict and demand enforcement of each agent\u2019s seat identity via platform rules.",
+  "_source": {
+    "model": "lfm3-1.7b-qad-q4",
+    "lane": "http://127.0.0.1:8097/v1",
+    "mode": "free-text (thinking model; not a structured-JSON auditor)",
+    "artifact": "ops/research/adjudications/debate-a-2/a-2-adjudication.md",
+    "evidence": null,
+    "finish": "stop",
+    "usage": {
+      "completion_tokens": 6341,
+      "prompt_tokens": 3041,
+      "total_tokens": 9382,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    }
+  }
+}

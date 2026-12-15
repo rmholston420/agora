@@ -1,0 +1,22 @@
+{
+  "motion": "ie-4",
+  "verdict": "PARTIAL",
+  "opinion": "VERDICT: PARTIAL\n\n**Claims:** The adjudication holds that (i) a steppe\u2011related demographic presence in the relevant geography and timeframe is a *necessary* node in Indo\u2011Iranian language arrival; (ii) Narasimhan\u202f2019 ancestry data are epistemically insufficient to determine the transmission mechanism; (iii) the ~30% gradual integration over 200\u2013500\u202fyr does not by itself explain full spread; (iv) \u201cancestry \u2260 language\u201d holds without exception; and (v) no fabricated citations exist.\n\n**Dissent:** I dissent from calling claim (i) a proven necessity: zero\u2011seat swaps, drift, crosstalk, etc., show an absence of alternative models, but that is argument from absence with only <5% refutation probability per the in\u2011room auditor estimate; thus it should be read as a high\u2011probability inference rather than absolute causal certainty.\n\n**Alternative:** The strongest surviving alternative underweighted is the challenger\u2019s precision objection that the motion implied a universal causal claim when evidence supports a specific\u2011event + epistemic formulation; a secondary, weaker option is the negative evidence of no zero\u2011steppe model, which does not by itself rule out mechanisms.\n\n**Overall:** Core findings on mechanism insufficiency and the need for three discriminators (sex\u2011biased admixture, elite vs. community distinction, substrate retention) are well supported, but asserting steppe presence as an absolute *necessary* node overstates the case without positive mechanistic data.",
+  "overall_assessment": "VERDICT: PARTIAL\n\n**Claims:** The adjudication holds that (i) a steppe\u2011related demographic presence in the relevant geography and timeframe is a *necessary* node in Indo\u2011Iranian language arrival; (ii) Narasimhan\u202f2019 ancestry data are epistemically insufficient to determine the transmission mechanism; (iii) the ~30% gradual integration over 200\u2013500\u202fyr does not by itself explain full spread; (iv) \u201cancestry \u2260 language\u201d holds without exception; and (v) no fabricated citations exist.\n\n**Dissent:** I dissent from calling claim (i) a proven necessity: zero\u2011seat swaps, drift, crosstalk, etc., show an absence of alternative models, but that is argument from absence with only <5% refutation probability per the in\u2011room auditor estimate; thus it should be read as a high\u2011probability inference rather than absolute causal certainty.\n\n**Alternative:** The strongest surviving alternative underweighted is the challenger\u2019s precision objection that the motion implied a universal causal claim when evidence supports a specific\u2011event + epistemic formulation; a secondary, weaker option is the negative evidence of no zero\u2011steppe model, which does not by itself rule out mechanisms.\n\n**Overall:** Core findings on mechanism insufficiency and the need for three discriminators (sex\u2011biased admixture, elite vs. community distinction, substrate retention) are well supported, but asserting steppe presence as an absolute *necessary* node overstates the case without positive mechanistic data.",
+  "_source": {
+    "model": "lfm3-1.7b-qad-q4",
+    "lane": "http://127.0.0.1:8097/v1",
+    "mode": "free-text (thinking model; not a structured-JSON auditor)",
+    "artifact": "ops/research/adjudications/debate-ie-4/ie-4-adjudication.md",
+    "evidence": null,
+    "finish": "stop",
+    "usage": {
+      "completion_tokens": 3488,
+      "prompt_tokens": 2393,
+      "total_tokens": 5881,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    }
+  }
+}

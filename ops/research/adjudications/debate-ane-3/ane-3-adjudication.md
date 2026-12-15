@@ -203,3 +203,21 @@ re-test required; ADR-0083 confirmation draw #4 stands.
 
 usage: 3856 tokens (completion 636, prompt 3220, cached 141).
 JSON: `docs/research/second-opinion/ane-3-bolt.json`.
+
+## LFM3-1.7B second opinion (:8097, 2026-12-14)
+
+- **verdict: PARTIAL** (finish=stop; independent family — LFM3 QAD-Q4 CPU lane, free-text mode per ops/research/second_opinion_lfm3.py)
+
+> VERDICT: PARTIAL
+
+Claims:
+The motion holds that the 13 early Xiaohe‑horizon individuals (~2100–1700 BCE) are best explained by local demographic persistence and cultural adoption rather than substantial immigration from neighbouring pastoralists (Afanasievo‑related groups). The adjudication supports this wording, citing a Dzungarian contrast, an exclusion‑power analysis excluding >15% Afanasievo contribution, corroborative proteomic milk protein data “since its founding,” and the 2021 Nature and 2025 Current Biology papers.
+
+Dissent:
+I challenge the claim that no pre‑2100 BCE Tarim genome exists – the evidence‑auditor only confirms absence in published records up to 2025 (earliest sample ~1623 BCE), so the “pre‑Xiaohe gap” remains unverified; likewise, the 72/28 model decomposition is proxy‑dependent and G1’s self‑counter drops “local” entirely, implying a best‑explanation rather than positive demonstration. The independent milk‑protein observation is corroborative but not decisive.
+
+Alternative:
+A surviving alternative underweighted is that a hidden early Tarim individual from the Dzungarian/Altai/Pamir corridor (2500–2000 BCE) or a later crossroads replacement could have introduced substantial pastoralist ancestry, contradicting the exclusion‑power result; also whether “neighbouring pastoralists” are exclusively Afanasievo‑related remains untested.
+
+Overall:
+The adjudication correctly isolates scope and cites real sources (Nature 2021, Current Biology 2025), but treats “local” as a parsimony inference rather than positive proof. Thus the gate verdict reads as settled when an open genomic gap keeps the substantive claim provisional; the primary verdict is only partially supported.

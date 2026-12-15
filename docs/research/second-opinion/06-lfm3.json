@@ -1,0 +1,22 @@
+{
+  "motion": "06",
+  "verdict": "PARTIAL",
+  "opinion": "VERDICT: PARTIAL\n\n**Claims:** The adjudication asserts that RRF fusion (k=60) is the provisional default for Gate\u202f1 and dense\u2011only as fallback floor; no reranker default before measurement with both sides at 0.50 confidence on F1b/F2/F3. It also claims ADR status EXPERIMENT REQUIRED was closed via a 10\u2011minute infeasibility fallback (corpus 2,407 docs, zero S2/romanization queries) and that BGE\u2011M3\u2019s sparse\u2011weight cost claim was verified in\u2011run.\n\n**Dissent:** Bolt\u2011E4B explicitly disagrees with the primary verdict, saying \u201cPASS (full)\u201d implies resolution while ADR remains EXPERIMENT REQUIRED; it also flags two unverifiable claims (the feasibility check and the model\u2011card inference). The decision\u2019s reliance on a provisional default and the risk that fallback becomes permanent if corpus <1,000 docs or query logs lack S1/S2 entries is not adequately addressed.\n\n**Alternative:** The strongest surviving alternative is to make the infeasibility fallback permanent \u2014 i.e., if the operator\u2019s corpus stays under 1,000 documents or historical queries miss enough exact\u2011token/romanization matches, ADR never resolves and the principal remains \u201cprovisional\u201d indefinitely. This operational risk was noted but treated as a candidate follow\u2011up rather than core methodological dispute.\n\n**Overall:** The primary verdict is partially supported by seat discipline, metrics, and decision structure, yet it leaves the experimental requirement unresolved and does not guarantee that fallback will stay permanent; therefore I dissent from full PASS support.",
+  "overall_assessment": "VERDICT: PARTIAL\n\n**Claims:** The adjudication asserts that RRF fusion (k=60) is the provisional default for Gate\u202f1 and dense\u2011only as fallback floor; no reranker default before measurement with both sides at 0.50 confidence on F1b/F2/F3. It also claims ADR status EXPERIMENT REQUIRED was closed via a 10\u2011minute infeasibility fallback (corpus 2,407 docs, zero S2/romanization queries) and that BGE\u2011M3\u2019s sparse\u2011weight cost claim was verified in\u2011run.\n\n**Dissent:** Bolt\u2011E4B explicitly disagrees with the primary verdict, saying \u201cPASS (full)\u201d implies resolution while ADR remains EXPERIMENT REQUIRED; it also flags two unverifiable claims (the feasibility check and the model\u2011card inference). The decision\u2019s reliance on a provisional default and the risk that fallback becomes permanent if corpus <1,000 docs or query logs lack S1/S2 entries is not adequately addressed.\n\n**Alternative:** The strongest surviving alternative is to make the infeasibility fallback permanent \u2014 i.e., if the operator\u2019s corpus stays under 1,000 documents or historical queries miss enough exact\u2011token/romanization matches, ADR never resolves and the principal remains \u201cprovisional\u201d indefinitely. This operational risk was noted but treated as a candidate follow\u2011up rather than core methodological dispute.\n\n**Overall:** The primary verdict is partially supported by seat discipline, metrics, and decision structure, yet it leaves the experimental requirement unresolved and does not guarantee that fallback will stay permanent; therefore I dissent from full PASS support.",
+  "_source": {
+    "model": "lfm3-1.7b-qad-q4",
+    "lane": "http://127.0.0.1:8097/v1",
+    "mode": "free-text (thinking model; not a structured-JSON auditor)",
+    "artifact": "ops/research/adjudications/debate-06/06-adjudication.md",
+    "evidence": null,
+    "finish": "stop",
+    "usage": {
+      "completion_tokens": 5946,
+      "prompt_tokens": 2666,
+      "total_tokens": 8612,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    }
+  }
+}

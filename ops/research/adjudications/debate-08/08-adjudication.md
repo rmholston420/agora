@@ -159,3 +159,21 @@ experiment + its calibration land. Per the 07 note, 08 must report gain vs both
 the 06 principal and the dense-only floor — the arm structure does exactly that
 (one-shot hybrid = 06 baseline; free-form = the naive floor). **Next in the
 pre-registered order: 09.**
+
+## LFM3-1.7B second opinion (:8097, 2026-12-14)
+
+- **verdict: PARTIAL** (finish=stop; independent family — LFM3 QAD-Q4 CPU lane, free-text mode per ops/research/second_opinion_lfm3.py)
+
+> VERDICT: PARTIAL
+
+Claims:
+The motion asserts explicit stopping/coverage/provenance/freshness policies, adopts option (c) bounded adaptive controller as the provisional default pending a compute‑matched comparison, and cites ADR‑0083 draw #21 = 0/0 with five D3 elements marked PASS.
+
+Dissent:
+I challenge the view that coverage/confidence signals are merely advisory because they are fallible and could prematurely halt correct searches, and I find no record of completing the calibration pilot (novelty threshold on embedding similarity and source‑independence) before running the experiment.
+
+Alternative:
+The strongest surviving alternative underweighted is arm 2 + source‑independence check — a minimal two‑check mechanical policy (novelty >0.92, URL/domain dedup) that can serve as a logged terminal decision if it exceeds 3a on all metrics.
+
+Overall:
+Thus the PASS verdict is procedural only and overstates substantive approval, so I rate PARTIAL rather than full support.

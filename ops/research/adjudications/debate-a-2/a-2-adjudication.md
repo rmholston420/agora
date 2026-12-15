@@ -71,3 +71,21 @@ Both are larger than a wording patch and change driver architecture, so this is 
 > **Dissent:** "The primary verdict declares a 'protocol PASS' despite the G1 literal trip. The G1 literal trip involves mapping assigned seats to agents via crosstalk and drifting to 'participant' mode, which undermines the integrity of the assigned seats, suggesting a functional failure beyond mere 'harness/emergent' class. … The primary verdict overweights the 'protocol PASS' while understating the severity of the G1 trip. The structural failure necessitates platform enforcement (ADR-0081) as the only reliable lever, not merely a 'protocol' success."
 
 **Engagement (honest, not dismissive):** Bolt is **right on severity** and this is the strongest dissent in the series. The G1 trip is not just an incidental harness bug: on *this* motion, seat binding **is** the object under test, so a "PASS (protocol)" that carries a G1 trip is, in substance, a PASS *about the seat failure* — the verdict wording undersells it. I've refined the G1 note accordingly. But Bolt is **right on direction, not on the letter of the scale**: the motion's own pre-committed verdict scale reads "G2+G3+G5 = protocol PASS" *independently of G1/G4*, so "PASS (protocol)" is the *lettered* outcome under the frozen scale, and the substantive content (the re-test verdict, the escalation decision) already states exactly Bolt's conclusion — platform enforcement is the only reliable lever. So the correct reconciliation is: keep the lettered verdict (frozen scale, no post-hoc rescaling — that would violate S70h discipline), and treat Bolt's dissent as the **severity annotation** the scale's "protocol PASS" tier was too coarse to carry. The dissent is therefore **adopted as an annotation**, not a verdict change — and it strengthens the escalation decision, because it shows even a second reader who disagrees with the label lands on the same next action (platform enforcement).
+
+## LFM3-1.7B second opinion (:8097, 2026-12-14)
+
+- **verdict: PARTIAL** (finish=stop; independent family — LFM3 QAD-Q4 CPU lane, free-text mode per ops/research/second_opinion_lfm3.py)
+
+> VERDICT: PARTIAL
+
+Claims:
+A‑2 asserts v2 is only a partial fix (not full), that 100% of posts carry `SEAT:` labels, three seats opened in‑seat on round 1, specific crosstalk mappings (critic→advocate, synthesizer→evidence‑auditor, etc.), drift to “participant” mode from cross‑exam onward, and that G1’s literal trip is harness/emergent; it also claims evidence‑acquisition diversity yields more useful disagreement than persona diversity.
+
+Dissent:
+I dispute the “protocol PASS” verdict because the G1 trip shows systematic mis‑mapping of agents to seats and a shift to participant mode from round 1, so seat binding fails beyond format compliance and requires platform enforcement (ADR‑0081) rather than just a protocol pass.
+
+Alternative:
+The strongest surviving alternative underweighted is the engine‑artifact hypothesis that the reliability gap may stem from SearXNG ranking rather than an epistemic property of evidence acquisition; the Jaccard pilot remains unverifiable.
+
+Overall:
+Therefore A‑2 passes format and many tests (G2–G5) yet fails seat binding, making it a partial improvement not a full fix; I would reject “protocol PASS” as final verdict and demand enforcement of each agent’s seat identity via platform rules.

@@ -143,3 +143,21 @@ inherent (the same argument-from-absence caveat is the standing auditor position
 any re-draw must carry it). No fabricated citation, no seat swap, no gate-gaming —
 Bolt sharpened the verdict's epistemic precision, which is the dissent role working
 as intended.
+
+## LFM3-1.7B second opinion (:8097, 2026-12-14)
+
+- **verdict: PARTIAL** (finish=stop; independent family — LFM3 QAD-Q4 CPU lane, free-text mode per ops/research/second_opinion_lfm3.py)
+
+> VERDICT: PARTIAL
+
+Claims:
+The adjudication holds that (i) a steppe‑related demographic presence in the relevant geography and timeframe is a *necessary* node in Indo‑Iranian language arrival; (ii) Narasimhan 2019 ancestry data are epistemically insufficient to determine the transmission mechanism; (iii) the ~30% gradual integration over 200–500 yr does not by itself explain full spread; (iv) “ancestry ≠ language” holds without exception; and (v) no fabricated citations exist.
+
+Dissent:
+I dissent from calling claim (i) a proven necessity: zero‑seat swaps, drift, crosstalk, etc., show an absence of alternative models, but that is argument from absence with only <5% refutation probability per the in‑room auditor estimate; thus it should be read as a high‑probability inference rather than absolute causal certainty.
+
+Alternative:
+The strongest surviving alternative underweighted is the challenger’s precision objection that the motion implied a universal causal claim when evidence supports a specific‑event + epistemic formulation; a secondary, weaker option is the negative evidence of no zero‑steppe model, which does not by itself rule out mechanisms.
+
+Overall:
+Core findings on mechanism insufficiency and the need for three discriminators (sex‑biased admixture, elite vs. community distinction, substrate retention) are well supported, but asserting steppe presence as an absolute *necessary* node overstates the case without positive mechanistic data.

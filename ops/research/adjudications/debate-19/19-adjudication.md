@@ -123,3 +123,21 @@ Bolt-E4B (:8092 CPU) — `docs/research/second-opinion/19.md-bolt.json`:
   note reinforced.**
 - **Net: Bolt corroborates the technical core (4/4) and re-states the
   already-handled label-semantics caveat. Streak unaffected.**
+
+## LFM3-1.7B second opinion (:8097, 2026-12-14)
+
+- **verdict: PARTIAL** (finish=stop; independent family — LFM3 QAD-Q4 CPU lane, free-text mode per ops/research/second_opinion_lfm3.py)
+
+> VERDICT: PARTIAL
+
+Claims:
+Motion 19 asserts that assuming durable execution equals exactly-once; the adjudication says DBOS/Postgres durability is at-least-once, not exactly-once, and that only the irreversibly-external tier gets an exactly-once guarantee via idempotency-key + dedup. It also claims every retriable state-changing operation declares a stable operation identity plus a named delivery mode (e.g., safe-retry/at-most-once) rather than silently assuming no-idempotency-support away, and that “no-op” is not blocked pending classification.
+
+Dissent:
+I challenge the at-least-once durability claim because the cited DBOS docs (dbos.dev/durable-execution, co-locating-workflow-state-with-your-data, background-jobs, crash-window table) are unverifiable and no independent review has confirmed them; crash-injection battery results have not yet been measured, so the “INTERP” status remains unproven. The retracted `durare` SDK citation (github.com/SamuelXing/dure) adds no load-bearing support.
+
+Alternative:
+The debate underweighted two genuine open items: whether the ~90% cheap/reversible tier’s declaration should be “required” or merely “recommended,” and how unmeasured tool inventory drives confidence spread (0.62–0.80), which could shift seat-level conclusions until a full inventory count is taken.
+
+Overall:
+The artifact correctly gated G1–G5, rejected the global “durable = exactly-once” assumption, but leaves required-vs-recommended and confidence-spread unresolved pending tool-inventory and crash-injection data; thus it passes gates only partially.

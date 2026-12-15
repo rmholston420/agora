@@ -1,0 +1,22 @@
+{
+  "motion": "19",
+  "verdict": "PARTIAL",
+  "opinion": "VERDICT: PARTIAL  \n\n**Claims:** Motion 19 asserts that assuming durable execution equals exactly-once; the adjudication says DBOS/Postgres durability is at-least-once, not exactly-once, and that only the irreversibly-external tier gets an exactly-once guarantee via idempotency-key + dedup. It also claims every retriable state-changing operation declares a stable operation identity plus a named delivery mode (e.g., safe-retry/at-most-once) rather than silently assuming no-idempotency-support away, and that \u201cno-op\u201d is not blocked pending classification.  \n\n**Dissent:** I challenge the at-least-once durability claim because the cited DBOS docs (dbos.dev/durable-execution, co-locating-workflow-state-with-your-data, background-jobs, crash-window table) are unverifiable and no independent review has confirmed them; crash-injection battery results have not yet been measured, so the \u201cINTERP\u201d status remains unproven. The retracted `durare` SDK citation (github.com/SamuelXing/dure) adds no load-bearing support.  \n\n**Alternative:** The debate underweighted two genuine open items: whether the ~90% cheap/reversible tier\u2019s declaration should be \u201crequired\u201d or merely \u201crecommended,\u201d and how unmeasured tool inventory drives confidence spread (0.62\u20130.80), which could shift seat-level conclusions until a full inventory count is taken.  \n\n**Overall:** The artifact correctly gated G1\u2013G5, rejected the global \u201cdurable = exactly-once\u201d assumption, but leaves required-vs-recommended and confidence-spread unresolved pending tool-inventory and crash-injection data; thus it passes gates only partially.",
+  "overall_assessment": "VERDICT: PARTIAL  \n\n**Claims:** Motion 19 asserts that assuming durable execution equals exactly-once; the adjudication says DBOS/Postgres durability is at-least-once, not exactly-once, and that only the irreversibly-external tier gets an exactly-once guarantee via idempotency-key + dedup. It also claims every retriable state-changing operation declares a stable operation identity plus a named delivery mode (e.g., safe-retry/at-most-once) rather than silently assuming no-idempotency-support away, and that \u201cno-op\u201d is not blocked pending classification.  \n\n**Dissent:** I challenge the at-least-once durability claim because the cited DBOS docs (dbos.dev/durable-execution, co-locating-workflow-state-with-your-data, background-jobs, crash-window table) are unverifiable and no independent review has confirmed them; crash-injection battery results have not yet been measured, so the \u201cINTERP\u201d status remains unproven. The retracted `durare` SDK citation (github.com/SamuelXing/dure) adds no load-bearing support.  \n\n**Alternative:** The debate underweighted two genuine open items: whether the ~90% cheap/reversible tier\u2019s declaration should be \u201crequired\u201d or merely \u201crecommended,\u201d and how unmeasured tool inventory drives confidence spread (0.62\u20130.80), which could shift seat-level conclusions until a full inventory count is taken.  \n\n**Overall:** The artifact correctly gated G1\u2013G5, rejected the global \u201cdurable = exactly-once\u201d assumption, but leaves required-vs-recommended and confidence-spread unresolved pending tool-inventory and crash-injection data; thus it passes gates only partially.",
+  "_source": {
+    "model": "lfm3-1.7b-qad-q4",
+    "lane": "http://127.0.0.1:8097/v1",
+    "mode": "free-text (thinking model; not a structured-JSON auditor)",
+    "artifact": "ops/research/adjudications/debate-19/19-adjudication.md",
+    "evidence": null,
+    "finish": "stop",
+    "usage": {
+      "completion_tokens": 3436,
+      "prompt_tokens": 2163,
+      "total_tokens": 5599,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    }
+  }
+}

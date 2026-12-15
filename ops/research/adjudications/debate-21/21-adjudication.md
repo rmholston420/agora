@@ -164,3 +164,21 @@ Bolt-E4B (:8092 CPU) — `docs/research/second-opinion/21.md-bolt.json`:
 
 `ops/research/adjudications/debate-21/` (this file + transcript + state +
 metrics + close report), Bolt: `docs/research/second-opinion/21.md-bolt.json`.
+
+## LFM3-1.7B second opinion (:8097, 2026-12-14)
+
+- **verdict: PARTIAL** (finish=stop; independent family — LFM3 QAD-Q4 CPU lane, free-text mode per ops/research/second_opinion_lfm3.py)
+
+> VERDICT: PARTIAL
+
+Claims:
+The motion (D3) demands a declared‑key routing table as the primary discipline over implicit operator judgment for the GPU‑spend layer; seat telemetry (ADR‑0083) reports 40 model calls and ~1.28 M tokens with driver/CLI agreement on in‑seat 17/17 and zero crosstalk/drift, but these figures are presented as authoritative without independent source links; Gates G1–G5 all PASS and the decision adopts option (c) – declared‑key table + named overrides, failover‑as‑evidence – as infrastructure.
+
+Dissent:
+I dispute that primary‑discipline is “unresolved” because Bolt’s second opinion argues EXPERIMENT REQUIRED is too passive and should be provisionally accepted pending experiment results; the token count and model‑call totals lack verifiable sources, and seat‑map resolution via driver telemetry cannot be independently confirmed.
+
+Alternative:
+The strongest surviving alternative underweighted is option (b) – treating operator judgment as primary or using a 7‑line config floor versus a multi‑section ceiling – which Bolt correctly calls “the right discipline for this stack,” yet no seat converged on it, leaving that choice untested.
+
+Overall:
+All five gates pass and the five infrastructure components are unconditionally adopted now, but the core primary‑discipline question is still deferred to an experiment; therefore the verdict is partial – infrastructure is supported while the routing‑policy discipline itself remains unresolved.

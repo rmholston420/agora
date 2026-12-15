@@ -1,0 +1,22 @@
+{
+  "motion": "18",
+  "verdict": "PARTIAL",
+  "opinion": "VERDICT: PARTIAL\n\n**Claims:** The artifact asserts that `TaskGroup` has no `max_concurrency`, that bounded admission is a separate semaphore/queue rather than TaskGroup concurrency control, and calls the 2%/10% orphan thresholds \u201cexplicitly SPECULATION with no measurement.\u201d It also declares the primary workflow default remains unresolved until the 30\u2011trial `orphan_ratio` pre\u2011gate. These are factual assertions about CPython behavior, infrastructure asymmetry, and decision rules.\n\n**Dissent:** I disagree that PASS (full) clears the substantive question; the adjudication itself states it is not a claim that the motion\u2019s substance is settled and that the primary stays open pending `orphan_ratio`. Treating the gate as fully resolved overstates the outcome, especially since Bolt cannot independently confirm zero fabrication.\n\n**Alternative:** The strongest surviving alternative underweighted is (b) untracked\u2011primary (operator memory as supervisor for N\u22645), which remains equally plausible until the orphan_ratio data are collected.\n\n**Overall:** Gates G1\u2013G5 and the decision artifact hierarchy are sound, but the core primary issue\u2014whether a leak exists in the default workflow\u2014is unresolved; thus the verdict is only partially supported.",
+  "overall_assessment": "VERDICT: PARTIAL\n\n**Claims:** The artifact asserts that `TaskGroup` has no `max_concurrency`, that bounded admission is a separate semaphore/queue rather than TaskGroup concurrency control, and calls the 2%/10% orphan thresholds \u201cexplicitly SPECULATION with no measurement.\u201d It also declares the primary workflow default remains unresolved until the 30\u2011trial `orphan_ratio` pre\u2011gate. These are factual assertions about CPython behavior, infrastructure asymmetry, and decision rules.\n\n**Dissent:** I disagree that PASS (full) clears the substantive question; the adjudication itself states it is not a claim that the motion\u2019s substance is settled and that the primary stays open pending `orphan_ratio`. Treating the gate as fully resolved overstates the outcome, especially since Bolt cannot independently confirm zero fabrication.\n\n**Alternative:** The strongest surviving alternative underweighted is (b) untracked\u2011primary (operator memory as supervisor for N\u22645), which remains equally plausible until the orphan_ratio data are collected.\n\n**Overall:** Gates G1\u2013G5 and the decision artifact hierarchy are sound, but the core primary issue\u2014whether a leak exists in the default workflow\u2014is unresolved; thus the verdict is only partially supported.",
+  "_source": {
+    "model": "lfm3-1.7b-qad-q4",
+    "lane": "http://127.0.0.1:8097/v1",
+    "mode": "free-text (thinking model; not a structured-JSON auditor)",
+    "artifact": "ops/research/adjudications/debate-18/18-adjudication.md",
+    "evidence": null,
+    "finish": "stop",
+    "usage": {
+      "completion_tokens": 4180,
+      "prompt_tokens": 2488,
+      "total_tokens": 6668,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    }
+  }
+}

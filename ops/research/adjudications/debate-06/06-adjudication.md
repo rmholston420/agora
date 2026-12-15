@@ -146,3 +146,21 @@ floor for 07/08 regardless. The sub-arc dependency (05→06→07→08) is now
 explicit in the ADR: 07 (GraphRAG) and 08 (autonomy-bounding) will be
 fired next in the pre-registered order and must report against both
 floors.
+
+## LFM3-1.7B second opinion (:8097, 2026-12-14)
+
+- **verdict: PARTIAL** (finish=stop; independent family — LFM3 QAD-Q4 CPU lane, free-text mode per ops/research/second_opinion_lfm3.py)
+
+> VERDICT: PARTIAL
+
+Claims:
+The adjudication asserts that RRF fusion (k=60) is the provisional default for Gate 1 and dense‑only as fallback floor; no reranker default before measurement with both sides at 0.50 confidence on F1b/F2/F3. It also claims ADR status EXPERIMENT REQUIRED was closed via a 10‑minute infeasibility fallback (corpus 2,407 docs, zero S2/romanization queries) and that BGE‑M3’s sparse‑weight cost claim was verified in‑run.
+
+Dissent:
+Bolt‑E4B explicitly disagrees with the primary verdict, saying “PASS (full)” implies resolution while ADR remains EXPERIMENT REQUIRED; it also flags two unverifiable claims (the feasibility check and the model‑card inference). The decision’s reliance on a provisional default and the risk that fallback becomes permanent if corpus <1,000 docs or query logs lack S1/S2 entries is not adequately addressed.
+
+Alternative:
+The strongest surviving alternative is to make the infeasibility fallback permanent — i.e., if the operator’s corpus stays under 1,000 documents or historical queries miss enough exact‑token/romanization matches, ADR never resolves and the principal remains “provisional” indefinitely. This operational risk was noted but treated as a candidate follow‑up rather than core methodological dispute.
+
+Overall:
+The primary verdict is partially supported by seat discipline, metrics, and decision structure, yet it leaves the experimental requirement unresolved and does not guarantee that fallback will stay permanent; therefore I dissent from full PASS support.

@@ -190,3 +190,22 @@ C-3 fix closes the gap on the next run.
 - First live emission of the candidate-pool feature: **WORKED** (3 candidates
   emitted in the round-3 synthesis, correctly labeled "candidates for the
   operator to curate," no auto-run attempted).
+
+## LFM3-1.7B second opinion (:8097, 2026-12-14)
+
+- **verdict: PARTIAL** (finish=stop; independent family — LFM3 QAD-Q4 CPU lane, free-text mode per ops/research/second_opinion_lfm3.py)
+
+> VERDICT: PARTIAL
+
+Claims:
+- The two framings (structured family vs broad lineage) are claimed to be empirically identical for every runnable analysis—two samples at ~1× coverage, 7 kya/2 kma apart—and that “coherent population” over‑claims what f‑statistics measure. This equivalence is not verified; Test 4 shows a three‑way distinction and the claim lacks primary source support.  
+- The room asserts four independent voices converged with a narrow margin; G1–G5 reveal one agent held three seats and the challenger was unseated (C‑3), so independence is largely intra‑agent.
+
+Dissent:
+- I reject “MOTION SUPPORTED as a framing recommendation (narrow margin)” because C‑3 invalidates the four‑seat premise, the empirical equivalence claim lacks verification, and error‑cost arguments depend on uncovered coverage artifacts; thus the narrow‑margin qualifier is unwarranted.
+
+Alternative:
+- The debate underweighted topology‑agnostic “direction in allele‑frequency space of unspecified internal topology” (ANe‑1c) and broad‑lineage parsimony—both listed as candidate motions and named by Bolt as the strongest surviving objection.
+
+Overall:
+- The room correctly isolates a discriminating research program but overstates empirical equivalence; it only supports a conditional framing recommendation pending resolution of seat duplication and coverage control, so the verdict is partial rather than full support.

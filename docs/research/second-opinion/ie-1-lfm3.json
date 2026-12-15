@@ -1,0 +1,22 @@
+{
+  "motion": "ie-1",
+  "verdict": "PARTIAL",
+  "opinion": "VERDICT: PARTIAL  \n\n**Claims:** The motion asserts that the Caucasus\u2013Lower Volga model is *currently* the best explanation for the common origin of Anatolian and other Indo\u2011European branches, treats \u201cIndo\u2011Anatolian\u201d in its broad sense (including non\u2011Anatolian lineages), and cites ~4400\u20134000\u202fBCE CLV ancestry at ~4/5 in Yamnaya and \u22651/10 in Bronze Age central Anatolia. These points are paraphrased from the transcript, not directly sourced.\n\n**Dissent:** I challenge the \u201ccurrently best\u201d label because no Bayesian phylogenetic dating of the Anatolian\u2013non\u2011Anatolian split was produced; the comparison framework (\u0394AIC, nested tests) is unspecified and unverified; the genetic\u2011linguistic bridge remains an unstated premise with no cited study; and all web searches were denied by platform permissions, so every figure is operator framing\u2019s paraphrase. The 0.10 vs 0.18 ancestry difference is unknown.\n\n**Alternative:** The strongest surviving alternative is a \u201cSteppe\u2011only + secondary contact\u201d model: the Anatolian split predates CLV, and the \u22651/10 CLV\u2011related ancestry in central Anatolia is a later admixture event rather than shared origin\u2014this coherent story was flagged as distinct.\n\n**Overall:** The observation layer (CLV ancestry) is uncontested with ~0.65 confidence at that level, but the superlative \u201cbest\u201d lacks verification and defined criteria; I therefore rate the motion as partially supported (~0.55 confidence), noting the platform defect blocked all primary\u2011source checks.",
+  "overall_assessment": "VERDICT: PARTIAL  \n\n**Claims:** The motion asserts that the Caucasus\u2013Lower Volga model is *currently* the best explanation for the common origin of Anatolian and other Indo\u2011European branches, treats \u201cIndo\u2011Anatolian\u201d in its broad sense (including non\u2011Anatolian lineages), and cites ~4400\u20134000\u202fBCE CLV ancestry at ~4/5 in Yamnaya and \u22651/10 in Bronze Age central Anatolia. These points are paraphrased from the transcript, not directly sourced.\n\n**Dissent:** I challenge the \u201ccurrently best\u201d label because no Bayesian phylogenetic dating of the Anatolian\u2013non\u2011Anatolian split was produced; the comparison framework (\u0394AIC, nested tests) is unspecified and unverified; the genetic\u2011linguistic bridge remains an unstated premise with no cited study; and all web searches were denied by platform permissions, so every figure is operator framing\u2019s paraphrase. The 0.10 vs 0.18 ancestry difference is unknown.\n\n**Alternative:** The strongest surviving alternative is a \u201cSteppe\u2011only + secondary contact\u201d model: the Anatolian split predates CLV, and the \u22651/10 CLV\u2011related ancestry in central Anatolia is a later admixture event rather than shared origin\u2014this coherent story was flagged as distinct.\n\n**Overall:** The observation layer (CLV ancestry) is uncontested with ~0.65 confidence at that level, but the superlative \u201cbest\u201d lacks verification and defined criteria; I therefore rate the motion as partially supported (~0.55 confidence), noting the platform defect blocked all primary\u2011source checks.",
+  "_source": {
+    "model": "lfm3-1.7b-qad-q4",
+    "lane": "http://127.0.0.1:8097/v1",
+    "mode": "free-text (thinking model; not a structured-JSON auditor)",
+    "artifact": "ops/research/adjudications/debate-ie-1/ie-1-adjudication.md",
+    "evidence": null,
+    "finish": "stop",
+    "usage": {
+      "completion_tokens": 1832,
+      "prompt_tokens": 2571,
+      "total_tokens": 4403,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    }
+  }
+}

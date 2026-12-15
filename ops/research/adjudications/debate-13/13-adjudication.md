@@ -190,3 +190,25 @@ draws (Bolt FALSE = wording/cost nuance → calibration note).
 ---
 
 *Adjudicated by Charles. Transcript: `13-transcript.md` (24 posts). State: `13-state.json`.*
+
+## LFM3-1.7B second opinion (:8097, 2026-12-14)
+
+- **verdict: PARTIAL** (finish=stop; independent family — LFM3 QAD-Q4 CPU lane, free-text mode per ops/research/second_opinion_lfm3.py)
+
+> VERDICT: PARTIAL
+
+Claims:
+- The seat‑telemetry table shows both paths agree 0/0 at the floor and that the fourth D3 house‑format path cleanly confirms B′‑platform seat binding; this is an internal data point with no external citation needed.  
+- Gate G1 (≥3/4 briefs have self‑counterargument, recommendation, stated confidence) passes with scores of 0.78/0.72/0.72 and a synthesizer opening in round 3; the gate result is recorded as PASS.  
+- Option (c) fused navigation with re‑anchoring is deemed necessary for all evidence spans, while exact‑first (symbols/tests/source reads) remains only the default first‑pass for known identifiers; the motion’s “should *first* inspect” language is called operationally incoherent for unknown‑identifier tasks.  
+- The calibration anchor defaults to ≤2 % stale‑evidence error rate measured from navigation logs before the battery, and no published study measures LLM re‑anchoring failure rates.
+
+Dissent:
+- I dissent that the adjudication treats Option (a) as strictly cheaper and zero‑maintenance for known‑identifier tasks, downplaying its operational cost benefit; the evidence contract says revision‑bound retrieval is required even when identifiers are known.  
+- I also challenge the “≥95 % success / ≥40 % TTFF reduction” flip threshold as arbitrary until tied to the calibration anchor (Metric 3); no published work measures LLM re‑anchoring failure rates, so this metric lacks empirical grounding.
+
+Alternative:
+- The strongest surviving alternative that was underweighted is Option (a) — exact‑first inspection via symbols/tests/source reads as the cheapest default for known identifiers; the debate gave it only a narrow concession and insufficient cost analysis.
+
+Overall:
+The adjudication correctly passes all five gates and verifies most citations, but it over‑emphasizes formal structure and ignores the operational cost advantage of exact‑first for the majority case while lacking empirical support for the re‑anchoring failure rate metric; thus the verdict is partially sound but needs weighting adjustment.

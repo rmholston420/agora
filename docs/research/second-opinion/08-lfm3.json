@@ -1,0 +1,22 @@
+{
+  "motion": "08",
+  "verdict": "PARTIAL",
+  "opinion": "VERDICT: PARTIAL\n\nClaims: The motion asserts explicit stopping/coverage/provenance/freshness policies, adopts option (c) bounded adaptive controller as the provisional default pending a compute\u2011matched comparison, and cites ADR\u20110083 draw #21 = 0/0 with five D3 elements marked PASS.  \nDissent: I challenge the view that coverage/confidence signals are merely advisory because they are fallible and could prematurely halt correct searches, and I find no record of completing the calibration pilot (novelty threshold on embedding similarity and source\u2011independence) before running the experiment.  \nAlternative: The strongest surviving alternative underweighted is arm\u202f2 + source\u2011independence check \u2014 a minimal two\u2011check mechanical policy (novelty >0.92, URL/domain dedup) that can serve as a logged terminal decision if it exceeds 3a on all metrics.  \nOverall: Thus the PASS verdict is procedural only and overstates substantive approval, so I rate PARTIAL rather than full support.",
+  "overall_assessment": "VERDICT: PARTIAL\n\nClaims: The motion asserts explicit stopping/coverage/provenance/freshness policies, adopts option (c) bounded adaptive controller as the provisional default pending a compute\u2011matched comparison, and cites ADR\u20110083 draw #21 = 0/0 with five D3 elements marked PASS.  \nDissent: I challenge the view that coverage/confidence signals are merely advisory because they are fallible and could prematurely halt correct searches, and I find no record of completing the calibration pilot (novelty threshold on embedding similarity and source\u2011independence) before running the experiment.  \nAlternative: The strongest surviving alternative underweighted is arm\u202f2 + source\u2011independence check \u2014 a minimal two\u2011check mechanical policy (novelty >0.92, URL/domain dedup) that can serve as a logged terminal decision if it exceeds 3a on all metrics.  \nOverall: Thus the PASS verdict is procedural only and overstates substantive approval, so I rate PARTIAL rather than full support.",
+  "_source": {
+    "model": "lfm3-1.7b-qad-q4",
+    "lane": "http://127.0.0.1:8097/v1",
+    "mode": "free-text (thinking model; not a structured-JSON auditor)",
+    "artifact": "ops/research/adjudications/debate-08/08-adjudication.md",
+    "evidence": null,
+    "finish": "stop",
+    "usage": {
+      "completion_tokens": 4990,
+      "prompt_tokens": 2911,
+      "total_tokens": 7901,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    }
+  }
+}

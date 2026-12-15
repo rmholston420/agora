@@ -137,3 +137,21 @@ dissent and the case for prioritizing C3; it does not refute any gate (G1–G5 a
 hold) and does not move the option-(c) convergence. Matches the A-5/I-3/13
 "FALSE → calibration note" pattern (Bolt is a second reader converging on the
 record's own preserved minority finding).
+
+## LFM3-1.7B second opinion (:8097, 2026-12-14)
+
+- **verdict: PARTIAL** (finish=stop; independent family — LFM3 QAD-Q4 CPU lane, free-text mode per ops/research/second_opinion_lfm3.py)
+
+> VERDICT: PARTIAL
+
+Claims:
+The adjudication holds that long‑running agent builds should default to one testable vertical slice with a completion contract and treat cross‑cutting refactors as a named exception (Option (c) hybrid); all five gates G1–G5 are reported passed, ADR status is “experiment required”, and the decision artifact specifies identical contracts for every unit plus an explicit exceptions policy.
+
+Dissent:
+I dispute three factual claims. First, I claim the compute‑matched battery cannot adjudicate the framing axis because it only measures outcomes – Bolt’s second opinion argues this ignores how cross‑cutting requirements and context‑death injection affect burden‑of‑proof and primary risk. Second, the 5–10 % per‑slice overhead estimate comes from “mcl‑slice‑development workflow records” without showing the underlying log extraction, so it may be unverified. Third, I claim a cross‑cutting refactor is functionally identical to a larger bounded unit under the same contract – Bolt treats integration‑debt >2× and recoverability <2× as substantive, not merely procedural.
+
+Alternative:
+The debate underweighted the “smallest executable unit” framing (opposition’s view: default = smallest executable unit, exception = decomposition of an executable unit) and missed presenting cross‑cutting refactors as a distinct named exception class rather than just decomposing an existing feature. This omission leaves burden‑of‑proof allocation and primary‑risk choice unresolved.
+
+Overall:
+Option (c) and the need for experiment are well‑supported by the gates and Bolt’s convergence, but the artifact overstates resolution of the unresolved framing axis – it does not define operational protocol C3 to allocate burden‑of‑proof or primary risk. Hence the verdict is partial: correct on policy content yet incomplete on the critical ergonomics question.

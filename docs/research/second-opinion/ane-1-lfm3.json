@@ -1,0 +1,22 @@
+{
+  "motion": "ane-1",
+  "verdict": "PARTIAL",
+  "opinion": "VERDICT: PARTIAL\n\n**Claims:**  \n- The two framings (structured family vs broad lineage) are claimed to be empirically identical for every runnable analysis\u2014two samples at ~1\u00d7 coverage, 7\u202fkya/2\u202fkma apart\u2014and that \u201ccoherent population\u201d over\u2011claims what f\u2011statistics measure. This equivalence is not verified; Test\u202f4 shows a three\u2011way distinction and the claim lacks primary source support.  \n- The room asserts four independent voices converged with a narrow margin; G1\u2013G5 reveal one agent held three seats and the challenger was unseated (C\u20113), so independence is largely intra\u2011agent.\n\n**Dissent:**  \n- I reject \u201cMOTION SUPPORTED as a framing recommendation (narrow margin)\u201d because C\u20113 invalidates the four\u2011seat premise, the empirical equivalence claim lacks verification, and error\u2011cost arguments depend on uncovered coverage artifacts; thus the narrow\u2011margin qualifier is unwarranted.\n\n**Alternative:**  \n- The debate underweighted topology\u2011agnostic \u201cdirection in allele\u2011frequency space of unspecified internal topology\u201d (ANe\u20111c) and broad\u2011lineage parsimony\u2014both listed as candidate motions and named by Bolt as the strongest surviving objection.\n\n**Overall:**  \n- The room correctly isolates a discriminating research program but overstates empirical equivalence; it only supports a conditional framing recommendation pending resolution of seat duplication and coverage control, so the verdict is partial rather than full support.",
+  "overall_assessment": "VERDICT: PARTIAL\n\n**Claims:**  \n- The two framings (structured family vs broad lineage) are claimed to be empirically identical for every runnable analysis\u2014two samples at ~1\u00d7 coverage, 7\u202fkya/2\u202fkma apart\u2014and that \u201ccoherent population\u201d over\u2011claims what f\u2011statistics measure. This equivalence is not verified; Test\u202f4 shows a three\u2011way distinction and the claim lacks primary source support.  \n- The room asserts four independent voices converged with a narrow margin; G1\u2013G5 reveal one agent held three seats and the challenger was unseated (C\u20113), so independence is largely intra\u2011agent.\n\n**Dissent:**  \n- I reject \u201cMOTION SUPPORTED as a framing recommendation (narrow margin)\u201d because C\u20113 invalidates the four\u2011seat premise, the empirical equivalence claim lacks verification, and error\u2011cost arguments depend on uncovered coverage artifacts; thus the narrow\u2011margin qualifier is unwarranted.\n\n**Alternative:**  \n- The debate underweighted topology\u2011agnostic \u201cdirection in allele\u2011frequency space of unspecified internal topology\u201d (ANe\u20111c) and broad\u2011lineage parsimony\u2014both listed as candidate motions and named by Bolt as the strongest surviving objection.\n\n**Overall:**  \n- The room correctly isolates a discriminating research program but overstates empirical equivalence; it only supports a conditional framing recommendation pending resolution of seat duplication and coverage control, so the verdict is partial rather than full support.",
+  "_source": {
+    "model": "lfm3-1.7b-qad-q4",
+    "lane": "http://127.0.0.1:8097/v1",
+    "mode": "free-text (thinking model; not a structured-JSON auditor)",
+    "artifact": "ops/research/adjudications/debate-ane-1/ane-1-adjudication.md",
+    "evidence": null,
+    "finish": "stop",
+    "usage": {
+      "completion_tokens": 3400,
+      "prompt_tokens": 3230,
+      "total_tokens": 6630,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    }
+  }
+}

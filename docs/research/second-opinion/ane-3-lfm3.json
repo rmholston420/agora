@@ -1,0 +1,22 @@
+{
+  "motion": "ane-3",
+  "verdict": "PARTIAL",
+  "opinion": "VERDICT: PARTIAL\n\nClaims: The motion holds that the 13 early Xiaohe\u2011horizon individuals (~2100\u20131700\u202fBCE) are best explained by local demographic persistence and cultural adoption rather than substantial immigration from neighbouring pastoralists (Afanasievo\u2011related groups). The adjudication supports this wording, citing a Dzungarian contrast, an exclusion\u2011power analysis excluding >15% Afanasievo contribution, corroborative proteomic milk protein data \u201csince its founding,\u201d and the 2021 Nature and 2025 Current Biology papers.\n\nDissent: I challenge the claim that no pre\u20112100\u202fBCE Tarim genome exists \u2013 the evidence\u2011auditor only confirms absence in published records up to 2025 (earliest sample ~1623\u202fBCE), so the \u201cpre\u2011Xiaohe gap\u201d remains unverified; likewise, the 72/28 model decomposition is proxy\u2011dependent and G1\u2019s self\u2011counter drops \u201clocal\u201d entirely, implying a best\u2011explanation rather than positive demonstration. The independent milk\u2011protein observation is corroborative but not decisive.\n\nAlternative: A surviving alternative underweighted is that a hidden early Tarim individual from the Dzungarian/Altai/Pamir corridor (2500\u20132000\u202fBCE) or a later crossroads replacement could have introduced substantial pastoralist ancestry, contradicting the exclusion\u2011power result; also whether \u201cneighbouring pastoralists\u201d are exclusively Afanasievo\u2011related remains untested.\n\nOverall: The adjudication correctly isolates scope and cites real sources (Nature 2021, Current Biology 2025), but treats \u201clocal\u201d as a parsimony inference rather than positive proof. Thus the gate verdict reads as settled when an open genomic gap keeps the substantive claim provisional; the primary verdict is only partially supported.",
+  "overall_assessment": "VERDICT: PARTIAL\n\nClaims: The motion holds that the 13 early Xiaohe\u2011horizon individuals (~2100\u20131700\u202fBCE) are best explained by local demographic persistence and cultural adoption rather than substantial immigration from neighbouring pastoralists (Afanasievo\u2011related groups). The adjudication supports this wording, citing a Dzungarian contrast, an exclusion\u2011power analysis excluding >15% Afanasievo contribution, corroborative proteomic milk protein data \u201csince its founding,\u201d and the 2021 Nature and 2025 Current Biology papers.\n\nDissent: I challenge the claim that no pre\u20112100\u202fBCE Tarim genome exists \u2013 the evidence\u2011auditor only confirms absence in published records up to 2025 (earliest sample ~1623\u202fBCE), so the \u201cpre\u2011Xiaohe gap\u201d remains unverified; likewise, the 72/28 model decomposition is proxy\u2011dependent and G1\u2019s self\u2011counter drops \u201clocal\u201d entirely, implying a best\u2011explanation rather than positive demonstration. The independent milk\u2011protein observation is corroborative but not decisive.\n\nAlternative: A surviving alternative underweighted is that a hidden early Tarim individual from the Dzungarian/Altai/Pamir corridor (2500\u20132000\u202fBCE) or a later crossroads replacement could have introduced substantial pastoralist ancestry, contradicting the exclusion\u2011power result; also whether \u201cneighbouring pastoralists\u201d are exclusively Afanasievo\u2011related remains untested.\n\nOverall: The adjudication correctly isolates scope and cites real sources (Nature 2021, Current Biology 2025), but treats \u201clocal\u201d as a parsimony inference rather than positive proof. Thus the gate verdict reads as settled when an open genomic gap keeps the substantive claim provisional; the primary verdict is only partially supported.",
+  "_source": {
+    "model": "lfm3-1.7b-qad-q4",
+    "lane": "http://127.0.0.1:8097/v1",
+    "mode": "free-text (thinking model; not a structured-JSON auditor)",
+    "artifact": "ops/research/adjudications/debate-ane-3/ane-3-adjudication.md",
+    "evidence": null,
+    "finish": "stop",
+    "usage": {
+      "completion_tokens": 3282,
+      "prompt_tokens": 3284,
+      "total_tokens": 6566,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    }
+  }
+}

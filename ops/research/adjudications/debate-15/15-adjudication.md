@@ -177,3 +177,21 @@ adjudication correctly dismissed as not compromising the G5 gate."
 `15-adjudication.md` + `15-transcript.md` + `15-bolt.json` committed; room
 archived after commit; next = **A-4** (D1, provenance-aware memory vs larger
 context window, `ops/research/motions/a-4.md`, fire-ready).
+
+## LFM3-1.7B second opinion (:8097, 2026-12-14)
+
+- **verdict: SUPPORTED** (finish=stop; independent family — LFM3 QAD-Q4 CPU lane, free-text mode per ops/research/second_opinion_lfm3.py)
+
+> VERDICT: SUPPORTED
+
+Claims:
+Seat telemetry (in_seat 1.000, crosstalk 0.000, drift 0.000) for all four seats matches driver‑end and host‑side CLI; baseline flag‑drop control shows higher drift (0.864/0.091/0.045), indicating no swaps or fifth‑voice drift. G1–G5 each PASS: independence in Round 1, compute‑matched ablation with bounce‑loop cost revision, five D3 synthesis elements, named structural tension, and citation gate with no fabricated sources. Per‑seat scores highlight experimental‑reviewer as strongest; opposition strong on cost point; affirmative honestly calibrated; synthesizer meets all five D3 elements. Decision: option (c) risk‑tiered gates (implemented / tested / independently‑verified / accepted), risk line HIGH, “independently‑verified” qualified by same‑model/modality shift and 0.899 MBPP+ benchmark; ADR status experiment required → closed 2026‑12‑13. Bolt second opinion agrees with primary (6/6 claims supported); only minor flag on author attribution of the MBPP+ paper, dismissed as not compromising G5.
+
+Dissent:
+The reported telemetry metrics are unusually perfect and cannot be independently verified; baseline control suggests drift far above 0.000 for prompt‑only runs, so “in_seat = 1.000” may overstate reality. The claim that metric 5 was revised to add bounce‑loop cost after opposition’s challenge is presented as a genuine protocol change but lacks transcript evidence and could be post‑hoc. Closing the ADR as “experiment required → CLOSED” before measuring local verification cost per task on the shared slot and Jaccard overlap leaves the risk line (HIGH) as a provisional policy rather than an evidence‑based calibration.
+
+Alternative:
+The strongest surviving alternative is that the high‑risk line should remain **temporary and uncalibrated** until measured local verification costs (+3.6% to +511% extra tokens, bounce‑loop false rejects once in five) are obtained; the debate underweighted this as a key uncertainty.
+
+Overall:
+The adjudication correctly separates structural design (settled) from calibration (experiment’s job); it passes all source checks except for unverifiable raw telemetry numbers and a minor author‑attribution issue, so the primary verdict (PASS full = gate verdict, not full settlement) remains valid.

@@ -1,0 +1,22 @@
+{
+  "motion": "10",
+  "verdict": "PARTIAL",
+  "opinion": "VERDICT: PARTIAL\n\nClaims:\n- Motion 10 proposes granting autonomy by risk/reversibility/scope tier, using a scope tracker as the architecture\u2011neutral primary control and a post\u2011hoc log; it declares PASS (full, GATE) and states ADR status EXPERIMENT REQUIRED.\n- It claims that a sandbox three\u2011policy comparison resolves whether the tier adds net cognitive value for this operator.\n\nDissent:\n- The \u201cPASS (full, GATE)\u201d label is presented as final, but the artifact explicitly marks ADR EXPERIMENT REQUIRED and describes the design as provisional; Bolt\u2011E4B also says it agrees_with_primary_verdict: FALSE while claiming six of seven points are supported. No sandbox data or details on the misclassification injection test are provided.\n\nAlternative:\n- The opposition\u2019s alternative\u2014uniform + log + scope tracker primary, tier tertiary (confidence 0.80)\u2014was underweighted and argued to be redundant with a single operator\u2019s file\u2011system knowledge (Premise B).\n\nOverall: The proposal\u2019s structure aligns with human\u2011AI interaction guidelines, yet the ADR status EXPERIMENT REQUIRED and lack of sandbox results mean the tier\u2019s value is unresolved; I therefore rate it only partially settled. A full gate verdict cannot be confirmed until the three\u2011policy battery test yields N values that determine whether attention preservation actually occurs.",
+  "overall_assessment": "VERDICT: PARTIAL\n\nClaims:\n- Motion 10 proposes granting autonomy by risk/reversibility/scope tier, using a scope tracker as the architecture\u2011neutral primary control and a post\u2011hoc log; it declares PASS (full, GATE) and states ADR status EXPERIMENT REQUIRED.\n- It claims that a sandbox three\u2011policy comparison resolves whether the tier adds net cognitive value for this operator.\n\nDissent:\n- The \u201cPASS (full, GATE)\u201d label is presented as final, but the artifact explicitly marks ADR EXPERIMENT REQUIRED and describes the design as provisional; Bolt\u2011E4B also says it agrees_with_primary_verdict: FALSE while claiming six of seven points are supported. No sandbox data or details on the misclassification injection test are provided.\n\nAlternative:\n- The opposition\u2019s alternative\u2014uniform + log + scope tracker primary, tier tertiary (confidence 0.80)\u2014was underweighted and argued to be redundant with a single operator\u2019s file\u2011system knowledge (Premise B).\n\nOverall: The proposal\u2019s structure aligns with human\u2011AI interaction guidelines, yet the ADR status EXPERIMENT REQUIRED and lack of sandbox results mean the tier\u2019s value is unresolved; I therefore rate it only partially settled. A full gate verdict cannot be confirmed until the three\u2011policy battery test yields N values that determine whether attention preservation actually occurs.",
+  "_source": {
+    "model": "lfm3-1.7b-qad-q4",
+    "lane": "http://127.0.0.1:8097/v1",
+    "mode": "free-text (thinking model; not a structured-JSON auditor)",
+    "artifact": "ops/research/adjudications/debate-10/10-adjudication.md",
+    "evidence": null,
+    "finish": "stop",
+    "usage": {
+      "completion_tokens": 4964,
+      "prompt_tokens": 2693,
+      "total_tokens": 7657,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    }
+  }
+}

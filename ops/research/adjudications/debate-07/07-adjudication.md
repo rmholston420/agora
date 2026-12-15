@@ -162,3 +162,25 @@ experiment. The sub-arc dependency (05→06→07→08) holds: **08
 (autonomy-bounding)** will be fired next in the pre-registered order and,
 per the 06 comparator-floor candidate, must report gain vs both the 06
 principal and the dense-only floor.
+
+## LFM3-1.7B second opinion (:8097, 2026-12-14)
+
+- **verdict: PARTIAL** (finish=stop; independent family — LFM3 QAD-Q4 CPU lane, free-text mode per ops/research/second_opinion_lfm3.py)
+
+> VERDICT: PARTIAL
+
+Claims:
+- Motion 07 pits GraphRAG (arXiv:2404.16130) against plain dense RAG for a single‑operator local KB and asks where the graph should sit relative to the 06 hybrid principal; cites run IDs `01a2606d-cfc3`/`01a2606d-cdd3`. The GraphRAG citation is listed as pre‑verified but its content cannot be checked here (unverifiable).  
+- Reported metrics (wall time ≈34.3 min, 26 posts, 53 model calls, ~1.52M tokens) and seat discipline 22/22/0/0 are taken as given.  
+- ADR‑0083 draw #20 = 0/0 with streak 20/20; G1–G5 details (round structure, convergence accounting, zero fabricated citations) are recorded.  
+- Decision artifact presents two candidate designs: (a) graph‑by‑default and (c) specialist adoption gate, with the calibration anchor (corpus snapshot + stratified query log) as the decisive unmeasured variable.  
+- The claim that “the graph surfaces connections the operator didn’t know to ask about” is labeled a SPECULATION; no usability data yet.
+
+Dissent:
+I reject treating “PASS (full, GATE)” as a substantive settlement. The adjudication explicitly states PASS is only a procedural gate verdict and that ADR status remains EXPERIMENT REQUIRED until the calibration anchor is measured; thus Bolt’s assertion that PASS implies resolution is incorrect.
+
+Alternative:
+The debate underweighted workspace/discovery value (usability/navigation) and routing‑heuristic accuracy, both still speculative or unmeasured, while the missing calibration anchor is the prerequisite to collapse the design choice between (a) and (c).
+
+Overall:
+The artifact meets all seat metrics and pre‑registered criteria but leaves the core design decision unresolved until calibration data are collected; therefore it yields a partial gate pass rather than full resolution of Motion 07. The “PASS (full, GATE)” label is procedural only, not a substantive outcome.

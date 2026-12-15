@@ -155,3 +155,22 @@ open until the sandbox 3-policy comparison — specifically the **Arm B fatigue
 calibration** (the single highest-leverage measurement: the N number that
 determines whether the tier's attention-preservation mechanism is even in play
 for this operator). **Next: 11 (19,479 chars — under cap, no truncation needed).**
+
+## LFM3-1.7B second opinion (:8097, 2026-12-14)
+
+- **verdict: PARTIAL** (finish=stop; independent family — LFM3 QAD-Q4 CPU lane, free-text mode per ops/research/second_opinion_lfm3.py)
+
+> VERDICT: PARTIAL
+
+Claims:
+- Motion 10 proposes granting autonomy by risk/reversibility/scope tier, using a scope tracker as the architecture‑neutral primary control and a post‑hoc log; it declares PASS (full, GATE) and states ADR status EXPERIMENT REQUIRED.
+- It claims that a sandbox three‑policy comparison resolves whether the tier adds net cognitive value for this operator.
+
+Dissent:
+- The “PASS (full, GATE)” label is presented as final, but the artifact explicitly marks ADR EXPERIMENT REQUIRED and describes the design as provisional; Bolt‑E4B also says it agrees_with_primary_verdict: FALSE while claiming six of seven points are supported. No sandbox data or details on the misclassification injection test are provided.
+
+Alternative:
+- The opposition’s alternative—uniform + log + scope tracker primary, tier tertiary (confidence 0.80)—was underweighted and argued to be redundant with a single operator’s file‑system knowledge (Premise B).
+
+Overall:
+The proposal’s structure aligns with human‑AI interaction guidelines, yet the ADR status EXPERIMENT REQUIRED and lack of sandbox results mean the tier’s value is unresolved; I therefore rate it only partially settled. A full gate verdict cannot be confirmed until the three‑policy battery test yields N values that determine whether attention preservation actually occurs.

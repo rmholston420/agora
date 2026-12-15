@@ -72,3 +72,21 @@ Two compounding defects made live verification impossible for forum seats:
 **The search infrastructure itself is healthy** — a direct `TavilyProvider` call from inside the worker returned real results in <20s, and `AGORA_SEARCH_PROVIDER=tavily` is correctly configured. The failure is purely the permission gate + the silent-denial rendering.
 
 This is a real Agora product gap (any future permission gate — `use_library` included — would produce the same silent loop), not a benchmark artifact. Recommend an ADR.
+
+## LFM3-1.7B second opinion (:8097, 2026-12-14)
+
+- **verdict: PARTIAL** (finish=stop; independent family — LFM3 QAD-Q4 CPU lane, free-text mode per ops/research/second_opinion_lfm3.py)
+
+> VERDICT: PARTIAL
+
+Claims:
+The motion asserts that the Caucasus–Lower Volga model is *currently* the best explanation for the common origin of Anatolian and other Indo‑European branches, treats “Indo‑Anatolian” in its broad sense (including non‑Anatolian lineages), and cites ~4400–4000 BCE CLV ancestry at ~4/5 in Yamnaya and ≥1/10 in Bronze Age central Anatolia. These points are paraphrased from the transcript, not directly sourced.
+
+Dissent:
+I challenge the “currently best” label because no Bayesian phylogenetic dating of the Anatolian–non‑Anatolian split was produced; the comparison framework (ΔAIC, nested tests) is unspecified and unverified; the genetic‑linguistic bridge remains an unstated premise with no cited study; and all web searches were denied by platform permissions, so every figure is operator framing’s paraphrase. The 0.10 vs 0.18 ancestry difference is unknown.
+
+Alternative:
+The strongest surviving alternative is a “Steppe‑only + secondary contact” model: the Anatolian split predates CLV, and the ≥1/10 CLV‑related ancestry in central Anatolia is a later admixture event rather than shared origin—this coherent story was flagged as distinct.
+
+Overall:
+The observation layer (CLV ancestry) is uncontested with ~0.65 confidence at that level, but the superlative “best” lacks verification and defined criteria; I therefore rate the motion as partially supported (~0.55 confidence), noting the platform defect blocked all primary‑source checks.
