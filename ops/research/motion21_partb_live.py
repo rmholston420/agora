@@ -70,6 +70,11 @@ EXPECTED_COMPLETIONS_MIN, EXPECTED_COMPLETIONS_MAX = 24, 90
 UFW_NETS = ("172.25.0.0/16", "172.26.0.0/16")
 
 
+# The launcher (launch_debate.sh) hardcodes this PVID for the debate seats.
+# Pre-flight 11b checks it has a usable FORUM report (endpoint-blind gate).
+LAUNCHER_PVID = "01a2077f-c474-76b9-81a6-f3fae7bbf0f3"
+
+
 def _ufw_allow_proxy() -> None:
     """Idempotently allow both agora-app nets -> host:PROXY_PORT (container can
     reach the loopback proxy via host.docker.internal / gateway IP)."""
@@ -269,6 +274,51 @@ def preflight() -> None:
         log(f"  10. pre-repoint worker on {cur} (clean baseline)")
     else:
         log(f"  10. worker already at {cur} — will repoint (not a hard red)")
+
+    # 11. endpoint capability demonstrated — MIRROR of the worker's §21.5 boot
+    # tripwire (worker._endpoint_capability_demonstrated): the tripwire only
+    # OPENS at worker boot if some profile version whose endpoint == the
+    # worker's AGORA_MODEL_BASE_URL has a USABLE report. After the repoint the
+    # worker's endpoint is the proxy; without a report, the arm fires green but
+    # EVERY activation stops at capability_blocked before any HTTP call (0
+    # model calls, degenerate run). This is the gap the 2026-12-15 first fire
+    # exposed (green pre-flight, 0-completion degenerate run).
+    proxy_ep = f"http://host.docker.internal:{PROXY_PORT}/v1"
+    n_rep = sql(
+        "select count(*) from capability_reports cr "
+        "join model_profile_versions v on v.id=cr.profile_version_id "
+        f"where cr.usable and rtrim(v.endpoint,'/') = '{proxy_ep}';"
+    )
+    if n_rep != "0":
+        log(
+            f"  11. endpoint capability demonstrated ({n_rep} usable report(s) "
+            f"for {proxy_ep})"
+        )
+    else:
+        reds += 1
+        log(
+            f"  11. RED: no usable capability report for {proxy_ep} — the boot "
+            "tripwire will stay closed and the run degenerates (0 model calls). "
+            "Earn it first: POST /api/model-profiles/<id>/capability-test for a "
+            f"profile version whose endpoint is {proxy_ep}, then re-run preflight."
+        )
+
+    # 11b. the launcher's PVID has a usable FORUM report (seats dispatch as the
+    # forum family; the per-version gate workflow._profile_capability_ok is
+    # ENDPOINT-BLIND — keyed (PVID, family) only). Absent = every activation
+    # stops capability_blocked regardless of point 11.
+    n_forum = sql(
+        "select count(*) from capability_reports "
+        f"where profile_version_id='{LAUNCHER_PVID}' and family='forum' and usable;"
+    )
+    if n_forum != "0":
+        log("  11b. launcher PVID has a usable forum report (endpoint-blind gate)")
+    else:
+        reds += 1
+        log(
+            f"  11b. RED: launcher PVID {LAUNCHER_PVID} has no usable forum "
+            "report — forum dispatch is fail-closed"
+        )
 
     if reds:
         fail(f"pre-flight RED ({reds}) — abort, no GPU touched")
