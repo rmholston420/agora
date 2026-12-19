@@ -1,0 +1,60 @@
+{
+  "motion": "TIER-2 PILOT DECISION: pilot (tasks 03/06/18, 3 seeds, k=5 natural) shows A/B/C decision-correctness all 0.333 (easy=1.0, medium=0.0, hard=0.0); cost/correct A=2839 B=13614 C=18015 tokens (4.8x/6.3x); critique neutral (2/9 changed, 0 improved). Options: (a) full fire 4-5d budget-matched as designed; (b) A+B only (drop C, saves ~21%); (c) 2-task k-budget-matched mid-probe 4-6h first; (d) kill tier-2-existence on the negative pilot. Which option and why? Is the pilot sufficient to settle the question, or does budget-matched k on hard tasks change the picture?",
+  "claims": [
+    {
+      "claim": "A/B/C decision-correctness is all 0.333 across the pilot tasks.",
+      "grade": "supported",
+      "note": "Score table confirms 0.333 for all arms."
+    },
+    {
+      "claim": "Decision-correctness breakdown is easy=1.0, medium=0.0, hard=0.0.",
+      "grade": "supported",
+      "note": "Score table confirms this breakdown for all arms."
+    },
+    {
+      "claim": "Cost/correct is A=2839, B=13614, C=18015 tokens.",
+      "grade": "supported",
+      "note": "Score table confirms these token counts."
+    },
+    {
+      "claim": "Cost ratios are 4.8x (B vs A) and 6.3x (C vs A).",
+      "grade": "supported",
+      "note": "Calculations (13614/2839 \u2248 4.8, 18015/2839 \u2248 6.3) are consistent with the text."
+    },
+    {
+      "claim": "Critique resulted in 2/9 changes, with 0 net improvements.",
+      "grade": "supported",
+      "note": "Text states: '9 critiques \u2192 2 changed, 0 improved, 0 regressed'."
+    },
+    {
+      "claim": "The D arm (4-seat debate) has not yet run.",
+      "grade": "supported",
+      "note": "Text states: 'D arm: not yet run (0/36)'."
+    }
+  ],
+  "confidence_assessment": "The confidence rating regarding the pilot results (correctness, cost, critique impact) is high because they are directly reported in the provided score table and summary text. However, the confidence in the ultimate *decision* (a, b, c, or d) is low because the pilot explicitly states it does not establish the effect of budget-matched k on hard tasks, which is the key unknown.",
+  "strongest_surviving_alternative": "Option (c): Fire a 2-task k-budget-matched mid-probe (06+18, B at k_ref) first, as it directly tests the critical variable (budget-matched k on hard tasks) with minimal time commitment (~4\u20136 h) before committing to the multi-day 'full fire' (a).",
+  "dissent_points": [
+    {
+      "point": "The primary verdict implicitly favors Option (c) by presenting it as the logical next step, but it doesn't explicitly choose it.",
+      "why": "The text frames the pilot as leaning AGAINST the hypothesis, suggesting caution, but the structure does not commit to (c) over (b) or (d); (c) is the only option that resolves the key remaining uncertainty."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The pilot definitively shows no benefit from k=5 debate for decision correctness, making the high cost unjustifiable under current conditions. However, the pilot is insufficient to settle the question due to the untested budget-matched k on hard tasks. Option (c) represents the most scientifically rigorous, low-cost path to resolve the remaining uncertainty.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "/home/rmholston/dev/agora/docs/research/tier2-pilot-readout.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 995,
+      "prompt_tokens": 1797,
+      "total_tokens": 2792,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "finish": "stop"
+  }
+}

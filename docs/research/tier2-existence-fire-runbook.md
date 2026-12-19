@@ -1,7 +1,7 @@
 # a-1 Tier-2-existence — FIRE RUNBOOK
 
-Status: READY (held for operator GO as of 2026-12-11). Pre-flight all-green,
-machinery verified + pushed. :8090 stays FREE for the operator until GO.
+Status: PILOT COMPLETE (2026-12-15 — results-pilot.jsonl, 126 rows / 27 runs;
+see tier2-pilot-readout.md). Full fire HELD for operator GO.
 
 ## What a-1 measures (1 line)
 
@@ -59,18 +59,21 @@ cd /home/rmholston/dev/agora
 PRE_FLIGHT_ONLY=1 bash ops/research/launch_debate.sh 03 ops/research/motions/03.md
 # 2. fire the pilot: 1 task per difficulty band, 3 seeds, natural k=5 (NOT
 #    budget-matched — keep it small). Launch with terminal background=true.
-python3 ops/research/tier2-ablation/run_tier2_abc.py --tasks 03 06 18 --arms A B C --seeds 3 --k 5
-#    (03=easy, 06=medium, 18=hard. ~90 completions at ~3K tok = ~1.5-2M tok ->
+python3 ops/research/tier2-ablation/run_tier2_abc.py --tasks 03 06 18 --arms A B C --seeds 3 --k 5 --out results-pilot.jsonl
+#    (03=easy, 06=medium, 18=hard. ~126 completions at ~3K tok = ~0.55M tok ->
 #     ~1.5-3 h at ~35 tok/s on the single slot)
 # 3. score the pilot (zero-GPU) — real tok/s + first directional correctness read
-python3 ops/research/tier2-ablation/score_tier2_ablation.py
+python3 ops/research/tier2-ablation/score_tier2_ablation.py --input ops/research/tier2-ablation/results-pilot.jsonl
 # 4. operator re-confirms the full fire with measured data
 ```
 
-The pilot is **resumable into the full run** (the runner skips completed
-(task,seed,gen) rows), so the token spend is not wasted. Note: the pilot's B/C
-run at k=5 (under-budget), so its correctness read is directional, not the final
-budget-matched verdict — the full run does that.
+The pilot runs in its OWN file (`results-pilot.jsonl`) and is NOT resumed
+into the full run. The runner's resumption key is `(arm,task,seed,gen)` — NOT
+k — so pilot rows sitting in the full run's file would be skipped as "done"
+at k=5 (under-budget), silently breaking gate (3) (the C-vs-D ±10% token
+check) and denying the 06/18 B/C arms their budget-matched k. The pilot is a
+directional probe (tok/s + does k=5 debate move correctness); the full run
+answers the budget-matched question from a clean `results.jsonl`.
 
 ### Then: Full A/B/C + Arm D (serial on the slot)
 
@@ -106,3 +109,9 @@ gap (the "price of Tier 2").
    point 8; confirm). D draws the 10M/day social scope + Tavily quota.
 4. **10-min status cadence** on any poll cycle; the D watcher is the long-run
    safety net (80-min stall threshold for the 50-min debates).
+5. **Pilot and full run in separate files** — `results-pilot.jsonl` (pilot)
+   vs `results.jsonl` (full). Resumption is keyed on `(arm,task,seed,gen)`,
+   NOT k: pilot rows in the full run's file are skipped as done at k=5 and
+   silently break the C-vs-D gate. Verify `d_decisions.jsonl` has 36/36 rows
+   before final scoring (a missing extract leaves D's token total
+   under-counted, which distorts the ±10% budget check).

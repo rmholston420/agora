@@ -1,0 +1,131 @@
+{
+  "name": "a-1 Tier-2-existence scoring report",
+  "arms_present": [
+    "A",
+    "B",
+    "C",
+    "D"
+  ],
+  "per_arm_correctness": {
+    "A": 0.3333,
+    "B": 0.3333,
+    "C": 0.3333,
+    "D": 0.0
+  },
+  "per_band_correctness": {
+    "A": {
+      "easy": 1.0,
+      "medium": 0.0,
+      "hard": 0.0
+    },
+    "B": {
+      "easy": 1.0,
+      "medium": 0.0,
+      "hard": 0.0
+    },
+    "C": {
+      "easy": 1.0,
+      "medium": 0.0,
+      "hard": 0.0
+    },
+    "D": {
+      "easy": null,
+      "medium": null,
+      "hard": null
+    }
+  },
+  "per_task": {
+    "A": {
+      "03": {
+        "0": "correct",
+        "1": "correct",
+        "2": "correct"
+      },
+      "06": {
+        "0": "partial",
+        "1": "partial",
+        "2": "partial"
+      },
+      "18": {
+        "0": "miss",
+        "1": "miss",
+        "2": "miss"
+      }
+    },
+    "B": {
+      "03": {
+        "0": "correct",
+        "1": "correct",
+        "2": "correct"
+      },
+      "06": {
+        "0": "partial",
+        "1": "partial",
+        "2": "partial"
+      },
+      "18": {
+        "0": "miss",
+        "1": "partial",
+        "2": "partial"
+      }
+    },
+    "C": {
+      "03": {
+        "0": "correct",
+        "1": "correct",
+        "2": "correct"
+      },
+      "06": {
+        "0": "partial",
+        "1": "partial",
+        "2": "partial"
+      },
+      "18": {
+        "0": "miss",
+        "1": "miss",
+        "2": "miss"
+      }
+    },
+    "D": {}
+  },
+  "secondary": {
+    "cost_per_correct_decision": {
+      "A": 2839,
+      "B": 13614,
+      "C": 18015,
+      "D": 0
+    },
+    "c_self_critique_yield": {
+      "total": 9,
+      "changed": 2,
+      "improved": 0,
+      "regressed": 0,
+      "unchanged": 7
+    },
+    "seed_variance": {
+      "A": 0.4714,
+      "B": 0.4714,
+      "C": 0.4714
+    }
+  },
+  "non_inferiority_gate": {
+    "d_available": false,
+    "c_solved": 1,
+    "d_solved": 0,
+    "within_2_of_12": true,
+    "hard_wins": 4,
+    "hard_of": 4,
+    "hard_ge_3": true,
+    "c_total_tokens": 54046,
+    "d_total_tokens": 0,
+    "budget_within_10pct": false,
+    "tier2_does_not_exist": null,
+    "verdict": "D arm not yet run (run the 12x3 fresh debates, then extract_tier2_d.py, then re-score)"
+  },
+  "counts": {
+    "A": 9,
+    "B": 9,
+    "C": 9,
+    "D": 0
+  }
+}
