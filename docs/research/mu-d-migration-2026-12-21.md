@@ -3,8 +3,10 @@
 Operator changed the main LLM on `:8090` from `qwen3.8-27b-code` to a
 llama.cpp router preset (`~/bench/router/models.ini`, `--models-max 1`,
 bound `127.0.0.1:8090` only). This note records the Agora-side migration.
-No repo code changed; all changes are API/DB config plus one systemd unit
-outside the repo.
+The profile migration itself is API/DB config plus one systemd unit
+outside the repo; the evidence-harness fixes that followed (citation
+gate, quote verifier v2, evidence-duty default, chunked de-framing)
+are repo code — see the commits listed in the follow-up section below.
 
 ## Profile
 
@@ -19,11 +21,15 @@ outside the repo.
 - All 579 enabled `qwen3.8-27b-code` profiles disabled (single UPDATE;
   rows, versions, and capability reports preserved for history). 0 enabled
   qwen profiles remain.
-- Audit: 0 live rooms / 0 active runs reference qwen versions. 1,101
-  enabled agents still point at disabled qwen versions — all historical
-  test fixtures; run_members freeze the profile at run creation, and
-  `dev-default` is only the eval harness's default pin, not runtime
-  dispatch. No re-binding needed.
+- Audit (re-verified 2026-12-21 after the harness closeout): 0 live rooms /
+  0 active runs reference qwen versions; **0 enabled agents are bound to a
+  disabled profile**; 33 enabled agents are bound to `mu-d-main` (the smoke
+  runs); 546 enabled agents have no profile at all — inert roster entries,
+  since run launch is fail-closed on unbound members
+  (`LAUNCH_MEMBER_MISSING` in `research_authorizations.py` /
+  `forum_sessions.py`). Bulk-rebinding them to `mu-d` was deliberately NOT
+  done (unrequested behavior change on historical fixtures; `dev-default`
+  remains only the eval harness's default pin, not runtime dispatch).
 
 ## Capability qualification (§21.5)
 
