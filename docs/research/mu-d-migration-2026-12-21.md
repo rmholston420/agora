@@ -148,3 +148,26 @@ Three fixes landed after run i, each verified live:
 `completed|DONE / synthesis_complete`, 10/10 activations completed.
 The full chain now works from a plain research question with no
 workflow instructions in the frame.
+
+## Forum-mode smoke (2026-12-21, next-top-10 #1)
+
+`forum-smoke-mu-d-20261221a` (run `01a2982c-b1f2…`) exposed two
+sizing/seed facts, not model defects: (1) `create_session` alone
+wakes nobody — FORUM sessions are demand-driven (SOC-5 attention);
+a `POST /rooms/{id}/commands/nudge` operator post seeds the first
+attention derive. (2) The default `agent_social_tokens_per_utc_day`
+(30k) admits only ONE decision per agent on mu-d: each reservation
+is ~24.5k (context + 16k output cap), so decision 2 hit
+`budget.scope_exhausted` and the run finalized `failed|DONE`.
+Forum sessions on mu-d need `agent_social_tokens_per_utc_day` ≥
+~75k (raise all three social ceilings in the policy).
+
+`forum-smoke-mu-d-20261221b` (run `01a29836-6243…`, ceilings
+raised to 200k) PASSED end-to-end: nudge → attention → wakes →
+model calls → 4 agent posts across two rounds, finalized
+`failed|DONE` on the `session_max_activations=6` bound. Round 2
+needed a second nudge: post-derived derive intents dispatched
+during the 300s `social_agent_cooldown_seconds` are consumed, not
+retried. Two round-2 activations hit the pre-existing
+`epoch_mismatch` control-epoch guard at decision 2 (10 such
+activations in the last 30 days DB-wide; not mu-d-specific).
