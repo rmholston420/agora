@@ -181,6 +181,7 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
                     repeat_index=r["repeat_index"],
                     repeated=len(runs) > 1,
                     code_revision=_code_revision(),
+                    database_url=getattr(args, "database_url", None),
                 )
                 for r in runs
             ]
