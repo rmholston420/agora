@@ -240,7 +240,9 @@ async def _members_specs(session: AsyncSession, room_id: str) -> list[MemberSpec
         if agent is None:
             raise not_found("room member agent")
         specs.append(
-            MemberSpec(agent_id=m.agent_id, role=m.protocol_role, stance=m.initial_stance, muted=m.muted, seat=m.seat)
+            MemberSpec(
+                agent_id=m.agent_id, role=m.protocol_role, stance=m.initial_stance, muted=m.muted, seat=m.seat
+            )
         )
     return specs
 
