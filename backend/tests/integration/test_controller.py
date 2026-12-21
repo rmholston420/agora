@@ -36,6 +36,7 @@ from agora.db.models import (
     AgentNote,
     Claim,
     ClaimVersion,
+    Event,
     EvidenceLink,
     Objection,
     Passage,
@@ -692,6 +693,16 @@ async def test_submit_synthesis_sole_action(session_factory) -> None:
         ).scalar_one()
         assert art.state == "complete"
         assert art.referenced_seq >= 1
+        # The persisted synthesis.completed event must carry the real
+        # result fields (finding_count/artifact_id), not the pre-apply
+        # skeleton defaults — MutationService reads req.payload after apply.
+        ev = (
+            await session.execute(
+                select(Event).where(Event.activation_id == act_id, Event.event_type == "synthesis.completed")
+            )
+        ).scalar_one()
+        assert ev.payload["artifact_id"] == artifact_id
+        assert ev.payload["finding_count"] == 1
 
 
 async def test_synthesis_rejects_unsupported_claim(session_factory) -> None:

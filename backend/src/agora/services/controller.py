@@ -1405,7 +1405,6 @@ async def _apply_synthesis(
     by the time the run exits synthesis) is persisted separately by the
     phase-exit driver and is ALWAYS labeled partial."""
     assert isinstance(a, SubmitSynthesis)
-    ids: dict[str, Any] = {}
 
     async def apply(session: AsyncSession) -> None:
         member = (
@@ -1479,9 +1478,15 @@ async def _apply_synthesis(
         )
         session.add(artifact)
         await session.flush()
-        ids["artifact_id"] = artifact.id
-        ids["referenced_seq"] = anchor
-        ids["finding_count"] = len(a.synthesis.supported_findings) + len(a.synthesis.contested_or_unresolved)
+        # Write result fields into the caller's payload dict: MutationService
+        # reads req.payload AFTER apply runs, so the persisted event carries
+        # the real ids/counts (a pre-apply ids.get() skeleton leaked zeros).
+        payload["artifact_id"] = artifact.id
+        payload["state"] = "complete"
+        payload["referenced_seq"] = anchor
+        payload["finding_count"] = len(a.synthesis.supported_findings) + len(
+            a.synthesis.contested_or_unresolved
+        )
 
     result = await c._svc.execute(
         MutationRequest(
@@ -1491,19 +1496,13 @@ async def _apply_synthesis(
             actor_type="agent",
             actor_id=c.agent_id,
             event_type=et,
-            payload={
-                "artifact_id": ids.get("artifact_id", ""),
-                "state": "complete",
-                "referenced_seq": int(ids.get("referenced_seq", 1)),
-                "finding_count": int(ids.get("finding_count", 0)),
-            },
+            payload=payload,
             apply=apply,
             run_id=c.run_id,
             activation_id=c.activation_id,
         )
     )
     _require_success(key, result)
-    payload.update({k: v for k, v in ids.items() if k in ("artifact_id", "referenced_seq", "finding_count")})
 
 
 def _render_synthesis_markdown(a: SubmitSynthesis) -> str:
