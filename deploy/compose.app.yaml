@@ -87,10 +87,12 @@ services:
       AGORA_MODEL_FAKE: "false"
       AGORA_MODEL_BASE_URL: http://host.docker.internal:8090/v1
       AGORA_MODEL_API_KEY: EMPTY
-      # ADR-0058: keyed Tavily is the primary search provider (SearXNG sidecar
-      # kept as the searxng fallback). The API only validates config; the
-      # worker executes searches. Operator key sourced from .env.local.
-      AGORA_SEARCH_PROVIDER: tavily
+      # ADR-0087 (supersedes ADR-0058 primary order): free/local SearXNG is
+      # the primary search provider; Tavily is the exception-only fallback
+      # (keyed, quota-capped — HTTP 432 on 2026-12-21 halted §23 v7).
+      # The API only validates config; the worker executes searches.
+      # Operator key sourced from .env.local, kept wired for fallback flips.
+      AGORA_SEARCH_PROVIDER: searxng
       AGORA_TAVILY_API_KEY: ${AGORA_TAVILY_API_KEY}
       AGORA_TAVILY_BASE_URL: https://api.tavily.com
       AGORA_SEARXNG_URL: http://127.0.0.1:8080
@@ -253,13 +255,14 @@ services:
       AGORA_MODEL_FAKE: "false"
       AGORA_MODEL_BASE_URL: http://host.docker.internal:8090/v1
       AGORA_MODEL_API_KEY: EMPTY
-      # ADR-0058: keyed Tavily is the primary search provider. The worker is
-      # where searches EXECUTE — it reaches api.tavily.com:443 over normal
-      # §12.3 policy (public HTTPS, no loopback pin). The operator key is
-      # sourced from .env.local; it is never visible to the model. The SearXNG
-      # sidecar stays deployed as the searxng fallback (flip the provider back
-      # to use it); its §12.2 loopback pin is AGORA_SEARXNG_URL below.
-      AGORA_SEARCH_PROVIDER: tavily
+      # ADR-0087 (supersedes ADR-0058 primary order): SearXNG is the
+      # primary search provider. The worker is where searches EXECUTE —
+      # loopback pin AGORA_SEARXNG_URL below (§12.2), no external egress.
+      # Tavily (ADR-0058) is retained as the exception-only keyed fallback:
+      # flip AGORA_SEARCH_PROVIDER to tavily when SearXNG's distribution
+      # gate fails or local engines are suspended. The operator key is
+      # sourced from .env.local; it is never visible to the model.
+      AGORA_SEARCH_PROVIDER: searxng
       AGORA_TAVILY_API_KEY: ${AGORA_TAVILY_API_KEY}
       AGORA_TAVILY_BASE_URL: https://api.tavily.com
       AGORA_SEARXNG_URL: http://127.0.0.1:8080

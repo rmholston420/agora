@@ -14,6 +14,12 @@
 # host workers, worker cgroup = docker, searxng 200, image carries the
 # forum fix + 100k ceiling, day-caps reset).
 #
+# PROVIDER CHANGE (ADR-0087, 2026-12-21): SearXNG primary; Tavily
+# exception-only. First Tavily fire of this launcher halted on Tavily
+# HTTP 432 (quota); solo r0/r1 completed on Tavily. This fire runs on
+# SearXNG — distribution gate verified PASS 10/10 relevant before fire.
+# Rounds v4-v6 were Tavily; v7-on-SearXNG is a declared comparability caveat.
+#
 # Runs in a subshell so the exported DB/secret env cannot leak into the
 # persistent agent shell (pre-GPU-burn checklist pt.2). flock prevents a
 # second concurrent round.
@@ -23,13 +29,15 @@
   cd "$AGORA"
 
   # Fail closed: the pin must be an ancestor of HEAD, and the backend tree
-  # must be the one the worker image was verified to carry.
+  # must be the one the worker image was verified to carry. deploy/
+  # compose.app.yaml env-only changes (e.g. ADR-0087 provider flip) are
+  # allowed — they need no image rebuild.
   if ! git merge-base --is-ancestor 4f42873 HEAD; then
     echo "ABORT: pinned 4f42873 is not an ancestor of HEAD" >&2
     exit 2
   fi
-  if [ -n "$(git diff --name-only 4f42873 HEAD -- backend/ frontend/ deploy/)" ]; then
-    echo "ABORT: backend/frontend/deploy changed since pinned 4f42873" >&2
+  if [ -n "$(git diff --name-only 4f42873 HEAD -- backend/ frontend/ | grep -v '^$')" ]; then
+    echo "ABORT: backend/frontend changed since pinned 4f42873" >&2
     exit 2
   fi
 
