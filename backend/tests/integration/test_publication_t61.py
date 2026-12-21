@@ -328,6 +328,7 @@ async def test_t61_independent_isolation_until_publication(session_factory) -> N
                     "new_thread_title": f"t61-{tag}-thread",
                     "kind": "finding",
                     "body": "A substantive independent finding about the containment design.",
+                    "citations": [{"passage_id": pid, "relation": "supports"}],
                 },
                 {
                     "type": "propose_claim",
