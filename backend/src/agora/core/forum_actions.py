@@ -692,7 +692,7 @@ def _prefix_salvage_forum_batch(
         return None
     elem = get_args(model.model_fields["actions"].annotation)[0]
     ta = TypeAdapter(elem)
-    prefix: list[dict] = []
+    prefix: list[dict[str, object]] = []
     for obj in complete:
         try:
             decoded = json.loads(obj)
@@ -773,9 +773,7 @@ def _schema_salvage_forum_batch(
         return None
 
 
-def _truncate_overcap_action_field(
-    data: dict[str, object], loc: list[object], limit: int
-) -> bool:
+def _truncate_overcap_action_field(data: dict[str, object], loc: list[object], limit: int) -> bool:
     """Truncate the string at ``loc`` in-place to ``limit`` chars.
 
     ``loc`` comes from a Pydantic error, so it may contain the
@@ -783,7 +781,7 @@ def _truncate_overcap_action_field(
     that part is not a dict key in the data and is skipped (the node is
     unchanged). Returns False if the path cannot be resolved to a str.
     """
-    parent = data
+    parent: object = data
     for part in loc[:-1]:
         # SIM114 suppressed: the one-line merge form itself exceeds the
         # 110-char limit; the two branches are clearer separated.
@@ -927,7 +925,7 @@ def parse_forum_batch(
             )  # ADR-SDX-024: rescue the complete-batch + stray-closer class
             if isinstance(salvaged, model):
                 return salvaged, None
-            if prefix_salvage:
+            if prefix_salvage and isinstance(raw, str):
                 prefix = _prefix_salvage_forum_batch(raw, model)
                 if prefix is not None:
                     return prefix, None

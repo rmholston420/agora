@@ -66,6 +66,13 @@ from agora.tools.browser_fetch import build_web_fetcher
 from agora.tools.search import build_search_provider
 from agora.tools.transport import FetchResult, web_extract_content_types
 
+
+# DBOS.step is untyped upstream; this typed wrapper keeps mypy from
+# flagging every decorated step as untyped. Decorators use @step().
+def step(**kwargs: Any) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    return DBOS.step(**kwargs)
+
+
 #: Distinct advisory-lock base for tool capacity (§11.1: tool and
 #: inference capacities are distinct resources).
 TOOL_GATE_BASE_KEY = 0xA7A7
@@ -118,7 +125,7 @@ def tool_gate_for(settings: AgoraSettings, *, base_key: int = TOOL_GATE_BASE_KEY
     return InferenceGate(settings, base_key=base_key, slots=max(1, int(settings.AGORA_GLOBAL_TOOL_SLOTS)))
 
 
-@DBOS.step()
+@step()
 @_f6
 async def execute_tool_step(
     activation_id: str, decision_number: int, tool: str, args_raw: dict[str, Any]

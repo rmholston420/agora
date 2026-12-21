@@ -105,6 +105,13 @@ from agora.services.stances import StanceService
 from agora.settings import AgoraSettings, endpoint_in_trust_domain
 from agora.telemetry import otel
 
+
+# DBOS.step is untyped upstream; this typed wrapper keeps mypy from
+# flagging every decorated step as untyped. Decorators use @step().
+def step(**kwargs: Any) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    return DBOS.step(**kwargs)
+
+
 #: Pinned workflow compatibility version (spec §9.6): a breaking change to
 #: step order/identity must bump this; incompatible startup is blocked by
 #: the recovery reconcile (T3.7).
@@ -183,7 +190,7 @@ def _require(key: str) -> Any:
 
 
 # Motion 03-F6 / ADR-0015 option (c): the code-version checkpoint decorator for
-# the activation's durable steps. Applied UNDER @DBOS.step() on each step; a
+# the activation's durable steps. Applied UNDER @step() on each step; a
 # no-op unless AGORA_FEATURE_F6_CODE_RECONCILE is open (see checkpoint_step).
 _f6 = f6_instrumented(
     get_settings=lambda: _require("settings"),
@@ -344,7 +351,7 @@ async def _load_role(session: AsyncSession, activation: Activation) -> tuple[Rol
     return Role(member.frozen_role.value), run
 
 
-@DBOS.step()
+@step()
 @_f6
 async def start_activation_step(activation_id: str) -> dict[str, Any]:
     """queued -> running + ``activation.started`` (idempotent effect key)."""
@@ -360,7 +367,7 @@ async def start_activation_step(activation_id: str) -> dict[str, Any]:
     return {"state": "running", "room_id": room_id, "room_seq": result.room_seq}
 
 
-@DBOS.step()
+@step()
 @_f6
 async def build_context_step(activation_id: str, decision_number: int, repair_number: int) -> ContextStepOut:
     """Load visibility-filtered inputs, render + persist the exact bundle
@@ -685,7 +692,7 @@ def dispatch_target(
     )
 
 
-@DBOS.step()
+@step()
 @_f6
 async def run_model_step(
     activation_id: str, decision_number: int, repair_number: int, context: ContextStepOut
@@ -985,7 +992,7 @@ async def run_model_step(
     return ModelStepOut(request_id=logical_key, batch_json=batch_json, reused=False)
 
 
-@DBOS.step()
+@step()
 @_f6
 async def commit_batch_step(
     activation_id: str, decision_number: int, batch_json: str, fault_point: str | None = None
@@ -1114,7 +1121,7 @@ async def commit_batch_step(
     )
 
 
-@DBOS.step()
+@step()
 @_f6
 async def execute_forum_read_step(
     activation_id: str,
@@ -1393,7 +1400,7 @@ def _forum_post_row(p: Post) -> dict[str, Any]:
     }
 
 
-@DBOS.step()
+@step()
 @_f6
 async def finalize_rejected_epoch_step(activation_id: str, decision_number: int) -> dict[str, Any]:
     """§7.6 restricted finalization for a stale-epoch activation (T-EPOCH-2):
@@ -1408,7 +1415,7 @@ async def finalize_rejected_epoch_step(activation_id: str, decision_number: int)
     return {"state": ActivationState.rejected_epoch.value, "room_seq": result.room_seq}
 
 
-@DBOS.step()
+@step()
 @_f6
 async def finalize_activation_step(
     activation_id: str, state: str, error: str | None, decision_counter: int

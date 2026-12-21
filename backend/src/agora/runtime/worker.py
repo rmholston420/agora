@@ -131,7 +131,7 @@ class Worker:
     def __init__(
         self,
         settings: AgoraSettings,
-        session_factory: Callable[[], AsyncSession],
+        session_factory: async_sessionmaker[AsyncSession],
         mutation_service: MutationService,
         gateway: ModelGateway,
         *,
@@ -297,7 +297,7 @@ class Worker:
 
 
 async def reconcile_on_startup(
-    session_factory: Callable[[], AsyncSession],
+    session_factory: async_sessionmaker[AsyncSession],
     mutation_service: MutationService,  # noqa: ARG001 - reserved for step-permit finalize
     settings: AgoraSettings,
     *,

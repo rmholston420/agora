@@ -865,7 +865,7 @@ def _verification_out(row: ModelControlVerification, version: ModelProfileVersio
     still shows ``lane_match: true`` — it is relevant evidence, it simply
     concludes the control does not work. The read surface reports the
     relevance; the verdict field carries the conclusion."""
-    out = {
+    out: dict[str, Any] = {
         "id": row.id,
         "profile_version_id": row.profile_version_id,
         "control": row.control,

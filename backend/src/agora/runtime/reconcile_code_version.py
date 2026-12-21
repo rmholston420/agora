@@ -59,6 +59,7 @@ import inspect
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
 import asyncpg
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -89,8 +90,8 @@ def _utcnow_iso() -> str:
 def f6_instrumented(
     *,
     get_settings: Callable[[], AgoraSettings],
-    get_session_factory: Callable[[], Callable[[], AsyncSession]],
-):
+    get_session_factory: Callable[[], async_sessionmaker[AsyncSession]],
+) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
     """A decorator for a durable activation step: write its code-version
     checkpoint after the step body SUCCEEDS.
 
@@ -110,9 +111,9 @@ def f6_instrumented(
     """
     import functools
 
-    def deco(fn):
+    def deco(fn: Callable[..., Any]) -> Callable[..., Any]:
         @functools.wraps(fn)
-        async def wrapper(*args, **kwargs):
+        async def wrapper(*args: Any, **kwargs: Any) -> Any:
             result = await fn(*args, **kwargs)
             try:
                 activation_id = args[0] if args else kwargs.get("activation_id")
@@ -195,7 +196,7 @@ def step_signature_hash(step_name: str, step_signature: dict[str, tuple[str, ...
 
 
 async def record_step_checkpoint(
-    session_factory: Callable[[], AsyncSession],
+    session_factory: async_sessionmaker[AsyncSession],
     *,
     activation_id: str,
     step_name: str,
@@ -243,7 +244,7 @@ async def record_step_checkpoint(
 
 async def checkpoint_step(
     settings: AgoraSettings,
-    session_factory: Callable[[], AsyncSession],
+    session_factory: async_sessionmaker[AsyncSession],
     *,
     activation_id: str,
     step_name: str,
@@ -400,7 +401,7 @@ async def invalidate_step_checkpoints(
 
 
 async def emit_reconcile_events(
-    session_factory: Callable[[], AsyncSession],
+    session_factory: async_sessionmaker[AsyncSession],
     *,
     activation_id: str,
     room_id: str,
@@ -527,7 +528,7 @@ class RecoveryReconcileReport:
 
 
 async def reconcile_on_recovery(
-    session_factory: Callable[[], AsyncSession],
+    session_factory: async_sessionmaker[AsyncSession],
     settings: AgoraSettings,
     *,
     current_signature: dict[str, tuple[str, ...]] | None = None,
