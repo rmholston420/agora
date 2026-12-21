@@ -144,6 +144,8 @@ class _Handler(BaseHTTPRequestHandler):
         elif self.path == "/slow":
             time.sleep(3.0)  # exceeds the test total deadline
             self._send(b"late", "text/plain")
+        elif self.path == "/echo-accept":
+            self._send(self.headers.get("Accept", "").encode("utf-8"), "text/plain")
         elif self.path == "/echo-ua":
             self._send(self.headers.get("User-Agent", "").encode("utf-8"), "text/plain")
         elif self.path.startswith("/echo-query"):
@@ -639,3 +641,21 @@ def test_post_json_nonjson_response_rejected(fixture: _FixtureServer) -> None:
         resolver=_resolve,
     )
     assert res.outcome is FetchOutcome.UNSUPPORTED_CONTENT_TYPE
+
+
+def test_fetch_json_advertises_json_accept(fixture: _FixtureServer) -> None:
+    # ADR-0088: fetch() offers HTML first, so content-negotiating JSON
+    # services (OpenSERP) answer text/plain and the §12.3 content-type
+    # gate rejects the body. fetch_json() must advertise application/json
+    # so the service negotiates JSON; fetch() keeps the HTML-first Accept.
+    types = frozenset({"application/json", "text/plain"})
+    res = _fetcher(content_types=types).fetch_json(
+        f"http://localhost:{fixture.port}/echo-accept", resolver=_resolve
+    )
+    assert res.ok
+    assert res.body == b"application/json"
+    res2 = _fetcher(content_types=types).fetch(
+        f"http://localhost:{fixture.port}/echo-accept", resolver=_resolve
+    )
+    assert res2.ok
+    assert res2.body.startswith(b"text/html")
