@@ -110,3 +110,35 @@ counter, not the artifact. Also learned: `web_search` hits are often
 unfetchable junk (fetch failures on every hit in run f); `fetch_url`
 on a known-good URL is the reliable evidence path, and search-first
 frames stall when no fetch succeeds.
+
+## Follow-up fixes and variant-j/k verification (2026-12-21)
+
+Three fixes landed after run i, each verified live:
+
+1. **`synthesis.completed` payload** (`services/controller.py::_apply_synthesis`,
+   `15f57e9`): the event payload was built from `ids.get()` before
+   `apply()` populated it, so persisted events kept `artifact_id: ""`
+   and `finding_count: 0`. `apply()` now writes the result fields into
+   the caller's payload dict. Verified live in run k:
+   `artifact_id` real, `referenced_seq: 192`, `finding_count: 1`.
+2. **Investigator evidence-duty default** (`runtime/context_loader.py`,
+   `c1e3593`): research investigators now carry the fetch→cite duty in
+   `role_instructions` (search → `fetch_url`, only fetch creates citable
+   passages; finding only with a citation quoting a fetched passage;
+   never an uncited assertion). Verified live in run j: every decision's
+   reasoning echoed the duty and 15 `fetch_url` calls were made from a
+   generic frame with no fetch instructions.
+3. **Chunked transfer de-framing** (`tools/transport.py::_read_chunked`,
+   `d3e4d5a`): `_read_body` ignored `Transfer-Encoding: chunked`, so
+   Cloudflare/CDN pages (chunked + gzip) fed chunk-size lines to the
+   gzip decoder → `_MalformedResponse` → `fetch_failed`. This, not
+   search quality, was why runs f and j made 0 successful fetches
+   despite healthy egress. De-framing now happens before content
+   decoding; cap enforced on de-framed bytes.
+
+**Acceptance (run `smoke-mu-d-20261221k`, generic frame, `:8090` only):**
+1 finding, 1 claim (`supported`, confidence high, 3 verified v2
+`exact_match` evidence links), synthesis under `supported_findings`,
+`completed|DONE / synthesis_complete`, 10/10 activations completed.
+The full chain now works from a plain research question with no
+workflow instructions in the frame.
