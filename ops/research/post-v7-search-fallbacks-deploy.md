@@ -30,14 +30,23 @@ unset AGORA_LIVE AGORA_LIVE_DISPATCH AGORA_LIVE_AUTH
 bash deploy/degoog/init.sh
 
 # 5. Enable the chain and restart the worker (in-memory settings).
-#    Edit deploy/.env.deploy: AGORA_SEARCH_FALLBACKS=openserp,degoog
+#    Edit deploy/.env.deploy: AGORA_SEARCH_FALLBACKS=degoog,openserp
+#    ORDER MATTERS: deployed 2026-12-21, Degoog gate-verified 10/10 and
+#    fast; OpenSERP alone scored 4/10 through the hardened fetcher (6 cold
+#    queries exceed the 60s fallback deadline) — last-resort diversity only.
+#    After ANY worker recreate, force-recreate the sidecars too:
+#    network_mode: "service:worker" binds the netns at container creation,
+#    so a recreated worker orphans them in the old (dead) netns.
 docker compose -f deploy/compose.app.yaml --env-file deploy/.env.deploy up -d worker api
+docker compose -f deploy/compose.app.yaml --env-file deploy/.env.deploy up -d --force-recreate openserp degoog
 ```
 
 ## 2. Gate-verify each fallback (the gate is the fitness test, ADR-0088 §5)
 
 With fallbacks enabled and a deliberately dead primary, the real
-`search_gate_probe` exercises the chain end-to-end:
+`search_gate_probe` exercises the chain end-to-end. Deployed results
+(2026-12-21): Degoog **10/10**, OpenSERP alone **4/10** (cold-query
+timeout tail) — hence `AGORA_SEARCH_FALLBACKS=degoog,openserp`.
 
 ```bash
 # OpenSERP only
