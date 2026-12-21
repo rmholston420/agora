@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# §23 v7 clean round on mu_d (2026-12-21): first round on Muse-Glimmer-1.5-30B
+# (mu_d, PVID 01a29721-bf95-76a8-8029-20747be084c0, §21.5-qualified research
+# + forum, usable=True json_object). Supersedes launch_v6.sh, whose pins were
+# stale by fire time: AGORA_EVAL_CODE_REVISION 45dea27 (pre-forum-fix) and
+# --database-url host 172.25.0.2 (the API container now; postgres is .3).
+#
+# 3 arms (solo / panel_no_discussion / full) x 3 repeats = 9 serial runs
+# (single :8090 slot — serial by design, §23.2 wall split). At v2 pacing
+# (solo 28m / panel 32m / full 36m) the round is ~5-6h of model time + gate
+# overhead. Pre-flight (ops/research/preflight.py --pvid ... --worker-url
+# http://host.docker.internal:8090/v1) was GREEN 2026-12-21 09:02 EST; the
+# 12-point pre-GPU-burn double-check cleared (boot 39.7h stable, no stray
+# host workers, worker cgroup = docker, searxng 200, image carries the
+# forum fix + 100k ceiling, day-caps reset).
+#
+# Runs in a subshell so the exported DB/secret env cannot leak into the
+# persistent agent shell (pre-GPU-burn checklist pt.2). flock prevents a
+# second concurrent round.
+(
+  set -euo pipefail
+  AGORA="$HOME/dev/agora"
+  cd "$AGORA"
+
+  # Fail closed: the pin must be an ancestor of HEAD, and the backend tree
+  # must be the one the worker image was verified to carry.
+  if ! git merge-base --is-ancestor 4f42873 HEAD; then
+    echo "ABORT: pinned 4f42873 is not an ancestor of HEAD" >&2
+    exit 2
+  fi
+  if [ -n "$(git diff --name-only 4f42873 HEAD -- backend/ frontend/ deploy/)" ]; then
+    echo "ABORT: backend/frontend/deploy changed since pinned 4f42873" >&2
+    exit 2
+  fi
+
+  exec 9>"$AGORA/ops/benchmarks/section23/.launch.lock"
+  flock -n 9 || { echo "ABORT: another §23 launch holds .launch.lock" >&2; exit 2; }
+
+  set -a && . "$AGORA/.env.local" && set +a
+
+  # §23.3: pin the code revision to the tree the worker image was verified to
+  # carry (backend identical d289554..4f42873), not the host HEAD at collect
+  # time.
+  export AGORA_EVAL_CODE_REVISION="4f42873"
+
+  # Resolve the packaged postgres IP dynamically (compose reassigns .2/.3/.4
+  # across recreates — never hardcode it).
+  PG_IP="$(docker inspect -f '{{range $k,$v := .NetworkSettings.Networks}}{{if eq $k "agora-app_agora-app-net"}}{{$v.IPAddress}}{{end}}{{end}}' agora-app-postgres)"
+  [ -n "$PG_IP" ] || { echo "ABORT: could not resolve agora-app-postgres IP" >&2; exit 2; }
+  echo "postgres IP: $PG_IP"
+
+  # Fail closed on search: distribution-level gate before every launch
+  # (ADR-0057/0059), canonical probe in the worker.
+  bash "$AGORA/ops/benchmarks/section23/preflight_search.sh" || {
+    echo "ABORT: search preflight failed at round start" >&2; exit 2; }
+
+  mkdir -p "$AGORA/ops/benchmarks/section23/out/v7"
+  cd "$AGORA/backend"
+  AGORA_EVAL_API=http://127.0.0.1:18400 uv run python -m agora.eval.run benchmark \
+    --topics "$AGORA/ops/benchmarks/section23/topic_research.yaml" \
+    --arms solo,panel_no_discussion,full \
+    --repeats 3 \
+    --round 7 \
+    --api http://127.0.0.1:18400 \
+    --token "$AGORA_APP_OPERATOR_TOKEN" \
+    --profile-id 01a29721-bf95-76a8-8029-20747be084c0 \
+    --database-url "postgresql+asyncpg://agora:${AGORA_APP_PG_PASSWORD}@${PG_IP}:5432/agora" \
+    --search-preflight "bash $AGORA/ops/benchmarks/section23/preflight_search.sh" \
+    --out "$AGORA/ops/benchmarks/section23/out/v7" 2>&1 \
+    | tee "$AGORA/ops/benchmarks/section23/out/v7/clean-round.log"
+)
