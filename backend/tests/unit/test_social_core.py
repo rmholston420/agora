@@ -28,8 +28,8 @@ def test_policy_defaults_exact_values() -> None:
     assert p["session_max_activations"] == 12
     assert p["session_max_tool_calls"] == 0
     assert p["global_social_tokens_per_utc_day"] == 200_000
-    assert p["room_social_tokens_per_utc_day"] == 100_000
-    assert p["agent_social_tokens_per_utc_day"] == 30_000
+    assert p["room_social_tokens_per_utc_day"] == 200_000
+    assert p["agent_social_tokens_per_utc_day"] == 100_000
     assert p["ballot_min_participation"] == 3
     assert p["ballot_approval_fraction"] == (2, 3)
     assert p["proposal_vote_rationale_chars"] == (10, 2000)

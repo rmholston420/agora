@@ -712,6 +712,87 @@ async def test_failure_reconciler_finalizes_exhausted_session(client: TestClient
     assert room_row.active_run_id is None  # the session is fenced
 
 
+async def test_cooldown_only_intent_defers_not_consumed(client: TestClient, session_factory) -> None:
+    """Forum-smoke-b residual: an intent whose only blockers are
+    `agent_cooldown` is DEFERRED (attempts+1, next_attempt_at +90s), not
+    consumed — so a second operator nudge is not required after the
+    300s cooldown window lapses."""
+    room, agents = _three_member_room(client)
+    a, b, c = agents
+    run_id = await _create_forum_session(session_factory, room["id"])
+    thread_id, _ = await _insert_thread_post(session_factory, room["id"], run_id, a["id"])
+    # Put BOTH non-author members inside the cooldown window (a recent
+    # activation in this run for each); recipients fall back to all members.
+    async with session_factory() as s:
+        for agent in (b, c):
+            s.add(
+                Activation(
+                    run_id=run_id,
+                    room_id=room["id"],
+                    agent_id=agent["id"],
+                    epoch=0,
+                    phase_generation=0,
+                    state=ActivationState.completed,
+                )
+            )
+        await s.commit()
+
+    dedup = await _emit_intent(
+        session_factory,
+        room["id"],
+        1,
+        thread_id=thread_id,
+        author_agent_id=a["id"],
+        reply_target_agent_id=b["id"],
+    )
+    rep = await SocialAttentionScheduler(_settings(forum_enabled=True), session_factory).run_pass()
+    assert rep.wakes_created == 0
+    async with session_factory() as s:
+        row = (
+            await s.execute(select(Outbox).where(Outbox.deduplication_key == dedup))
+        ).scalar_one()
+    assert row.state is OutboxState.pending, "cooldown-only intent must not be consumed"
+    assert row.attempts == 1
+    assert row.next_attempt_at is not None and row.next_attempt_at > datetime.now(UTC)
+
+
+async def test_failure_reconciler_waits_for_live_activations(client: TestClient, session_factory) -> None:
+    """Drain guard: an exhausted session with a queued/running activation
+    is NOT finalized this pass — finalizing would bump the control epoch
+    and fence in-flight activations with `epoch_mismatch`. Once drained,
+    the next pass finalizes normally."""
+    room, agents = _three_member_room(client)
+    run_id = await _create_forum_session(session_factory, room["id"])
+    async with session_factory() as s:
+        run = (await s.execute(select(Run).where(Run.id == run_id))).scalar_one()
+        run.spent = {"max_tokens": 50_000}
+        s.add(
+            Activation(
+                run_id=run_id,
+                room_id=room["id"],
+                agent_id=agents[0]["id"],
+                epoch=0,
+                phase_generation=0,
+                state=ActivationState.queued,
+            )
+        )
+        await s.commit()
+
+    rep = await ForumFailureReconciler(_settings(forum_enabled=True), session_factory).run_pass()
+    assert rep.finalized == 0, "must drain live activations before finalizing"
+    assert (await _run_row(session_factory, run_id)).state is RunState.active
+
+    async with session_factory() as s:
+        await s.execute(
+            text("UPDATE activations SET state = 'completed' WHERE run_id = :rid AND state = 'queued'"),
+            {"rid": run_id},
+        )
+        await s.commit()
+    rep2 = await ForumFailureReconciler(_settings(forum_enabled=True), session_factory).run_pass()
+    assert rep2.finalized >= 1
+    assert (await _run_row(session_factory, run_id)).state is RunState.failed
+
+
 async def test_failure_reconciler_noop_when_not_exhausted(client: TestClient, session_factory) -> None:
     """A fresh (non-exhausted) session is untouched by the reconciler."""
     room, agents = _three_member_room(client)

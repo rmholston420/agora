@@ -279,9 +279,12 @@ class ForumPolicyDefaults:
     session_max_tool_calls: int = 0
     session_max_fetch_bytes: int = 0
     global_social_tokens_per_utc_day: int = 200_000
-    room_social_tokens_per_utc_day: int = 100_000
+    room_social_tokens_per_utc_day: int = 200_000
     room_social_activations_per_utc_day: int = 24
-    agent_social_tokens_per_utc_day: int = 30_000
+    # 30_000 admitted only ONE mu_d decision per agent per day (reservation
+    # ~26.4k = context + 16k output cap; forum smoke 20261221a). 100_000
+    # admits all social_decisions_per_activation (3) reservations.
+    agent_social_tokens_per_utc_day: int = 100_000
     agent_social_activations_per_utc_day: int = 8
     new_threads_per_agent_per_utc_day: int = 2
     posts_per_agent_per_utc_day: int = 12

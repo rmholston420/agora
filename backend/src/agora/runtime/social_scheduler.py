@@ -239,15 +239,14 @@ class SocialAttentionScheduler:
     ) -> None:
         payload = dict(intent.payload or {})
         room_id = payload.get("room_id")
-        intent.state = OutboxState.dispatched
-        intent.lease_owner = None
-        intent.lease_expires_at = None
         if not room_id:
+            intent.state = OutboxState.dispatched
             return
         room = (
             await session.execute(select(Room).where(Room.id == room_id).with_for_update())
         ).scalar_one_or_none()
         if room is None or room.mode is not RoomMode.open_forum:
+            intent.state = OutboxState.dispatched
             return
         # §7.2 step 1: cheap eligibility on the ROOM (before any per-agent work).
         system = (
@@ -260,6 +259,7 @@ class SocialAttentionScheduler:
             or room.renewal_hold_reason is not None
             or room.status is not RoomStatus.running
         ):
+            intent.state = OutboxState.dispatched
             return
         run: Run | None = None
         if room.active_run_id is not None:
@@ -267,8 +267,10 @@ class SocialAttentionScheduler:
                 await session.execute(select(Run).where(Run.id == room.active_run_id))
             ).scalar_one_or_none()
         if run is None or run.kind != FORUM_SESSION_KIND or run.state is not RunState.active:
+            intent.state = OutboxState.dispatched
             return
         if research_exhausted(run) is not None:
+            intent.state = OutboxState.dispatched
             return  # session budget exhausted: the committed event is consumed
             # (dispatched) but creates no wake — a bounded session, once
             # exhausted, is finalized (commit_failure), never re-derives.
@@ -290,6 +292,8 @@ class SocialAttentionScheduler:
             policy.get("event_wake_recipients_max", soc.ForumPolicyDefaults.event_wake_recipients_max)
         )
         depth = parent_depth + 1
+        wakes_before = report.wakes_created
+        cooldown_deferred = 0
         for idx, agent_id in enumerate(recipients):
             group_key = soc.attention_group_key(thread_id=thread_id, proposal_id=proposal_id, reason=reason)
             # Coalesce the attention group regardless (its high-water mark
@@ -301,7 +305,7 @@ class SocialAttentionScheduler:
             if passive_only:
                 await self._passive_notification(session, room_id, agent_id, reason, thread_id, event_seq)
                 continue
-            eligible, _machine_reason = await self._agent_eligible(
+            eligible, machine_reason = await self._agent_eligible(
                 session,
                 agent_id=agent_id,
                 room=room,
@@ -312,6 +316,8 @@ class SocialAttentionScheduler:
             )
             if not eligible:
                 report.deferred += 1
+                if machine_reason == "agent_cooldown":
+                    cooldown_deferred += 1
                 continue
             # §7.1: only the first `fanout_cap` inference-eligible recipients
             # get a `scheduled` wake; the rest receive PASSIVE notifications
@@ -332,6 +338,20 @@ class SocialAttentionScheduler:
             else:
                 await self._passive_notification(session, room_id, agent_id, reason, thread_id, event_seq)
         report.attention_groups = max(report.attention_groups, len(recipients))
+        # Cooldown is TRANSIENT (§4.1 inter-wake window): an intent whose
+        # only inference blockers were cooldowns must not be consumed
+        # forever — forum smoke 20261221b needed a second operator nudge
+        # because post-derived intents dispatched during the 300s cooldown
+        # were dropped. Defer (bounded: 5 attempts x 90s > the 300s window)
+        # and re-derive once the window passes; wake creation is idempotent
+        # per (run, agent, group), so a retry cannot double-wake.
+        if report.wakes_created == wakes_before and cooldown_deferred > 0 and intent.attempts < 5:
+            intent.attempts += 1
+            intent.next_attempt_at = now + timedelta(seconds=90)
+            return
+        intent.state = OutboxState.dispatched
+        intent.lease_owner = None
+        intent.lease_expires_at = None
 
     async def _recipients(
         self,
@@ -1032,6 +1052,24 @@ class ForumFailureReconciler:
                     reason = research_exhausted(run, now=now)
                     if reason is None:
                         continue  # not yet exhausted
+                    # Drain first: finalizing bumps the control epoch and
+                    # fences in-flight activations mid-decision (forum smoke
+                    # 20261221b: wall expiry at 600s killed two activations
+                    # on decision 2 via epoch_mismatch). Only finalize a
+                    # session whose activations are all terminal; the next
+                    # pass finalizes it once the in-flight work settles.
+                    live = (
+                        await session.execute(
+                            select(func.count(Activation.id)).where(
+                                Activation.run_id == run.id,
+                                Activation.state.in_(
+                                    [ActivationState.queued, ActivationState.running]
+                                ),
+                            )
+                        )
+                    ).scalar_one()
+                    if live > 0:
+                        continue
                     room = (
                         await session.execute(select(Room).where(Room.id == run.room_id).with_for_update())
                     ).scalar_one_or_none()
