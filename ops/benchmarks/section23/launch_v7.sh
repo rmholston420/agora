@@ -45,6 +45,12 @@
   flock -n 9 || { echo "ABORT: another §23 launch holds .launch.lock" >&2; exit 2; }
 
   set -a && . "$AGORA/.env.local" && set +a
+  # .env.local carries the COMPOSE hostname http://searxng:8080, which the
+  # host-side cmd_benchmark collect_all() rejects at load_settings() SEC-4
+  # (v7 died there after all 9 runs completed — no CSV written). The real
+  # search happens inside the worker (loopback pin); host settings only
+  # need a SEC-4-passing value.
+  export AGORA_SEARXNG_URL=http://127.0.0.1:8080
   mkdir -p "$AGORA/ops/benchmarks/section23/out/v7"
 
   # Day-cap reset (2026-12-21 decision): the shared global/room 200k UTC-day
