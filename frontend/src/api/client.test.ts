@@ -61,7 +61,7 @@ describe("ApiError transport", () => {
 
   it("POST includes content-type, body and Idempotency-Key", async () => {
     const { calls } = mockFetch(() => jsonOk({ ok: true }));
-    await api.addMember("r1", { agent_id: "a1", role: "chair" });
+    await api.addMember("r1", { agent_id: "a1", role: "chair", muted: false });
     const [c] = calls;
     expect(c.init.method).toBe("POST");
     const headers = c.init.headers as Record<string, string>;
@@ -92,7 +92,7 @@ describe("ApiError transport", () => {
         { status: 422 },
       ),
     );
-    const err = (await api.addMember("r1", { agent_id: "a", role: "chair" }).catch((e) => e)) as ApiError;
+    const err = (await api.addMember("r1", { agent_id: "a", role: "chair", muted: false }).catch((e) => e)) as ApiError;
     expect(err.status).toBe(422);
     expect(err.code).toBe("composition_invalid");
     // The machine `message` and the `details` payload both reach the UI.

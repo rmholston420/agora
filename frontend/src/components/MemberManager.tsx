@@ -38,6 +38,7 @@ export function MemberManager({ roomId, status }: { roomId: string; status: stri
         agent_id: agentId,
         role,
         stance: stance.trim() || null,
+        muted: false,
       });
       await qc.invalidateQueries({ queryKey: ["room", roomId] });
       setAdding(false);

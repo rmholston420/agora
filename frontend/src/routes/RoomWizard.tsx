@@ -105,7 +105,7 @@ export function RoomWizard() {
         title: title.trim(),
         topic: topic.trim() || null,
         mode,
-        members: members.map((m) => ({ agent_id: m.agentId, role: m.role, stance: m.stance || null })),
+        members: members.map((m) => ({ agent_id: m.agentId, role: m.role, stance: m.stance || null, muted: false })),
       }),
     onSuccess: (room) => {
       setCreatedRoomId(room.id);
