@@ -37,6 +37,20 @@
   flock -n 9 || { echo "ABORT: another §23 launch holds .launch.lock" >&2; exit 2; }
 
   set -a && . "$AGORA/.env.local" && set +a
+  mkdir -p "$AGORA/ops/benchmarks/section23/out/v7"
+
+  # Day-cap reset (2026-12-21 decision): the shared global/room 200k UTC-day
+  # social caps are a per-day ceiling, not a run budget — a round fired
+  # after earlier smoke traffic hits budget.scope_exhausted mid-round
+  # (re-smoke attempt 6 spent 176,497/200k before the next reservation).
+  # Reset ONLY today's social scopes; fail closed if the reset does not run.
+  PGPASSWORD="$AGORA_APP_PG_PASSWORD" docker exec -e PGPASSWORD="$AGORA_APP_PG_PASSWORD" \
+    agora-app-postgres psql -U agora -d agora -v ON_ERROR_STOP=1 -tAc \
+    "UPDATE resource_budget_scopes SET spent='{}', reserved='{}'
+     WHERE scope_type IN ('global_social','room_social','agent_social')
+       AND window_start::date = CURRENT_DATE;" \
+    | tee "$AGORA/ops/benchmarks/section23/out/v7/daycap-reset.log" || {
+      echo "ABORT: social day-cap reset failed" >&2; exit 2; }
 
   # §23.3: pin the code revision to the tree the worker image was verified to
   # carry (backend identical d289554..4f42873), not the host HEAD at collect
