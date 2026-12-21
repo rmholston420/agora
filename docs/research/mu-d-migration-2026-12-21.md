@@ -57,3 +57,25 @@ restarting the operator's manual router process.
 - a-1 tier-2 decision (a) full fire / (b) A+B / (c) mid-probe / (d) kill
   still open; the pilot was run on the old model, so a mid-probe on
   `mu_d` would be a new data point, not a re-run of the same evidence.
+
+## Live smoke (2026-12-21, `mu-d-main` only, `:8090` only)
+
+Five research runs through the new profile, all completed `DONE` /
+`synthesis_complete`. Dispatch, phase chain, and synthesis are proven.
+
+- **Stall lesson (not a model fault):** the first run parked in
+  INDEPENDENT because the launch left `auto_phase_exit: false` (the API
+  default). The phase-exit driver only advances `running` rooms with
+  that flag on; wakes come from phase transitions, not resume/step.
+  Set `auto_phase_exit: true` at run start.
+- **Stale-wake drain:** two Dec-12 `open_forum` rooms held 22
+  pending/claimed wakes on terminal `failed` runs; consumed via API
+  archive + a targeted wake `UPDATE`. Zero pending/claimed wakes remain.
+- **Content:** a "post a finding first" frame produced correct findings
+  (Paris / Philip II) on the first activation — but synthesis filed them
+  *contested*, not *supported* (bare assertions, no evidence passages).
+  A search-first variant produced no posts at all (all activations
+  `ok/stop`, no errors). Evidence-backed *supported* findings need the
+  structured claim/evidence path, not frame prompts alone.
+- Budget note: `max_activations: 4` starved SYNTHESIS; use ≥10 for a
+  full research chain.
