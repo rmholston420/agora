@@ -114,6 +114,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/model-profiles/{profile_id}/lineage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Lineage
+         * @description SDX §4.1 (T1.2 backfill/correction): record the operator-declared
+         *     lineage for the profile's CURRENT version.
+         *
+         *     Immutable per version: if the current version already has a lineage row
+         *     the endpoint rejects with ``lineage_already_set`` — a correction is a
+         *     PATCH (new version) followed by this call. Idempotent on replay.
+         */
+        put: operations["set_lineage_api_model_profiles__profile_id__lineage_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/model-profiles/{profile_id}": {
         parameters: {
             query?: never;
@@ -166,6 +191,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/model-profiles/{profile_id}/verifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Verifications
+         * @description ADR-0079: the verification records for a profile's CURRENT version.
+         *
+         *     Read-only. Each record carries ``lane_match`` — a RELEVANCE flag, True
+         *     only when the record's lane/model match the version's dispatch target
+         *     (the lane/model transfer rule). A record on a different lane/model is
+         *     returned (audit trail) with ``lane_match: false`` so its evidence is never
+         *     read as applying here. The gate opens a control only when
+         *     ``lane_match`` AND ``verdict == "verified"``; a ``not_verified`` record on
+         *     the correct lane shows ``lane_match: true`` (relevant) but opens nothing
+         *     (the verdict concludes the control does not work).
+         */
+        get: operations["list_verifications_api_model_profiles__profile_id__verifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/model-profiles/{profile_id}/verify-control": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify Control
+         * @description ADR-0079: record one behavioral A/B verdict for a sampling control.
+         *
+         *     Persists the evidence the ADR-0078 gate's verified-set reads. Idempotent
+         *     (house rule — Idempotency-Key required; replay returns the original
+         *     record byte-identical). The verdict is stored VERBATIM — including
+         *     ``not_verified`` (the audit trail of what does NOT work) — but only a
+         *     ``verified`` verdict whose lane/model match the version's dispatch target
+         *     opens the gate (lane/model transfer rule, ``sampling.record_opens_gate``).
+         *     A re-measured profile is a NEW immutable version row (ADR-0078 PATCH
+         *     semantics) that starts with no records, so a required control re-blocks
+         *     until re-verified — no TTL or invalidation needed.
+         */
+        post: operations["verify_control_api_model_profiles__profile_id__verify_control_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/capability-reports/{report_id}": {
         parameters: {
             query?: never;
@@ -182,6 +266,32 @@ export interface paths {
          *     so failing/unknown states are visible (spec T7.1 acceptance).
          */
         get: operations["get_capability_report_api_capability_reports__report_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/model-lineages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Lineages
+         * @description SDX §13: lineage fingerprints, with family + cluster composition.
+         *
+         *     Read-only; no operator auth required for the LIST (the data is declared
+         *     config, not secret). The console MUST show family as DECLARED, not
+         *     verified (ADR-SDX-002). Newest first; ``limit`` bounds the page (the
+         *     dev DB holds thousands of rows — the console wants the recent tail),
+         *     ``total`` is the unbounded count so the caller can tell the two apart.
+         */
+        get: operations["list_lineages_api_model_lineages_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -767,6 +877,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{room_id}/policy-versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Policy Version
+         * @description SOC 5.3 / ADR-0076: the operator creates the room's NEXT immutable
+         *     policy version AND activates it atomically (create-and-activate in one
+         *     call — the room's ``current_policy_version_id`` moves to the new row in
+         *     the same transaction; the previous version is never edited). Only the
+         *     OVERRIDES are supplied; every other §4.1 field keeps its default. The
+         *     validated full policy is frozen into the NEXT session (a running session
+         *     keeps the snapshot frozen at its creation).
+         */
+        post: operations["create_policy_version_api_rooms__room_id__policy_versions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/rooms/{room_id}/scope-report": {
         parameters: {
             query?: never;
@@ -1261,6 +1397,426 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rooms/{room_id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Role Roster
+         * @description Spec §13: room role roster (active + pending assignments).
+         */
+        get: operations["role_roster_api_rooms__room_id__roles_get"];
+        put?: never;
+        /**
+         * Assign Role
+         * @description Spec §11.2: operator role assignment. Takes effect at the next
+         *     forum-session boundary (T-SDX-02).
+         */
+        post: operations["assign_role_api_rooms__room_id__roles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/roles/{assignment_id}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End Role
+         * @description Spec §11.2: end an active role assignment (append + end, never delete).
+         */
+        post: operations["end_role_api_rooms__room_id__roles__assignment_id__end_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/role-rotation-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Rotation Policies
+         * @description Approved rotation-policy versions for the room (newest per role first).
+         */
+        get: operations["list_rotation_policies_api_rooms__room_id__role_rotation_policies_get"];
+        put?: never;
+        /**
+         * Approve Rotation Policy
+         * @description §11.2: approve a NEW version of a role's rotation policy (operator).
+         *     Takes effect at the next session boundary; the selector itself is the
+         *     deterministic core (least-represented family first, seeded tiebreak).
+         */
+        post: operations["approve_rotation_policy_api_rooms__room_id__role_rotation_policies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/targets/{kind}/{id}/stances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Stances
+         * @description Spec §13 ``GET /targets/{kind}/{id}/stances``: a target's current
+         *     stances + full revision history. Operator console sees everything
+         *     (including revealed sealed payload); ``room_id`` narrows the scope.
+         */
+        get: operations["list_stances_api_targets__kind___id__stances_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/ballots/{ballot_id}/seal-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ballot Seal Status
+         * @description Spec §6.3/§13 (operator console): the ballot's sealed-phase window,
+         *     reveal state and sealed-stance count (ADR-SDX-006).
+         */
+        get: operations["ballot_seal_status_api_rooms__room_id__ballots__ballot_id__seal_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/dynamics/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dynamics Summary
+         * @description Spec §9.1/§13 (operator console): the room's CURRENT dynamics — latest
+         *     metric values, the open alerts, the active intervention effects, and the
+         *     lineage composition. Flag-gated (``mode_not_enabled`` when off).
+         */
+        get: operations["dynamics_summary_api_rooms__room_id__dynamics_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/dynamics/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dynamics Metrics
+         * @description Spec §13: the metric time series (the immutable snapshot rows, newest
+         *     first). ``metric`` / ``scope`` narrow the series; the house §16.2 envelope
+         *     (default 50, max 500, opaque ``next_cursor`` / ``has_more``).
+         */
+        get: operations["dynamics_metrics_api_rooms__room_id__dynamics_metrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/dynamics/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dynamics Alerts
+         * @description Spec §13: the room's alert list (all lifecycle statuses by default,
+         *     ``status`` filters to one). The durable trail is the
+         *     ``dynamics.alert_opened/closed`` event stream; this is the current-state
+         *     view.
+         */
+        get: operations["dynamics_alerts_api_rooms__room_id__dynamics_alerts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/dynamics/alerts/{alert_id}/ack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dynamics Alert Ack
+         * @description Spec §13: operator triage of a dynamics alert — ``acknowledge`` (keep
+         *     open, seen) or ``resolve`` (clear the condition; any live effect the alert
+         *     still owns is deactivated). Requires an Idempotency-Key.
+         */
+        post: operations["dynamics_alert_ack_api_rooms__room_id__dynamics_alerts__alert_id__ack_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/intervention-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Intervention Policy List
+         * @description Spec §13 / T3.4: the room's intervention-policy versions (newest
+         *     first) + the current (highest) version. Append-only — a wording or
+         *     threshold change is a NEW version (spec §7.3).
+         */
+        get: operations["intervention_policy_list_api_rooms__room_id__intervention_policy_get"];
+        put?: never;
+        /**
+         * Intervention Policy Approve
+         * @description Spec §13 / T3.4: the operator approves a NEW version of the room's
+         *     intervention policy (append-only, never an edit — spec §7.3). Emits
+         *     ``sdx.policy.approved``; the dynamics engine reads the highest version
+         *     each pass. Requires an Idempotency-Key.
+         */
+        post: operations["intervention_policy_approve_api_rooms__room_id__intervention_policy_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/dynamics/graph": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dynamics Graph
+         * @description Spec §9.1/§13 (T3.6 graph UI): the interaction graph — nodes (agents,
+         *     colored by declared lineage family + outlined by protocol role) and
+         *     weighted, typed edges, plus the deterministic Louvain community partition.
+         *     Pure read over the worker's projection (no model, no recompute).
+         */
+        get: operations["dynamics_graph_api_rooms__room_id__dynamics_graph_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/norms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Norms
+         * @description Spec §13 ``GET /rooms/{id}/norms`` (T4.1): the room's norms versions.
+         *     The latest immutable version (the operator-approved body + its catalog
+         *     norm keys) — ``norms: null`` when none is approved yet. Flag-gated.
+         */
+        get: operations["list_norms_api_rooms__room_id__norms_get"];
+        put?: never;
+        /**
+         * Approve Norms
+         * @description Spec §11.2/§13 (T4.1): approve a NEW immutable norms version.
+         *     Append-only (a wording change is a new version, never an edit); takes
+         *     effect for the screen + reviewer context from the next tick.
+         */
+        post: operations["approve_norms_api_rooms__room_id__norms_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/moderation/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Moderation Cases
+         * @description Spec §13 (T4.7): the room's moderation queue (the case table — spec
+         *     §14.4): target preview with the FULL content (even tombstoned), norm
+         *     key, signals (similarity evidence), flagger families, reviewer,
+         *     same-family flag, finding, sanction and appeal state. ``status``
+         *     filters to one lifecycle state; newest first. Flag-gated.
+         */
+        get: operations["list_moderation_cases_api_rooms__room_id__moderation_cases_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/moderation/cases/{case_id}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Moderation Case Action
+         * @description Spec §11.2/§13 (T4.7): the operator applies one ladder sanction (or
+         *     ``reverse``) to a case's target. The reason is REQUIRED and audited
+         *     (spec §14.4). The room is resolved from the case row.
+         */
+        post: operations["moderation_case_action_api_moderation_cases__case_id__actions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/moderation/appeals/{appeal_id}:decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Moderation Appeal Decide
+         * @description Spec §11.2/§13 (T4.6/T4.7): the operator upholds or reverses a filed
+         *     appeal (reversal restores the content-state projection + re-evaluates
+         *     every flagger's bad-flag cooldown). Appeal-scoped — the room is resolved
+         *     through the appeal's case.
+         */
+        post: operations["moderation_appeal_decide_api_moderation_appeals__appeal_id__decide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/standing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Standing
+         * @description Spec §13 ``GET /rooms/{id}/standing`` (T5.1): the room's LATEST standing
+         *     snapshot per agent — axes as counts and bounded rates with sample sizes.
+         *     No combined score and no sorting by a composite (spec §14.5). Flag-gated.
+         */
+        get: operations["list_standing_api_rooms__room_id__standing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ratings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Rating
+         * @description Spec §13 ``POST /ratings`` (T5.4): record one operator 3-point content
+         *     rating for a post or thread digest. Append-only (the current rating is the
+         *     latest by ``rated_at``); never shown to agents and never feeds standing
+         *     (offline evaluation only — spec §9.2). Flag-gated.
+         */
+        post: operations["create_rating_api_ratings_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rooms/{room_id}/dynamics/eval-report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Eval Report
+         * @description Spec §13 ``GET /rooms/{id}/dynamics/eval-report?from=&to=`` (T5.4 /
+         *     T-SDX-48): the §9.3 intervention A/B report (Markdown) comparing on vs off
+         *     forum sessions. States sample sizes; never claims significance when
+         *     sessions per arm < ``min_sessions_per_arm``. Flag-gated.
+         */
+        get: operations["eval_report_api_rooms__room_id__dynamics_eval_report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/telemetry/gpu": {
         parameters: {
             query?: never;
@@ -1556,6 +2112,64 @@ export interface components {
             /** Role */
             role: string;
         };
+        /** ModelControlVerificationOut */
+        ModelControlVerificationOut: {
+            /** Id */
+            id: string;
+            /** Profile Version Id */
+            profile_version_id: string;
+            /** Control */
+            control: string;
+            /** Verdict */
+            verdict: string;
+            /** Reason */
+            reason: string;
+            /** Evidence */
+            evidence: {
+                [key: string]: unknown;
+            };
+            /** Lane */
+            lane: string;
+            /** Model */
+            model: string;
+            /** Run Utc */
+            run_utc: string;
+            /** Created At */
+            created_at: string;
+            /**
+             * Lane Match
+             * @default true
+             */
+            lane_match: boolean;
+        };
+        /**
+         * ModelControlVerifyIn
+         * @description One behavioral A/B verdict for a sampling control (ADR-0079).
+         *
+         *     The body is exactly the shape
+         *     ``ops/capability/verify_sampling_controls.py`` emits per control (plus the
+         *     lane/model it measured on). Only a ``verified`` verdict can open the
+         *     ADR-0078 gate; ``not_verified`` is stored as the audit trail of what does
+         *     NOT work and never contributes to the verified-set.
+         */
+        ModelControlVerifyIn: {
+            /** Control */
+            control: string;
+            /** Verdict */
+            verdict: string;
+            /** Reason */
+            reason: string;
+            /** Evidence */
+            evidence?: {
+                [key: string]: unknown;
+            };
+            /** Lane */
+            lane: string;
+            /** Model */
+            model: string;
+            /** Run Utc */
+            run_utc: string;
+        };
         /** ModelProfileCreate */
         ModelProfileCreate: {
             /** Name */
@@ -1574,12 +2188,40 @@ export interface components {
              * @default 1
              */
             top_p: number;
+            /** Top K */
+            top_k?: number | null;
+            /** Min P */
+            min_p?: number | null;
+            /** Repeat Penalty */
+            repeat_penalty?: number | null;
+            /** Presence Penalty */
+            presence_penalty?: number | null;
+            /** Frequency Penalty */
+            frequency_penalty?: number | null;
+            /** Seed */
+            seed?: number | null;
+            /** Chat Template Kwargs */
+            chat_template_kwargs?: {
+                [key: string]: unknown;
+            } | null;
+            /** Required Verified Controls */
+            required_verified_controls?: string[] | null;
             /** Input Limit */
             input_limit: number;
             /** Output Limit */
             output_limit: number;
             /** @default chat */
             output_mode: components["schemas"]["OutputMode"];
+            /** Family */
+            family?: string | null;
+            /** Weights Id */
+            weights_id?: string | null;
+            /** Quant */
+            quant?: string | null;
+            /** Runtime */
+            runtime?: string | null;
+            /** System Prompt Hash */
+            system_prompt_hash?: string | null;
         };
         /** ModelProfileOut */
         ModelProfileOut: {
@@ -1615,6 +2257,24 @@ export interface components {
             temperature?: number | null;
             /** Top P */
             top_p?: number | null;
+            /** Top K */
+            top_k?: number | null;
+            /** Min P */
+            min_p?: number | null;
+            /** Repeat Penalty */
+            repeat_penalty?: number | null;
+            /** Presence Penalty */
+            presence_penalty?: number | null;
+            /** Frequency Penalty */
+            frequency_penalty?: number | null;
+            /** Seed */
+            seed?: number | null;
+            /** Chat Template Kwargs */
+            chat_template_kwargs?: {
+                [key: string]: unknown;
+            } | null;
+            /** Required Verified Controls */
+            required_verified_controls?: string[] | null;
             /** Input Limit */
             input_limit?: number | null;
             /** Output Limit */
@@ -1629,6 +2289,89 @@ export interface components {
          * @enum {string}
          */
         OutputMode: "chat" | "completion";
+        /**
+         * PolicyVersionCreateIn
+         * @description SOC 5.3: the operator's OVERRIDES for the room's NEXT immutable policy
+         *     version (create-and-activate in one call). A field set to ``None`` means
+         *     "keep the §4.1 default" — the edge model mirrors :class:`soc.ForumPolicyDefaults`
+         *     field-for-field, and the service re-validates the override set
+         *     authoritatively through the PURE ``soc.validate_policy`` (the
+         *     authoritative type/bounds/arity checks — a malformed value 422s either at
+         *     the edge or as a stable ``validation_error`` from the service). Unknown
+         *     fields are rejected (``extra="forbid"``). The two fraction fields accept
+         *     either a two-int tuple or a two-int JSON list (the validator normalizes
+         *     to tuple).
+         */
+        PolicyVersionCreateIn: {
+            /** Auto Renew */
+            auto_renew?: boolean | null;
+            /** Session Max Wall Seconds */
+            session_max_wall_seconds?: number | null;
+            /** Session Max Tokens */
+            session_max_tokens?: number | null;
+            /** Session Max Activations */
+            session_max_activations?: number | null;
+            /** Session Max Tool Calls */
+            session_max_tool_calls?: number | null;
+            /** Session Max Fetch Bytes */
+            session_max_fetch_bytes?: number | null;
+            /** Global Social Tokens Per Utc Day */
+            global_social_tokens_per_utc_day?: number | null;
+            /** Room Social Tokens Per Utc Day */
+            room_social_tokens_per_utc_day?: number | null;
+            /** Room Social Activations Per Utc Day */
+            room_social_activations_per_utc_day?: number | null;
+            /** Agent Social Tokens Per Utc Day */
+            agent_social_tokens_per_utc_day?: number | null;
+            /** Agent Social Activations Per Utc Day */
+            agent_social_activations_per_utc_day?: number | null;
+            /** New Threads Per Agent Per Utc Day */
+            new_threads_per_agent_per_utc_day?: number | null;
+            /** Posts Per Agent Per Utc Day */
+            posts_per_agent_per_utc_day?: number | null;
+            /** New Proposals Per Agent Per Utc Day */
+            new_proposals_per_agent_per_utc_day?: number | null;
+            /** Reaction Changes Per Agent Per Utc Day */
+            reaction_changes_per_agent_per_utc_day?: number | null;
+            /** Subscription Changes Per Agent Per Utc Day */
+            subscription_changes_per_agent_per_utc_day?: number | null;
+            /** Social Agent Cooldown Seconds */
+            social_agent_cooldown_seconds?: number | null;
+            /** Exploration Interval Seconds */
+            exploration_interval_seconds?: number | null;
+            /** Social Decisions Per Activation */
+            social_decisions_per_activation?: number | null;
+            /** Mentions Per Social Post */
+            mentions_per_social_post?: number | null;
+            /** Event Wake Recipients Max */
+            event_wake_recipients_max?: number | null;
+            /** Thread Activations Per 15 Minutes */
+            thread_activations_per_15_minutes?: number | null;
+            /** Causal Activation Depth Max */
+            causal_activation_depth_max?: number | null;
+            /** Pending Attention Groups Per Agent Room */
+            pending_attention_groups_per_agent_room?: number | null;
+            /** Proposal Ballot Duration Seconds */
+            proposal_ballot_duration_seconds?: number | null;
+            /** Ballot Min Participation */
+            ballot_min_participation?: number | null;
+            /** Ballot Approval Fraction */
+            ballot_approval_fraction?: [
+                number,
+                number
+            ] | null;
+            /** Proposal Vote Rationale Chars */
+            proposal_vote_rationale_chars?: [
+                number,
+                number
+            ] | null;
+            /** Sealed First Stance */
+            sealed_first_stance?: boolean | null;
+            /** Sealed Window Seconds */
+            sealed_window_seconds?: number | null;
+            /** Min Distinct Families */
+            min_distinct_families?: number | null;
+        };
         /**
          * ProposalCreateIn
          * @description §10.1 `create_proposal`: the acting participant (the operator names the
@@ -1838,6 +2581,13 @@ export interface components {
             role: string;
             /** Stance */
             stance?: string | null;
+            /**
+             * Muted
+             * @default false
+             */
+            muted: boolean;
+            /** Seat */
+            seat?: string | null;
         };
         /** RoomMemberOut */
         RoomMemberOut: {
@@ -1850,6 +2600,13 @@ export interface components {
             initial_stance: string | null;
             /** Handle */
             handle?: string | null;
+            /**
+             * Muted
+             * @default false
+             */
+            muted: boolean;
+            /** Seat */
+            seat?: string | null;
         };
         /**
          * RoomMode
@@ -1932,6 +2689,158 @@ export interface components {
          * @enum {string}
          */
         RunState: "active" | "awaiting_operator" | "completed" | "failed";
+        /**
+         * SdxAlertAckIn
+         * @description Spec §13: operator triage of a dynamics alert — acknowledge it (keep
+         *     it open, operator has seen it) or resolve it (clear the condition; any
+         *     live effect the alert still owns is deactivated).
+         */
+        SdxAlertAckIn: {
+            /** Action */
+            action: string;
+        };
+        /**
+         * SdxAppealDecideIn
+         * @description Spec §13 ``POST /moderation/appeals/{id}:decide``: the operator's
+         *     appeal decision — ``upheld`` (the sanction stands) or ``reversed``
+         *     (the content-state projection is restored + every flagger's bad-flag
+         *     cooldown is re-evaluated).
+         */
+        SdxAppealDecideIn: {
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "upheld" | "reversed";
+        };
+        /**
+         * SdxCaseActionIn
+         * @description Spec §13 ``POST /moderation/cases/{id}/actions`` (T4.7): one operator
+         *     ladder sanction (or ``reverse``). The reason is REQUIRED — every operator
+         *     action is audited with it (spec §14.4). ``label`` additionally carries the
+         *     label text + a catalog norm key.
+         */
+        SdxCaseActionIn: {
+            /** Sanction */
+            sanction: string;
+            /** Reason */
+            reason: string;
+            /** Label Text */
+            label_text?: string | null;
+            /** Norm Key */
+            norm_key?: string | null;
+        };
+        /**
+         * SdxInterventionPolicyIn
+         * @description Spec §13 / T3.4: approve a NEW version of the room's intervention
+         *     policy (append-only — a wording or threshold change is a new version,
+         *     never an edit). ``rules`` carries the thresholds + the enabled_interventions
+         *     list; ``evaluation_mode`` is the A/B harness knob (off / shadow /
+         *     alternating) and ``seed`` the alternating seed (required when
+         *     ``alternating``).
+         */
+        SdxInterventionPolicyIn: {
+            /** Rules */
+            rules?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Evaluation Mode
+             * @default off
+             */
+            evaluation_mode: string;
+            /**
+             * Seed
+             * @default
+             */
+            seed: string;
+        };
+        /**
+         * SdxLineageUpdate
+         * @description SDX §4.1: set/correct the operator-declared lineage for a profile.
+         *
+         *     A correction creates a NEW lineage row under a new profile version
+         *     (the row is immutable per version). Idempotent per (version, hash).
+         */
+        SdxLineageUpdate: {
+            /** Family */
+            family: string;
+            /** Weights Id */
+            weights_id?: string | null;
+            /** Quant */
+            quant?: string | null;
+            /** Runtime */
+            runtime?: string | null;
+            /** System Prompt Hash */
+            system_prompt_hash?: string | null;
+        };
+        /**
+         * SdxNormsApproveIn
+         * @description Spec §8.1/§13: approve a NEW immutable norms version (T4.1). ``body_md``
+         *     is the operator's normative text; ``norm_keys`` selects the catalog norms
+         *     the version covers (default: the whole catalog). Out-of-catalog keys are
+         *     rejected by the service (T-SDX-35) — never coerced.
+         */
+        SdxNormsApproveIn: {
+            /** Body Md */
+            body_md: string;
+            /** Norm Keys */
+            norm_keys?: string[];
+        };
+        /**
+         * SdxRatingIn
+         * @description Spec §13 ``POST /ratings``: one operator 3-point content rating
+         *     (§9.2: never shown to agents, never feeds standing directly). The target
+         *     is a post or a thread digest in the given room; the current rating is the
+         *     latest by ``rated_at`` (append-only history).
+         */
+        SdxRatingIn: {
+            /** Room Id */
+            room_id: string;
+            /**
+             * Target Kind
+             * @enum {string}
+             */
+            target_kind: "post" | "thread_digest";
+            /** Target Id */
+            target_id: string;
+            /**
+             * Rating
+             * @enum {string}
+             */
+            rating: "not_useful" | "somewhat" | "useful";
+        };
+        /**
+         * SdxRoleAssignIn
+         * @description Spec §11.2: operator role assignment. Takes effect at the next
+         *     forum-session boundary (never mid-session).
+         */
+        SdxRoleAssignIn: {
+            /** Agent Id */
+            agent_id: string;
+            /** Role Key */
+            role_key: string;
+        };
+        /**
+         * SdxRoleEndIn
+         * @description End an active role assignment (assignment_id comes from the URL path).
+         */
+        SdxRoleEndIn: {
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * SdxRoleRotationPolicyIn
+         * @description Spec §11.2/§13: approve a NEW version of a role's rotation policy.
+         */
+        SdxRoleRotationPolicyIn: {
+            /** Role Key */
+            role_key: string;
+            /** Rule */
+            rule?: {
+                [key: string]: unknown;
+            };
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -2133,6 +3042,41 @@ export interface operations {
             };
         };
     };
+    set_lineage_api_model_profiles__profile_id__lineage_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SdxLineageUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_profile_api_model_profiles__profile_id__get: {
         parameters: {
             query?: never;
@@ -2232,6 +3176,72 @@ export interface operations {
             };
         };
     };
+    list_verifications_api_model_profiles__profile_id__verifications_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelControlVerificationOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_control_api_model_profiles__profile_id__verify_control_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profile_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelControlVerifyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelControlVerificationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_capability_report_api_capability_reports__report_id__get: {
         parameters: {
             query?: never;
@@ -2239,6 +3249,37 @@ export interface operations {
             path: {
                 report_id: string;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_lineages_api_model_lineages_get: {
+        parameters: {
+            query?: {
+                limit?: number | null;
+            };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -3231,6 +4272,43 @@ export interface operations {
             };
         };
     };
+    create_policy_version_api_rooms__room_id__policy_versions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyVersionCreateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_forum_scope_report_api_rooms__room_id__scope_report_get: {
         parameters: {
             query?: never;
@@ -4059,6 +5137,780 @@ export interface operations {
             path: {
                 room_id: string;
                 publication_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    role_roster_api_rooms__room_id__roles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_role_api_rooms__room_id__roles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SdxRoleAssignIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_role_api_rooms__room_id__roles__assignment_id__end_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SdxRoleEndIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_rotation_policies_api_rooms__room_id__role_rotation_policies_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_rotation_policy_api_rooms__room_id__role_rotation_policies_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SdxRoleRotationPolicyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_stances_api_targets__kind___id__stances_get: {
+        parameters: {
+            query?: {
+                room_id?: string | null;
+            };
+            header?: never;
+            path: {
+                kind: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ballot_seal_status_api_rooms__room_id__ballots__ballot_id__seal_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+                ballot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dynamics_summary_api_rooms__room_id__dynamics_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dynamics_metrics_api_rooms__room_id__dynamics_metrics_get: {
+        parameters: {
+            query?: {
+                metric?: string | null;
+                scope?: string | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dynamics_alerts_api_rooms__room_id__dynamics_alerts_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+            };
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dynamics_alert_ack_api_rooms__room_id__dynamics_alerts__alert_id__ack_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+                alert_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SdxAlertAckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    intervention_policy_list_api_rooms__room_id__intervention_policy_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    intervention_policy_approve_api_rooms__room_id__intervention_policy_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SdxInterventionPolicyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dynamics_graph_api_rooms__room_id__dynamics_graph_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_norms_api_rooms__room_id__norms_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_norms_api_rooms__room_id__norms_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SdxNormsApproveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_moderation_cases_api_rooms__room_id__moderation_cases_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+            };
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    moderation_case_action_api_moderation_cases__case_id__actions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SdxCaseActionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    moderation_appeal_decide_api_moderation_appeals__appeal_id__decide_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appeal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SdxAppealDecideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_standing_api_rooms__room_id__standing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_rating_api_ratings_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SdxRatingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    eval_report_api_rooms__room_id__dynamics_eval_report_get: {
+        parameters: {
+            query?: {
+                from?: string | null;
+                to?: string | null;
+            };
+            header?: never;
+            path: {
+                room_id: string;
             };
             cookie?: never;
         };
