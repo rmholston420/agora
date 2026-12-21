@@ -167,9 +167,13 @@ def wait_for_slot() -> None:
             print(f"  :8090 busy at startup (requests_processing={rproc}); "
                   f"waiting up to {STARTUP_SLOT_WAIT_S}s")
             time.sleep(30)
-        except OSError as e:
-            print(f"  :8090 metrics unreachable ({e}); retrying in 30s")
-            time.sleep(30)
+        except (OSError, ValueError) as e:
+            # Router /metrics is model-scoped (400 without a model selector);
+            # the slot check is advisory only — proceed rather than burn the
+            # whole startup budget on a probe the router cannot answer.
+            print(f"  :8090 metrics unreachable ({e}); proceeding "
+                  "(slot check is advisory — router /metrics is model-scoped)")
+            return
     print("  WARNING: slot still busy after startup wait — proceeding "
           "(R1 may understate the true rate; note it in the readout)")
 
@@ -359,6 +363,7 @@ def run_arm(arm: str, tid: str, seed: int, k: int, done: set[tuple],
 
 
 def main() -> int:
+    global MODEL
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--arms", nargs="+", default=["A", "B", "C"],
                     choices=["A", "B", "C"])
@@ -367,6 +372,9 @@ def main() -> int:
                          "the D budget reference (protocol §4 budget-match).")
     ap.add_argument("--per-sample-tokens", type=int, default=3000,
                     help="est. completion tokens/sample used to size per-task k")
+    ap.add_argument("--model", default=MODEL,
+                    help="model id on :8090 (default: qwen3.8-27b-code; "
+                         "use mu_d for the post-migration re-baseline)")
     ap.add_argument("--max-tokens", type=int, default=MAX_TOKENS)
     ap.add_argument("--seeds", type=int, default=3)
     ap.add_argument("--tasks", nargs="*", default=None, help="subset of task ids")
@@ -384,6 +392,7 @@ def main() -> int:
     if args.out:
         global OUT
         OUT = Path(args.out)
+    MODEL = args.model
 
     tasks = load_manifest()["tasks"]
     if args.tasks:

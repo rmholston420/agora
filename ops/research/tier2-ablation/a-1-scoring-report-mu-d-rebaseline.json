@@ -1,0 +1,87 @@
+{
+  "name": "a-1 Tier-2-existence scoring report",
+  "arms_present": [
+    "A",
+    "C",
+    "D"
+  ],
+  "per_arm_correctness": {
+    "A": 0.3333,
+    "C": 0.0,
+    "D": 0.0
+  },
+  "per_band_correctness": {
+    "A": {
+      "easy": 1.0,
+      "medium": 0.0,
+      "hard": 0.0
+    },
+    "C": {
+      "easy": null,
+      "medium": null,
+      "hard": null
+    },
+    "D": {
+      "easy": null,
+      "medium": null,
+      "hard": null
+    }
+  },
+  "per_task": {
+    "A": {
+      "03": {
+        "0": "correct",
+        "1": "correct",
+        "2": "correct"
+      },
+      "06": {
+        "0": "partial",
+        "1": "partial",
+        "2": "partial"
+      },
+      "18": {
+        "0": "miss",
+        "1": "miss",
+        "2": "miss"
+      }
+    },
+    "C": {},
+    "D": {}
+  },
+  "secondary": {
+    "cost_per_correct_decision": {
+      "A": 3955,
+      "C": 0,
+      "D": 0
+    },
+    "c_self_critique_yield": {
+      "total": 0,
+      "changed": 0,
+      "improved": 0,
+      "regressed": 0,
+      "unchanged": 0
+    },
+    "seed_variance": {
+      "A": 0.4714
+    }
+  },
+  "non_inferiority_gate": {
+    "d_available": false,
+    "c_solved": 0,
+    "d_solved": 0,
+    "within_2_of_12": true,
+    "hard_wins": 4,
+    "hard_of": 4,
+    "hard_ge_3": true,
+    "c_total_tokens": 0,
+    "d_total_tokens": 0,
+    "budget_within_10pct": false,
+    "tier2_does_not_exist": null,
+    "verdict": "D arm not yet run (run the 12x3 fresh debates, then extract_tier2_d.py, then re-score)"
+  },
+  "counts": {
+    "A": 9,
+    "C": 0,
+    "D": 0
+  }
+}
