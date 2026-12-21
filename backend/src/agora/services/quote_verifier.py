@@ -43,6 +43,7 @@ _FOOTNOTE_ARTIFACT = re.compile(r"(?<=\S)\[[^\]\n]{0,32}\]")
 def _strip_footnote_artifacts(text: str) -> str:
     return _FOOTNOTE_ARTIFACT.sub("", text)
 
+
 # Characters folded to a canonical ASCII form under quote comparison.
 _QUOTE_FOLDS: dict[str, str] = {
     "\u2018": "'",  # '

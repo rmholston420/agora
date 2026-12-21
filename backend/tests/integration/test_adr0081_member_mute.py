@@ -202,9 +202,7 @@ async def _activations_for(session_factory, run_id: str, agent_id: str) -> int:
         return len(
             (
                 await s.execute(
-                    select(Activation.id).where(
-                        Activation.run_id == run_id, Activation.agent_id == agent_id
-                    )
+                    select(Activation.id).where(Activation.run_id == run_id, Activation.agent_id == agent_id)
                 )
             )
             .scalars()
@@ -243,9 +241,7 @@ async def test_room_create_persists_muted(client: TestClient, session_factory) -
     # DB-level: the persisted column carries the same values.
     async with session_factory() as s:
         rows = (
-            await s.execute(
-                select(RoomMember.agent_id, RoomMember.muted).where(RoomMember.room_id == rid)
-            )
+            await s.execute(select(RoomMember.agent_id, RoomMember.muted).where(RoomMember.room_id == rid))
         ).all()
     db = {aid: muted for aid, muted in rows}
     assert db[work["id"]] is False
@@ -319,9 +315,7 @@ async def test_unmuted_control_fills_capacity(client: TestClient, session_factor
     total = 0
     for a in agents:
         total += await _activations_for(session_factory, run_id, a["id"])
-    assert total == expected == 2, (
-        f"unmuted control must fill room capacity ({cap}): {total} activated"
-    )
+    assert total == expected == 2, f"unmuted control must fill room capacity ({cap}): {total} activated"
 
 
 # --- (d) the attention-path gate (_agent_eligible) -----------------------------

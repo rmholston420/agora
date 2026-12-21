@@ -610,16 +610,10 @@ class SocialAttentionScheduler:
         # consume or be affected by it). Opt-in: `muted` defaults FALSE, so an
         # unmuted seat returns exactly the pre-ADR-0081 behavior.
         if (
-            (
-                await session.execute(
-                    select(RoomMember.muted).where(
-                        RoomMember.room_id == room.id, RoomMember.agent_id == agent_id
-                    )
-                )
+            await session.execute(
+                select(RoomMember.muted).where(RoomMember.room_id == room.id, RoomMember.agent_id == agent_id)
             )
-            .scalar_one_or_none()
-            is True
-        ):
+        ).scalar_one_or_none() is True:
             return False, "member_muted"
         # §8.3: a nonterminal independent-run investigator defers ALL its
         # social activations across rooms.

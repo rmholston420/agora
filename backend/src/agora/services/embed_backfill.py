@@ -72,7 +72,10 @@ async def embed_backfill(
             failed_batches += 1
             logger.info(
                 "embed_backfill: batch %d FAILED after %.1fs (%d rows, %d chars) — leaving NULL",
-                i // batch_size + 1, dt, len(chunk), sum(len(r.text) for r in chunk),
+                i // batch_size + 1,
+                dt,
+                len(chunk),
+                sum(len(r.text) for r in chunk),
             )
             continue
         for row, vec in zip(chunk, res.vectors, strict=True):
@@ -84,7 +87,10 @@ async def embed_backfill(
         embedded += len(chunk)
         logger.info(
             "embed_backfill: batch %d OK %.1fs (%d rows, %d chars)",
-            i // batch_size + 1, dt, len(chunk), sum(len(r.text) for r in chunk),
+            i // batch_size + 1,
+            dt,
+            len(chunk),
+            sum(len(r.text) for r in chunk),
         )
     return BackfillResult(scanned=scanned, embedded=embedded, failed_batches=failed_batches)
 

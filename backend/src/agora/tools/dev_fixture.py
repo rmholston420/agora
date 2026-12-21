@@ -155,7 +155,7 @@ FIXTURE_EPUB_BYTES = _zip_bytes(
             '<?xml version="1.0" encoding="utf-8"?>'
             '<package xmlns="http://www.idpf.org/2007/opf" version="2.0">'
             '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
-            '<dc:identifier>urn:uuid:agora-dev-epub</dc:identifier>'
+            "<dc:identifier>urn:uuid:agora-dev-epub</dc:identifier>"
             "<dc:title>Dev Evidence EPUB</dc:title>"
             "</metadata>"
             '<manifest><item id="c1" href="content.html" '
@@ -217,7 +217,7 @@ FIXTURE_DOCX_BYTES = _zip_bytes(
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
             "<w:body>"
-            '<w:p><w:r><w:t>Dev Evidence DOCX</w:t></w:r></w:p>'
+            "<w:p><w:r><w:t>Dev Evidence DOCX</w:t></w:r></w:p>"
             "<w:p><w:r><w:t>This is the body of the development evidence "
             "DOCX. It is served over loopback by the dev fixture so the "
             "document extraction path can be exercised end to end in fake "
@@ -228,7 +228,7 @@ FIXTURE_DOCX_BYTES = _zip_bytes(
         (
             "docProps/core.xml",
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            '<cp:coreProperties '
+            "<cp:coreProperties "
             'xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" '
             'xmlns:dc="http://purl.org/dc/elements/1.1/">'
             "<dc:title>Dev Evidence DOCX</dc:title>"

@@ -863,10 +863,7 @@ async def test_suite_batches_carry_the_output_limit_not_the_512_fallback():
     probe = FakeCapabilityProbe()
     await ct.run_capability_suite(probe, input_limit=32000, max_output_tokens=4096)
     caps = [r.max_tokens for r in probe.requests]
-    assert 512 not in caps, (
-        "a round ran on the 512 fallback (thinking-model artifact): "
-        f"{sorted(set(caps))}"
-    )
+    assert 512 not in caps, f"a round ran on the 512 fallback (thinking-model artifact): {sorted(set(caps))}"
     assert caps.count(4096) >= ct.N_STRUCTURAL, (
         "structural rounds did not carry the profile output limit: "
         f"{caps.count(4096)} at 4096 (need >= {ct.N_STRUCTURAL})"

@@ -248,9 +248,7 @@ async def test_omitted_seat_defaults_null_and_render_byte_identical(
 # --- (c) + (d) DECISIVE: seat frozen into participation AND rendered ----------
 
 
-async def test_seat_frozen_into_participation_and_rendered(
-    client: TestClient, session_factory
-) -> None:
+async def test_seat_frozen_into_participation_and_rendered(client: TestClient, session_factory) -> None:
     room, agents = _room_with_seats(client)
     rid = room["id"]
     run_id = await _create_forum_session(session_factory, rid)

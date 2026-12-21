@@ -177,9 +177,7 @@ class ForumSessionService:
         policy_version that already carries a higher ``session_max_tool_calls``
         is never silently lowered. Returns the effective cap for the
         ``config_snapshot`` audit."""
-        effective = max(
-            int(policy.get("session_max_tool_calls", 0)), _GRANT_TOOL_CALLS_CAP
-        )
+        effective = max(int(policy.get("session_max_tool_calls", 0)), _GRANT_TOOL_CALLS_CAP)
         policy["session_max_tool_calls"] = effective
         budget["max_tool_calls"] = effective
         return effective
@@ -425,9 +423,7 @@ class ForumSessionService:
             budget = self._session_budget(policy)
             # ADR-0080 companion: a permission grant with a 0 tool budget is a
             # no-op — open the social-scope tool_calls ceilings too.
-            grant_tool_calls = (
-                self._apply_tool_grant(policy, budget) if grant_tools else 0
-            )
+            grant_tool_calls = self._apply_tool_grant(policy, budget) if grant_tools else 0
             run = Run(
                 room_id=room_id,
                 state=RunState.active,
@@ -450,10 +446,14 @@ class ForumSessionService:
                     # ADR-0080: audit the room-level tool grant (absent key =
                     # no grant, the pre-ADR-0080 behavior) plus the tool-call
                     # ceiling the grant opened (the second independent gate).
-                    **({
-                        "granted_tools": sorted(grant_tools),
-                        "granted_tool_calls": grant_tool_calls,
-                    } if grant_tools else {}),
+                    **(
+                        {
+                            "granted_tools": sorted(grant_tools),
+                            "granted_tool_calls": grant_tool_calls,
+                        }
+                        if grant_tools
+                        else {}
+                    ),
                 },
                 budget=budget,
                 started_at=datetime.now(UTC),

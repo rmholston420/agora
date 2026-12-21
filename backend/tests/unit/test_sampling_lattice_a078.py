@@ -321,36 +321,54 @@ def test_record_opens_gate_only_when_verified_version_and_lane_model_match():
     rec = _rec()
     assert (
         record_opens_gate(
-            rec, profile_version_id="pv-1", target_endpoint="http://127.0.0.1:8090/v1",
+            rec,
+            profile_version_id="pv-1",
+            target_endpoint="http://127.0.0.1:8090/v1",
             target_model="Qwen3.8-27B",
         )
         is True
     )
     # not_verified never opens, even on an exact lane/model match.
-    assert record_opens_gate(
-        _rec(verdict="not_verified"),
-        profile_version_id="pv-1", target_endpoint="http://127.0.0.1:8090",
-        target_model="Qwen3.8-27B",
-    ) is False
+    assert (
+        record_opens_gate(
+            _rec(verdict="not_verified"),
+            profile_version_id="pv-1",
+            target_endpoint="http://127.0.0.1:8090",
+            target_model="Qwen3.8-27B",
+        )
+        is False
+    )
     # A record keyed to ANOTHER version never transfers.
-    assert record_opens_gate(
-        _rec(profile_version_id="pv-OTHER"),
-        profile_version_id="pv-1", target_endpoint="http://127.0.0.1:8090",
-        target_model="Qwen3.8-27B",
-    ) is False
+    assert (
+        record_opens_gate(
+            _rec(profile_version_id="pv-OTHER"),
+            profile_version_id="pv-1",
+            target_endpoint="http://127.0.0.1:8090",
+            target_model="Qwen3.8-27B",
+        )
+        is False
+    )
     # A record measured on a DIFFERENT LANE never transfers (effect is a
     # property of the served endpoint, not the field name).
-    assert record_opens_gate(
-        _rec(lane="http://127.0.0.1:8092"),
-        profile_version_id="pv-1", target_endpoint="http://127.0.0.1:8090",
-        target_model="Qwen3.8-27B",
-    ) is False
+    assert (
+        record_opens_gate(
+            _rec(lane="http://127.0.0.1:8092"),
+            profile_version_id="pv-1",
+            target_endpoint="http://127.0.0.1:8090",
+            target_model="Qwen3.8-27B",
+        )
+        is False
+    )
     # A record measured on a DIFFERENT MODEL never transfers.
-    assert record_opens_gate(
-        _rec(model="OTHER-model"),
-        profile_version_id="pv-1", target_endpoint="http://127.0.0.1:8090",
-        target_model="Qwen3.8-27B",
-    ) is False
+    assert (
+        record_opens_gate(
+            _rec(model="OTHER-model"),
+            profile_version_id="pv-1",
+            target_endpoint="http://127.0.0.1:8090",
+            target_model="Qwen3.8-27B",
+        )
+        is False
+    )
 
 
 def test_verified_controls_from_records_collects_only_qualifying_controls():
@@ -362,15 +380,21 @@ def test_verified_controls_from_records_collects_only_qualifying_controls():
     ]
     verified = verified_controls_from_records(
         records,
-        profile_version_id="pv-1", target_endpoint="http://127.0.0.1:8090",
+        profile_version_id="pv-1",
+        target_endpoint="http://127.0.0.1:8090",
         target_model="Qwen3.8-27B",
     )
     assert verified == frozenset({"top_k"})
     # The fail-closed default: no records -> empty set.
-    assert verified_controls_from_records(
-        [], profile_version_id="pv-1", target_endpoint="http://127.0.0.1:8090",
-        target_model="Qwen3.8-27B",
-    ) == frozenset()
+    assert (
+        verified_controls_from_records(
+            [],
+            profile_version_id="pv-1",
+            target_endpoint="http://127.0.0.1:8090",
+            target_model="Qwen3.8-27B",
+        )
+        == frozenset()
+    )
 
 
 def test_gate_end_to_end_record_opens_a_blocked_control():
@@ -380,7 +404,8 @@ def test_gate_end_to_end_record_opens_a_blocked_control():
     records = [_rec(control="top_k")]
     verified = verified_controls_from_records(
         records,
-        profile_version_id="pv-1", target_endpoint="http://127.0.0.1:8090",
+        profile_version_id="pv-1",
+        target_endpoint="http://127.0.0.1:8090",
         target_model="Qwen3.8-27B",
     )
     d = resolve_dispatch(settings, required=["top_k"], verified=verified)
@@ -389,7 +414,8 @@ def test_gate_end_to_end_record_opens_a_blocked_control():
     records2 = [_rec(control="top_k", lane="http://127.0.0.1:8092")]
     verified2 = verified_controls_from_records(
         records2,
-        profile_version_id="pv-1", target_endpoint="http://127.0.0.1:8090",
+        profile_version_id="pv-1",
+        target_endpoint="http://127.0.0.1:8090",
         target_model="Qwen3.8-27B",
     )
     d2 = resolve_dispatch(settings, required=["top_k"], verified=verified2)

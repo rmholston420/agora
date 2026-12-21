@@ -462,16 +462,10 @@ class Scheduler:
         # an unmuted member takes exactly the pre-ADR-0081 path. (The wakes
         # stay pending; the room proceeds on its remaining active members.)
         if (
-            (
-                await session.execute(
-                    select(RoomMember.muted).where(
-                        RoomMember.room_id == room.id, RoomMember.agent_id == agent_id
-                    )
-                )
+            await session.execute(
+                select(RoomMember.muted).where(RoomMember.room_id == room.id, RoomMember.agent_id == agent_id)
             )
-            .scalar_one_or_none()
-            is True
-        ):
+        ).scalar_one_or_none() is True:
             return None
         wake_ids = [w.id for w in wakes]
         activation_id = new_id()

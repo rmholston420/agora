@@ -633,9 +633,7 @@ async def test_no_scheduled_wakes_for_backdated_forum_room(client: TestClient, s
 # --- ADR-0080: operator tool grant for forum seats --------------------------
 
 
-async def _create_forum_session_with_grant(
-    session_factory, room_id: str, grant_tools: list[str]
-) -> str:
+async def _create_forum_session_with_grant(session_factory, room_id: str, grant_tools: list[str]) -> str:
     svc = ForumSessionService(session_factory, _settings(forum_enabled=True))
     result = await svc.create_session(room_id=room_id, grant_tools=grant_tools)
     assert not hasattr(result, "error_code"), f"create_session failed: {result}"
@@ -645,11 +643,7 @@ async def _create_forum_session_with_grant(
 async def _seat_permissions(session_factory, run_id: str) -> list[list[str]]:
     async with session_factory() as s:
         rows = (
-            (
-                await s.execute(
-                    select(RunMember.forum_participation).where(RunMember.run_id == run_id)
-                )
-            )
+            (await s.execute(select(RunMember.forum_participation).where(RunMember.run_id == run_id)))
             .scalars()
             .all()
         )
@@ -687,9 +681,7 @@ async def test_grant_web_search_lands_on_every_seat_and_is_audited(
     assert snap_policy.get("session_max_tool_calls") == _GRANT_TOOL_CALLS_CAP
 
 
-async def test_no_grant_session_is_byte_identical_to_default(
-    client: TestClient, session_factory
-) -> None:
+async def test_no_grant_session_is_byte_identical_to_default(client: TestClient, session_factory) -> None:
     """ADR-0080: without a grant the seat list is exactly the default (no
     use_web) and the audit key is absent — pre-ADR-0080 behavior."""
     from agora.core.social import PARTICIPANT_DEFAULT_PERMISSIONS, PermissionFlag
@@ -714,9 +706,7 @@ async def test_no_grant_session_is_byte_identical_to_default(
     assert int(snap_policy.get("session_max_tool_calls", 0)) == 0
 
 
-async def test_grant_unknown_tool_fails_whole_command(
-    client: TestClient, session_factory
-) -> None:
+async def test_grant_unknown_tool_fails_whole_command(client: TestClient, session_factory) -> None:
     """ADR-0080: an unknown tool name rejects the command atomically (no
     silent partial grant) — no run is created."""
     agents = forum_agents(client, ["investigator", "critic", "auditor"])

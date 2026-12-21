@@ -57,9 +57,7 @@ PDF_CONTENT_TYPE = "application/pdf"
 #: extraction path (the P9.3 PDF's sibling).
 EPUB_CONTENT_TYPE = "application/epub+zip"
 DOCX_CONTENT_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-DOCUMENT_CONTENT_TYPES: frozenset[str] = frozenset(
-    {EPUB_CONTENT_TYPE, DOCX_CONTENT_TYPE}
-)
+DOCUMENT_CONTENT_TYPES: frozenset[str] = frozenset({EPUB_CONTENT_TYPE, DOCX_CONTENT_TYPE})
 
 #: ADR-0082: the binary "catch-all" content types admitted ONLY when a
 #: document gate is on. Servers routinely misdeclare EPUB/DOCX (and even
@@ -69,14 +67,10 @@ DOCUMENT_CONTENT_TYPES: frozenset[str] = frozenset(
 #: an EPUB/DOCX/PDF is indexed, and any OTHER binary is a typed
 #: `unsupported` refusal (§12.3(13) "not silently indexed as text") — the
 #: admission here never relaxes that guarantee.
-BINARY_CATCHALL_CONTENT_TYPES: frozenset[str] = frozenset(
-    {"application/octet-stream", "application/zip"}
-)
+BINARY_CATCHALL_CONTENT_TYPES: frozenset[str] = frozenset({"application/octet-stream", "application/zip"})
 
 
-def web_extract_content_types(
-    *, allow_pdf: bool = False, allow_documents: bool = False
-) -> frozenset[str]:
+def web_extract_content_types(*, allow_pdf: bool = False, allow_documents: bool = False) -> frozenset[str]:
     """The §12.3(12) admission set for the web-extraction fetcher.
 
     `allow_pdf` (ADR-0038, operator-gated via `AGORA_FETCH_ALLOW_PDF`) adds

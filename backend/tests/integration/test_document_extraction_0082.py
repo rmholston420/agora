@@ -86,7 +86,8 @@ def _zip(entries: list[tuple[str, bytes | str]], stored_first: str | None = None
         for name, data in entries:
             info = zipfile.ZipInfo(name, date_time=_ZIP_DATE)
             info.compress_type = (
-                zipfile.ZIP_STORED if stored_first is not None and name == stored_first
+                zipfile.ZIP_STORED
+                if stored_first is not None and name == stored_first
                 else zipfile.ZIP_DEFLATED
             )
             info.external_attr = 0o644 << 16
@@ -436,7 +437,7 @@ async def test_corrupt_epub_is_typed_error(session_factory) -> None:
                 "content.opf",
                 b'<?xml version="1.0"?>'
                 b'<package xmlns="http://www.idpf.org/2007/opf" version="3.0">'
-                b'<metadata><dc:title '
+                b"<metadata><dc:title "
                 b'xmlns:dc="http://purl.org/dc/elements/1.1/">Broken</dc:title>'
                 b"</metadata></package>",
             ),

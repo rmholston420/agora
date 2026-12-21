@@ -57,7 +57,8 @@ def _zip(entries: list[tuple[str, bytes | str]], stored_first: str | None = None
         for name, data in entries:
             info = zipfile.ZipInfo(name, date_time=_ZIP_DATE)
             info.compress_type = (
-                zipfile.ZIP_STORED if stored_first is not None and name == stored_first
+                zipfile.ZIP_STORED
+                if stored_first is not None and name == stored_first
                 else zipfile.ZIP_DEFLATED
             )
             info.external_attr = 0o644 << 16

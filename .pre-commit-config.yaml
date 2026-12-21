@@ -1,0 +1,17 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.9.6
+    hooks:
+      - id: ruff
+        args: [--fix, --exit-zero]
+        files: ^backend/.*\.py$
+      - id: ruff-format
+        files: ^backend/.*\.py$
+  - repo: local
+    hooks:
+      - id: agora-mypy
+        name: mypy (backend)
+        entry: bash -c 'cd backend && .venv/bin/mypy src'
+        language: system
+        pass_filenames: false
+        files: ^backend/src/.*\.py$
