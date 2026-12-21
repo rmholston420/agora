@@ -35,17 +35,32 @@ engines:
   # same upstreams — they inherit the same suspensions.)
   - name: bing
     disabled: false
+    # 2026-12-21: bing's degraded first-word junk outranks topical results in
+    # the merge; down-weight so OpenAlex/Crossref hits land in the top 10.
+    weight: 0.1
   - name: duckduckgo
-    disabled: false
+    disabled: true
   - name: google cse
-    disabled: false
+    disabled: true
   - name: lite
-    disabled: false
+    disabled: true
   - name: startpage
-    disabled: false
+    disabled: true
   - name: mojeek
-    disabled: false
+    disabled: true
   - name: qwant
-    disabled: false
+    disabled: true
   - name: brave
+    disabled: true
+  # 2026-12-21: academic engines added — web scrapers (bing/brave/ddg/qwant/
+  # google cse) are all IP-reputation-blocked from this datacenter IP, but
+  # OpenAlex + Crossref APIs answer and return topical papers for the §23
+  # agent-debate distribution. arxiv timed out in the same window.
+  # Dead from this IP (2026-12-21: timeout/429/403/unusual-traffic);
+  # disabling them stops each query waiting on a hanging engine.
+  - name: openalex
     disabled: false
+    categories: ["general", "science", "scientific publications"]
+  - name: crossref
+    disabled: false
+    categories: ["general", "science", "scientific publications"]
