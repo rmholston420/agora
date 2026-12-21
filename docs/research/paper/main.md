@@ -1223,6 +1223,24 @@ single-shot retrieval is coverage-starved; and the gate should be **coverage-bas
 
 ---
 
+## Appendix E — Post-series platform state at 2026-12-21 (mu_d migration)
+
+The platform's main LLM has migrated from `qwen3.8-27b-code` to `mu_d`
+(Muse-Glimmer-1.5-30B-INT4-Q4_K, `:8090` router, §21.5-qualified
+research + forum `usable=True`, json_object, long-context valid at
+123,850 tokens). The evidence-backed findings harness (finding citation
+gate, quote-verifier v2, investigator fetch→cite duty, synthesis
+payload fix, chunked-transfer de-framing) is live-verified on
+`smoke-mu-d-20261221k`. Forum mode was re-smoked on the rebuilt
+packaged stack (single nudge, round 2 via cooldown-deferred intents,
+5 posts, 0 `rejected_epoch`); the remaining EXP REQ long tail is
+re-inventoried in `docs/research/experiment-long-tail-2026-12-21.md`
+(8 motions closed since the 2026-12-11 triage; 8 open motions are
+protocol-build gaps, not fire-ready burns). Full record:
+`docs/research/mu-d-migration-2026-12-21.md`.
+
+---
+
 *Drafting note: this paper is written from repository state at 2026-12-11 and
 re-counted against the repository at 2026-12-12 (the day of the Bolt series
 calibration, the A-3 erratum + P1′ pre-registration, and the a-1 A/B/C
