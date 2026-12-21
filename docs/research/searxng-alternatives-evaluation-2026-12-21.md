@@ -14,7 +14,7 @@ Collosus, so any scraper-of-the-same-upstreams inherits the same failure.
    SearXNG-compatible shape = near-zero integration.
 2. **In-stack Docker sidecar** — must run on agora-app-net / worker loopback,
    no host-published port, no API keys.
-3. **Datacenter-IP resilience** — own index or API-based engines beat
+3. **Egress-IP resilience** — own index or API-based engines beat
    HTML scrapers of blocked upstreams.
 4. **Academic topicality** — §23 evidence needs arXiv/DOI-class sources;
    the distribution gate (search_gate.py) scores academic domains only.
