@@ -21,6 +21,7 @@ the mode is what the UI reports as verified.
 
 from __future__ import annotations
 
+import re
 import unicodedata
 
 from sqlalchemy import select
@@ -28,7 +29,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from agora.db.models import Passage
 
-QUOTE_COMPARISON_VERSION = 1
+QUOTE_COMPARISON_VERSION = 2
+
+# Fetched HTML leaves footnote/citation artifacts glued to words, e.g.
+# "Paris[b] is the capital…" or "word[1]". A model quoting the sentence
+# cleanly ("Paris is the capital…") must still verify — strip bracketed
+# artifacts that directly follow a non-whitespace character (v2). The
+# offset map then cannot reconstruct the normalized string and safely
+# returns None (offsets unknown, match still stands — §13.1).
+_FOOTNOTE_ARTIFACT = re.compile(r"(?<=\S)\[[^\]\n]{0,32}\]")
+
+
+def _strip_footnote_artifacts(text: str) -> str:
+    return _FOOTNOTE_ARTIFACT.sub("", text)
 
 # Characters folded to a canonical ASCII form under quote comparison.
 _QUOTE_FOLDS: dict[str, str] = {
@@ -48,14 +61,16 @@ _QUOTE_FOLDS: dict[str, str] = {
 def quote_comparison_normalize(text: str, *, version: int = QUOTE_COMPARISON_VERSION) -> str:
     """Versioned conservative comparison normalization (§13.1).
 
-    NFKC -> quote/dash fold -> whitespace folding (every run of whitespace
-    to a single space, newlines included) -> lowercasing. A quote split
-    across a line break still matches.
+    NFKC -> quote/dash fold -> footnote-artifact strip (v2) -> whitespace
+    folding (every run of whitespace to a single space, newlines included)
+    -> lowercasing. A quote split across a line break still matches, and
+    a fetched passage's ``Paris[b]`` artifact does not break a clean quote.
     """
     if version != QUOTE_COMPARISON_VERSION:
         raise ValueError(f"unknown quote comparison version: {version}")
     out = unicodedata.normalize("NFKC", text or "")
     out = "".join(_QUOTE_FOLDS.get(ch, ch) for ch in out)
+    out = _strip_footnote_artifacts(out)
     out = " ".join(out.split())
     return out.lower()
 
