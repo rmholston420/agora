@@ -1110,6 +1110,19 @@ async def load_context_inputs(
     else:
         permitted = sorted(authorized_tools(role, Phase(run.phase)))
         role_instructions = role.value
+        if role is Role.investigator:
+            # Evidence-backed finding harness (research investigator only):
+            # the default duty, so the fetch→cite chain does not depend on
+            # frame wording. Only fetch_url creates citable passages, and
+            # a citation-less finding is rejected at parse time.
+            role_instructions = (
+                f"{role.value}\n"
+                "Evidence duty: gather evidence first — web_search to find sources, "
+                "then fetch_url on a hit (only fetch_url creates citable passages). "
+                "Post a finding only with at least one citation quoting a fetched "
+                "passage, and propose_claim with that passage as evidence. Never "
+                "post an uncited assertion."
+            )
 
     inputs = ContextInputs(
         platform_instructions=platform_instructions,

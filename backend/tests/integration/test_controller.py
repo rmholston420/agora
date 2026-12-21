@@ -1013,3 +1013,59 @@ async def test_new_thread_created(session_factory) -> None:
             await session.execute(select(Post).where(Post.id == ex.outcomes[0].result["post_id"]))
         ).scalar_one()
         assert post.thread_id == thread_id
+
+
+async def test_research_investigator_prompt_carries_evidence_duty(session_factory) -> None:
+    """Evidence-backed finding harness: the research investigator's role
+    instructions carry the fetch→cite duty by default (not frame-dependent).
+    Other research roles keep the bare role value."""
+    from agora.db.models import ModelProfile, ModelProfileVersion
+    from agora.runtime.context_loader import load_context_inputs
+
+    room_id = await _seed_room(session_factory, "t-evidence-duty")
+    inv = await _seed_agent(session_factory, f"inv-{runid()}")
+    run_id = await _seed_run(session_factory, room_id, "INDEPENDENT")
+    vid = uid()
+    async with session_factory() as session:
+        pid = uid()
+        session.add(ModelProfile(id=pid, name=f"fake-{pid[:8]}", enabled=True))
+        await session.flush()
+        session.add(
+            ModelProfileVersion(
+                id=vid,
+                profile_id=pid,
+                version="v1",
+                endpoint="fake",
+                model_id="fake-model",
+                temperature=0.2,
+                top_p=1.0,
+                input_limit=32000,
+                output_limit=2048,
+                output_mode="chat",
+                fingerprint="f" * 16,
+            )
+        )
+        await session.commit()
+    await _seed_member(session_factory, run_id, inv, "investigator")
+    async with session_factory() as session:
+        await session.execute(
+            text("UPDATE run_members SET profile_version_id = :vid WHERE run_id = :rid"),
+            {"vid": vid, "rid": run_id},
+        )
+        await session.commit()
+    act_id = await _seed_activation(session_factory, room_id, inv, run_id)
+
+    async with session_factory() as session:
+        inputs, _profile = await load_context_inputs(
+            session,
+            room_id=room_id,
+            run_id=run_id,
+            activation_id=act_id,
+            agent_id=inv,
+            role=Role.investigator,
+            platform_instructions="platform",
+            action_schema="schema",
+        )
+    assert inputs.role_instructions.startswith("investigator")
+    assert "fetch_url" in inputs.role_instructions
+    assert "citation" in inputs.role_instructions.lower()
