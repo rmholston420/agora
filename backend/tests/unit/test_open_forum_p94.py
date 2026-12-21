@@ -83,7 +83,12 @@ def test_other_modes_unaffected_by_open_forum() -> None:
 
 
 def _post() -> A.Action:
-    return A.PublishPost(new_thread_title="t", kind="finding", body="b")
+    return A.PublishPost(
+        new_thread_title="t",
+        kind="finding",
+        body="b",
+        citations=[{"passage_id": "a" * 36, "relation": "supports"}],
+    )
 
 
 @pytest.mark.parametrize("role", MEMBER_ROLES)

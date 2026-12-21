@@ -239,13 +239,17 @@ def _batch(*actions: dict) -> dict:
     return {"schema_version": 1, "summary": "t34 test batch", "actions": list(actions)}
 
 
-def _post(kind: str = "comment") -> dict:
-    return {
+def _post(kind: str = "comment", passage_id: str | None = None) -> dict:
+    post = {
         "type": "publish_post",
         "new_thread_title": "t34 thread",
         "kind": kind,
         "body": "A substantive research comment about the containment design.",
     }
+    if kind == "finding":
+        assert passage_id is not None, "finding posts require a granted passage citation"
+        post["citations"] = [{"passage_id": passage_id, "relation": "supports"}]
+    return post
 
 
 def _propose(passage_id: str | None = None) -> dict:
@@ -977,6 +981,7 @@ async def test_new_thread_created(session_factory) -> None:
     run_id = await _seed_run(session_factory, room_id, "INDEPENDENT")
     act_id = await _seed_activation(session_factory, room_id, agent_id, run_id)
     await _seed_member(session_factory, run_id, agent_id)
+    passage_id = await _seed_passage_granted(session_factory, room_id, run_id, agent_id)
 
     ctrl = _controller(
         session_factory,
@@ -987,7 +992,7 @@ async def test_new_thread_created(session_factory) -> None:
         role=Role.investigator,
         phase="INDEPENDENT",
     )
-    ex = await ctrl.execute_batch(_batch(_post(kind="finding")))
+    ex = await ctrl.execute_batch(_batch(_post(kind="finding", passage_id=passage_id)))
     assert [o.state for o in ex.outcomes] == ["accepted"]
     thread_id = ex.outcomes[0].result["thread_id"]
     async with session_factory() as session:

@@ -333,7 +333,12 @@ def test_batch_synthesis_sole_action() -> None:
 
 
 def test_publish_post_thread_xor_and_limits() -> None:
-    base = {"type": "publish_post", "kind": "finding", "body": "b" * 20}
+    base = {
+        "type": "publish_post",
+        "kind": "finding",
+        "body": "b" * 20,
+        "citations": [{"passage_id": "a" * 36, "relation": "supports"}],
+    }
     ok = act.ActionBatch.model_validate({"actions": [{**base, "thread_id": new_id()}]})
     first = ok.actions[0]
     assert isinstance(first, act.PublishPost)
@@ -358,6 +363,37 @@ def test_publish_post_thread_xor_and_limits() -> None:
     # through to another action model.
     with pytest.raises(ValidationError, match="type"):
         act.ActionBatch.model_validate({"actions": [{"type": "delete_everything"}]})
+
+
+def test_finding_requires_citation() -> None:
+    """Evidence-backed findings (2026-12-21): a kind='finding' post with no
+    citations is rejected; other kinds stay citation-free."""
+    with pytest.raises(ValidationError):
+        act.ActionBatch.model_validate(
+            {
+                "actions": [
+                    {"type": "publish_post", "kind": "finding", "body": "b" * 20, "new_thread_title": "T"}
+                ]
+            }
+        )
+    ok = act.ActionBatch.model_validate(
+        {
+            "actions": [
+                {
+                    "type": "publish_post",
+                    "kind": "finding",
+                    "body": "b" * 20,
+                    "new_thread_title": "T",
+                    "citations": [{"passage_id": "a" * 36, "relation": "supports"}],
+                }
+            ]
+        }
+    )
+    assert isinstance(ok.actions[0], act.PublishPost)
+    ok_comment = act.ActionBatch.model_validate(
+        {"actions": [{"type": "publish_post", "kind": "comment", "body": "b" * 20, "new_thread_title": "T"}]}
+    )
+    assert isinstance(ok_comment.actions[0], act.PublishPost)
 
 
 def test_assess_verdict_target_validity() -> None:

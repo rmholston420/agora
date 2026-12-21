@@ -76,6 +76,16 @@ class PublishPost(_Action):
             raise ValueError("exactly one of thread_id or new_thread_title is required")
         return self
 
+    @model_validator(mode="after")
+    def _finding_requires_citation(self) -> PublishPost:
+        # Evidence-backed findings (2026-12-21): a finding post with no
+        # citation is a bare assertion — synthesis can never ground it
+        # (§13.1/§18.2), so reject it at the schema layer where the repair
+        # loop tells the model exactly what to fix. Other kinds stay free.
+        if self.kind == "finding" and not self.citations:
+            raise ValueError("kind='finding' requires at least one citation")
+        return self
+
 
 class ProposeClaim(_Action):
     type: Literal["propose_claim"] = "propose_claim"
@@ -329,6 +339,8 @@ def action_schema_text() -> str:
         "The response MUST be a single valid JSON object: escape every double quote inside "
         'string values (use \\"), never emit raw control characters. '
         "'publish_post' requires EXACTLY one of 'thread_id' or 'new_thread_title'. "
+        "A 'publish_post' with kind 'finding' REQUIRES at least one entry in 'citations' — "
+        "a citation-less finding is REJECTED by the schema (bare assertions are not findings). "
         "For 'assess', the verdict depends on target_type: target_type 'claim' or 'evidence' "
         "accepts verdict 'supported' | 'partially_supported' | 'not_supported' ONLY; "
         "target_type 'objection' accepts verdict 'upheld' | 'dismissed' ONLY "

@@ -46,7 +46,12 @@ def _action(
     if kind == "submit_frame":
         return A.SubmitFrame(scope="scope")
     if kind == "publish_post":
-        return A.PublishPost(new_thread_title="t", kind="finding", body="b")
+        return A.PublishPost(
+            new_thread_title="t",
+            kind="finding",
+            body="b",
+            citations=[{"passage_id": "a" * 36, "relation": "supports"}],
+        )
     if kind == "propose_claim":
         return A.ProposeClaim(statement="s" * 10, confidence="medium")
     if kind == "challenge_claim":

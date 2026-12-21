@@ -932,6 +932,7 @@ def test_research_union_regression_unchanged() -> None:
                     "new_thread_title": "A finding thread",
                     "kind": "finding",
                     "body": "A research finding body.",
+                    "citations": [{"passage_id": "a" * 36, "relation": "supports"}],
                 },
                 {"type": "yield", "reason": "done", "assignment_completed": True},
             ],
