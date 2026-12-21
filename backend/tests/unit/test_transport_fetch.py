@@ -83,8 +83,39 @@ class _Handler(BaseHTTPRequestHandler):
         ).encode("utf-8")
         self._send(echo, "application/json")
 
+    def _send_chunked(self, chunks: list[bytes], content_type: str, *, encoding: str = "") -> None:
+        # No Content-Length: Transfer-Encoding: chunked (CDN default).
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Transfer-Encoding", "chunked")
+        if encoding:
+            self.send_header("Content-Encoding", encoding)
+        self.end_headers()
+        for chunk in chunks:
+            self.wfile.write(f"{len(chunk):x}\r\n".encode() + chunk + b"\r\n")
+        self.wfile.write(b"0\r\n\r\n")
+
     def do_GET(self) -> None:  # noqa: N802 — http.server naming
-        if self.path == "/page":
+        if self.path == "/chunked":
+            self._send_chunked([BODY[:20], BODY[20:]], "text/html; charset=utf-8")
+        elif self.path == "/chunked-gzip":
+            # The run-j failure mode: chunked framing + gzip content-encoding.
+            self._send_chunked([gzip.compress(BODY, 9)], "text/html", encoding="gzip")
+        elif self.path == "/chunked-ext":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            self.wfile.write(b"a;foo=bar\r\n" + BODY[:10] + b"\r\n")
+            self.wfile.write(f"{len(BODY) - 10:x}\r\n".encode() + BODY[10:] + b"\r\n")
+            self.wfile.write(b"0\r\nX-Trailer: ignored\r\n\r\n")
+        elif self.path == "/chunked-bad":
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Transfer-Encoding", "chunked")
+            self.end_headers()
+            self.wfile.write(b"ZZ\r\nnope\r\n")
+        elif self.path == "/page":
             self._send(BODY, "text/html; charset=utf-8")
         elif self.path == "/plain":
             self._send(b"plain text evidence", "text/plain")
@@ -260,6 +291,33 @@ def test_t_ssrf3_rebinding_cannot_move_connection_address(fixture: _FixtureServe
     assert res.code == "private_address"
     assert calls["n"] >= 2
     assert res.connected_to in {("127.0.0.1", fixture.port), None}
+
+
+def test_chunked_body_deframed(fixture: _FixtureServer) -> None:
+    # Transfer-Encoding: chunked (CDN default) must be de-framed, not read
+    # raw until close.
+    res = _fetcher().fetch(f"http://localhost:{fixture.port}/chunked", resolver=_resolve)
+    assert res.ok
+    assert res.body == BODY
+
+
+def test_chunked_gzip_body_deframed_then_decoded(fixture: _FixtureServer) -> None:
+    # Regression (smoke j, 2026-12-21): chunked framing + gzip content-encoding
+    # fed chunk-size lines to the gzip decoder -> transfer_error. De-frame first.
+    res = _fetcher().fetch(f"http://localhost:{fixture.port}/chunked-gzip", resolver=_resolve)
+    assert res.ok
+    assert res.body == BODY
+
+
+def test_chunked_extension_and_trailer(fixture: _FixtureServer) -> None:
+    res = _fetcher().fetch(f"http://localhost:{fixture.port}/chunked-ext", resolver=_resolve)
+    assert res.ok
+    assert res.body == BODY
+
+
+def test_chunked_malformed_size_is_transfer_error(fixture: _FixtureServer) -> None:
+    res = _fetcher().fetch(f"http://localhost:{fixture.port}/chunked-bad", resolver=_resolve)
+    assert res.outcome is FetchOutcome.TRANSFER_ERROR
 
 
 def test_t_ssrf4_proxy_env_cannot_bypass(fixture: _FixtureServer) -> None:

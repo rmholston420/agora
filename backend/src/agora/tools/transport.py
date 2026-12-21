@@ -572,6 +572,12 @@ class HardenedFetcher:
         return status, headers, rest
 
     def _read_body(self, stream: _Stream, headers: dict[str, str], remainder: bytes) -> bytes:
+        encodings = [t.strip().lower() for t in headers.get("transfer-encoding", "").split(",")]
+        if "chunked" in encodings:
+            # §12.3: chunked transfer encoding (Cloudflare/CDN default) must be
+            # de-framed BEFORE content decoding — feeding chunk-size lines to
+            # the gzip decoder raises _MalformedResponse on every CDN page.
+            return _read_chunked(stream, remainder, self._max_compressed_bytes)
         if "content-length" in headers:
             try:
                 length = int(headers["content-length"])
@@ -708,6 +714,64 @@ def _recv_until_close(stream: _Stream, remainder: bytes, cap: int) -> bytes:
         buf.extend(chunk)
         if len(buf) > cap:
             raise _PayloadTooLarge
+
+
+def _read_chunked(stream: _Stream, remainder: bytes, cap: int) -> bytes:
+    """De-frame a ``Transfer-Encoding: chunked`` body (§12.3).
+
+    The accumulated (still content-encoded) bytes are capped at ``cap``,
+    mirroring ``_recv_exactly`` — decompression bounds apply afterwards in
+    ``_decode_body``. Chunk extensions (``;name=value``) are accepted and
+    ignored; trailers after the terminal chunk are consumed and discarded.
+    Malformed framing raises ``_MalformedResponse``.
+    """
+    buf = bytearray(remainder)
+
+    def fill() -> bool:
+        chunk = stream.recv(65536)
+        if not chunk:
+            return False
+        buf.extend(chunk)
+        return True
+
+    def readline() -> bytes | None:
+        while True:
+            idx = bytes(buf).find(b"\r\n")
+            if idx >= 0:
+                line = bytes(buf[:idx])
+                del buf[: idx + 2]
+                return line
+            if not fill():
+                return None
+
+    def read_exact(n: int) -> bytes:
+        while len(buf) < n:
+            if not fill():
+                raise _MalformedResponse
+        out = bytes(buf[:n])
+        del buf[:n]
+        return out
+
+    out = bytearray()
+    while True:
+        line = readline()
+        if line is None:
+            raise _MalformedResponse
+        try:
+            size = int(line.split(b";", 1)[0].strip(), 16)
+        except ValueError as e:
+            raise _MalformedResponse from e
+        if size == 0:
+            # Terminal chunk: consume trailer lines up to the blank line.
+            while True:
+                trailer = readline()
+                if trailer is None or trailer == b"":
+                    return bytes(out)
+        out.extend(read_exact(size))
+        if len(out) > cap:
+            raise _PayloadTooLarge
+        if read_exact(2) != b"\r\n":
+            raise _MalformedResponse
 
 
 def _content_type(headers: dict[str, str]) -> str:
