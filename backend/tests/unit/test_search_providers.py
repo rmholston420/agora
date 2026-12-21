@@ -34,6 +34,7 @@ from agora.tools.search import (
     MAX_RESULTS,
     FakeSearchProvider,
     SearchHit,
+    SearchProviderResult,
     SearXNGProvider,
     build_search_provider,
     clamp_limit,
@@ -388,3 +389,252 @@ def test_tavily_empty_and_error_and_malformed_typed() -> None:
     bad, _ = _tavily_responder("not-json")
     res = asyncio.run(build_search_provider(_tavily(), search_post=bad).search("q", 3))
     assert res.outcome == "malformed" and res.code == "not_json"
+
+
+# --- ADR-0088 fallback providers (OpenSERP + Degoog) ------------------------------
+
+
+class _OpenSERPHandler(BaseHTTPRequestHandler):
+    def do_GET(self) -> None:  # noqa: N802
+        split = urlsplit(self.path)
+        if split.path != "/mega/search":
+            self._send(b"not found", "text/plain", 404)
+            return
+        q = (parse_qs(split.query).get("text") or [""])[0]
+        if q == "marker-empty":
+            payload: object = {"results": [], "meta": {}}
+        elif q == "marker-malformed":
+            self._send(b"not-json-at-all", "application/json")
+            return
+        elif q == "marker-missing":
+            payload = {"meta": {}}
+        else:
+            payload = {
+                "results": [
+                    {
+                        "title": "Organic One",
+                        "url": "https://arxiv.org/abs/1",
+                        "snippet": "s1",
+                        "type": "organic",
+                    },
+                    {
+                        "title": "News Skip",
+                        "url": "https://news.example/x",
+                        "snippet": "skip",
+                        "type": "news",
+                    },
+                    {
+                        "title": "Organic Two",
+                        "url": "https://example.com/two",
+                        "snippet": "s2",
+                        "type": "organic",
+                    },
+                    {"title": "Odd", "url": "javascript:alert(1)", "snippet": "x", "type": "organic"},
+                ],
+                "meta": {"took_ms": 15_000},
+            }
+        self._send(json.dumps(payload).encode("utf-8"), "application/json")
+
+    def _send(self, body: bytes, ctype: str, status: int = 200) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format: str, *args: object) -> None:  # silence
+        pass
+
+
+class _DegoogHandler(BaseHTTPRequestHandler):
+    def do_GET(self) -> None:  # noqa: N802
+        split = urlsplit(self.path)
+        if split.path != "/api/search":
+            self._send(b"not found", "text/plain", 404)
+            return
+        q = (parse_qs(split.query).get("q") or [""])[0]
+        if q == "marker-empty":
+            payload: object = {"results": []}
+        elif q == "marker-malformed":
+            self._send(b"not-json-at-all", "application/json")
+            return
+        elif q == "marker-missing":
+            payload = {"query": q}
+        else:
+            payload = {
+                "results": [
+                    {
+                        "title": "Degoog One",
+                        "url": "https://example.com/one",
+                        "content": "d1",
+                        "engine": "startpage",
+                    },
+                    {
+                        "title": "Degoog Two",
+                        "url": "https://example.com/two",
+                        "content": "d2",
+                        "engine": "bing",
+                    },
+                ],
+                "unresponsive_engines": [{"engine": "brave", "error": "rate_limited"}],
+            }
+        self._send(json.dumps(payload).encode("utf-8"), "application/json")
+
+    def _send(self, body: bytes, ctype: str, status: int = 200) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format: str, *args: object) -> None:  # silence
+        pass
+
+
+def _fixture_server(handler: type[BaseHTTPRequestHandler]) -> Iterator[tuple[ThreadingHTTPServer, int]]:
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    with allow_fixture_destinations(httpd.server_address[1]):
+        yield httpd, httpd.server_address[1]
+    httpd.shutdown()
+    httpd.server_close()
+
+
+@pytest.fixture(scope="module")
+def openserp_srv() -> Iterator[tuple[ThreadingHTTPServer, int]]:
+    yield from _fixture_server(_OpenSERPHandler)
+
+
+@pytest.fixture(scope="module")
+def degoog_srv() -> Iterator[tuple[ThreadingHTTPServer, int]]:
+    yield from _fixture_server(_DegoogHandler)
+
+
+def test_openserp_route_and_organic_filter(openserp_srv: tuple[ThreadingHTTPServer, int]) -> None:
+    from agora.tools.search import FallbackSearchProvider, OpenSERPProvider
+
+    prov = OpenSERPProvider(_fetcher(), base_url=f"http://127.0.0.1:{openserp_srv[1]}")
+    assert prov.build_url("hello world", 3) == (
+        f"http://127.0.0.1:{openserp_srv[1]}/mega/search?text=hello+world&limit=3&mode=balanced"
+    )
+    s = _settings(
+        AGORA_SEARCH_PROVIDER="searxng",
+        AGORA_SEARXNG_URL=f"http://127.0.0.1:{openserp_srv[1]}",
+        AGORA_SEARCH_FALLBACKS="openserp",
+        AGORA_OPENSERP_URL=f"http://127.0.0.1:{openserp_srv[1]}",
+    )
+    wrapped = build_search_provider(s)
+    assert isinstance(wrapped, FallbackSearchProvider)
+    res = asyncio.run(wrapped.search("q", 5))
+    # Primary fixture 404s on /search, so the OpenSERP fallback serves:
+    # news item dropped, javascript: URL dropped, clamped to 2 organic hits.
+    assert res.outcome == "ok" and res.provider == "openserp"
+    assert [h.url for h in res.hits] == ["https://arxiv.org/abs/1", "https://example.com/two"]
+
+
+def test_openserp_empty_and_malformed_and_missing(openserp_srv: tuple[ThreadingHTTPServer, int]) -> None:
+    from agora.tools.search import OpenSERPProvider
+
+    url = f"http://127.0.0.1:{openserp_srv[1]}"
+    fetcher = HardenedFetcher.from_settings(
+        _settings(AGORA_SEARXNG_URL=url),
+        content_types=frozenset({"application/json"}),
+        pin_url=url,
+    )
+    prov = OpenSERPProvider(fetcher, base_url=url)
+    assert asyncio.run(prov.search("marker-empty", 3)).outcome == "empty"
+    bad = asyncio.run(prov.search("marker-malformed", 3))
+    assert bad.outcome == "malformed" and bad.code == "not_json"
+    miss = asyncio.run(prov.search("marker-missing", 3))
+    assert miss.outcome == "malformed" and miss.code == "missing_results"
+
+
+def test_degoog_parses_content_snippets(degoog_srv: tuple[ThreadingHTTPServer, int]) -> None:
+    from agora.tools.search import DegoogProvider
+
+    url = f"http://127.0.0.1:{degoog_srv[1]}"
+    fetcher = HardenedFetcher.from_settings(
+        _settings(AGORA_SEARXNG_URL=url),
+        content_types=frozenset({"application/json"}),
+        pin_url=url,
+    )
+    prov = DegoogProvider(fetcher, base_url=url)
+    assert prov.build_url("hello world") == (f"{url}/api/search?q=hello+world&format=json")
+    res = asyncio.run(prov.search("q", 10))
+    assert res.outcome == "ok" and res.provider == "degoog"
+    assert res.hits[0].snippet == "d1"  # `content`, not `snippet`
+    assert asyncio.run(prov.search("marker-empty", 3)).outcome == "empty"
+
+
+class _StubProvider:
+    def __init__(self, result: SearchProviderResult) -> None:
+        self.result = result
+        self.calls = 0
+
+    async def search(self, query: str, limit: int = MAX_RESULTS) -> SearchProviderResult:
+        self.calls += 1
+        return self.result
+
+
+def test_fallback_primary_ok_short_circuits() -> None:
+    from agora.tools.search import FallbackSearchProvider
+
+    primary = _StubProvider(SearchProviderResult(outcome="ok", provider="searxng"))
+    fb = _StubProvider(SearchProviderResult(outcome="ok", provider="openserp"))
+    res = asyncio.run(FallbackSearchProvider(primary, (("openserp", fb),)).search("q"))
+    assert res.provider == "searxng" and fb.calls == 0
+
+
+def test_fallback_on_empty_and_error_in_order() -> None:
+    from agora.tools.search import FallbackSearchProvider
+
+    primary = _StubProvider(SearchProviderResult(outcome="empty", code="no_results"))
+    first = _StubProvider(SearchProviderResult(outcome="timeout", code="timeout"))
+    second = _StubProvider(
+        SearchProviderResult(
+            outcome="ok", provider="degoog", hits=(SearchHit("t", "https://x.example", "s"),)
+        )
+    )
+    wrapped = FallbackSearchProvider(primary, (("openserp", first), ("degoog", second)))
+    res = asyncio.run(wrapped.search("q", 3))
+    assert res.outcome == "ok" and res.provider == "degoog"
+    assert (primary.calls, first.calls, second.calls) == (1, 1, 1)
+
+
+def test_fallback_all_fail_returns_last_typed() -> None:
+    from agora.tools.search import FallbackSearchProvider
+
+    wrapped = FallbackSearchProvider(
+        _StubProvider(SearchProviderResult(outcome="http_error", code="http_error")),
+        (("openserp", _StubProvider(SearchProviderResult(outcome="timeout", code="timeout"))),),
+    )
+    res = asyncio.run(wrapped.search("q"))
+    assert res.outcome == "timeout" and res.code == "timeout"
+
+
+def test_composition_fallbacks_unknown_name_fails_closed() -> None:
+    s = _settings(
+        AGORA_SEARCH_PROVIDER="searxng",
+        AGORA_SEARXNG_URL="http://127.0.0.1:8889",
+        AGORA_SEARCH_FALLBACKS="bogus",
+    )
+    with pytest.raises(ValueError, match="unknown search fallback"):
+        build_search_provider(s)
+    with pytest.raises(UnsafeSettingsError):
+        s.validate_safety()
+
+
+def test_composition_fallbacks_reject_non_loopback() -> None:
+    s = _settings(
+        AGORA_SEARCH_PROVIDER="searxng",
+        AGORA_SEARXNG_URL="http://127.0.0.1:8889",
+        AGORA_SEARCH_FALLBACKS="openserp",
+        AGORA_OPENSERP_URL="http://openserp.public:7001",
+    )
+    with pytest.raises(UnsafeSettingsError):
+        s.validate_safety()
+
+
+def test_composition_fake_ignores_fallbacks() -> None:
+    s = _settings(AGORA_SEARCH_PROVIDER="fake", AGORA_SEARCH_FALLBACKS="openserp,degoog")
+    assert isinstance(build_search_provider(s), FakeSearchProvider)

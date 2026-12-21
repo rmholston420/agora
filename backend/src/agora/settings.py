@@ -171,6 +171,15 @@ class AgoraSettings(BaseSettings):
     #: internal SearXNG's policy, not a public keyed API's).
     AGORA_TAVILY_BASE_URL: str = "https://api.tavily.com"
     AGORA_TAVILY_API_KEY: str = ""
+    #: ADR-0088: exception-only fallback providers, tried in order when the
+    #: primary returns a non-`ok` outcome (transport failure or empty).
+    #: Comma-separated subset of `openserp,degoog`; empty (default) = no
+    #: fallback — behaviour identical to ADR-0087. Fallbacks are internal
+    #: loopback services like SearXNG (SEC-4, same pin discipline); the
+    #: gate (ADR-0057/0060), not the provider name, decides fitness.
+    AGORA_SEARCH_FALLBACKS: str = ""
+    AGORA_OPENSERP_URL: str = "http://127.0.0.1:7001"
+    AGORA_DEGOOG_URL: str = "http://127.0.0.1:4444"
     AGORA_FETCH_MAX_BYTES: int = Field(default=5242880, ge=1)
     AGORA_FETCH_MAX_REDIRECTS: int = Field(default=5, ge=0)
     #: §12.3(11): connect timeout and total deadline (including redirects,
@@ -426,14 +435,39 @@ class AgoraSettings(BaseSettings):
         """
         if self.AGORA_SEARCH_PROVIDER != "searxng":
             return None
-        host = _url_host(self.AGORA_SEARXNG_URL)
+        return self.search_service_pin_for_url(self.AGORA_SEARXNG_URL)
+
+    def search_service_pin_for_url(self, url: str) -> tuple[str, int] | None:
+        """§12.2 pin derived from an operator-configured URL (ADR-0088:
+        fallback providers each carry their own pin, derived ONLY from
+        their `AGORA_*_URL` setting — never from a model-supplied argument).
+        """
+        host = _url_host(url)
         if not host:
             return None
-        parsed_port = urlparse(self.AGORA_SEARXNG_URL).port
+        parsed_port = urlparse(url).port
         if parsed_port is not None:
             return (host, parsed_port)
-        scheme = urlparse(self.AGORA_SEARXNG_URL).scheme or "http"
+        scheme = urlparse(url).scheme or "http"
         return (host, 443 if scheme == "https" else 80)
+
+    def search_fallbacks(self) -> tuple[str, ...]:
+        """ADR-0088 fallback provider names in operator order (deduplicated,
+        first occurrence wins). Unknown names are rejected by
+        `validate_safety` and by `build_search_provider` (fail-closed)."""
+        seen: list[str] = []
+        for name in self.AGORA_SEARCH_FALLBACKS.split(","):
+            name = name.strip()
+            if name and name not in seen:
+                seen.append(name)
+        return tuple(seen)
+
+    def search_fallback_url(self, name: str) -> str | None:
+        """Operator-configured destination for a fallback provider name."""
+        return {
+            "openserp": self.AGORA_OPENSERP_URL,
+            "degoog": self.AGORA_DEGOOG_URL,
+        }.get(name)
 
     def validate_safety(self) -> None:
         """Enforce loopback-only publication (SEC-1) and live-model opt-in.
@@ -460,6 +494,19 @@ class AgoraSettings(BaseSettings):
             host = _url_host(self.AGORA_SEARXNG_URL)
             if not _local_trust(host):
                 problems.append(f"SEC-4: SearXNG must be internal loopback or trusted (got {host!r})")
+        # ADR-0088: fallback providers are internal services on the same
+        # §12.2 pin discipline — unknown names and non-trusted destinations
+        # fail closed at startup, never silently ignored.
+        for name in self.search_fallbacks():
+            url = self.search_fallback_url(name)
+            if url is None:
+                problems.append(f"SEC-4: unknown search fallback {name!r}")
+                continue
+            host = _url_host(url)
+            if not _local_trust(host):
+                problems.append(
+                    f"SEC-4: search fallback {name!r} must be internal loopback or trusted (got {host!r})"
+                )
         if not self.AGORA_MODEL_FAKE:
             host = _url_host(self.AGORA_MODEL_BASE_URL)
             if not _local_trust(host):

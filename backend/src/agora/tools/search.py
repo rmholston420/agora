@@ -63,6 +63,9 @@ class SearchProviderResult:
     hits: tuple[SearchHit, ...] = ()
     code: str = ""
     detail: str = ""  # redacted (host + machine code only)
+    #: ADR-0088: which provider served this result ("searxng" / "openserp" /
+    #: "degoog" / "tavily" / "fake"); "" for results built before stamping.
+    provider: str = ""
 
 
 class SearchProvider(Protocol):
@@ -295,6 +298,175 @@ class TavilyProvider:
         return SearchProviderResult(outcome="ok", hits=tuple(hits))
 
 
+# --- ADR-0088 fallback providers (internal services, §12.2 pin discipline) ------
+
+#: Fixed OpenSERP route: browser-rendered mega search, balanced mode.
+OPENSERP_SEARCH_ROUTE = "/mega/search"
+OPENSERP_MODE = "balanced"
+#: Fixed Degoog route: SearXNG-compatible JSON shape, native /api path.
+DEGOOG_SEARCH_ROUTE = "/api/search"
+
+
+def _parse_json_body(res: Any) -> SearchProviderResult | dict[str, Any]:
+    """Shared JSON-body decoding for the ADR-0088 providers (same typed
+    malformed outcomes as the SearXNG/Tavily paths)."""
+    try:
+        payload = json.loads(res.body.decode("utf-8", errors="replace"))
+    except (ValueError, UnicodeDecodeError):
+        return SearchProviderResult(outcome="malformed", code="not_json", detail="redacted_host")
+    if not isinstance(payload, dict):
+        return SearchProviderResult(outcome="malformed", code="not_json_object", detail="")
+    return payload
+
+
+def _hits_from_results(
+    raw: Any, n: int, *, snippet_keys: tuple[str, ...] = ("content",), only_type: str | None = None
+) -> tuple[SearchHit, ...] | None:
+    """Shared `results`-list parsing: web URLs only, clamped to `n`.
+    Returns None when `raw` is not a list (caller maps to `missing_results`);
+    filters out items whose `type` is present and != `only_type`."""
+    if not isinstance(raw, list):
+        return None
+    hits: list[SearchHit] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        if only_type is not None and "type" in item and item.get("type") != only_type:
+            continue  # e.g. OpenSERP news/images — §12.1 wants web hits only
+        url = str(item.get("url") or "")
+        if not url.startswith(("http://", "https://")):
+            continue  # never surface a non-web result as a hit
+        snippet = ""
+        for key in snippet_keys:
+            snippet = str(item.get(key) or "")
+            if snippet:
+                break
+        hits.append(SearchHit(title=str(item.get("title") or "")[:512], url=url, snippet=snippet[:1000]))
+        if len(hits) >= n:
+            break
+    return tuple(hits)
+
+
+class _PinnedJsonProvider:
+    """Base for the ADR-0088 internal-service providers: fixed route,
+    destination ONLY from the constructor-fixed base_url (the §12.2 pin
+    derived from the operator's `AGORA_*_URL`), JSON parse, typed outcomes."""
+
+    NAME: str = ""
+
+    def __init__(self, fetcher: HardenedFetcher, *, base_url: str) -> None:
+        self._fetcher = fetcher
+        self._base_url = base_url.rstrip("/")
+
+    def build_url(self, query: str, limit: int = MAX_RESULTS) -> str:  # noqa: D102 - subclass route
+        raise NotImplementedError
+
+    async def _fetch(self, query: str, limit: int) -> SearchProviderResult | tuple[int, dict[str, Any]]:
+        q = validate_query(query)
+        n = clamp_limit(limit)
+        res = self._fetcher.fetch_json(self.build_url(q, n))
+        if not res.ok:
+            return SearchProviderResult(
+                outcome=_map_outcome(res.outcome),
+                code=res.code or res.outcome.value,
+                detail=res.detail,
+                provider=self.NAME,
+            )
+        parsed = _parse_json_body(res)
+        if isinstance(parsed, SearchProviderResult):
+            return SearchProviderResult(
+                outcome=parsed.outcome, code=parsed.code, detail=parsed.detail, provider=self.NAME
+            )
+        return n, parsed
+
+    @staticmethod
+    def _finish(
+        name: str, parsed: tuple[int, dict[str, Any]], *, snippet_keys: tuple[str, ...], only_type: str | None
+    ) -> SearchProviderResult:
+        n, payload = parsed
+        hits = _hits_from_results(payload.get("results"), n, snippet_keys=snippet_keys, only_type=only_type)
+        if hits is None:
+            return SearchProviderResult(outcome="malformed", code="missing_results", provider=name)
+        if not hits:
+            return SearchProviderResult(outcome="empty", code="no_results", provider=name)
+        return SearchProviderResult(outcome="ok", hits=hits, provider=name)
+
+
+class OpenSERPProvider(_PinnedJsonProvider):
+    """ADR-0088 fallback: browser-rendered mega search (`/mega/search`).
+
+    Transport diversity, not quality: headless-browser rendering breaks
+    the datacenter-IP blocks that suspend HTTP scrapers (gate-measured
+    10/10 relevant, topical=1–3/query, ~15s/query on 2026-12-21) — hence
+    fallback-only behind SearXNG, never primary. `limit` is sent upstream
+    and re-clamped here (§12.1 1–10); non-organic types are dropped.
+    """
+
+    NAME = "openserp"
+
+    def build_url(self, query: str, limit: int = MAX_RESULTS) -> str:
+        q = validate_query(query)
+        return (
+            self._base_url
+            + OPENSERP_SEARCH_ROUTE
+            + "?"
+            + urllib.parse.urlencode({"text": q, "limit": str(clamp_limit(limit)), "mode": OPENSERP_MODE})
+        )
+
+    async def search(self, query: str, limit: int = MAX_RESULTS) -> SearchProviderResult:
+        fetched = await self._fetch(query, limit)
+        if isinstance(fetched, SearchProviderResult):
+            return fetched
+        return self._finish(self.NAME, fetched, snippet_keys=("snippet",), only_type="organic")
+
+
+class DegoogProvider(_PinnedJsonProvider):
+    """ADR-0088 fallback: Degoog's SearXNG-compatible JSON (`/api/search`).
+
+    Same `results`/`unresponsive_engines` shape as SearXNG but a different
+    route and `content` snippets; gate-measured 8/10 relevant on
+    2026-12-21 (Startpage transport works from this IP; no academic
+    engines in the store). Requires the instance's `searxApiEnabled`
+    setting (deploy/degoog/init.sh) — without it the route is disabled.
+    """
+
+    NAME = "degoog"
+
+    def build_url(self, query: str, limit: int = MAX_RESULTS) -> str:
+        q = validate_query(query)
+        return self._base_url + DEGOOG_SEARCH_ROUTE + "?" + urllib.parse.urlencode({"q": q, "format": "json"})
+
+    async def search(self, query: str, limit: int = MAX_RESULTS) -> SearchProviderResult:
+        fetched = await self._fetch(query, limit)
+        if isinstance(fetched, SearchProviderResult):
+            return fetched
+        return self._finish(self.NAME, fetched, snippet_keys=("content", "snippet"), only_type=None)
+
+
+class FallbackSearchProvider:
+    """ADR-0088: try the primary, then each fallback in order, on any
+    non-`ok` outcome (transport failure, malformed, or empty — an empty
+    primary is a dead distribution, not an answer). The first `ok`
+    result wins, stamped with the serving provider. If all fail, the
+    LAST tried result is returned (the most recent failure, still a
+    typed outcome — never a silent primary-only mask)."""
+
+    def __init__(self, primary: SearchProvider, fallbacks: tuple[tuple[str, SearchProvider], ...]) -> None:
+        self._primary = primary
+        self._fallbacks = fallbacks
+
+    async def search(self, query: str, limit: int = MAX_RESULTS) -> SearchProviderResult:
+        last = await self._primary.search(query, limit)
+        if last.outcome == "ok":
+            return last
+        for _name, provider in self._fallbacks:
+            result = await provider.search(query, limit)
+            if result.outcome == "ok":
+                return result
+            last = result
+        return last
+
+
 # --- composition -----------------------------------------------------------------
 
 
@@ -313,19 +485,49 @@ def build_search_provider(
     model."""
     if settings.AGORA_SEARCH_PROVIDER == "searxng":
         f = fetcher or HardenedFetcher.from_settings(settings, content_types=frozenset({"application/json"}))
-        return SearXNGProvider(f, base_url=settings.AGORA_SEARXNG_URL)
-    if settings.AGORA_SEARCH_PROVIDER == "tavily":
-        return TavilyProvider(settings, search_post=search_post)
-    return FakeSearchProvider()
+        primary: SearchProvider = SearXNGProvider(f, base_url=settings.AGORA_SEARXNG_URL)
+    elif settings.AGORA_SEARCH_PROVIDER == "tavily":
+        primary = TavilyProvider(settings, search_post=search_post)
+    else:
+        return FakeSearchProvider()
+    # ADR-0088: exception-only fallbacks (live providers only; the fake
+    # provider stays deterministic and un-wrapped). Each fallback gets its
+    # own §12.2 pin from its operator URL. Unknown names fail closed.
+    fallbacks: list[tuple[str, SearchProvider]] = []
+    for name in settings.search_fallbacks():
+        url = settings.search_fallback_url(name)
+        if url is None:
+            raise ValueError(f"unknown search fallback {name!r} (allowed: openserp, degoog)")
+        fb_fetcher = HardenedFetcher.from_settings(
+            # ADR-0088: fallbacks get a 60s deadline — OpenSERP's browser
+            # fan-out cold queries exceed the 30s primary envelope.
+            settings,
+            content_types=frozenset({"application/json"}),
+            pin_url=url,
+            total_deadline_s=60.0,
+        )
+        if name == "openserp":
+            fallbacks.append((name, OpenSERPProvider(fb_fetcher, base_url=url)))
+        else:
+            fallbacks.append((name, DegoogProvider(fb_fetcher, base_url=url)))
+    if not fallbacks:
+        return primary
+    return FallbackSearchProvider(primary, tuple(fallbacks))
 
 
 __all__ = [
+    "DegoogProvider",
+    "FallbackSearchProvider",
     "FakeSearchProvider",
+    "OpenSERPProvider",
     "SearXNGProvider",
     "TavilyProvider",
     "SearchHit",
     "SearchProvider",
     "SearchProviderResult",
+    "DEGOOG_SEARCH_ROUTE",
+    "OPENSERP_MODE",
+    "OPENSERP_SEARCH_ROUTE",
     "SEARXNG_FORMAT",
     "SEARXNG_SEARCH_ROUTE",
     "MAX_QUERY_CHARS",

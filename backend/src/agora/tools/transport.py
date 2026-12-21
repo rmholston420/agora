@@ -198,6 +198,8 @@ class HardenedFetcher:
         settings: AgoraSettings,
         *,
         content_types: frozenset[str] = ALLOWED_CONTENT_TYPES,
+        pin_url: str | None = None,
+        total_deadline_s: float | None = None,
     ) -> HardenedFetcher:
         """Build the process fetcher from validated settings.
 
@@ -208,6 +210,10 @@ class HardenedFetcher:
         settings the safety gate already validated. `content_types` is the
         per-use §12.3(12) policy (web extraction defaults; the search route
         passes application/json) — also composition, never the model.
+
+        ADR-0088: `pin_url` (an operator-configured `AGORA_*_URL`, never
+        model-supplied) pins a *fallback* search service instead of the
+        primary — each fallback gets its own exact (host, port) pin.
         """
         import ipaddress as _ip
 
@@ -221,11 +227,15 @@ class HardenedFetcher:
             max_compressed_bytes=settings.AGORA_FETCH_MAX_COMPRESSED_BYTES,
             max_redirects=settings.AGORA_FETCH_MAX_REDIRECTS,
             connect_timeout_s=settings.AGORA_FETCH_CONNECT_TIMEOUT_S,
-            total_deadline_s=settings.AGORA_FETCH_TOTAL_DEADLINE_S,
+            total_deadline_s=(
+                total_deadline_s if total_deadline_s is not None else settings.AGORA_FETCH_TOTAL_DEADLINE_S
+            ),
             user_agent=settings.AGORA_FETCH_USER_AGENT,
             allow_local=settings.AGORA_FETCH_ALLOW_LOCAL_FIXTURES,
             deny_networks=deny,
-            pinned_destination=settings.search_service_pin(),
+            pinned_destination=(
+                settings.search_service_pin_for_url(pin_url) if pin_url else settings.search_service_pin()
+            ),
             content_types=content_types,
         )
 
@@ -251,6 +261,27 @@ class HardenedFetcher:
                 "Accept": "text/html, application/xhtml+xml, text/plain",
                 "Accept-Encoding": "gzip",
             },
+            body=b"",
+            resolver=resolver,
+            ssl_context=ssl_context,
+        )
+
+    def fetch_json(
+        self,
+        url: str,
+        *,
+        resolver: Resolver | None = None,
+        ssl_context: ssl.SSLContext | None = None,
+    ) -> FetchResult:
+        """GET a JSON API under the SAME §12.3 policy as :meth:`fetch`,
+        but advertising `Accept: application/json` — content-negotiating
+        services (OpenSERP) return `text/plain` when JSON is not offered
+        first, which the JSON providers would then reject. Same pin,
+        deadline, and cap enforcement; only the Accept header differs."""
+        return self._execute(
+            url,
+            method="GET",
+            headers={"Accept": "application/json", "Accept-Encoding": "gzip"},
             body=b"",
             resolver=resolver,
             ssl_context=ssl_context,
