@@ -18,18 +18,25 @@ battery design is unanimous in the Debate 14 record (all four seats, ADR status
 
 ## 0. Pre-registration block (freeze before running)
 
-- **Pre-registered:** 2026-12-10 (draft)
+- **Pre-registered:** 2026-12-10 (draft); curated 2026-12-21 (proposed pins
+  below — still **DRAFT, not frozen** until the operator signs §9).
 - **Frozen SHA-256:** `<to be computed from this file after operator sign-off —
   any edit after freezing invalidates the run>`
-- **Run order:** Arm A (unconstrained) first, Arm B (sliced) second — OR
-  randomized (decide at sign-off; randomizing arm order guards against any
-  positional bias). Compute-matching is the binding constraint, not order.
-- **Model + settings:** identical for both arms — same model, temperature,
-  max-tokens, context window. (Pinned at sign-off; record exact values.)
-- **Total token budget per arm:** identical, pre-declared. Compute-matched by
-  *budget*, not by wall-clock.
+- **Run order:** **randomized** (recommended at curation: randomizing arm
+  order guards against positional bias; record the seed in the run log).
+  Arm A = unconstrained, Arm B = sliced.
+- **Model + settings (PROPOSED, operator to confirm):** `mu_d`
+  (Muse-Glimmer-1.5-30B-INT4-Q4_K, llama-server router :8090,
+  `mu-d-main` profile, PVID `01a29721-bf95-76a8-8029-20747be084c0`);
+  temperature **0.2**; max_tokens **4096** per completion; context window
+  **131072**. Identical for both arms.
+- **Total token budget per arm (PROPOSED):** **250,000** tokens per arm,
+  compute-matched by *budget*, not wall-clock. Repair (context-death
+  recovery) budget: **50,000** tokens, identical both arms.
 - **Invalidation:** any post-hoc change to metrics, thresholds, Feature 3
   identity, or context-death trigger invalidates the run. Re-freeze to change.
+- **Scheduling constraint:** NOT fireable while §23 v7 is running on the
+  single :8090 slot; requires exclusive slot + 12-point pre-flight.
 
 ---
 
