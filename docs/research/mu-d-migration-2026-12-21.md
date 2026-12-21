@@ -79,3 +79,34 @@ Five research runs through the new profile, all completed `DONE` /
   structured claim/evidence path, not frame prompts alone.
 - Budget note: `max_activations: 4` starved SYNTHESIS; use ≥10 for a
   full research chain.
+
+## Evidence-backed finding harness (2026-12-21, research investigator only)
+
+The smoke above proved the gap: bare assertions can never become
+*supported* (§13.1/§18.2). Closed with two changes:
+
+1. **Schema gate** (`core/actions.py`, `PublishPost._finding_requires_citation`):
+   a `kind="finding"` post requires ≥1 citation, rejected at parse time
+   so `format_batch_error`'s repair loop tells the model to re-emit with
+   citations instead of silently dropping the post. Forum has its own
+   action shape and is untouched. Prompt text in `action_schema_text()`
+   updated in lockstep (§21.5 / T7.4).
+2. **Quote verifier v2** (`services/quote_verifier.py`): fetched HTML
+   glues footnote artifacts to words (`Paris[b] is the capital…`); a
+   clean model quote failed verification, leaving `qualifying_support=0`
+   on a claim the auditor assessed `supported` six times (acceptance
+   run h). v2 strips bracketed artifacts glued to a word during
+   normalization; the offset map safely returns `None` when stripping
+   changed the text.
+
+**Acceptance (run `smoke-mu-d-20261221i`, `:8090` only):** investigator
+`fetch_url`ed Wikipedia, posted 3 findings with 6 citations, proposed a
+claim with 2 verified evidence links (`exact_match`); claim reached
+`computed_status = supported`; synthesis filed it under
+`supported_findings` with `claim_refs` to v1. Note: the
+`synthesis.completed` event reports `finding_count: 0` even when the
+artifact carries supported findings — an observability wart in the event
+counter, not the artifact. Also learned: `web_search` hits are often
+unfetchable junk (fetch failures on every hit in run f); `fetch_url`
+on a known-good URL is the reliable evidence path, and search-first
+frames stall when no fetch succeeds.
