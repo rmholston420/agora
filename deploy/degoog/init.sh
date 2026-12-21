@@ -19,38 +19,68 @@ cd "$(dirname "$0")/../.."
 source deploy/.env.deploy 2>/dev/null || true
 : "${DEGOOG_SETTINGS_PASSWORDS:?set DEGOOG_SETTINGS_PASSWORDS in deploy/.env.deploy}"
 
-exec_in_worker() {
-  docker exec agora-app-worker sh -c "$1"
-}
-
+# Auth + compat enable + engine installs, in Python so the password is
+# JSON-encoded by json.dumps (never shell-interpolated). Password rides
+# in as an env var into the worker.
 echo "waiting for degoog healthz..."
 for _ in $(seq 1 30); do
-  if exec_in_worker "curl -sf http://127.0.0.1:4444/healthz >/dev/null"; then break; fi
+  if docker exec agora-app-worker curl -sf -m 5 http://127.0.0.1:4444/healthz >/dev/null; then
+    break
+  fi
   sleep 2
 done
 
-# Authenticate: POST /api/settings/auth -> {ok, token}
-TOKEN=$(exec_in_worker "curl -sf -X POST http://127.0.0.1:4444/api/settings/auth \
-  -H 'Content-Type: application/json' \
-  -d '{\"password\": \"$DEGOOG_SETTINGS_PASSWORDS\"}' | \
-  python3 -c 'import json,sys; print(json.load(sys.stdin)[\"token\"])'")
-[ -n "$TOKEN" ] || { echo "degoog auth failed" >&2; exit 1; }
+DEGOOG_PW="$DEGOOG_SETTINGS_PASSWORDS" docker exec \
+  -e DEGOOG_PW agora-app-worker python3 - <<'PY'
+import json
+import os
+import urllib.request
+
+BASE = "http://127.0.0.1:4444"
+PW = os.environ["DEGOOG_PW"]
+
+
+def call(method: str, path: str, body: dict | None = None, token: str | None = None):
+    req = urllib.request.Request(
+        BASE + path,
+        method=method,
+        data=json.dumps(body).encode() if body is not None else None,
+        headers={"Content-Type": "application/json", **({"x-settings-token": token} if token else {})},
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.loads(resp.read() or b"{}")
+
+
+token = call("POST", "/api/settings/auth", {"password": PW})["token"]
+assert token, "degoog auth returned no token"
 
 # Enable the SearXNG-compatible JSON route (/api/search?format=json).
-exec_in_worker "curl -sf -X POST http://127.0.0.1:4444/api/settings/general \
-  -H 'Content-Type: application/json' -H 'x-settings-token: $TOKEN' \
-  -d '{\"searxApiEnabled\":\"true\",\"apiKeySearchEnabled\":\"false\"}'" >/dev/null
+call(
+    "POST",
+    "/api/settings/general",
+    {"searxApiEnabled": "true", "apiKeySearchEnabled": "false"},
+    token=token,
+)
 
-# Install the comparable general-web engine set (same set as the
-# 2026-12-21 scratch gate test, 8/10). No academic engines exist in
-# the official store — that is why Degoog is a fallback, not primary.
-for engine in bing duckduckgo brave ecosia startpage wikipedia; do
-  exec_in_worker "curl -sf -X POST http://127.0.0.1:4444/api/store/install \
-    -H 'Content-Type: application/json' -H 'x-settings-token: $TOKEN' \
-    -d '{\"repoUrl\": \"https://github.com/degoog-org/official-extensions.git\", \
-          \"itemPath\": \"engines/$engine\", \"type\": \"engine\"}'" >/dev/null
-  echo "installed engine: $engine"
-done
+# Comparable general-web engine set (same as the 2026-12-21 scratch gate
+# test, 8/10). The official store has no academic engines — that is why
+# Degoog is a fallback, not primary.
+for engine in ("bing", "duckduckgo", "brave", "ecosia", "startpage", "wikipedia"):
+    call(
+        "POST",
+        "/api/store/install",
+        {
+            "repoUrl": "https://github.com/degoog-org/official-extensions.git",
+            "itemPath": f"engines/{engine}",
+            "type": "engine",
+        },
+        token=token,
+    )
+    print(f"installed engine: {engine}")
+print("degoog init done")
+PY
 
-echo "degoog init done — verify with:"
-echo "  docker exec agora-app-worker curl -s 'http://127.0.0.1:4444/api/search?q=multi-agent+debate+LLM&format=json' | head -c 400"
+echo "verify:"
+docker exec agora-app-worker \
+  curl -s -m 30 'http://127.0.0.1:4444/api/search?q=multi-agent+debate+LLM&format=json' | head -c 400
+echo
