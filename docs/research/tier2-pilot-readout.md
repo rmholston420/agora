@@ -66,3 +66,5 @@ stack (postgres+api) crashed (host-sleep pattern, no OOM). Stack recovered
 20:30–20:34 (postgres→api→searxng re-attach), 12-pt pre-flight GREEN, pilot
 resumed 20:35, completed 21:08 (32 min wall; 39 new records in the resume
 launch). No data loss; all 126 rows valid, no duplicate cells.
+
+> **CLOSED 2026-12-21 (option (d) — kill tier-2).** mu_d re-baseline and mid-probe (c) reproduced the band profile; D-arm hold cancelled. See `docs/research/a-1-closeout-2026-12-21.md`.
