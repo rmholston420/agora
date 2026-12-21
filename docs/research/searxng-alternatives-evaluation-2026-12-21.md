@@ -3,7 +3,7 @@
 Context: §23 v7 was launched 2026-12-21 on SearXNG + OpenAlex/Crossref
 (academic engines, bing down-weighted, dead web engines disabled; gate
 10/10 relevant). This evaluation is for a possible *future* replacement,
-not a mid-round swap. The binding failure mode is datacenter-IP
+not a mid-round swap. The binding failure mode is egress-IP reputation (verified 2026-12-21: Collosus egresses via Charter Communications residential IP 35.149.127.189, AS20115 — shared/CGNAT, NOT a datacenter IP; web-search front-ends block it, academic APIs do not)
 reputation: Bing/Brave/DDG/Qwant/Google CSE all block or degrade from
 Collosus, so any scraper-of-the-same-upstreams inherits the same failure.
 
@@ -50,7 +50,7 @@ run `preflight_search.sh` against it via `AGORA_SEARCH_WORKER` override.
 **OpenSERP** (karust/openserp, MIT, Go): real-browser rendering for
 Google/Bing/Yandex/Baidu/DDG/Ecosia, structured JSON + Markdown page
 extraction, MCP native. Attractive because browser rendering may evade
-some datacenter-IP blocks — but unproven from Collosus, and heavier than
+some egress-IP blocks — but unproven from Collosus, and heavier than
 SearXNG (Chromium per query). Test with the gate on a scratch port before
 any consideration.
 
@@ -72,7 +72,7 @@ layer over the 10 `DEFAULT_QUERIES`, first-10 only:
 search-gate PASS: 8/10 relevant (need >= 6); junk=2 empty=0 dead=0
 ```
 
-Engine fingerprint (same datacenter-IP failure mode as SearXNG):
+Engine fingerprint (same egress-IP failure mode as SearXNG):
 Bing ok but dictionary junk; Brave 429; DuckDuckGo 10s timeout;
 Ecosia 403; **Startpage ok (20 results, incl. arXiv/DOI)**; Wikipedia ok.
 Weaknesses: first-10 carries 2–8 junk hits per query (gate only needs
@@ -98,7 +98,7 @@ search-gate PASS: 10/10 relevant (need >= 6); junk=0 empty=0 dead=0
 But the margin is thin: topical=1–3 per query (SearXNG+OpenAlex/Crossref
 fills the top 10), junk=0–4 in the first 10. Every query took ~15.0s —
 a fixed timeout floor while one engine hangs. Responded: Google,
-Yandex, Bing (browser rendering breaks the datacenter-IP block);
+Yandex, Bing (browser rendering breaks the egress-IP block);
 Baidu flaky (2/10); Ecosia blocked; DuckDuckGo proxy timeout. Google
 results come back as `google.com/goto?url=...` redirect links, so the
 gate undercounts their topicality. Integration: new `OpenSERPProvider`
