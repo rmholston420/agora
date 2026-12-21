@@ -3,9 +3,15 @@
 Context: §23 v7 was launched 2026-12-21 on SearXNG + OpenAlex/Crossref
 (academic engines, bing down-weighted, dead web engines disabled; gate
 10/10 relevant). This evaluation is for a possible *future* replacement,
-not a mid-round swap. The binding failure mode is egress-IP reputation (verified 2026-12-21: Collosus egresses via Charter Communications residential IP 35.149.127.189, AS20115 — shared/CGNAT, NOT a datacenter IP; web-search front-ends block it, academic APIs do not)
-reputation: Bing/Brave/DDG/Qwant/Google CSE all block or degrade from
-Collosus, so any scraper-of-the-same-upstreams inherits the same failure.
+not a mid-round swap. The binding failure mode is egress-IP + request-fingerprint reputation
+(verified 2026-12-21: Collosus egresses via Charter Communications residential
+IP 35.149.127.189, AS20115 — shared/CGNAT, NOT a datacenter IP; the same IP
+works fine in a real browser, but bare HTTP scrapers with fixed User-Agents,
+no cookies/JS, and burst query pacing get suspended by web-search
+front-ends — Google CSE "unusual traffic", DDG/Brave/Qwant suspensions —
+while API-based academic engines, which don't fingerprint browsers, work).
+Bing/Brave/DDG/Qwant/Google CSE all block or degrade from Collosus, so any
+scraper-of-the-same-upstreams inherits the same failure.
 
 ## Evaluation criteria (Agora-specific)
 
