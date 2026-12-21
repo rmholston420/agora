@@ -30,7 +30,7 @@ for _ in $(seq 1 30); do
   sleep 2
 done
 
-DEGOOG_PW="$DEGOOG_SETTINGS_PASSWORDS" docker exec \
+DEGOOG_PW="$DEGOOG_SETTINGS_PASSWORDS" docker exec -i \
   -e DEGOOG_PW agora-app-worker python3 - <<'PY'
 import json
 import os
