@@ -41,7 +41,18 @@ Qwen3-8B are NOT in the manifest and NOT present in `~/models/` — staging
 them requires downloads, deferred until `cbbench` r2 finishes (avoid
 bandwidth/disk contention with the live CPU benchmark).
 
-### Qwen staging verdict (metadata check, 2026-12-21)
+### CPU staging decision (2026-12-21, operator)
+
+Do not stage or test other CPU models until the running `cbbench` r2
+round lands — it is the CPU-suitability screen (manifest: 20 rows;
+`nemotron-labs-cascade-3-30b-a3b__Q4_K_M@fast` failed its gate at
+21:49: composite 0.578, research 0.00; `nemotron-3.5-bolt-e4b__Q4_K_M`
+fast eval in progress). Staging on top would contaminate its 12-thread
+measurements. The `@research` official-GGUF shortlist (verified top
+pick: `Qwen/Qwen3-14B-GGUF` Q4_K_M/Q5_K_M; then Ministral-3-14B,
+Gemma-4-12B-it QAT, Phi-4, Qwen3-8B) is queued for after r2 closes.
+
+## Qwen staging verdict (metadata check, 2026-12-21)
 
 - **Qwen3.6-14B**: no official `Qwen/Qwen3.6-14B-GGUF` (404). Only
   community pruned-heretic derivatives (`tvall43/Qwen3.6-14B-A3B-
