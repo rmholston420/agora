@@ -931,7 +931,7 @@ async def _tool_selection(
     notes: list[str] = []
     for label, role, phase, task, intended in scenarios:
         # Mirror the production context loader (context_loader.py): the real
-        # agent's run frame carries permitted_actions = the exact authorized
+        # agent's run frame carries authorized_tools = the exact authorized
         # tool names for its role/phase. The probe must give the model the
         # same information, or it measures name-guessing, not tool selection.
         permitted = ", ".join(sorted(authorized_tools(role, phase)))

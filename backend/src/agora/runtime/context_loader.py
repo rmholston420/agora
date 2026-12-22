@@ -1119,9 +1119,28 @@ async def load_context_inputs(
                 f"{role.value}\n"
                 "Evidence duty: gather evidence first — web_search to find sources, "
                 "then fetch_url on a hit (only fetch_url creates citable passages). "
+                "Fetch the best hit from your first search before searching again; "
+                "only re-search if the fetch failed or returned nothing usable. "
                 "Post a finding only with at least one citation quoting a fetched "
                 "passage, and propose_claim with that passage as evidence. Never "
                 "post an uncited assertion."
+            )
+        elif role is Role.synthesizer:
+            # Synthesis duty (research synthesizer, SYNTHESIS phase only):
+            # submit_synthesis is an *action*, not a tool — the run frame's
+            # authorized_tools lists only library_search/read_passages for
+            # verifying claims already in context. Without this the model
+            # conflates the two lists and searches instead of submitting
+            # (§23 v7 synthesis-yield diagnosis).
+            role_instructions = (
+                f"{role.value}\n"
+                "Synthesis duty: submit_synthesis — as the SOLE action in its "
+                "batch — is your job. The run frame's 'authorized_tools' lists "
+                "only tools (library_search, read_passages) for verifying "
+                "claims already in context; it is NOT a list of permitted "
+                "actions. If the claims/evidence sections are empty, submit "
+                "an evidence-gap synthesis (empty supported_findings) — do "
+                "not search and do not yield."
             )
 
     inputs = ContextInputs(

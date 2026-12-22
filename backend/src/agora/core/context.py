@@ -223,7 +223,13 @@ def _fixed_sections(i: ContextInputs) -> tuple[str, list[dict[str, object]]]:
         "objective": i.run_frame.get("objective"),
         "phase": i.run_frame.get("phase"),
         "mode": i.run_frame.get("mode"),
-        "permitted_actions": list(i.permitted_actions),
+        # Authorized *tool* names only (authorized_tools(role, phase)) —
+        # NOT an action whitelist: action types (post, submit_synthesis, …)
+        # are listed in the action-schema section. The old key
+        # "permitted_actions" made models treat this list as the allowed
+        # actions and never emit submit_synthesis (§23 v7 synthesis-yield
+        # diagnosis).
+        "authorized_tools": list(i.permitted_actions),
         "resources": dict(i.resource_summary),
     }
     # Forum-session trusted structure (SRC-1.0 ADR-0066 D3): the actionable
