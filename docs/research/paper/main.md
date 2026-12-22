@@ -1,6 +1,6 @@
 # Evidence-Governed Multi-Agent Debate as a Tier-2 Decision Engine: A 41-Motion Field Study of the Agora Platform
 
-**Status:** submission-ready draft (Bolt lane + ARA numbers re-counted against repository state at 2026-12-14) · **Series state:** 41/41 motions closed (final series commit `4f62e67`; post-series flagship motion 21 closed 2026-12-11 (Part B injected-failover live n=1 closed 2026-12-15, ADR-0085); post-series origin-debates deep arm 5/5 closed 2026-12-13 — Uralic/Yeniseian/Ket/Altaian + 5th, Appendix C) · **a-1 state:** pilot complete (PROMOTE, 2026-12-11), full D-arm run staged and held (standing operator hold on 8+ h :8090 burns); A/B/C k-map frozen 2026-12-12 · **a-3 state:** CLOSED 2026-12-12 — P1′ fresh-draw re-fire **CONFIRMED (with floor note)**, erratum closed (`602fcb0`); independent replication draw 2026-12-13 reproduces the verdict (`results-p1prime-replication-20261213.jsonl`) · **Bolt lane:** series calibration log re-counted 2026-12-14 (83 draws / 82 motions, 31 T / 27 F / 25 unknown, 267/303 claims supported 88.1%) · **M05 ARA:** Phase-1 local calibration anchor CLOSED 2026-12-14 (cost curve, break-even anchor, retrieval-first verdict; H1 pre-registered from the zero-GPU dry-run); **Phase-2 3-arm ablation CLOSED 2026-12-14 — H1 CONFIRMED** (54 salted cold draws, 0 cached; retrieval wins C1 at 1/59 the fill cost, fill recovers the starved cross-doc C3–C5; gate should be coverage-based, `03cd497` / `1348f2e` / `23acb1c`) — **Appendix D**
+**Status:** submission-ready draft (Bolt lane numbers re-counted against repository state at 2026-12-22, Bolt-only; ARA numbers re-counted 2026-12-14) · **Series state:** 41/41 motions closed (final series commit `4f62e67`; post-series flagship motion 21 closed 2026-12-11 (Part B injected-failover live n=1 closed 2026-12-15, ADR-0085; consequences verified — `:8097 --parallel 2` live, `preflight.py` capacity gate + fail-closed `audit_only` lever live-verified, runtime failover structurally absent); post-series origin-debates deep arm 5/5 closed 2026-12-13 — Uralic/Yeniseian/Ket/Altaian + 5th, Appendix C; post-series F6 live burn closed 2026-12-22 — H1 PASS / ADVANCE, ADR-0015 (c), `607db45`) · **a-1 state:** CLOSED 2026-12-21 — decision (d) kill tier-2, D-arm cancelled (not held); A/B/C k-map frozen 2026-12-12 · **a-3 state:** CLOSED 2026-12-12 — P1′ fresh-draw re-fire **CONFIRMED (with floor note)**, erratum closed (`602fcb0`); independent replication draw 2026-12-13 reproduces the verdict (`results-p1prime-replication-20261213.jsonl`) · **Bolt lane:** series calibration log re-counted 2026-12-22, Bolt-only filter excluding 25 LFM3 second opinions (59 draws / 58 motions, 31 T / 28 F, 273/309 claims supported 88.3%; `43d9003`) · **M05 ARA:** Phase-1 local calibration anchor CLOSED 2026-12-14 (cost curve, break-even anchor, retrieval-first verdict; H1 pre-registered from the zero-GPU dry-run); **Phase-2 3-arm ablation CLOSED 2026-12-14 — H1 CONFIRMED** (54 salted cold draws, 0 cached; retrieval wins C1 at 1/59 the fill cost, fill recovers the starved cross-doc C3–C5; gate should be coverage-based, `03cd497` / `1348f2e` / `23acb1c`) — **Appendix D**
 
 **Primary data sources (all paths relative to the Agora repository root):**
 `docs/research/debate-series-index.md` (per-motion master index) ·
@@ -33,11 +33,10 @@ At the gate level, all 41 motions passed their pre-committed gates
 (`docs/research/cross-series-synthesis.md`, §1). At the reliability level, the
 series records **0 fabricated citations across all 41 motions** (G5; id. §3.1), a
 **33/33 zero-crosstalk/zero-drift seat-enforcement streak** after ADR-0083 (id. §3.4;
-`docs/research/debate-series-index.md`), and a second-opinion layer of **56 Bolt
-draws over 55 motions, 30 agreeing / 26 dissenting at the file level** (counted
-directly from `docs/research/second-opinion/*.json` — that snapshot predates the
-post-series draws; the final re-count is **83 draws over 82 motions, 31 T / 27 F /
-25 undetermined**, §4.4; the synthesis's 36-draw rollup table reports 18/18). Every dissent was dispositioned by a
+`docs/research/debate-series-index.md`), and a second-opinion layer of **59 Bolt
+draws over 58 motions, 31 agreeing / 28 dissenting at the file level** (Bolt-only
+re-count 2026-12-22, excluding 25 LFM3 second opinions; §4.4; the synthesis's
+36-draw rollup table reports 18/18). Every dissent was dispositioned by a
 written calibration rule — code-level attribution, committed fix, named re-test — rather
 than accepted or dismissed in chat (§3.3, §5). The substantive output is deliberately
 honest: the majority of motions end **EXPERIMENT REQUIRED** (21 of 41,
@@ -49,11 +48,10 @@ The central question the series poses to itself — whether adversarial multi-ag
 debate is a *Tier 2* escalation worth its budget over budget-matched single-agent
 inference — is answered by the series' own final meta-motion (A-1: debate should be
 optional escalation, not the default, confidence 0.69–0.79;
-`docs/research/debate-series-index.md`, A-1 entry) and is **currently being settled
-by a pre-registered, budget-matched four-arm ablation (a-1)** — pilot PROMOTE, full
-run staged and held at the operator's standing hold on 8+ h :8090 burns — with a
-frozen scoring key (sha `d0c3287a`) and a pre-declared pilot→full decision matrix
-(§8). Section 5
+`docs/research/debate-series-index.md`, A-1 entry) and was **settled by a pre-registered, budget-matched four-arm ablation (a-1)**
+— CLOSED 2026-12-21, decision (d) kill tier-2 (D-arm cancelled, not held) —
+with a frozen scoring key (sha `d0c3287a`) and a pre-declared pilot→full decision
+matrix (§8). Section 5
 documents why the measurement machinery itself required a validity repair — a
 rubric that failed 4 of 12 of its own frozen golds, via negation-blind matching and
 arm-asymmetric grading (commit `bae282f`) — as the canonical argument for frozen
@@ -83,8 +81,9 @@ triggered by adversarial uncertainty on bounded-evidence hypothesis-evaluation
 tasks, not mere difficulty) — with the *thresholds* explicitly provisional pending
 the four-arm calibration (`docs/research/debate-series-index.md`, A-1 entry;
 `docs/research/cross-series-synthesis.md`, §3.5). **That calibration — the a-1
-ablation — is the in-flight test; this paper reports the field study that produced
-the policy and the machinery that will measure it, not the ablation's result.**
+ablation — was closed 2026-12-21 (decision (d): kill tier-2; D-arm cancelled);
+this paper reports the field study that produced the policy and the machinery
+that measured it, not a full-scale ablation result.**
 
 The core thesis is that the *governance layer* is what makes multi-agent debate
 usable as a decision engine: a platform whose adjudication gates are frozen before
@@ -382,16 +381,18 @@ PMLR 235") that the arXiv/DOI grep misses — is now part of `close_debate.sh`
 ### 4.4 Bolt second-opinion calibration
 
 Bolt (Nemotron-E4B, CPU, :8092) read the adjudication artifacts as an independent
-second reader. The series-level calibration (re-counted 2026-12-14 from every
-file in `docs/research/second-opinion/*.json` — **83 draws over 82 unique
+second reader. The series-level calibration (re-counted 2026-12-22, Bolt-only —
+the 25 `-lfm3.json` second opinions in the same directory are a different judge
+and were excluded after the Dec 15 log counted them — from every
+file in `docs/research/second-opinion/*-bolt.json` — **59 draws over 58 unique
 motions; a-3 carries two draws** — `docs/research/bolt-calibration-log.md`)
 finds that the lane's two outputs have **very different reliability**: its
-**claim grades** are overwhelmingly `supported` (267 of 303 claims, 88.1%;
+**claim grades** are overwhelmingly `supported` (273 of 309 claims, 88.3%;
 unsupported on 10 — the log's contested-claim section adjudicates all 10, and
 exactly one, the original a-3 draw, flagged a genuine overstatement),
 while its overall verdict position
-(`agrees_with_primary_verdict`) comes back FALSE on **27 of 58 determined
-draws (46.6%; 25 draws undetermined)**.
+(`agrees_with_primary_verdict`) comes back FALSE on **28 of 59 draws
+(47.5%)**.
 The bulk of those FALSEs are **label-only** — every fact graded `supported`
 yet still objecting to the verdict, almost always in the A-3 label-semantics
 class — and are non-blocking under the standing rule. **Headline: Bolt is a
@@ -717,7 +718,7 @@ not developed here.)
 
 ---
 
-## 8. The a-1 ablation (pilot complete, full run staged and held)
+## 8. The a-1 ablation (CLOSED 2026-12-21 — decision (d), D-arm cancelled)
 
 **Design** (`docs/research/tier2-existence-ablation-protocol.md`): four arms on
 12 bounded-evidence hypothesis-evaluation tasks (6 archaeogenomics/comparative +
@@ -813,18 +814,18 @@ about *governed* multi-agent adjudication:
    own operation already matched that policy; and the four-arm budget-matched
    a-1 ablation — frozen key sha `d0c3287a`, pre-declared pilot→full matrix
    (PROMOTE at the pilot), frozen A/B/C k-map (2026-12-12), non-inferiority
-   band, ~4–5 day burn — is staged and held at the operator's standing hold
-   on 8+ h :8090 burns. If Arm C matches Arm D,
-   the honest result is a two-tier policy and a re-contextualized D1 long-tail;
-   if D holds, the "price of Tier 2" is quantified in tokens per correct
-   decision. Either outcome is a governed artifact.
+   band, ~4–5 day burn — is CLOSED 2026-12-21 (decision (d): kill tier-2;
+   D-arm cancelled, not held). The full four-arm burn was not fired; the
+   pilot PROMOTE did not survive the `mu_d` re-baseline (band profile matched
+   the pilot exactly, at +39% completion tokens per correct decision).
 
 The durable claim is therefore not "debate is better" but: *a multi-agent
 debate platform whose gates are frozen, whose second reader is independent,
 whose identity is platform-enforced, and whose ruler is self-tested, produces
 decision records in which every failure has an address.* Whether the structure
-itself earns its budget at matched cost is the in-flight question, and the
-series is built so that the answer, whichever way it lands, will be one.
+itself earns its budget at matched cost was closed by decision (d) rather
+than by the full burn, and the series is built so that the decision,
+whichever way it landed, is a governed artifact.
 
 ---
 
@@ -973,11 +974,11 @@ and IE-1-rerun re-runs.)
 **Totals (counted from the sources above):** gate PASS 41/41; ADR status
 EXPERIMENT REQUIRED 21 (per the triage's per-motion tables), DATA REQUIRED 3
 (ie-5, b-2, b-3), CONFIRMED/ADOPTED-provisional for the methodological arc;
-Bolt files in `docs/research/second-opinion/`: **56 draws over 55 unique
-motions (a-3 has two: the Dec 9 original + Dec 11 re-draw)** = 30 TRUE / 26
-FALSE at file level (claim grades: 261/294 supported, 88.8%); the per-motion
+Bolt files in `docs/research/second-opinion/`: **59 draws over 58 unique
+motions (a-3 has two: the Dec 9 original + Dec 11 re-draw)** = 31 TRUE / 28
+FALSE at file level (claim grades: 273/309 supported, 88.3%); the per-motion
 files plus the auxiliary/re-draw set (17-probe, EXP-1 pooled, motion 21,
-motion-15-5draw, motion-15, ane-2-bprime) are all counted in that 56; the
+motion-15-5draw, motion-15, ane-2-bprime) are all counted in that 59; the
 synthesis's 36-draw rollup (18 T / 18 F) predates these; no per-motion Bolt
 file: **1 (ie-2; it has the EXP-1 pooled record)** — series calibration log:
 `docs/research/bolt-calibration-log.md` (rebuildable:
@@ -1246,10 +1247,10 @@ re-counted against the repository at 2026-12-12 (the day of the Bolt series
 calibration, the A-3 erratum + P1′ pre-registration, and the a-1 A/B/C
 k-map freeze). Where the repository's own documents give an aggregate that
 differs from a direct file count, the most recent direct count is reported
-with its provenance: the Bolt lane is **56 draws / 30 T / 26 F** (re-counted
-2026-12-14, §4.4) — the synthesis's 36-draw 18/18 rollup and the 2026-12-11
+with its provenance: the Bolt lane is **59 draws / 31 T / 28 F** (re-counted
+2026-12-22, Bolt-only, §4.4) — the synthesis's 36-draw 18/18 rollup and the 2026-12-11
 draft's 18/20 file-level figure both predate the post-series draws and are
 retained only for provenance. The a-3 verdict is reported at its closed
 state (CONFIRMED with floor note via the calibrated P1′ fresh draw,
-`602fcb0`), and the a-1 full run is reported as staged-and-held, not
-in-flight.*
+`602fcb0`), and the a-1 ablation is reported at its closed state (decision
+(d): kill tier-2; D-arm cancelled, `docs/research/a-1-closeout-2026-12-21.md`).*
