@@ -48,8 +48,9 @@ Move Qwen3-Embedding-0.6B-Q8_0 from CPU :8095 to GPU — capped at
 KV ≈ 0.115 MB/token f16). A 32K ctx would cost ~2.7–5.5 GB and
 endanger mu_d's parallel-2 KV cushion. GPU embedding is 15–75×
 faster than CPU. Keep Qwen3 over EmbeddingGemma-2 for text retrieval.
-**Apply after §23 v7 closes** (starting a GPU service mid-round is
-exactly the headroom risk this verdict warns about). Flips back to
+**Apply after §23 v7 closes** (starting a GPU service mid-round is exactly the headroom risk this verdict warns about).
+
+**Applied 2026-12-21 23:10 EST** (after v7 close, commit a133a1d): `llama-embedder-8095.service` converted in place to the CUDA build (`-ngl 99 -ctk q8_0 -ctv q8_0 --parallel 1`, same `:8095` port/model/embedding flags). Verified: health ok, live embedding dim 1024, VRAM +2,857 MiB (27,136→29,993 of 32,607), `mu_d` still healthy, unit `enabled`. The CPU `:8095` service no longer exists — this unit *is* the embedder now. Flips back to
 CPU if inputs >8K are needed or parallel ≥3 slots are adopted.
 
 ## CPU staging decision (2026-12-21, operator)
