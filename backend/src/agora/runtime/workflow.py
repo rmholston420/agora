@@ -308,6 +308,10 @@ class DecisionStepOut:
     #: executes each against the DB and persists a ToolCall row so the next
     #: decision's ``tool_results`` carries the result. None for research.
     forum_reads: list[dict[str, Any]] | None = None
+    #: True when an accepted submit_synthesis was committed — the decision
+    #: loop stops after it (re-submitting on later decisions only persists
+    #: duplicate artifacts; observed in the §23 probe8 run).
+    synthesis_submitted: bool = False
 
 
 async def _load_activation(session: AsyncSession, activation_id: str) -> Activation:
@@ -1118,6 +1122,10 @@ async def commit_batch_step(
         rejected=rejected,
         idempotency_conflict=False,
         forum_reads=forum_reads,
+        synthesis_submitted=any(
+            o.action_type == "submit_synthesis" and o.state == "accepted"
+            for o in exec_.outcomes
+        ),
     )
 
 
@@ -1506,6 +1514,10 @@ async def run_activation(activation_id: str) -> dict[str, Any]:
                 }
             )
             if out.idempotency_conflict:
+                break
+            if out.synthesis_submitted:
+                # Synthesis is terminal for this activation: a re-submit on
+                # a later decision only duplicates the artifact.
                 break
             if out.tool_request is not None:
                 # §9.1: "if authorized tool request: execute and persist result;

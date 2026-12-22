@@ -108,7 +108,7 @@ class AgoraSettings(BaseSettings):
     #: Outbox dispatcher: rows claimed per dispatch pass.
     AGORA_DISPATCH_BATCH: int = Field(default=20, ge=1)
     AGORA_AGENT_COOLDOWN_S: int = Field(default=5, ge=0)
-    AGORA_MAX_DECISIONS: int = Field(default=4, ge=1)
+    AGORA_MAX_DECISIONS: int = Field(default=6, ge=1)
     AGORA_MODEL_TIMEOUT_S: int = Field(default=180, ge=1)
     #: §11.3 inference-gate slot-acquire bound: how long a queued model
     #: request waits for a free inference slot before failing with
