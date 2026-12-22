@@ -913,7 +913,9 @@ the highest-leverage single act the series can still take.
 
 Source: `docs/research/debate-series-index.md` (full) and
 `docs/research/cross-series-synthesis.md` §1 (rollup). Bolt T/F counted from
-`docs/research/second-opinion/*.json` (`agrees_with_primary_verdict`); "—" = no
+`docs/research/second-opinion/*-bolt.json` only (Bolt-only filter — the 25
+`-lfm3.json` second opinions in the same directory are a different judge;
+`agrees_with_primary_verdict`); "—" = no
 Bolt file (record gap, §6). Verdicts below are the *substantive* verdict; the
 gate verdict is PASS for all 41.
 
@@ -921,9 +923,9 @@ gate verdict is PASS for all 41.
 |---|---|---|---|---|
 | 01 | D3 | One substrate, per-mode config; thin default (settled) | EXP REQ (audit-cost A/B) | T |
 | 02 | D3 | D3 protocol PASS; motion not adopted (correctly) | EXP REQ (4-arm ablation) | — |
-| 03 | D3 | Option (c): store owns status/recovery; transcript = evidence | EXP REQ (F6 test) | T |
+| 03 | D3 | Option (c): store owns status/recovery; transcript = evidence | **CLOSED post-series** (F6 live burn H1 PASS / ADVANCE, ADR-0015 (c), 2026-12-22; `607db45`) | T |
 | 04 | D3 | Option (c): 2–3 personas + one structural axis | EXP REQ (67-pass) | T |
-| 05 | D3 | Retrieval-first vs long-context fill; option (c) adaptive routing | EXP REQ (ARA) | T |
+| 05 | D3 | Retrieval-first vs long-context fill; option (c) adaptive routing | **CLOSED post-series** (ARA Phase 2 H1 CONFIRMED, valid salted n=3, 2026-12-14; `1be59c0`) | T |
 | 06 | D3 | Two-gate provisional: RRF default, no reranker before measurement | CLOSED via pre-committed infeasibility fallback (gate NO-GO: 0 S2 queries in log; production-FTS baseline measured: S1 56%, S3 11% recall) | F |
 | 07 | D3 | GraphRAG specialist adoption gate (conservative provisional) | EXP REQ (calibration anchor) | F |
 | 08 | D3 | Bounded adaptive controller; mechanical primary trigger | EXP REQ (4-arm/7-stratum) | F |
@@ -954,7 +956,7 @@ gate verdict is PASS for all 41.
 | b-2 | D1 | Pluralism, narrow margin (0.58–0.62), one-region limit | DATA REQ | T |
 | b-3 | D1 | NOT SUPPORTED as stated; Jñānagarbha map refutes "requires" half | DATA REQ | F (genuine) |
 | b-4 | D1 | AFFIRMED with scope caveat (narrow: effectively undisputed; broad: open) | DATA REQ (usage corpus) | T |
-| a-1 | D1 | SUPPORTED as three-tier escalation; literal two-tier framing incomplete | EXP REQ (four-arm test = §8) | F (genuine) |
+| a-1 | D1 | SUPPORTED as three-tier escalation; literal two-tier framing incomplete | **CLOSED post-series** (decision (d) kill tier-2; D-arm cancelled, 2026-12-21; §8) | F (genuine) |
 | a-2 | D1 | Workload-qualified causal-pathway hypothesis (0.68–0.72) | — (Jaccard pilot named) | F |
 | a-3 | D1 | Authority Matrix v2 (3 columns); **CLOSED 2026-12-12 — CONFIRMED (with floor note)** (P1′ fresh draw `602fcb0`; zero-floor: both arms equally safe, 0 violations; independent replication 2026-12-13) | — | F |
 | a-4 | D1 | Axis-neutral record schema; intermediate condition = named falsifier | — | — |
@@ -971,8 +973,9 @@ roster motion, and is listed for the ladder. (41 roster motions = 20 D3 +
 6 D2 + 15 D1, incl. IE-2/B-5; the synthesis's "43 artifacts" adds the ANE-2-B′
 and IE-1-rerun re-runs.)
 
-**Totals (counted from the sources above):** gate PASS 41/41; ADR status
-EXPERIMENT REQUIRED 21 (per the triage's per-motion tables), DATA REQUIRED 3
+**Totals (counted from the sources above):** gate PASS 41/41; ADR status at
+series close: EXPERIMENT REQUIRED 21 (per the triage's per-motion tables),
+3 since closed post-series (03 F6, 05 ARA, a-1), leaving 18 open; DATA REQUIRED 3
 (ie-5, b-2, b-3), CONFIRMED/ADOPTED-provisional for the methodological arc;
 Bolt files in `docs/research/second-opinion/`: **59 draws over 58 unique
 motions (a-3 has two: the Dec 9 original + Dec 11 re-draw)** = 31 TRUE / 28

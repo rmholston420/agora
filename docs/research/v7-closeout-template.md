@@ -38,3 +38,12 @@ provider effect, not a model effect. Attribute accordingly.
 ## Verdict line
 
 (One paragraph: provider-change effect vs arm effect, with numbers.)
+
+## Forage lever — pre-judged 2026-12-22 (do not apply)
+
+The "Forage `resolve_budget` 15→25 s" lever does not exist: there is no
+`resolve_budget` symbol and no Forage timeout setting. Forage runs on a
+hardcoded `total_deadline_s=60.0` (`backend/src/agora/tools/search.py:632`,
+ADR-0089 merged primary). If this closeout shows URL-less drops, diagnose
+fetch/parse handling — do not raise a budget. probe-9 (fake-mode) cannot
+pre-judge this; only live-round rows count.
