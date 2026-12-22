@@ -41,6 +41,18 @@ Qwen3-8B are NOT in the manifest and NOT present in `~/models/` — staging
 them requires downloads, deferred until `cbbench` r2 finishes (avoid
 bandwidth/disk contention with the live CPU benchmark).
 
+### Qwen staging verdict (metadata check, 2026-12-21)
+
+- **Qwen3.6-14B**: no official `Qwen/Qwen3.6-14B-GGUF` (404). Only
+  community pruned-heretic derivatives (`tvall43/Qwen3.6-14B-A3B-
+  FableVibes-GGUF`, `…-VibeForged-GGUF`) — 14B MoE pruned from
+  Qwen3.6-35B-A3B, fine-tuned on Claude Fable 5 / Opus reasoning traces.
+  Provenance is not clean enough for a benchmark lane; do not stage
+  without an explicit operator pick between the two forks.
+- **Qwen3-8B**: `Qwen/Qwen3-8B-GGUF` does not list quants via the
+  `hf api` file listing (official GGUFs ship via bartowski). Staging
+  needs the bartowski repo picked explicitly, then `Q4_K_M` (~5.2 GB).
+
 ## Stale-pin sweep
 
 Remaining `4f42873` references are historical only
