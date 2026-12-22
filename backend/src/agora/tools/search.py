@@ -519,6 +519,14 @@ def _url_key(url: str) -> tuple[str, str, str, str]:
     return (parts.scheme.lower(), parts.netloc.lower(), parts.path.rstrip("/") or "/", parts.query)
 
 
+def _title_key(title: str) -> str:
+    """Dedupe key for the same work under different URLs (abstract page,
+    PDF, mirror): casefold, whitespace-collapsed, trailing punctuation
+    stripped. Empty titles never dedupe (return "")."""
+    key = " ".join(title.casefold().split()).rstrip(".:;-—–?!")
+    return key
+
+
 class MergedSearchProvider:
     """ADR-0089: query the academic leg (SearXNG/OpenAlex/Crossref) and the
     browser leg (Forage) concurrently, merge + dedupe by normalized URL,
@@ -542,6 +550,7 @@ class MergedSearchProvider:
         n = clamp_limit(limit)
         results = await asyncio.gather(*(leg.search(q, n) for leg in self._legs))
         seen: set[tuple[str, str, str, str]] = set()
+        seen_titles: set[str] = set()
         academic: list[SearchHit] = []
         general: list[SearchHit] = []
         for result in results:
@@ -551,7 +560,12 @@ class MergedSearchProvider:
                 key = _url_key(hit.url)
                 if key in seen:
                     continue
+                title_key = _title_key(hit.title)
+                if title_key and title_key in seen_titles:
+                    continue  # same work under a second URL — frees a hit slot
                 seen.add(key)
+                if title_key:
+                    seen_titles.add(title_key)
                 (academic if _is_academic(hit.url) else general).append(hit)
         merged = (academic + general)[:n]
         if merged:

@@ -738,6 +738,43 @@ def test_merged_academic_first_dedupe_and_cap() -> None:
     assert len(asyncio.run(merged.search("q", 2)).hits) == 2  # capped
 
 
+def test_merged_title_dedupe_frees_hit_slots() -> None:
+    """Same work under abstract/PDF/mirror URLs collapses to one hit
+    (§23 v7: 3 of 10 slots were the same paper). Empty titles never
+    dedupe; first occurrence (academic leg first) wins."""
+    from agora.tools.search import MergedSearchProvider
+
+    academic_leg = _StubProvider(
+        SearchProviderResult(
+            outcome="ok",
+            provider="searxng",
+            hits=(_hit("Debate or Vote?", "https://aclanthology.org/papers/x"),),
+        )
+    )
+    browser_leg = _StubProvider(
+        SearchProviderResult(
+            outcome="ok",
+            provider="forage",
+            hits=(
+                _hit("debate or vote", "https://example.com/pdf/x.pdf"),
+                _hit("Debate or Vote?:", "https://mirror.example/abs/x"),
+                _hit("", "https://example.com/untitled-1"),
+                _hit("", "https://example.com/untitled-2"),
+                _hit("A Different Paper", "https://example.com/other"),
+            ),
+        )
+    )
+    merged = MergedSearchProvider((academic_leg, browser_leg))
+    res = asyncio.run(merged.search("q", 10))
+    assert res.outcome == "ok"
+    assert [h.title for h in res.hits] == [
+        "Debate or Vote?",
+        "",
+        "",
+        "A Different Paper",
+    ]
+
+
 def test_merged_one_leg_failure_still_serves() -> None:
     from agora.tools.search import MergedSearchProvider
 

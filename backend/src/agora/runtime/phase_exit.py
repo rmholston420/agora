@@ -288,7 +288,11 @@ class PhaseExitDriver:
                 )
             )
         ).scalar_one()
-        return rejected > 0 or await self._synthesizer_failed(session, run_id) or await self._synthesizer_never_submitted(session, run_id)
+        return (
+            rejected > 0
+            or await self._synthesizer_failed(session, run_id)
+            or await self._synthesizer_never_submitted(session, run_id)
+        )
 
     async def _synthesizer_never_submitted(self, session: AsyncSession, run_id: str) -> bool:
         """True iff a synthesizer activation ran to a terminal state
