@@ -1,7 +1,7 @@
 # Agora evaluation report (§23)
 
 - **Topic version:** 1
-- **Code revision:** fa65921
+- **Code revision:** ad17202
 - **Workflow version:** 1.0.0
 - **Migrations (alembic head):** f6cons
 - **Model mode (fake):** True
@@ -22,24 +22,24 @@
 
 | metric | mean | spread | per-repeat |
 |---|---|---|---|
-| active_s | 640.455 (432.012–745.179) |  (432.012–745.179) | 745.179, 744.173, 432.012 |
-| assess_supported_rate | n/a | n/a | n/a, n/a, n/a |
-| assessments_claims_not_supported | 0.00 | 0–0 | 0, 0, 0 |
-| assessments_claims_partially_supported | 0.00 | 0–0 | 0, 0, 0 |
-| assessments_claims_supported | 0.00 | 0–0 | 0, 0, 0 |
-| assessments_claims_total | 0.00 | 0–0 | 0, 0, 0 |
-| citations_exact | 0.00 | 0–0 | 0, 0, 0 |
+| active_s | 1009.211 (921.795–1094.788) |  (921.795–1094.788) | 1011.048, 921.795, 1094.788 |
+| assess_supported_rate | 0.605 (0.400–0.932) |  (0.400–0.932) | 0.485, 0.932, 0.400 |
+| assessments_claims_not_supported | 3.00 | 0–8 | 0, 1, 8 |
+| assessments_claims_partially_supported | 13.33 | 4–19 | 17, 4, 19 |
+| assessments_claims_supported | 34.00 | 16–68 | 16, 68, 18 |
+| assessments_claims_total | 50.33 | 33–73 | 33, 73, 45 |
+| citations_exact | 21.33 | 20–24 | 20, 20, 24 |
 | citations_normalized | 0.00 | 0–0 | 0, 0, 0 |
 | citations_not_found | 0.00 | 0–0 | 0, 0, 0 |
-| citations_total | 0.00 | 0–0 | 0, 0, 0 |
-| disagreement_contested_preserved | 0.00 | 0–0 | 0, 0, 0 |
-| disagreement_preservation_rate | n/a | n/a | n/a, n/a, n/a |
-| domains_unique | 0.00 | 0–0 | 0, 0, 0 |
-| finding_unsupported_rate | n/a | n/a | n/a, n/a, n/a |
-| findings_contested | 0.00 | 0–0 | 0, 0, 0 |
-| findings_supported | 0.00 | 0–0 | 0, 0, 0 |
-| findings_supported_with_refs | 0.00 | 0–0 | 0, 0, 0 |
-| findings_total | 0.00 | 0–0 | 0, 0, 0 |
+| citations_total | 21.33 | 20–24 | 20, 20, 24 |
+| disagreement_contested_preserved | 2.00 | 2–2 | 2, 2, 2 |
+| disagreement_preservation_rate | 0.667 (0.667–0.667) |  (0.667–0.667) | 0.667, 0.667, 0.667 |
+| domains_unique | 1.00 | 1–1 | 1, 1, 1 |
+| finding_unsupported_rate | 0.000 (0.000–0.000) |  (0.000–0.000) | 0.000, 0.000, 0.000 |
+| findings_contested | 2.00 | 2–2 | 2, 2, 2 |
+| findings_supported | 1.00 | 1–1 | 1, 1, 1 |
+| findings_supported_with_refs | 1.00 | 1–1 | 1, 1, 1 |
+| findings_total | 3.00 | 3–3 | 3, 3, 3 |
 | findings_unsupported | 0.00 | 0–0 | 0, 0, 0 |
 | forum_attention_hhi | n/a | n/a | n/a, n/a, n/a |
 | forum_author_activity_gini | n/a | n/a | n/a, n/a, n/a |
@@ -63,52 +63,52 @@
 | gpu_sample_coverage | n/a | n/a | n/a, n/a, n/a |
 | gpu_samples | 0.00 | 0–0 | 0, 0, 0 |
 | gpu_thermal_holds | 0.00 | 0–0 | 0, 0, 0 |
-| invalid_output_rate | 0.147 (0.103–0.182) |  (0.103–0.182) | 0.158, 0.182, 0.103 |
-| logical_decisions | 34.33 | 32–36 | 32, 36, 35 |
-| model_calls_invalid_output | 6.00 | 4–8 | 6, 8, 4 |
-| model_calls_ok | 34.00 | 31–36 | 31, 36, 35 |
-| model_calls_total | 40.33 | 38–44 | 38, 44, 39 |
+| invalid_output_rate | 0.080 (0.066–0.093) |  (0.066–0.093) | 0.066, 0.093, 0.080 |
+| logical_decisions | 81.33 | 78–85 | 85, 78, 81 |
+| model_calls_invalid_output | 7.00 | 6–8 | 6, 8, 7 |
+| model_calls_ok | 81.33 | 78–85 | 85, 78, 81 |
+| model_calls_total | 88.33 | 86–91 | 91, 86, 88 |
 | paused_s | 0.000 (0.000–0.000) |  (0.000–0.000) | 0.000, 0.000, 0.000 |
-| quote_exact_rate | n/a | n/a | n/a, n/a, n/a |
-| quote_normalized_rate | n/a | n/a | n/a, n/a, n/a |
-| quote_verified_rate | n/a | n/a | n/a, n/a, n/a |
-| repairs | 6.00 | 4–8 | 6, 8, 4 |
-| shared_origin_max_citations | 0.00 | 0–0 | 0, 0, 0 |
-| tokens_in | 312069.33 | 283833–337833 | 283833, 337833, 314542 |
-| tokens_out | 36623.33 | 25894–42621 | 41355, 42621, 25894 |
-| tokens_per_supported_finding | n/a | n/a | n/a, n/a, n/a |
-| tokens_total | 348692.67 | 325188–380454 | 325188, 380454, 340436 |
-| tool_calls_failed | 0.00 | 0–0 | 0, 0, 0 |
-| tool_calls_total | 34.00 | 31–36 | 31, 36, 35 |
-| tool_failure_rate | 0.000 (0.000–0.000) |  (0.000–0.000) | 0.000, 0.000, 0.000 |
-| uncertain_dimensions | 0.33 | 0–1 | 1, 0, 0 |
-| uncertain_max_tokens | 7224.667 (0.000–21674.000) |  (0.000–21674.000) | 21674.000, 0.000, 0.000 |
-| unknown_usage_calls | 0.33 | 0–1 | 1, 0, 0 |
-| unknown_usage_rate | 0.009 (0.000–0.026) |  (0.000–0.026) | 0.026, 0.000, 0.000 |
-| wall_s | 640.455 (432.012–745.179) |  (432.012–745.179) | 745.179, 744.173, 432.012 |
+| quote_exact_rate | 1.000 (1.000–1.000) |  (1.000–1.000) | 1.000, 1.000, 1.000 |
+| quote_normalized_rate | 0.000 (0.000–0.000) |  (0.000–0.000) | 0.000, 0.000, 0.000 |
+| quote_verified_rate | 1.000 (1.000–1.000) |  (1.000–1.000) | 1.000, 1.000, 1.000 |
+| repairs | 7.00 | 6–8 | 6, 8, 7 |
+| shared_origin_max_citations | 18.00 | 16–20 | 20, 16, 18 |
+| tokens_in | 822396.33 | 786478–842535 | 842535, 786478, 838176 |
+| tokens_out | 88729.00 | 82434–99051 | 99051, 84702, 82434 |
+| tokens_per_supported_finding | 911125.333 (871180.000–941586.000) |  (871180.000–941586.000) | 941586.000, 871180.000, 920610.000 |
+| tokens_total | 911125.33 | 871180–941586 | 941586, 871180, 920610 |
+| tool_calls_failed | 1.67 | 0–4 | 1, 0, 4 |
+| tool_calls_total | 36.00 | 23–43 | 23, 43, 42 |
+| tool_failure_rate | 0.046 (0.000–0.095) |  (0.000–0.095) | 0.043, 0.000, 0.095 |
+| uncertain_dimensions | 0.00 | 0–0 | 0, 0, 0 |
+| uncertain_max_tokens | 0.000 (0.000–0.000) |  (0.000–0.000) | 0.000, 0.000, 0.000 |
+| unknown_usage_calls | 0.00 | 0–0 | 0, 0, 0 |
+| unknown_usage_rate | 0.000 (0.000–0.000) |  (0.000–0.000) | 0.000, 0.000, 0.000 |
+| wall_s | 1009.211 (921.795–1094.788) |  (921.795–1094.788) | 1011.048, 921.795, 1094.788 |
 
 ## Arm: panel_no_discussion (3 run(s))
 
 | metric | mean | spread | per-repeat |
 |---|---|---|---|
-| active_s | 1330.840 (448.629–2003.206) |  (448.629–2003.206) | 448.629, 1540.683, 2003.206 |
-| assess_supported_rate | n/a | n/a | n/a, n/a, n/a |
-| assessments_claims_not_supported | 0.00 | 0–0 | 0, 0, 0 |
-| assessments_claims_partially_supported | 0.00 | 0–0 | 0, 0, 0 |
-| assessments_claims_supported | 0.00 | 0–0 | 0, 0, 0 |
-| assessments_claims_total | 0.00 | 0–0 | 0, 0, 0 |
-| citations_exact | 0.00 | 0–0 | 0, 0, 0 |
-| citations_normalized | 0.00 | 0–0 | 0, 0, 0 |
-| citations_not_found | 0.00 | 0–0 | 0, 0, 0 |
-| citations_total | 0.00 | 0–0 | 0, 0, 0 |
-| disagreement_contested_preserved | 0.00 | 0–0 | 0, 0, 0 |
-| disagreement_preservation_rate | n/a | n/a | n/a, n/a, n/a |
-| domains_unique | 0.00 | 0–0 | 0, 0, 0 |
-| finding_unsupported_rate | n/a | n/a | n/a, n/a, n/a |
-| findings_contested | 0.00 | 0–0 | 0, 0, 0 |
-| findings_supported | 0.00 | 0–0 | 0, 0, 0 |
-| findings_supported_with_refs | 0.00 | 0–0 | 0, 0, 0 |
-| findings_total | 0.00 | 0–0 | 0, 0, 0 |
+| active_s | 1711.001 (1281.163–2552.622) |  (1281.163–2552.622) | 1281.163, 2552.622, 1299.219 |
+| assess_supported_rate | 0.681 (0.521–0.780) |  (0.521–0.780) | 0.780, 0.521, 0.742 |
+| assessments_claims_not_supported | 5.00 | 2–7 | 6, 2, 7 |
+| assessments_claims_partially_supported | 11.33 | 3–21 | 3, 21, 10 |
+| assessments_claims_supported | 35.33 | 25–49 | 32, 25, 49 |
+| assessments_claims_total | 51.67 | 41–66 | 41, 48, 66 |
+| citations_exact | 26.33 | 19–30 | 30, 19, 30 |
+| citations_normalized | 0.33 | 0–1 | 0, 0, 1 |
+| citations_not_found | 0.67 | 0–1 | 1, 0, 1 |
+| citations_total | 27.33 | 19–32 | 31, 19, 32 |
+| disagreement_contested_preserved | 1.67 | 1–3 | 3, 1, 1 |
+| disagreement_preservation_rate | 0.528 (0.333–0.750) |  (0.333–0.750) | 0.750, 0.500, 0.333 |
+| domains_unique | 1.00 | 1–1 | 1, 1, 1 |
+| finding_unsupported_rate | 0.000 (0.000–0.000) |  (0.000–0.000) | 0.000, 0.000, 0.000 |
+| findings_contested | 1.67 | 1–3 | 3, 1, 1 |
+| findings_supported | 1.33 | 1–2 | 1, 1, 2 |
+| findings_supported_with_refs | 1.33 | 1–2 | 1, 1, 2 |
+| findings_total | 3.00 | 2–4 | 4, 2, 3 |
 | findings_unsupported | 0.00 | 0–0 | 0, 0, 0 |
 | forum_attention_hhi | n/a | n/a | n/a, n/a, n/a |
 | forum_author_activity_gini | n/a | n/a | n/a, n/a, n/a |
@@ -132,55 +132,52 @@
 | gpu_sample_coverage | n/a | n/a | n/a, n/a, n/a |
 | gpu_samples | 0.00 | 0–0 | 0, 0, 0 |
 | gpu_thermal_holds | 0.00 | 0–0 | 0, 0, 0 |
-| invalid_output_rate | 0.151 (0.132–0.175) |  (0.132–0.175) | 0.146, 0.175, 0.132 |
-| logical_decisions | 33.67 | 33–35 | 35, 33, 33 |
-| model_calls_invalid_output | 6.00 | 5–7 | 6, 7, 5 |
-| model_calls_ok | 33.00 | 32–35 | 35, 32, 32 |
-| model_calls_total | 39.67 | 38–41 | 41, 40, 38 |
+| invalid_output_rate | 0.073 (0.060–0.082) |  (0.060–0.082) | 0.060, 0.082, 0.078 |
+| logical_decisions | 80.00 | 78–83 | 79, 78, 83 |
+| model_calls_invalid_output | 6.33 | 5–7 | 5, 7, 7 |
+| model_calls_ok | 79.67 | 77–83 | 79, 77, 83 |
+| model_calls_total | 86.33 | 84–90 | 84, 85, 90 |
 | paused_s | 0.000 (0.000–0.000) |  (0.000–0.000) | 0.000, 0.000, 0.000 |
-| quote_exact_rate | n/a | n/a | n/a, n/a, n/a |
-| quote_normalized_rate | n/a | n/a | n/a, n/a, n/a |
-| quote_verified_rate | n/a | n/a | n/a, n/a, n/a |
-| repairs | 6.00 | 5–7 | 6, 7, 5 |
-| shared_origin_max_citations | 0.00 | 0–0 | 0, 0, 0 |
-| tokens_in | 298653.00 | 285970–320158 | 320158, 289831, 285970 |
-| tokens_out | 31112.00 | 9578–72641 | 11117, 72641, 9578 |
-| tokens_per_supported_finding | n/a | n/a | n/a, n/a, n/a |
-| tokens_total | 329765.00 | 295548–362472 | 331275, 362472, 295548 |
-| tool_calls_failed | 0.33 | 0–1 | 1, 0, 0 |
-| tool_calls_total | 32.67 | 32–34 | 34, 32, 32 |
-| tool_failure_rate | 0.010 (0.000–0.029) |  (0.000–0.029) | 0.029, 0.000, 0.000 |
-| uncertain_dimensions | 0.67 | 0–1 | 0, 1, 1 |
-| uncertain_max_tokens | 14654.667 (0.000–23243.000) |  (0.000–23243.000) | 0.000, 23243.000, 20721.000 |
-| unknown_usage_calls | 0.67 | 0–1 | 0, 1, 1 |
-| unknown_usage_rate | 0.017 (0.000–0.026) |  (0.000–0.026) | 0.000, 0.025, 0.026 |
-| wall_s | 1330.840 (448.629–2003.206) |  (448.629–2003.206) | 448.629, 1540.683, 2003.206 |
-
-**Non-clean outcomes (1):**
-- `01a29b9d-f898-7dee-856d-cb4c1be475af` (repeat 3): state=failed stop=detached_room invalid_rate=0.132
+| quote_exact_rate | 0.968 (0.938–1.000) |  (0.938–1.000) | 0.968, 1.000, 0.938 |
+| quote_normalized_rate | 0.010 (0.000–0.031) |  (0.000–0.031) | 0.000, 0.000, 0.031 |
+| quote_verified_rate | 0.979 (0.968–1.000) |  (0.968–1.000) | 0.968, 1.000, 0.969 |
+| repairs | 6.33 | 5–7 | 5, 7, 7 |
+| shared_origin_max_citations | 20.00 | 19–21 | 20, 19, 21 |
+| tokens_in | 807065.67 | 759135–876891 | 785171, 759135, 876891 |
+| tokens_out | 89098.33 | 73030–119925 | 73030, 74340, 119925 |
+| tokens_per_supported_finding | 730028.000 (498408.000–858201.000) |  (498408.000–858201.000) | 858201.000, 833475.000, 498408.000 |
+| tokens_total | 896164.00 | 833475–996816 | 858201, 833475, 996816 |
+| tool_calls_failed | 1.67 | 0–3 | 3, 2, 0 |
+| tool_calls_total | 38.00 | 36–40 | 36, 38, 40 |
+| tool_failure_rate | 0.045 (0.000–0.083) |  (0.000–0.083) | 0.083, 0.053, 0.000 |
+| uncertain_dimensions | 0.33 | 0–1 | 0, 1, 0 |
+| uncertain_max_tokens | 9862.667 (0.000–29588.000) |  (0.000–29588.000) | 0.000, 29588.000, 0.000 |
+| unknown_usage_calls | 0.33 | 0–1 | 0, 1, 0 |
+| unknown_usage_rate | 0.004 (0.000–0.012) |  (0.000–0.012) | 0.000, 0.012, 0.000 |
+| wall_s | 1711.001 (1281.163–2552.622) |  (1281.163–2552.622) | 1281.163, 2552.622, 1299.219 |
 
 ## Arm: solo (3 run(s))
 
 | metric | mean | spread | per-repeat |
 |---|---|---|---|
-| active_s | 607.164 (479.889–782.208) |  (479.889–782.208) | 559.394, 782.208, 479.889 |
-| assess_supported_rate | n/a | n/a | n/a, n/a, n/a |
+| active_s | 972.394 (925.448–1044.875) |  (925.448–1044.875) | 1044.875, 925.448, 946.860 |
+| assess_supported_rate | 0.838 (0.727–1.000) |  (0.727–1.000) | 1.000, 0.727, 0.786 |
 | assessments_claims_not_supported | 0.00 | 0–0 | 0, 0, 0 |
-| assessments_claims_partially_supported | 0.00 | 0–0 | 0, 0, 0 |
-| assessments_claims_supported | 0.00 | 0–0 | 0, 0, 0 |
-| assessments_claims_total | 0.00 | 0–0 | 0, 0, 0 |
-| citations_exact | 0.00 | 0–0 | 0, 0, 0 |
-| citations_normalized | 0.00 | 0–0 | 0, 0, 0 |
+| assessments_claims_partially_supported | 3.00 | 0–6 | 0, 6, 3 |
+| assessments_claims_supported | 14.00 | 11–16 | 15, 16, 11 |
+| assessments_claims_total | 17.00 | 14–22 | 15, 22, 14 |
+| citations_exact | 8.00 | 7–9 | 7, 8, 9 |
+| citations_normalized | 0.33 | 0–1 | 0, 1, 0 |
 | citations_not_found | 0.00 | 0–0 | 0, 0, 0 |
-| citations_total | 0.00 | 0–0 | 0, 0, 0 |
-| disagreement_contested_preserved | 1.00 | 0–3 | 0, 3, 0 |
-| disagreement_preservation_rate | 1.000 |  | n/a, 1.000, n/a |
-| domains_unique | 0.00 | 0–0 | 0, 0, 0 |
-| finding_unsupported_rate | n/a | n/a | n/a, n/a, n/a |
-| findings_contested | 1.00 | 0–3 | 0, 3, 0 |
-| findings_supported | 0.00 | 0–0 | 0, 0, 0 |
-| findings_supported_with_refs | 0.00 | 0–0 | 0, 0, 0 |
-| findings_total | 1.00 | 0–3 | 0, 3, 0 |
+| citations_total | 8.33 | 7–9 | 7, 9, 9 |
+| disagreement_contested_preserved | 2.00 | 2–2 | 2, 2, 2 |
+| disagreement_preservation_rate | 0.667 (0.667–0.667) |  (0.667–0.667) | 0.667, 0.667, 0.667 |
+| domains_unique | 1.00 | 1–1 | 1, 1, 1 |
+| finding_unsupported_rate | 0.000 (0.000–0.000) |  (0.000–0.000) | 0.000, 0.000, 0.000 |
+| findings_contested | 2.00 | 2–2 | 2, 2, 2 |
+| findings_supported | 1.00 | 1–1 | 1, 1, 1 |
+| findings_supported_with_refs | 1.00 | 1–1 | 1, 1, 1 |
+| findings_total | 3.00 | 3–3 | 3, 3, 3 |
 | findings_unsupported | 0.00 | 0–0 | 0, 0, 0 |
 | forum_attention_hhi | n/a | n/a | n/a, n/a, n/a |
 | forum_author_activity_gini | n/a | n/a | n/a, n/a, n/a |
@@ -204,33 +201,33 @@
 | gpu_sample_coverage | n/a | n/a | n/a, n/a, n/a |
 | gpu_samples | 0.00 | 0–0 | 0, 0, 0 |
 | gpu_thermal_holds | 0.00 | 0–0 | 0, 0, 0 |
-| invalid_output_rate | 0.074 (0.000–0.111) |  (0.000–0.111) | 0.111, 0.000, 0.111 |
-| logical_decisions | 23.67 | 23–24 | 24, 23, 24 |
-| model_calls_invalid_output | 2.00 | 0–3 | 3, 0, 3 |
-| model_calls_ok | 23.33 | 22–24 | 24, 22, 24 |
-| model_calls_total | 25.67 | 23–27 | 27, 23, 27 |
+| invalid_output_rate | 0.108 (0.102–0.117) |  (0.102–0.117) | 0.104, 0.117, 0.102 |
+| logical_decisions | 46.67 | 43–53 | 43, 53, 44 |
+| model_calls_invalid_output | 5.67 | 5–7 | 5, 7, 5 |
+| model_calls_ok | 46.67 | 43–53 | 43, 53, 44 |
+| model_calls_total | 52.33 | 48–60 | 48, 60, 49 |
 | paused_s | 0.000 (0.000–0.000) |  (0.000–0.000) | 0.000, 0.000, 0.000 |
-| quote_exact_rate | n/a | n/a | n/a, n/a, n/a |
-| quote_normalized_rate | n/a | n/a | n/a, n/a, n/a |
-| quote_verified_rate | n/a | n/a | n/a, n/a, n/a |
-| repairs | 2.00 | 0–3 | 3, 0, 3 |
-| shared_origin_max_citations | 0.00 | 0–0 | 0, 0, 0 |
-| tokens_in | 184122.00 | 155335–199872 | 199872, 155335, 197159 |
-| tokens_out | 22876.67 | 6701–39015 | 39015, 6701, 22914 |
-| tokens_per_supported_finding | n/a | n/a | n/a, n/a, n/a |
-| tokens_total | 206998.67 | 162036–238887 | 238887, 162036, 220073 |
-| tool_calls_failed | 0.00 | 0–0 | 0, 0, 0 |
-| tool_calls_total | 23.00 | 21–24 | 24, 21, 24 |
-| tool_failure_rate | 0.000 (0.000–0.000) |  (0.000–0.000) | 0.000, 0.000, 0.000 |
-| uncertain_dimensions | 0.33 | 0–1 | 0, 1, 0 |
-| uncertain_max_tokens | 8059.667 (0.000–24179.000) |  (0.000–24179.000) | 0.000, 24179.000, 0.000 |
-| unknown_usage_calls | 0.33 | 0–1 | 0, 1, 0 |
-| unknown_usage_rate | 0.014 (0.000–0.043) |  (0.000–0.043) | 0.000, 0.043, 0.000 |
-| wall_s | 607.164 (479.889–782.208) |  (479.889–782.208) | 559.394, 782.208, 479.889 |
+| quote_exact_rate | 0.963 (0.889–1.000) |  (0.889–1.000) | 1.000, 0.889, 1.000 |
+| quote_normalized_rate | 0.037 (0.000–0.111) |  (0.000–0.111) | 0.000, 0.111, 0.000 |
+| quote_verified_rate | 1.000 (1.000–1.000) |  (1.000–1.000) | 1.000, 1.000, 1.000 |
+| repairs | 5.67 | 5–7 | 5, 7, 5 |
+| shared_origin_max_citations | 7.33 | 5–9 | 5, 8, 9 |
+| tokens_in | 433047.00 | 413671–466705 | 418765, 466705, 413671 |
+| tokens_out | 51895.33 | 43754–61102 | 50830, 61102, 43754 |
+| tokens_per_supported_finding | 484942.333 (457425.000–527807.000) |  (457425.000–527807.000) | 469595.000, 527807.000, 457425.000 |
+| tokens_total | 484942.33 | 457425–527807 | 469595, 527807, 457425 |
+| tool_calls_failed | 1.33 | 0–2 | 0, 2, 2 |
+| tool_calls_total | 21.33 | 21–22 | 21, 22, 21 |
+| tool_failure_rate | 0.062 (0.000–0.095) |  (0.000–0.095) | 0.000, 0.091, 0.095 |
+| uncertain_dimensions | 0.00 | 0–0 | 0, 0, 0 |
+| uncertain_max_tokens | 0.000 (0.000–0.000) |  (0.000–0.000) | 0.000, 0.000, 0.000 |
+| unknown_usage_calls | 0.00 | 0–0 | 0, 0, 0 |
+| unknown_usage_rate | 0.000 (0.000–0.000) |  (0.000–0.000) | 0.000, 0.000, 0.000 |
+| wall_s | 972.394 (925.448–1044.875) |  (925.448–1044.875) | 1044.875, 925.448, 946.860 |
 
 ## Notes
 
-- Topic version: 1; code revision: fa65921.
+- Topic version: 1; code revision: ad17202.
 - A ledger `supported` label is not objective truth (§23.2).
 - Seeding does not prove deterministic live inference (§23.3).
 - §19.2 GPU telemetry: NOT OBSERVED — the worker recorded zero gpu_samples for every run (NVML unavailable in this runtime — ADR-0049). Thermal monitoring was NOT active for this round; this must not be read as monitoring passing.
