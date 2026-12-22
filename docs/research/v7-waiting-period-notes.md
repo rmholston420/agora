@@ -41,7 +41,18 @@ Qwen3-8B are NOT in the manifest and NOT present in `~/models/` — staging
 them requires downloads, deferred until `cbbench` r2 finishes (avoid
 bandwidth/disk contention with the live CPU benchmark).
 
-### CPU staging decision (2026-12-21, operator)
+### Embedder placement verdict (2026-12-21, @research)
+
+Move Qwen3-Embedding-0.6B-Q8_0 from CPU :8095 to GPU — capped at
+`-c 8192`, `-ctk q8_0 -ctv q8_0`, parallel 1 (~1.2 GB total at 8K;
+KV ≈ 0.115 MB/token f16). A 32K ctx would cost ~2.7–5.5 GB and
+endanger mu_d's parallel-2 KV cushion. GPU embedding is 15–75×
+faster than CPU. Keep Qwen3 over EmbeddingGemma-2 for text retrieval.
+**Apply after §23 v7 closes** (starting a GPU service mid-round is
+exactly the headroom risk this verdict warns about). Flips back to
+CPU if inputs >8K are needed or parallel ≥3 slots are adopted.
+
+## CPU staging decision (2026-12-21, operator)
 
 Do not stage or test other CPU models until the running `cbbench` r2
 round lands — it is the CPU-suitability screen (manifest: 20 rows;
