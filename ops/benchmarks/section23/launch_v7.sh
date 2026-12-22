@@ -14,11 +14,13 @@
 # host workers, worker cgroup = docker, searxng 200, image carries the
 # forum fix + 100k ceiling, day-caps reset).
 #
-# PROVIDER CHANGE (ADR-0087, 2026-12-21): SearXNG primary; Tavily
-# exception-only. First Tavily fire of this launcher halted on Tavily
-# HTTP 432 (quota); solo r0/r1 completed on Tavily. This fire runs on
-# SearXNG — distribution gate verified PASS 10/10 relevant before fire.
-# Rounds v4-v6 were Tavily; v7-on-SearXNG is a declared comparability caveat.
+# PROVIDER CHANGE (ADR-0089, 2026-12-21): merged primary — SearXNG
+# (academic APIs) + Forage (browser-rendered SERPs); Tavily exception-only.
+# First Tavily fire of this launcher halted on Tavily HTTP 432 (quota);
+# solo r0/r1 completed on Tavily. This fire runs on the merged primary —
+# distribution gate verified PASS 10/10 relevant against the deployed
+# instance before fire. Rounds v4-v6 were Tavily; v7 merged-primary is a
+# declared comparability caveat.
 #
 # Runs in a subshell so the exported DB/secret env cannot leak into the
 # persistent agent shell (pre-GPU-burn checklist pt.2). flock prevents a
@@ -32,12 +34,12 @@
   # must be the one the worker image was verified to carry. deploy/
   # compose.app.yaml env-only changes (e.g. ADR-0087 provider flip) are
   # allowed — they need no image rebuild.
-  if ! git merge-base --is-ancestor 4f42873 HEAD; then
-    echo "ABORT: pinned 4f42873 is not an ancestor of HEAD" >&2
+  if ! git merge-base --is-ancestor fa65921 HEAD; then
+    echo "ABORT: pinned fa65921 is not an ancestor of HEAD" >&2
     exit 2
   fi
-  if [ -n "$(git diff --name-only 4f42873 HEAD -- backend/ frontend/ | grep -v '^$')" ]; then
-    echo "ABORT: backend/frontend changed since pinned 4f42873" >&2
+  if [ -n "$(git diff --name-only fa65921 HEAD -- backend/ frontend/ | grep -v '^$')" ]; then
+    echo "ABORT: backend/frontend changed since pinned fa65921" >&2
     exit 2
   fi
 
@@ -67,9 +69,10 @@
       echo "ABORT: social day-cap reset failed" >&2; exit 2; }
 
   # §23.3: pin the code revision to the tree the worker image was verified to
-  # carry (backend identical d289554..4f42873), not the host HEAD at collect
+  # carry (backend identical through fa65921, the ADR-0089 Forage merge
+  # verified in the running worker image), not the host HEAD at collect
   # time.
-  export AGORA_EVAL_CODE_REVISION="4f42873"
+  export AGORA_EVAL_CODE_REVISION="fa65921"
 
   # Resolve the packaged postgres IP dynamically (compose reassigns .2/.3/.4
   # across recreates — never hardcode it).
