@@ -461,6 +461,61 @@ async def test_failed_synthesizer_enters_awaiting_operator(session_factory) -> N
     assert closures[0].stop_reason == "synthesis_fallback"
 
 
+async def _seed_completed_synthesizer(session_factory, room_id: str, run_id: str) -> str:
+    """A synthesizer activation that COMPLETED but never submitted — it
+    spent its decisions on tool_requests (the §23 v7 shape, 2026-12-21).
+    No ``action_outcome`` row, no ``synthesis_artifact``."""
+    agent_id = await _seed_agent(session_factory, f"synthesizer-{uuid.uuid4().hex[:8]}")
+    async with session_factory() as session:
+        room = (await session.execute(select(Room).where(Room.id == room_id))).scalar_one()
+        agent = (await session.execute(select(Agent).where(Agent.id == agent_id))).scalar_one()
+        agent.default_role = ProtocolRole.synthesizer
+        activation_id = uid()
+        session.add(
+            Activation(
+                id=activation_id,
+                run_id=run_id,
+                room_id=room_id,
+                agent_id=agent_id,
+                epoch=room.control_epoch,
+                phase_generation=2,
+                wake_ids=[],
+                workflow_id=None,
+                state=ActivationState.completed,
+                decision_counter=4,
+            )
+        )
+        await session.commit()
+    return activation_id
+
+
+async def test_completed_synthesizer_without_submission_enters_awaiting_operator(session_factory) -> None:
+    """§18.3 third fingerprint (§23 v7): a synthesizer that COMPLETED
+    having only emitted tool_requests (never called submit_synthesis)
+    has not produced a valid synthesis. It enters AWAITING_OPERATOR on
+    ``synthesis_fallback`` — never labeled ``synthesis_complete``."""
+    room_id, run_id = await _seed_research_run(session_factory, auto_phase_exit=True)
+    await _seed_bare_claim(session_factory, room_id, run_id)
+    driver = PhaseExitDriver(session_factory)
+    for _ in range(12):
+        phase = (await _run_phase(session_factory, run_id))[0]
+        if phase == "SYNTHESIS":
+            break
+        await driver.run_pass()
+        await _drain_wakes(session_factory, run_id)
+    phase = (await _run_phase(session_factory, run_id))[0]
+    assert phase == "SYNTHESIS", f"chain must reach SYNTHESIS first (saw {phase})"
+
+    await _seed_completed_synthesizer(session_factory, room_id, run_id)
+    rep = await driver.run_pass()
+    assert rep.closed, "the completed-but-never-submitted run must close on this pass"
+
+    phase, state, stop_reason, _gen = await _run_phase(session_factory, run_id)
+    assert phase == "AWAITING_OPERATOR"
+    assert state == "awaiting_operator"
+    assert stop_reason == "synthesis_fallback"  # never a success label (§18.3)
+
+
 async def test_rejected_synthesis_enters_awaiting_operator(session_factory) -> None:
     """T8.5 / §18.3: a run that reaches the SYNTHESIS close with a REJECTED
     ``submit_synthesis`` (the model's synthesis failed the §18.2 gate, no

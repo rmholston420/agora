@@ -288,7 +288,59 @@ class PhaseExitDriver:
                 )
             )
         ).scalar_one()
-        return rejected > 0 or await self._synthesizer_failed(session, run_id)
+        return rejected > 0 or await self._synthesizer_failed(session, run_id) or await self._synthesizer_never_submitted(session, run_id)
+
+    async def _synthesizer_never_submitted(self, session: AsyncSession, run_id: str) -> bool:
+        """True iff a synthesizer activation ran to a terminal state
+        (completed or failed) and NO synthesis artifact persisted — the
+        third recorded fingerprint of a *failed* synthesis (§18.3).
+
+        §23 v7 (2026-12-21): a synthesizer can COMPLETE having only
+        emitted tool_requests and never called ``submit_synthesis``.
+        The gate-rejection check cannot see it (no attempt reached the
+        §18.2 gate) and ``_synthesizer_failed`` cannot see it (the
+        activation state is ``completed``, not ``failed``), so the run
+        closed green as ``synthesis_complete`` with nothing in it.
+        A successful submit always persists an artifact (and a rejected
+        one writes a ``validation_error`` outcome), so terminal
+        synthesizer + zero artifacts + no validation_error means the
+        synthesis never happened. A run that never ran a synthesizer
+        (the T46 fake chain) returns False.
+        """
+        terminal = (
+            await session.execute(
+                select(func.count())
+                .select_from(Activation)
+                .join(Agent, Agent.id == Activation.agent_id)
+                .where(
+                    Activation.run_id == run_id,
+                    Agent.default_role == ProtocolRole.synthesizer,
+                    Activation.state.in_([ActivationState.completed, ActivationState.failed]),
+                )
+            )
+        ).scalar_one()
+        if terminal == 0:
+            return False
+        artifacts = (
+            await session.execute(
+                select(func.count()).select_from(SynthesisArtifact).where(SynthesisArtifact.run_id == run_id)
+            )
+        ).scalar_one()
+        if artifacts > 0:
+            return False
+        rejected = (
+            await session.execute(
+                select(func.count())
+                .select_from(ActionOutcome)
+                .join(Activation, Activation.id == ActionOutcome.activation_id)
+                .where(
+                    Activation.run_id == run_id,
+                    ActionOutcome.state == "rejected",
+                    ActionOutcome.machine_reason == "validation_error",
+                )
+            )
+        ).scalar_one()
+        return rejected == 0
 
     async def _synthesizer_failed(self, session: AsyncSession, run_id: str) -> bool:
         """True iff a synthesizer activation for this run FAILED (workflow
