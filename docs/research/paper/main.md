@@ -1243,6 +1243,22 @@ re-inventoried in `docs/research/experiment-long-tail-2026-12-21.md`
 protocol-build gaps, not fire-ready burns). Full record:
 `docs/research/mu-d-migration-2026-12-21.md`.
 
+### §23 v7 fixed-build round (ad17202, 2026-12-22)
+
+The first fixed-build §23 round ran 9/9 runs clean on `mu_d`
+(`solo` / `panel_no_discussion` / `full` × 3 repeats, all
+`synthesis_complete`). The four yield fixes restored evidence
+production after the evidence-starved Dec 21 attempt: quote-verified
+rates at ceiling on all arms (1.000 / 0.979 / 1.000, vs the v6
+baseline 0.798 / 0.542 / 0.657) and zero unsupported synthesis
+findings. At three repeats no discussion delta is separable
+(overlapping min–max spreads throughout, §23.4), while discussed
+arms cost ~1.85–1.88× solo tokens. Baseline comparison is
+directional only: v7 ran on the ADR-0089 merged primary
+(SearXNG + Forage) vs Tavily-era v6. Full record:
+`docs/research/v7-closeout.md` and
+`ops/benchmarks/section23/out/v7/benchmark-r7-analysis.md`.
+
 ---
 
 *Drafting note: this paper is written from repository state at 2026-12-11 and
