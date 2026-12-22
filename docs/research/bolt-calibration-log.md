@@ -1,6 +1,6 @@
 # Bolt second-opinion lane — series calibration log
 
-*Generated 2026-12-15 17:19 UTC from `docs/research/second-opinion/*.json` (83 Bolt draws over 82 unique motions; a-3 has 2 draws).*
+*Generated 2026-12-22 10:17 UTC from `docs/research/second-opinion/*.json` (59 Bolt draws over 58 unique motions; a-3 has 2 draws).*
 
 ## What this log is (and is not)
 
@@ -111,12 +111,12 @@ is the durable part.
 
 ## Aggregates
 
-- **Bolt draws / unique motions:** 83 / 82
-- **Overall TRUE / FALSE:** 31 / 27 (+25 unknown)
-- **FALSE (dissent) rate:** 32.5%
-- **Total claims:** 303  →  supported 267 (88.1%), unverifiable 26, unsupported 10
-- **FALSE breakdown (27):** 4 with a factually-contradicted claim (unsupported>0 — check these) | 23 with NO contradicted claim (label-only / unverifiable-only dissents — non-blocking)
-- **Detector coverage:** a3_label_semantics=18, agree=25, mixed_or_other=40
+- **Bolt draws / unique motions:** 59 / 58
+- **Overall TRUE / FALSE:** 31 / 28
+- **FALSE (dissent) rate:** 47.5%
+- **Total claims:** 309  →  supported 273 (88.3%), unverifiable 26, unsupported 10
+- **FALSE breakdown (28):** 4 with a factually-contradicted claim (unsupported>0 — check these) | 24 with NO contradicted claim (label-only / unverifiable-only dissents — non-blocking)
+- **Detector coverage:** a3_label_semantics=19, mixed_or_other=40
 
 ## Per-motion table
 
@@ -126,60 +126,39 @@ is the durable part.
 | 02 | TRUE | 6 | 6 | 0 | 0 | mixed |  |
 | 03 | TRUE | 5 | 5 | 0 | 0 | mixed |  |
 | 03f6 | TRUE | 4 | 2 | 0 | 2 | mixed |  |
-| 03f6-lfm3.json | ? | 0 | 0 | 0 | 0 | agree |  |
 | 04 | TRUE | 7 | 7 | 0 | 0 | mixed |  |
 | 05 | TRUE | 6 | 5 | 1 | 0 | mixed |  |
-| 06-lfm3.json | ? | 0 | 0 | 0 | 0 | agree |  |
 | 06 | FALSE | 6 | 4 | 2 | 0 | mixed |  |
-| 07-lfm3.json | ? | 0 | 0 | 0 | 0 | agree |  |
 | 07 | FALSE | 4 | 4 | 0 | 0 | a3-label | yes |
-| 08-lfm3.json | ? | 0 | 0 | 0 | 0 | agree |  |
 | 08 | FALSE | 5 | 5 | 0 | 0 | a3-label | yes |
 | 09 | TRUE | 6 | 6 | 0 | 0 | a3-label |  |
-| 10-lfm3.json | ? | 0 | 0 | 0 | 0 | agree |  |
 | 10 | FALSE | 6 | 6 | 0 | 0 | a3-label | yes |
 | 11 | TRUE | 5 | 5 | 0 | 0 | a3-label |  |
 | 12 | TRUE | 4 | 4 | 0 | 0 | a3-label |  |
-| 13-lfm3.json | ? | 0 | 0 | 0 | 0 | agree |  |
 | 13 | FALSE | 6 | 6 | 0 | 0 | mixed |  |
-| 14-lfm3.json | ? | 0 | 0 | 0 | 0 | agree |  |
 | 14 | FALSE | 5 | 4 | 0 | 1 | mixed |  |
 | 15 | TRUE | 5 | 5 | 0 | 0 | a3-label |  |
-| 15-lfm3.json | ? | 0 | 0 | 0 | 0 | agree |  |
 | 16 | TRUE | 5 | 5 | 0 | 0 | mixed |  |
 | 17-probe-results | TRUE | 6 | 6 | 0 | 0 | a3-label |  |
 | 17 | TRUE | 4 | 4 | 0 | 0 | mixed |  |
-| 18-lfm3.json | ? | 0 | 0 | 0 | 0 | agree |  |
 | 18 | FALSE | 6 | 5 | 1 | 0 | mixed |  |
-| 19-lfm3.json | ? | 0 | 0 | 0 | 0 | agree |  |
 | 19 | FALSE | 4 | 4 | 0 | 0 | a3-label | yes |
 | 20 | TRUE | 5 | 5 | 0 | 0 | a3-label |  |
-| 21-lfm3.json | ? | 0 | 0 | 0 | 0 | agree |  |
 | 21 | FALSE | 7 | 7 | 0 | 0 | a3-label | yes |
-| a-1-lfm3.json | ? | 0 | 0 | 0 | 0 | agree |  |
 | a-1 | FALSE | 4 | 3 | 0 | 1 | mixed |  |
 | a-2 | FALSE | 7 | 6 | 1 | 0 | mixed |  |
-| a-2-lfm3.json | ? | 0 | 0 | 0 | 0 | agree |  |
 | a-3 | FALSE | 8 | 8 | 0 | 0 | a3-label | yes |
-| a-3-lfm3.json | ? | 0 | 0 | 0 | 0 | agree |  |
 | a-3 | FALSE | 5 | 3 | 0 | 2 | mixed |  |
 | a-4 | TRUE | 4 | 4 | 0 | 0 | a3-label |  |
-| a-5-lfm3.json | ? | 0 | 0 | 0 | 0 | agree |  |
 | a-5 | FALSE | 6 | 6 | 0 | 0 | a3-label | yes |
 | altaian-origin | FALSE | 4 | 4 | 0 | 0 | mixed |  |
-| altaian-origin-lfm3.json | ? | 0 | 0 | 0 | 0 | agree |  |
 | ane-1 | FALSE | 5 | 5 | 0 | 0 | a3-label | yes |
-| ane-1-lfm3.json | ? | 0 | 0 | 0 | 0 | agree |  |
 | ane-2 | FALSE | 5 | 5 | 0 | 0 | mixed |  |
 | ane-2-bprime | TRUE | 6 | 6 | 0 | 0 | mixed |  |
-| ane-2-lfm3.json | ? | 0 | 0 | 0 | 0 | agree |  |
 | ane-3 | FALSE | 4 | 3 | 1 | 0 | mixed |  |
-| ane-3-lfm3.json | ? | 0 | 0 | 0 | 0 | agree |  |
 | ashina-origin | TRUE | 5 | 4 | 1 | 0 | mixed |  |
-| ashina-origin-lfm3.json | ? | 0 | 0 | 0 | 0 | agree |  |
 | b-1 | TRUE | 4 | 4 | 0 | 0 | mixed |  |
 | b-2 | TRUE | 5 | 4 | 1 | 0 | mixed |  |
-| b-3-lfm3.json | ? | 0 | 0 | 0 | 0 | agree |  |
 | b-3 | FALSE | 5 | 2 | 3 | 0 | mixed |  |
 | b-4 | TRUE | 5 | 3 | 2 | 0 | mixed |  |
 | b-5 | FALSE | 5 | 5 | 0 | 0 | mixed |  |
@@ -188,27 +167,24 @@ is the durable part.
 | exp1-scale-verdict | TRUE | 9 | 8 | 1 | 0 | mixed |  |
 | i-1 | TRUE | 4 | 4 | 0 | 0 | mixed |  |
 | i-2 | TRUE | 5 | 4 | 1 | 0 | mixed |  |
-| i-3-lfm3.json | ? | 0 | 0 | 0 | 0 | agree |  |
 | i-3 | FALSE | 4 | 4 | 0 | 0 | mixed |  |
 | ie-1 | FALSE | 4 | 0 | 4 | 0 | mixed |  |
-| ie-1-lfm3.json | ? | 0 | 0 | 0 | 0 | agree |  |
 | ie-1-rerun | FALSE | 5 | 4 | 1 | 0 | mixed |  |
 | ie-3 | TRUE | 6 | 3 | 3 | 0 | mixed |  |
-| ie-4-lfm3.json | ? | 0 | 0 | 0 | 0 | agree |  |
 | ie-4 | FALSE | 4 | 3 | 1 | 0 | mixed |  |
-| ie-5-lfm3.json | ? | 0 | 0 | 0 | 0 | agree |  |
 | ie-5 | TRUE | 5 | 4 | 1 | 0 | mixed |  |
 | ket-origin | TRUE | 4 | 1 | 1 | 2 | mixed |  |
 | m10 | FALSE | 5 | 5 | 0 | 0 | a3-label | yes |
 | m21b | FALSE | 5 | 4 | 0 | 1 | mixed |  |
 | motion-15-5draw | FALSE | 7 | 7 | 0 | 0 | mixed |  |
 | motion-15 | TRUE | 6 | 5 | 0 | 1 | mixed |  |
+| tier-2-pilot-decision-pi | FALSE | 6 | 6 | 0 | 0 | a3-label | yes |
 | uralic-origin | TRUE | 4 | 4 | 0 | 0 | a3-label |  |
 | yeniseian-origin | TRUE | 7 | 7 | 0 | 0 | mixed |  |
 
 ### Label-only false-dissents (non-blocking misreads, A-3 class)
 
-`07`, `08`, `10`, `19`, `21`, `a-3`, `a-5`, `ane-1`, `m10`
+`07`, `08`, `10`, `19`, `21`, `a-3`, `a-5`, `ane-1`, `m10`, `tier-2-pilot-decision-pi`
 
 ### FALSE with a contested claim (substantive candidates → manual, classes 2–4)
 

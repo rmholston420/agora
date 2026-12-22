@@ -50,6 +50,11 @@ def motion_name(fname: str) -> str:
 def load_all(second_opinion_dir: Path):
     rows = []
     for f in sorted(second_opinion_dir.glob("*.json")):
+        # Bolt lane only: LFM3 second-opinion files (-lfm3.json) share the
+        # claims schema but are a different judge; counting them inflates
+        # the Bolt calibration series (caught 2026-12-22, 84 -> 59).
+        if "-bolt.json" not in f.name:
+            continue
         try:
             d = json.loads(f.read_text())
         except json.JSONDecodeError:
