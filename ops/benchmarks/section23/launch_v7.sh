@@ -34,12 +34,12 @@
   # must be the one the worker image was verified to carry. deploy/
   # compose.app.yaml env-only changes (e.g. ADR-0087 provider flip) are
   # allowed — they need no image rebuild.
-  if ! git merge-base --is-ancestor fa65921 HEAD; then
-    echo "ABORT: pinned fa65921 is not an ancestor of HEAD" >&2
+  if ! git merge-base --is-ancestor ad17202 HEAD; then
+    echo "ABORT: pinned ad17202 is not an ancestor of HEAD" >&2
     exit 2
   fi
-  if [ -n "$(git diff --name-only fa65921 HEAD -- backend/ frontend/ | grep -v '^$')" ]; then
-    echo "ABORT: backend/frontend changed since pinned fa65921" >&2
+  if [ -n "$(git diff --name-only ad17202 HEAD -- backend/ frontend/ | grep -v '^$')" ]; then
+    echo "ABORT: backend/frontend changed since pinned ad17202" >&2
     exit 2
   fi
 
@@ -69,10 +69,10 @@
       echo "ABORT: social day-cap reset failed" >&2; exit 2; }
 
   # §23.3: pin the code revision to the tree the worker image was verified to
-  # carry (backend identical through fa65921, the ADR-0089 Forage merge
-  # verified in the running worker image), not the host HEAD at collect
-  # time.
-  export AGORA_EVAL_CODE_REVISION="fa65921"
+  # carry (backend identical through ad17202, the four v7-yield-diag fixes
+  # b3f4099/ea8e6c6/db48850/ad17202 verified in the running worker image
+  # via probe 9), not the host HEAD at collect time.
+  export AGORA_EVAL_CODE_REVISION="ad17202"
 
   # Resolve the packaged postgres IP dynamically (compose reassigns .2/.3/.4
   # across recreates — never hardcode it).
