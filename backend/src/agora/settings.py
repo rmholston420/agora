@@ -180,6 +180,13 @@ class AgoraSettings(BaseSettings):
     AGORA_SEARCH_FALLBACKS: str = ""
     AGORA_OPENSERP_URL: str = "http://127.0.0.1:7001"
     AGORA_DEGOOG_URL: str = "http://127.0.0.1:4444"
+    #: ADR-0089: browser-rendered general-web leg for the merged primary.
+    #: Empty (default) = pure SearXNG, behaviour identical to ADR-0087/0088.
+    #: When set, `build_search_provider` merges SearXNG (academic APIs) with
+    #: Forage (browser-rendered Google/Bing/DDG SERPs) — the transport that
+    #: breaks the fingerprint blocks that suspend HTTP scrapers. Same
+    #: loopback/trusted pin discipline as the fallbacks.
+    AGORA_FORAGE_URL: str = ""
     AGORA_FETCH_MAX_BYTES: int = Field(default=5242880, ge=1)
     AGORA_FETCH_MAX_REDIRECTS: int = Field(default=5, ge=0)
     #: §12.3(11): connect timeout and total deadline (including redirects,
@@ -507,6 +514,13 @@ class AgoraSettings(BaseSettings):
                 problems.append(
                     f"SEC-4: search fallback {name!r} must be internal loopback or trusted (got {host!r})"
                 )
+        # ADR-0089: Forage (merged-primary browser leg) is an internal
+        # service on the same §12.2 pin discipline — a non-trusted
+        # destination fails closed at startup.
+        if self.AGORA_FORAGE_URL and self.AGORA_SEARCH_PROVIDER == "searxng":
+            host = _url_host(self.AGORA_FORAGE_URL)
+            if not _local_trust(host):
+                problems.append(f"SEC-4: Forage must be internal loopback or trusted (got {host!r})")
         if not self.AGORA_MODEL_FAKE:
             host = _url_host(self.AGORA_MODEL_BASE_URL)
             if not _local_trust(host):

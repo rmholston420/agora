@@ -102,6 +102,10 @@ services:
       AGORA_SEARCH_FALLBACKS: "${AGORA_SEARCH_FALLBACKS:-}"
       AGORA_OPENSERP_URL: http://127.0.0.1:7001
       AGORA_DEGOOG_URL: http://127.0.0.1:4444
+      # ADR-0089: browser-rendered general-web leg of the merged primary.
+      # When set, build_search_provider merges SearXNG (academic APIs)
+      # with Forage (browser SERPs). Empty disables the merge (pure SearXNG).
+      AGORA_FORAGE_URL: "${AGORA_FORAGE_URL:-http://127.0.0.1:3672}"
       # Host-header domain: the published UI port (18400) is the operator's
       # intended user-facing route; the internal 8400 is admitted by default.
       AGORA_ALLOWED_HOSTS: "127.0.0.1:18400,localhost:18400"
@@ -278,6 +282,10 @@ services:
       AGORA_SEARCH_FALLBACKS: "${AGORA_SEARCH_FALLBACKS:-}"
       AGORA_OPENSERP_URL: http://127.0.0.1:7001
       AGORA_DEGOOG_URL: http://127.0.0.1:4444
+      # ADR-0089: browser-rendered general-web leg of the merged primary.
+      # When set, build_search_provider merges SearXNG (academic APIs)
+      # with Forage (browser SERPs). Empty disables the merge (pure SearXNG).
+      AGORA_FORAGE_URL: "${AGORA_FORAGE_URL:-http://127.0.0.1:3672}"
       AGORA_OTEL_ENABLED: "false"
       AGORA_GPU_SAMPLER: "true"
       # ADR-SDX-038: the §21.5 long_context probe is prefill-dominated (23k-
@@ -379,6 +387,26 @@ services:
       - DEGOOG_PUBLIC_INSTANCE=false
     volumes:
       - agora-app-degoog-data:/app/data
+
+  # ADR-0089: Forage — browser-rendered general-web leg of the merged
+  # primary (SearXNG academic APIs + Forage Google/Bing/DDG SERPs).
+  # Shares the worker netns, loopback :3672 only — the same §12.2 pin
+  # discipline as SearXNG. Gate-measured 10/10 relevant, topical=3-6,
+  # junk=0, ~1.8s/query on 2026-12-21. Activated by AGORA_FORAGE_URL
+  # (compose default http://127.0.0.1:3672; empty disables the merge).
+  forage:
+    image: ghcr.io/aldemaroc/forage:latest
+    container_name: agora-app-forage
+    restart: unless-stopped
+    network_mode: "service:worker"
+    depends_on:
+      - worker
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:3672/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
 
 volumes:
   agora-app-pgdata:

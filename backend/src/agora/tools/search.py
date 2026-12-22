@@ -22,6 +22,7 @@ stack trace.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import urllib.parse
 from collections.abc import Callable
@@ -305,6 +306,9 @@ OPENSERP_SEARCH_ROUTE = "/mega/search"
 OPENSERP_MODE = "balanced"
 #: Fixed Degoog route: SearXNG-compatible JSON shape, native /api path.
 DEGOOG_SEARCH_ROUTE = "/api/search"
+#: Fixed Forage route (ADR-0089): SearXNG-compatible JSON, native /search.
+FORAGE_SEARCH_ROUTE = "/search"
+FORAGE_FORMAT = "json"
 
 
 def _parse_json_body(res: Any) -> SearchProviderResult | dict[str, Any]:
@@ -443,6 +447,123 @@ class DegoogProvider(_PinnedJsonProvider):
         return self._finish(self.NAME, fetched, snippet_keys=("content", "snippet"), only_type=None)
 
 
+class ForageProvider(_PinnedJsonProvider):
+    """ADR-0089 browser-rendered general-web leg: Forage `/search`.
+
+    Forage renders Google/Bing/DDG SERPs in a real browser (Playwright/
+    Patchright, paced with jitter), so it answers from egress IPs where
+    bare-HTTP scrapers are fingerprint-suspended — gate-measured 10/10
+    relevant, topical=3–6/query, junk=0, ~1.8s/query on 2026-12-21. It is
+    NOT a fallback: it is one leg of the merged primary, whose other leg
+    (SearXNG) supplies the academic-API coverage Forage lacks. Same
+    SearXNG-compatible `results` shape; `limit` is sent upstream and
+    re-clamped here (§12.1 1–10).
+    """
+
+    NAME = "forage"
+
+    def build_url(self, query: str, limit: int = MAX_RESULTS) -> str:
+        q = validate_query(query)
+        return (
+            self._base_url
+            + FORAGE_SEARCH_ROUTE
+            + "?"
+            + urllib.parse.urlencode({"q": q, "format": FORAGE_FORMAT, "limit": str(clamp_limit(limit))})
+        )
+
+    async def search(self, query: str, limit: int = MAX_RESULTS) -> SearchProviderResult:
+        fetched = await self._fetch(query, limit)
+        if isinstance(fetched, SearchProviderResult):
+            return fetched
+        return self._finish(self.NAME, fetched, snippet_keys=("content", "snippet"), only_type=None)
+
+
+# --- ADR-0089 merged primary -------------------------------------------------
+
+#: Host suffixes treated as academic sources when ranking merged results.
+#: Mirrors the topical-domain set used by the ADR-0057 distribution gate
+#: (`agora.eval.search_gate.TOPICAL_DOMAINS`), plus the proceedings hosts
+#: Forage's browser SERPs surface for the same queries.
+ACADEMIC_DOMAINS = frozenset(
+    {
+        "arxiv.org",
+        "semanticscholar.org",
+        "openreview.net",
+        "aclanthology.org",
+        "dl.acm.org",
+        "doi.org",
+        "openaccess.thecvf.com",
+        "jmlr.org",
+        "ojs.aaai.org",
+        "proceedings.neurips.cc",
+        "link.springer.com",
+        "nature.com",
+        "science.org",
+        "pubmed.ncbi.nlm.nih.gov",
+    }
+)
+
+
+def _is_academic(url: str) -> bool:
+    try:
+        host = urllib.parse.urlsplit(url).netloc.lower()
+    except ValueError:
+        return False
+    return any(host == d or host.endswith("." + d) for d in ACADEMIC_DOMAINS)
+
+
+def _url_key(url: str) -> tuple[str, str, str, str]:
+    """Dedupe key: scheme/host case-insensitive, trailing-slash-insensitive
+    path, query preserved (case-sensitive), fragment dropped."""
+    parts = urllib.parse.urlsplit(url)
+    return (parts.scheme.lower(), parts.netloc.lower(), parts.path.rstrip("/") or "/", parts.query)
+
+
+class MergedSearchProvider:
+    """ADR-0089: query the academic leg (SearXNG/OpenAlex/Crossref) and the
+    browser leg (Forage) concurrently, merge + dedupe by normalized URL,
+    rank academic hits first (stable within each tier), cap at `limit`.
+
+    One leg failing never masks the other: a transport failure on either
+    side still yields the surviving leg's hits. Only when BOTH legs return
+    no hits does the merged result become non-`ok` (empty when both are
+    empty, else the first leg's typed failure) — so the ADR-0088 fallback
+    chain still fires on a genuinely dead distribution, never on a
+    one-leg outage.
+    """
+
+    def __init__(self, legs: tuple[SearchProvider, ...]) -> None:
+        if not legs:
+            raise ValueError("MergedSearchProvider requires at least one leg")
+        self._legs = legs
+
+    async def search(self, query: str, limit: int = MAX_RESULTS) -> SearchProviderResult:
+        q = validate_query(query)
+        n = clamp_limit(limit)
+        results = await asyncio.gather(*(leg.search(q, n) for leg in self._legs))
+        seen: set[tuple[str, str, str, str]] = set()
+        academic: list[SearchHit] = []
+        general: list[SearchHit] = []
+        for result in results:
+            if result.outcome != "ok":
+                continue
+            for hit in result.hits:
+                key = _url_key(hit.url)
+                if key in seen:
+                    continue
+                seen.add(key)
+                (academic if _is_academic(hit.url) else general).append(hit)
+        merged = (academic + general)[:n]
+        if merged:
+            return SearchProviderResult(outcome="ok", hits=tuple(merged), provider="merged")
+        if all(r.outcome == "empty" for r in results):
+            return SearchProviderResult(outcome="empty", code="no_results", provider="merged")
+        for result in results:
+            if result.outcome != "ok":
+                return result
+        return SearchProviderResult(outcome="empty", code="no_results", provider="merged")
+
+
 class FallbackSearchProvider:
     """ADR-0088: try the primary, then each fallback in order, on any
     non-`ok` outcome (transport failure, malformed, or empty — an empty
@@ -485,7 +606,25 @@ def build_search_provider(
     model."""
     if settings.AGORA_SEARCH_PROVIDER == "searxng":
         f = fetcher or HardenedFetcher.from_settings(settings, content_types=frozenset({"application/json"}))
-        primary: SearchProvider = SearXNGProvider(f, base_url=settings.AGORA_SEARXNG_URL)
+        searxng_leg: SearchProvider = SearXNGProvider(f, base_url=settings.AGORA_SEARXNG_URL)
+        if settings.AGORA_FORAGE_URL:
+            # ADR-0089: merged primary — academic APIs (SearXNG) + browser
+            # SERPs (Forage). Forage gets its own §12.2 pin from its operator
+            # URL and a 60s deadline (browser fan-out, like ADR-0088).
+            forage_fetcher = HardenedFetcher.from_settings(
+                settings,
+                content_types=frozenset({"application/json"}),
+                pin_url=settings.AGORA_FORAGE_URL,
+                total_deadline_s=60.0,
+            )
+            primary: SearchProvider = MergedSearchProvider(
+                (
+                    searxng_leg,
+                    ForageProvider(forage_fetcher, base_url=settings.AGORA_FORAGE_URL),
+                )
+            )
+        else:
+            primary = searxng_leg
     elif settings.AGORA_SEARCH_PROVIDER == "tavily":
         primary = TavilyProvider(settings, search_post=search_post)
     else:
@@ -519,6 +658,8 @@ __all__ = [
     "DegoogProvider",
     "FallbackSearchProvider",
     "FakeSearchProvider",
+    "ForageProvider",
+    "MergedSearchProvider",
     "OpenSERPProvider",
     "SearXNGProvider",
     "TavilyProvider",
@@ -526,10 +667,13 @@ __all__ = [
     "SearchProvider",
     "SearchProviderResult",
     "DEGOOG_SEARCH_ROUTE",
+    "FORAGE_FORMAT",
+    "FORAGE_SEARCH_ROUTE",
     "OPENSERP_MODE",
     "OPENSERP_SEARCH_ROUTE",
     "SEARXNG_FORMAT",
     "SEARXNG_SEARCH_ROUTE",
+    "ACADEMIC_DOMAINS",
     "MAX_QUERY_CHARS",
     "MAX_RESULTS",
     "MIN_RESULTS",

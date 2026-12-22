@@ -638,3 +638,171 @@ def test_composition_fallbacks_reject_non_loopback() -> None:
 def test_composition_fake_ignores_fallbacks() -> None:
     s = _settings(AGORA_SEARCH_PROVIDER="fake", AGORA_SEARCH_FALLBACKS="openserp,degoog")
     assert isinstance(build_search_provider(s), FakeSearchProvider)
+
+
+# --- ADR-0089 merged primary: Forage (browser leg) + SearXNG (academic leg) -----
+
+
+class _ForageHandler(BaseHTTPRequestHandler):
+    def do_GET(self) -> None:
+        parsed = urlsplit(self.path)
+        if parsed.path != "/search":
+            self.send_response(404)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        q = parse_qs(parsed.query).get("q", [""])[0]
+        if q == "marker-empty":
+            payload: dict[str, object] = {"results": []}
+        elif q == "marker-malformed":
+            self._send(b"not-json-at-all", "application/json")
+            return
+        elif q == "marker-missing":
+            payload = {"meta": {}}
+        else:
+            payload = {
+                "results": [
+                    {"title": "Forage One", "url": "https://example.com/one", "content": "f1"},
+                    {"title": "Forage Dup", "url": "https://arxiv.org/abs/1/", "content": "f2"},
+                ]
+            }
+        self._send(json.dumps(payload).encode("utf-8"), "application/json")
+
+    def _send(self, body: bytes, ctype: str) -> None:
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format: str, *args: object) -> None:  # silence
+        pass
+
+
+@pytest.fixture(scope="module")
+def forage_srv() -> Iterator[tuple[ThreadingHTTPServer, int]]:
+    yield from _fixture_server(_ForageHandler)
+
+
+def test_forage_route_and_parse(forage_srv: tuple[ThreadingHTTPServer, int]) -> None:
+    from agora.tools.search import ForageProvider
+
+    url = f"http://127.0.0.1:{forage_srv[1]}"
+    fetcher = HardenedFetcher.from_settings(
+        _settings(AGORA_SEARXNG_URL=url),
+        content_types=frozenset({"application/json"}),
+        pin_url=url,
+    )
+    prov = ForageProvider(fetcher, base_url=url)
+    assert prov.build_url("hello world", 3) == (f"{url}/search?q=hello+world&format=json&limit=3")
+    res = asyncio.run(prov.search("q", 10))
+    assert res.outcome == "ok" and res.provider == "forage"
+    assert res.hits[0].snippet == "f1"  # `content` snippet
+    assert asyncio.run(prov.search("marker-empty", 3)).outcome == "empty"
+    bad = asyncio.run(prov.search("marker-malformed", 3))
+    assert bad.outcome == "malformed" and bad.code == "not_json"
+    miss = asyncio.run(prov.search("marker-missing", 3))
+    assert miss.outcome == "malformed" and miss.code == "missing_results"
+
+
+def _hit(title: str, url: str) -> SearchHit:
+    return SearchHit(title=title, url=url, snippet="")
+
+
+def test_merged_academic_first_dedupe_and_cap() -> None:
+    from agora.tools.search import MergedSearchProvider
+
+    academic_leg = _StubProvider(
+        SearchProviderResult(
+            outcome="ok",
+            provider="searxng",
+            hits=(_hit("A1", "https://arxiv.org/abs/1"), _hit("G1", "https://example.com/g1")),
+        )
+    )
+    browser_leg = _StubProvider(
+        SearchProviderResult(
+            outcome="ok",
+            provider="forage",
+            hits=(
+                _hit("G2", "https://example.com/g2"),
+                # Same paper, trailing-slash variant: dedupe drops it.
+                _hit("A1 dup", "https://arxiv.org/abs/1/"),
+                _hit("A2", "https://aclanthology.org/papers/x"),
+            ),
+        )
+    )
+    merged = MergedSearchProvider((academic_leg, browser_leg))
+    res = asyncio.run(merged.search("q", 10))
+    assert res.outcome == "ok" and res.provider == "merged"
+    assert [h.title for h in res.hits] == ["A1", "A2", "G1", "G2"]
+    assert len(asyncio.run(merged.search("q", 2)).hits) == 2  # capped
+
+
+def test_merged_one_leg_failure_still_serves() -> None:
+    from agora.tools.search import MergedSearchProvider
+
+    merged = MergedSearchProvider(
+        (
+            _StubProvider(SearchProviderResult(outcome="timeout", code="timeout")),
+            _StubProvider(
+                SearchProviderResult(
+                    outcome="ok", provider="forage", hits=(_hit("B", "https://example.com/b"),)
+                )
+            ),
+        )
+    )
+    res = asyncio.run(merged.search("q"))
+    assert res.outcome == "ok" and [h.title for h in res.hits] == ["B"]
+
+
+def test_merged_both_empty_is_empty_and_both_fail_is_typed() -> None:
+    from agora.tools.search import MergedSearchProvider
+
+    empty = MergedSearchProvider(
+        (
+            _StubProvider(SearchProviderResult(outcome="empty", code="no_results")),
+            _StubProvider(SearchProviderResult(outcome="empty", code="no_results")),
+        )
+    )
+    res = asyncio.run(empty.search("q"))
+    assert res.outcome == "empty"
+
+    failed = MergedSearchProvider(
+        (
+            _StubProvider(SearchProviderResult(outcome="http_error", code="http_error")),
+            _StubProvider(SearchProviderResult(outcome="timeout", code="timeout")),
+        )
+    )
+    res = asyncio.run(failed.search("q"))
+    assert res.outcome == "http_error" and res.code == "http_error"
+
+
+def test_merged_requires_a_leg() -> None:
+    from agora.tools.search import MergedSearchProvider
+
+    with pytest.raises(ValueError, match="at least one leg"):
+        MergedSearchProvider(())
+
+
+def test_composition_merged_when_forage_url_set() -> None:
+    from agora.tools.search import MergedSearchProvider, SearXNGProvider
+
+    s = _settings(
+        AGORA_SEARCH_PROVIDER="searxng",
+        AGORA_SEARXNG_URL="http://127.0.0.1:8080",
+        AGORA_FORAGE_URL="http://127.0.0.1:3672",
+    )
+    assert isinstance(build_search_provider(s), MergedSearchProvider)
+    # No Forage URL: today's pure-SearXNG primary.
+    s2 = _settings(AGORA_SEARCH_PROVIDER="searxng", AGORA_SEARXNG_URL="http://127.0.0.1:8080")
+    assert isinstance(build_search_provider(s2), SearXNGProvider)
+
+
+def test_composition_forage_rejects_non_loopback() -> None:
+    s = _settings(
+        AGORA_SEARCH_PROVIDER="searxng",
+        AGORA_SEARXNG_URL="http://127.0.0.1:8080",
+        AGORA_FORAGE_URL="http://forage.public:3672",
+    )
+    with pytest.raises(UnsafeSettingsError):
+        s.validate_safety()

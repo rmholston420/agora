@@ -9,15 +9,15 @@
 # and re-enables compat.
 #
 # Prerequisites: the packaged stack is up (`agora-app-degoog` running)
-# and DEGOOG_SETTINGS_PASSWORDS is set in deploy/.env.deploy (the value
-# the container was started with).
+# and DEGOOG_SETTINGS_PASSWORDS is set in gitignored .env.local (the value
+# the container was started with; export it before running this script).
 #
 #   bash deploy/degoog/init.sh
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
-source deploy/.env.deploy 2>/dev/null || true
-: "${DEGOOG_SETTINGS_PASSWORDS:?set DEGOOG_SETTINGS_PASSWORDS in deploy/.env.deploy}"
+set -a && . ./.env.local 2>/dev/null || true
+: "${DEGOOG_SETTINGS_PASSWORDS:?set DEGOOG_SETTINGS_PASSWORDS in .env.local (gitignored)}"
 
 # Auth + compat enable + engine installs, in Python so the password is
 # JSON-encoded by json.dumps (never shell-interpolated). Password rides
