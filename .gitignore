@@ -45,3 +45,4 @@ ops/research/motion15-ablation/m15-report.json
 
 # EXP REQ 08 corpus fetch cache (regenerable)
 docs/research/exp-req-08-corpus/.cache/
+docs/research/exp-req-08-corpus/embeddings.npz
