@@ -20,7 +20,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 
 from agora.db.session import session_scope
-from agora.services import operator_preflight
+from agora.services import operator_backlog, operator_preflight
 
 router = APIRouter(tags=["operator"])
 
@@ -33,3 +33,11 @@ async def preflight(request: Request, pvid: str, worker_url: str | None = None) 
     effective = worker_url or request.app.state.settings.AGORA_MODEL_BASE_URL
     async with session_scope(request.app.state.session_factory) as session:
         return await operator_preflight.run_transport_preflight(session, pvid=pvid, worker_url=effective)
+
+
+@router.get("/api/operator/backlog")
+async def backlog(request: Request) -> Any:
+    """Drain pre-check: queued/running activations, open wake_items,
+    nonterminal runs, and today's global_social spend. Read-only."""
+    async with session_scope(request.app.state.session_factory) as session:
+        return await operator_backlog.fetch_backlog(session)
