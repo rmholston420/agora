@@ -36,6 +36,7 @@ import argparse
 import json
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -142,6 +143,7 @@ def main() -> int:
         f"{BASE_URL}/chat/completions", data=json.dumps(body).encode(),
         headers={"Content-Type": "application/json"}, method="POST")
     data: dict | None = None
+    t0 = time.monotonic()
     try:
         with urllib.request.urlopen(req, timeout=900) as r:
             data = json.loads(r.read())
@@ -149,6 +151,7 @@ def main() -> int:
         _die(f"HTTP {e.code}: {e.read()[:400].decode(errors='replace')}")
     except Exception as e:
         _die(f"transport failure: {e}")
+    wall_s = round(time.monotonic() - t0, 1)
     assert data is not None  # the except paths exit via _die (NoReturn)
 
     choice = (data.get("choices") or [{}])[0]
@@ -176,7 +179,8 @@ def main() -> int:
     dest = out_dir / f"{slug}-bolt.json"
     audit["_source"] = {"model": MODEL, "lane": BASE_URL,
                         "artifact": str(art), "evidence": args.evidence,
-                        "usage": data.get("usage"), "finish": choice.get("finish_reason")}
+                        "usage": data.get("usage"), "finish": choice.get("finish_reason"),
+                        "wall_s": wall_s}
     dest.write_text(json.dumps(audit, indent=2) + "\n")
 
     grades = {}
