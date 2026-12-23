@@ -136,3 +136,67 @@ def test_empty_run_is_no_op():
 
 def test_max_reexecute_constant_is_one():
     assert MAX_REEXECUTE == 1
+
+
+# --- F6 flag gate: flag off must be a true no-op (verified 2026-12-22) ---
+
+async def test_f6_flag_off_checkpoint_step_is_no_op(monkeypatch):
+    from agora.runtime import reconcile_code_version as rcv
+    from agora.settings import AgoraSettings
+
+    recorded: list = []
+    monkeypatch.setattr(
+        rcv, "record_step_checkpoint",
+        lambda *a, **k: recorded.append((a, k)),
+    )
+    settings = AgoraSettings()
+    settings.AGORA_FEATURE_F6_CODE_RECONCILE = False
+    await rcv.checkpoint_step(settings, object, activation_id="a1", step_name="s1")
+    assert recorded == []
+
+
+async def test_f6_flag_on_checkpoint_step_records(monkeypatch):
+    from agora.runtime import reconcile_code_version as rcv
+    from agora.settings import AgoraSettings
+
+    recorded: list = []
+    monkeypatch.setattr(
+        rcv, "record_step_checkpoint",
+        lambda *a, **k: recorded.append((a, k)),
+    )
+    settings = AgoraSettings()
+    settings.AGORA_FEATURE_F6_CODE_RECONCILE = True
+    await rcv.checkpoint_step(settings, lambda: None, activation_id="a1", step_name="s1")
+    assert len(recorded) == 1
+
+
+async def test_f6_decorator_flag_off_passthrough_and_propagates(monkeypatch):
+    from agora.runtime import reconcile_code_version as rcv
+    from agora.settings import AgoraSettings
+
+    recorded: list = []
+    monkeypatch.setattr(
+        rcv, "record_step_checkpoint",
+        lambda *a, **k: recorded.append((a, k)),
+    )
+    settings = AgoraSettings()
+    settings.AGORA_FEATURE_F6_CODE_RECONCILE = False
+    deco = rcv.f6_instrumented(
+        get_settings=lambda: settings, get_session_factory=lambda: None
+    )
+
+    @deco
+    async def ok_step(activation_id):
+        return 42
+
+    @deco
+    async def boom_step(activation_id):
+        raise ValueError("boom")
+
+    assert await ok_step("a1") == 42
+    try:
+        await boom_step("a1")
+        raise AssertionError("exception swallowed")
+    except ValueError:
+        pass
+    assert recorded == []
