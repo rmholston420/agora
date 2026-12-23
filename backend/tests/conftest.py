@@ -21,6 +21,43 @@ from agora.live_preflight import LiveNotAuthorized, require_live
 from agora.offline_guard import guarding_socket_create_connection
 
 
+def _scrub_ambient_agora_env() -> None:
+    """Pop ambient AGORA_* product config, keeping only harness plumbing.
+
+    Must run at pytest_sessionstart (before scratch-DB setup validates
+    settings) as well as via the session fixture below — fixtures run too
+    late: _scratch_db.setup_scratch_databases() calls load_settings() and
+    SEC-4-fails on a leaked AGORA_SEARXNG_URL, silently falling back to
+    the shared dev DB (schema drift then fails SDX tests)."""
+    keep = {
+        "AGORA_DATABASE_URL",
+        "DBOS_SYSTEM_DATABASE_URL",
+        "AGORA_TEST_SCRATCH",
+        "AGORA_TEST_CLEANUP",
+        "AGORA_LIVE",
+        "AGORA_LIVE_AUTH",
+        "AGORA_LIVE_DISPATCH",
+    }
+    for key in list(os.environ):
+        if key.startswith("AGORA_") and key not in keep:
+            os.environ.pop(key, None)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def scrub_ambient_agora_env():
+    """Hermeticity: ambient AGORA_* shell exports must not leak into tests.
+
+    Observed 2026-12-23: shell exports AGORA_SEARCH_PROVIDER +
+    AGORA_SEARXNG_URL=http://searxng:8080 made all 35 tests in
+    tests/integration/test_api.py error at setup (UnsafeSettingsError
+    SEC-4: SearXNG host not trusted); with a scrubbed env they pass
+    35/35 in 11s. Same failure class as AGORA_LIVE leaks. Allowlist
+    only vars that are test-harness plumbing, not product config;
+    tests that need a product var set it explicitly via monkeypatch.
+    """
+    _scrub_ambient_agora_env()
+
+
 @pytest.fixture(autouse=True)
 def offline_guard(request, monkeypatch):
     markers = {m.name for m in request.node.iter_markers()}
@@ -172,6 +209,10 @@ def pytest_sessionstart(session: pytest.Session) -> None:
     # DB (previous behavior) on any failure or AGORA_TEST_SCRATCH=0.
     import sys as _sys
     from pathlib import Path as _Path
+
+    # Scrub ambient AGORA_* BEFORE _db_target_guard / scratch setup call
+    # load_settings() — see _scrub_ambient_agora_env.
+    _scrub_ambient_agora_env()
 
     _tests_dir = str(_Path(__file__).resolve().parent)
     if _tests_dir not in _sys.path:

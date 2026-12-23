@@ -1,0 +1,54 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Lint, format, types
+        working-directory: backend
+        run: uv run ruff check . && uv run ruff format --check . && uv run mypy
+      - name: Unit tests (hermetic scratch DB)
+        working-directory: backend
+        env:
+          AGORA_DATABASE_URL: postgresql+asyncpg://postgres:test@localhost:5432/postgres
+          DBOS_SYSTEM_DATABASE_URL: postgresql://postgres:test@localhost:5432/postgres
+        run: env -u AGORA_LIVE -u AGORA_LIVE_DISPATCH -u AGORA_LIVE_AUTH uv run pytest tests/unit -q
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test

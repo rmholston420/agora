@@ -369,6 +369,15 @@ services:
     network_mode: "service:worker"
     depends_on:
       - worker
+    # Image HEALTHCHECK probes ${OPENSERP_SERVER_PORT} (default 7000) but
+    # the command above binds 7001 — override it or it stays unhealthy
+    # forever despite serving (verified live 2026-12-23).
+    healthcheck:
+      test: ["CMD-SHELL", "wget --quiet --tries=1 --spider \"http://127.0.0.1:7001/health\" || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
 
   # ADR-0088: Degoog fallback (SearXNG-compatible JSON at /api/search).
   # Shares the worker netns, loopback :4444 only. A fresh instance ships
@@ -401,8 +410,10 @@ services:
     network_mode: "service:worker"
     depends_on:
       - worker
+    # Image has no curl — probe with python3 (present in-image), verified
+    # 200 live 2026-12-23 despite the old curl healthcheck failing.
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://127.0.0.1:3672/health"]
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:3672/health', timeout=5)"]
       interval: 30s
       timeout: 10s
       retries: 3

@@ -10,13 +10,13 @@ FRONTEND_DIR := frontend
 check: check-backend check-frontend
 
 check-backend:
-	cd $(BACKEND_DIR) && uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
+	cd $(BACKEND_DIR) && uv run ruff check . && uv run ruff format --check . && uv run mypy && env -u AGORA_LIVE -u AGORA_LIVE_DISPATCH -u AGORA_LIVE_AUTH uv run pytest
 
 test-backend:
-	cd $(BACKEND_DIR) && uv run pytest -m "not live_model and not live_net and not fault"
+	cd $(BACKEND_DIR) && env -u AGORA_LIVE -u AGORA_LIVE_DISPATCH -u AGORA_LIVE_AUTH uv run pytest -m "not live_model and not live_net and not fault"
 
 test-fault:
-	cd $(BACKEND_DIR) && uv run pytest -m fault
+	cd $(BACKEND_DIR) && env -u AGORA_LIVE -u AGORA_LIVE_DISPATCH -u AGORA_LIVE_AUTH uv run pytest -m fault
 
 e2e:
 	cd e2e && pnpm test
@@ -58,7 +58,7 @@ app-down:
 	docker compose -f deploy/compose.app.yaml down
 
 test-restore:
-	cd $(BACKEND_DIR) && uv run pytest -m restore -q
+	cd $(BACKEND_DIR) && env -u AGORA_LIVE -u AGORA_LIVE_DISPATCH -u AGORA_LIVE_AUTH uv run pytest -m restore -q
 
 help:
 	@echo "Targets: check check-backend check-frontend test-backend test-fault e2e migrate seed dev-api dev-worker dev-web verify-spec app-token app-up app-down test-restore"

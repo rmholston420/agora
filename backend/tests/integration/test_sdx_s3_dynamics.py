@@ -556,7 +556,17 @@ async def test_projection_rebuild_script_t45(client: TestClient, session_factory
     repo = Path(__file__).resolve().parents[3]
     script = repo / "scripts" / "sdx_rebuild_projections.py"
     venv_python = repo / "backend" / ".venv" / "bin" / "python"
-    script_env = {**os.environ, "AGORA_FEATURE_SOCIAL_DYNAMICS": "1"}
+    # Subprocess is a fresh process: strip ambient AGORA_* product config
+    # (conftest scrub covers os.environ, but never trust inheritance here).
+    script_env = {
+        k: v
+        for k, v in os.environ.items()
+        if not (k.startswith("AGORA_") and k not in {"AGORA_DATABASE_URL", "DBOS_SYSTEM_DATABASE_URL"})
+    }
+    script_env["AGORA_FEATURE_SOCIAL_DYNAMICS"] = "1"
+    # The script loads .env.local via setdefault; pin loopback explicitly so
+    # a docker-internal AGORA_SEARXNG_URL there cannot SEC-4-fail the run.
+    script_env["AGORA_SEARXNG_URL"] = "http://127.0.0.1:8889"
 
     pa = mk_profile(client, "qwen")
     a1 = mk_agent(client, "investigator", pa)

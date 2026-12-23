@@ -748,9 +748,7 @@ async def test_cooldown_only_intent_defers_not_consumed(client: TestClient, sess
     rep = await SocialAttentionScheduler(_settings(forum_enabled=True), session_factory).run_pass()
     assert rep.wakes_created == 0
     async with session_factory() as s:
-        row = (
-            await s.execute(select(Outbox).where(Outbox.deduplication_key == dedup))
-        ).scalar_one()
+        row = (await s.execute(select(Outbox).where(Outbox.deduplication_key == dedup))).scalar_one()
     assert row.state is OutboxState.pending, "cooldown-only intent must not be consumed"
     assert row.attempts == 1
     assert row.next_attempt_at is not None and row.next_attempt_at > datetime.now(UTC)

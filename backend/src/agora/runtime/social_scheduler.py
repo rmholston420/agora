@@ -1062,9 +1062,7 @@ class ForumFailureReconciler:
                         await session.execute(
                             select(func.count(Activation.id)).where(
                                 Activation.run_id == run.id,
-                                Activation.state.in_(
-                                    [ActivationState.queued, ActivationState.running]
-                                ),
+                                Activation.state.in_([ActivationState.queued, ActivationState.running]),
                             )
                         )
                     ).scalar_one()

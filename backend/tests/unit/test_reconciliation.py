@@ -140,13 +140,15 @@ def test_max_reexecute_constant_is_one():
 
 # --- F6 flag gate: flag off must be a true no-op (verified 2026-12-22) ---
 
+
 async def test_f6_flag_off_checkpoint_step_is_no_op(monkeypatch):
     from agora.runtime import reconcile_code_version as rcv
     from agora.settings import AgoraSettings
 
     recorded: list = []
     monkeypatch.setattr(
-        rcv, "record_step_checkpoint",
+        rcv,
+        "record_step_checkpoint",
         lambda *a, **k: recorded.append((a, k)),
     )
     settings = AgoraSettings()
@@ -161,7 +163,8 @@ async def test_f6_flag_on_checkpoint_step_records(monkeypatch):
 
     recorded: list = []
     monkeypatch.setattr(
-        rcv, "record_step_checkpoint",
+        rcv,
+        "record_step_checkpoint",
         lambda *a, **k: recorded.append((a, k)),
     )
     settings = AgoraSettings()
@@ -176,14 +179,13 @@ async def test_f6_decorator_flag_off_passthrough_and_propagates(monkeypatch):
 
     recorded: list = []
     monkeypatch.setattr(
-        rcv, "record_step_checkpoint",
+        rcv,
+        "record_step_checkpoint",
         lambda *a, **k: recorded.append((a, k)),
     )
     settings = AgoraSettings()
     settings.AGORA_FEATURE_F6_CODE_RECONCILE = False
-    deco = rcv.f6_instrumented(
-        get_settings=lambda: settings, get_session_factory=lambda: None
-    )
+    deco = rcv.f6_instrumented(get_settings=lambda: settings, get_session_factory=lambda: None)
 
     @deco
     async def ok_step(activation_id):

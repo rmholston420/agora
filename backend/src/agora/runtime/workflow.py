@@ -1123,8 +1123,7 @@ async def commit_batch_step(
         idempotency_conflict=False,
         forum_reads=forum_reads,
         synthesis_submitted=any(
-            o.action_type == "submit_synthesis" and o.state == "accepted"
-            for o in exec_.outcomes
+            o.action_type == "submit_synthesis" and o.state == "accepted" for o in exec_.outcomes
         ),
     )
 
