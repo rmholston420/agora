@@ -4,642 +4,802 @@
     {
       "doc_id": "doc-00",
       "topic": "surface code",
+      "alias": "lattice surgery",
       "v1_text": "surface code threshold baseline result v1.",
       "current_text": "surface code decoder revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-01",
       "topic": "multi-agent debate",
+      "alias": "consensus",
       "v1_text": "multi-agent debate factuality baseline result v1.",
       "current_text": "multi-agent debate reasoning revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 4
+      "indexed_version": 4,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-02",
       "topic": "quantum error correction",
+      "alias": "logical qubit",
       "v1_text": "quantum error correction syndrome baseline result v1.",
       "current_text": "quantum error correction stabilizer revised result v2 supersedes v1.",
       "current_version": 2,
-      "indexed_version": 2
+      "indexed_version": 2,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-03",
       "topic": "retrieval augmentation",
+      "alias": "hybrid search",
       "v1_text": "retrieval augmentation embedding baseline result v1.",
       "current_text": "retrieval augmentation reranking revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-04",
       "topic": "surface code",
+      "alias": "lattice surgery",
       "v1_text": "surface code threshold baseline result v1.",
       "current_text": "surface code decoder revised result v2 supersedes v1.",
       "current_version": 2,
-      "indexed_version": 2
+      "indexed_version": 2,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-05",
       "topic": "multi-agent debate",
+      "alias": "consensus",
       "v1_text": "multi-agent debate factuality baseline result v1.",
       "current_text": "multi-agent debate reasoning revised result v2 supersedes v1.",
       "current_version": 2,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-06",
       "topic": "quantum error correction",
+      "alias": "logical qubit",
       "v1_text": "quantum error correction syndrome baseline result v1.",
       "current_text": "quantum error correction stabilizer revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 4
+      "indexed_version": 4,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-07",
       "topic": "retrieval augmentation",
+      "alias": "hybrid search",
       "v1_text": "retrieval augmentation embedding baseline result v1.",
       "current_text": "retrieval augmentation reranking revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-08",
       "topic": "surface code",
+      "alias": "lattice surgery",
       "v1_text": "surface code threshold baseline result v1.",
       "current_text": "surface code decoder revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-09",
       "topic": "multi-agent debate",
+      "alias": "consensus",
       "v1_text": "multi-agent debate factuality baseline result v1.",
       "current_text": "multi-agent debate reasoning revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 4
+      "indexed_version": 4,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-10",
       "topic": "quantum error correction",
+      "alias": "logical qubit",
       "v1_text": "quantum error correction syndrome baseline result v1.",
       "current_text": "quantum error correction stabilizer revised result v2 supersedes v1.",
       "current_version": 2,
-      "indexed_version": 2
+      "indexed_version": 2,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-11",
       "topic": "retrieval augmentation",
+      "alias": "hybrid search",
       "v1_text": "retrieval augmentation embedding baseline result v1.",
       "current_text": "retrieval augmentation reranking revised result v2 supersedes v1.",
       "current_version": 2,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-12",
       "topic": "surface code",
+      "alias": "lattice surgery",
       "v1_text": "surface code threshold baseline result v1.",
       "current_text": "surface code decoder revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 3
+      "indexed_version": 3,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-13",
       "topic": "multi-agent debate",
+      "alias": "consensus",
       "v1_text": "multi-agent debate factuality baseline result v1.",
       "current_text": "multi-agent debate reasoning revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-14",
       "topic": "quantum error correction",
+      "alias": "logical qubit",
       "v1_text": "quantum error correction syndrome baseline result v1.",
       "current_text": "quantum error correction stabilizer revised result v2 supersedes v1.",
       "current_version": 2,
-      "indexed_version": 2
+      "indexed_version": 2,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-15",
       "topic": "retrieval augmentation",
+      "alias": "hybrid search",
       "v1_text": "retrieval augmentation embedding baseline result v1.",
       "current_text": "retrieval augmentation reranking revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-16",
       "topic": "surface code",
+      "alias": "lattice surgery",
       "v1_text": "surface code threshold baseline result v1.",
       "current_text": "surface code decoder revised result v2 supersedes v1.",
       "current_version": 2,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-17",
       "topic": "multi-agent debate",
+      "alias": "consensus",
       "v1_text": "multi-agent debate factuality baseline result v1.",
       "current_text": "multi-agent debate reasoning revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 4
+      "indexed_version": 4,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-18",
       "topic": "quantum error correction",
+      "alias": "logical qubit",
       "v1_text": "quantum error correction syndrome baseline result v1.",
       "current_text": "quantum error correction stabilizer revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 3
+      "indexed_version": 3,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-19",
       "topic": "retrieval augmentation",
+      "alias": "hybrid search",
       "v1_text": "retrieval augmentation embedding baseline result v1.",
       "current_text": "retrieval augmentation reranking revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 3
+      "indexed_version": 3,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-20",
       "topic": "surface code",
+      "alias": "lattice surgery",
       "v1_text": "surface code threshold baseline result v1.",
       "current_text": "surface code decoder revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-21",
       "topic": "multi-agent debate",
+      "alias": "consensus",
       "v1_text": "multi-agent debate factuality baseline result v1.",
       "current_text": "multi-agent debate reasoning revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 4
+      "indexed_version": 4,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-22",
       "topic": "quantum error correction",
+      "alias": "logical qubit",
       "v1_text": "quantum error correction syndrome baseline result v1.",
       "current_text": "quantum error correction stabilizer revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 3
+      "indexed_version": 3,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-23",
       "topic": "retrieval augmentation",
+      "alias": "hybrid search",
       "v1_text": "retrieval augmentation embedding baseline result v1.",
       "current_text": "retrieval augmentation reranking revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 4
+      "indexed_version": 4,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-24",
       "topic": "surface code",
+      "alias": "lattice surgery",
       "v1_text": "surface code threshold baseline result v1.",
       "current_text": "surface code decoder revised result v2 supersedes v1.",
       "current_version": 2,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-25",
       "topic": "multi-agent debate",
+      "alias": "consensus",
       "v1_text": "multi-agent debate factuality baseline result v1.",
       "current_text": "multi-agent debate reasoning revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-26",
       "topic": "quantum error correction",
+      "alias": "logical qubit",
       "v1_text": "quantum error correction syndrome baseline result v1.",
       "current_text": "quantum error correction stabilizer revised result v2 supersedes v1.",
       "current_version": 2,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-27",
       "topic": "retrieval augmentation",
+      "alias": "hybrid search",
       "v1_text": "retrieval augmentation embedding baseline result v1.",
       "current_text": "retrieval augmentation reranking revised result v2 supersedes v1.",
       "current_version": 2,
-      "indexed_version": 2
+      "indexed_version": 2,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-28",
       "topic": "surface code",
+      "alias": "lattice surgery",
       "v1_text": "surface code threshold baseline result v1.",
       "current_text": "surface code decoder revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-29",
       "topic": "multi-agent debate",
+      "alias": "consensus",
       "v1_text": "multi-agent debate factuality baseline result v1.",
       "current_text": "multi-agent debate reasoning revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 3
+      "indexed_version": 3,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-30",
       "topic": "quantum error correction",
+      "alias": "logical qubit",
       "v1_text": "quantum error correction syndrome baseline result v1.",
       "current_text": "quantum error correction stabilizer revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 3
+      "indexed_version": 3,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-31",
       "topic": "retrieval augmentation",
+      "alias": "hybrid search",
       "v1_text": "retrieval augmentation embedding baseline result v1.",
       "current_text": "retrieval augmentation reranking revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-32",
       "topic": "surface code",
+      "alias": "lattice surgery",
       "v1_text": "surface code threshold baseline result v1.",
       "current_text": "surface code decoder revised result v2 supersedes v1.",
       "current_version": 2,
-      "indexed_version": 2
+      "indexed_version": 2,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-33",
       "topic": "multi-agent debate",
+      "alias": "consensus",
       "v1_text": "multi-agent debate factuality baseline result v1.",
       "current_text": "multi-agent debate reasoning revised result v2 supersedes v1.",
       "current_version": 2,
-      "indexed_version": 2
+      "indexed_version": 2,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-34",
       "topic": "quantum error correction",
+      "alias": "logical qubit",
       "v1_text": "quantum error correction syndrome baseline result v1.",
       "current_text": "quantum error correction stabilizer revised result v2 supersedes v1.",
       "current_version": 2,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-35",
       "topic": "retrieval augmentation",
+      "alias": "hybrid search",
       "v1_text": "retrieval augmentation embedding baseline result v1.",
       "current_text": "retrieval augmentation reranking revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 4
+      "indexed_version": 4,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-36",
       "topic": "surface code",
+      "alias": "lattice surgery",
       "v1_text": "surface code threshold baseline result v1.",
       "current_text": "surface code decoder revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-37",
       "topic": "multi-agent debate",
+      "alias": "consensus",
       "v1_text": "multi-agent debate factuality baseline result v1.",
       "current_text": "multi-agent debate reasoning revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-38",
       "topic": "quantum error correction",
+      "alias": "logical qubit",
       "v1_text": "quantum error correction syndrome baseline result v1.",
       "current_text": "quantum error correction stabilizer revised result v2 supersedes v1.",
       "current_version": 2,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-39",
       "topic": "retrieval augmentation",
+      "alias": "hybrid search",
       "v1_text": "retrieval augmentation embedding baseline result v1.",
       "current_text": "retrieval augmentation reranking revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 3
+      "indexed_version": 3,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-40",
       "topic": "surface code",
+      "alias": "lattice surgery",
       "v1_text": "surface code threshold baseline result v1.",
       "current_text": "surface code decoder revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 3
+      "indexed_version": 3,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-41",
       "topic": "multi-agent debate",
+      "alias": "consensus",
       "v1_text": "multi-agent debate factuality baseline result v1.",
       "current_text": "multi-agent debate reasoning revised result v2 supersedes v1.",
       "current_version": 2,
-      "indexed_version": 2
+      "indexed_version": 2,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-42",
       "topic": "quantum error correction",
+      "alias": "logical qubit",
       "v1_text": "quantum error correction syndrome baseline result v1.",
       "current_text": "quantum error correction stabilizer revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 4
+      "indexed_version": 4,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-43",
       "topic": "retrieval augmentation",
+      "alias": "hybrid search",
       "v1_text": "retrieval augmentation embedding baseline result v1.",
       "current_text": "retrieval augmentation reranking revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-44",
       "topic": "surface code",
+      "alias": "lattice surgery",
       "v1_text": "surface code threshold baseline result v1.",
       "current_text": "surface code decoder revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-45",
       "topic": "multi-agent debate",
+      "alias": "consensus",
       "v1_text": "multi-agent debate factuality baseline result v1.",
       "current_text": "multi-agent debate reasoning revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 4
+      "indexed_version": 4,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-46",
       "topic": "quantum error correction",
+      "alias": "logical qubit",
       "v1_text": "quantum error correction syndrome baseline result v1.",
       "current_text": "quantum error correction stabilizer revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 4
+      "indexed_version": 4,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-47",
       "topic": "retrieval augmentation",
+      "alias": "hybrid search",
       "v1_text": "retrieval augmentation embedding baseline result v1.",
       "current_text": "retrieval augmentation reranking revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-48",
       "topic": "surface code",
+      "alias": "lattice surgery",
       "v1_text": "surface code threshold baseline result v1.",
       "current_text": "surface code decoder revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-49",
       "topic": "multi-agent debate",
+      "alias": "consensus",
       "v1_text": "multi-agent debate factuality baseline result v1.",
       "current_text": "multi-agent debate reasoning revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 4
+      "indexed_version": 4,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-50",
       "topic": "quantum error correction",
+      "alias": "logical qubit",
       "v1_text": "quantum error correction syndrome baseline result v1.",
       "current_text": "quantum error correction stabilizer revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 3
+      "indexed_version": 3,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-51",
       "topic": "retrieval augmentation",
+      "alias": "hybrid search",
       "v1_text": "retrieval augmentation embedding baseline result v1.",
       "current_text": "retrieval augmentation reranking revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-52",
       "topic": "surface code",
+      "alias": "lattice surgery",
       "v1_text": "surface code threshold baseline result v1.",
       "current_text": "surface code decoder revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-53",
       "topic": "multi-agent debate",
+      "alias": "consensus",
       "v1_text": "multi-agent debate factuality baseline result v1.",
       "current_text": "multi-agent debate reasoning revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 4
+      "indexed_version": 4,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-54",
       "topic": "quantum error correction",
+      "alias": "logical qubit",
       "v1_text": "quantum error correction syndrome baseline result v1.",
       "current_text": "quantum error correction stabilizer revised result v2 supersedes v1.",
       "current_version": 2,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-55",
       "topic": "retrieval augmentation",
+      "alias": "hybrid search",
       "v1_text": "retrieval augmentation embedding baseline result v1.",
       "current_text": "retrieval augmentation reranking revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 3
+      "indexed_version": 3,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-56",
       "topic": "surface code",
+      "alias": "lattice surgery",
       "v1_text": "surface code threshold baseline result v1.",
       "current_text": "surface code decoder revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 4
+      "indexed_version": 4,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-57",
       "topic": "multi-agent debate",
+      "alias": "consensus",
       "v1_text": "multi-agent debate factuality baseline result v1.",
       "current_text": "multi-agent debate reasoning revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-58",
       "topic": "quantum error correction",
+      "alias": "logical qubit",
       "v1_text": "quantum error correction syndrome baseline result v1.",
       "current_text": "quantum error correction stabilizer revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 3
+      "indexed_version": 3,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-59",
       "topic": "retrieval augmentation",
+      "alias": "hybrid search",
       "v1_text": "retrieval augmentation embedding baseline result v1.",
       "current_text": "retrieval augmentation reranking revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-60",
       "topic": "surface code",
+      "alias": "lattice surgery",
       "v1_text": "surface code threshold baseline result v1.",
       "current_text": "surface code decoder revised result v2 supersedes v1.",
       "current_version": 2,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-61",
       "topic": "multi-agent debate",
+      "alias": "consensus",
       "v1_text": "multi-agent debate factuality baseline result v1.",
       "current_text": "multi-agent debate reasoning revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-62",
       "topic": "quantum error correction",
+      "alias": "logical qubit",
       "v1_text": "quantum error correction syndrome baseline result v1.",
       "current_text": "quantum error correction stabilizer revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 3
+      "indexed_version": 3,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-63",
       "topic": "retrieval augmentation",
+      "alias": "hybrid search",
       "v1_text": "retrieval augmentation embedding baseline result v1.",
       "current_text": "retrieval augmentation reranking revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 4
+      "indexed_version": 4,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-64",
       "topic": "surface code",
+      "alias": "lattice surgery",
       "v1_text": "surface code threshold baseline result v1.",
       "current_text": "surface code decoder revised result v2 supersedes v1.",
       "current_version": 2,
-      "indexed_version": 2
+      "indexed_version": 2,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-65",
       "topic": "multi-agent debate",
+      "alias": "consensus",
       "v1_text": "multi-agent debate factuality baseline result v1.",
       "current_text": "multi-agent debate reasoning revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-66",
       "topic": "quantum error correction",
+      "alias": "logical qubit",
       "v1_text": "quantum error correction syndrome baseline result v1.",
       "current_text": "quantum error correction stabilizer revised result v2 supersedes v1.",
       "current_version": 2,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-67",
       "topic": "retrieval augmentation",
+      "alias": "hybrid search",
       "v1_text": "retrieval augmentation embedding baseline result v1.",
       "current_text": "retrieval augmentation reranking revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-68",
       "topic": "surface code",
+      "alias": "lattice surgery",
       "v1_text": "surface code threshold baseline result v1.",
       "current_text": "surface code decoder revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 4
+      "indexed_version": 4,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-69",
       "topic": "multi-agent debate",
+      "alias": "consensus",
       "v1_text": "multi-agent debate factuality baseline result v1.",
       "current_text": "multi-agent debate reasoning revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 4
+      "indexed_version": 4,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-70",
       "topic": "quantum error correction",
+      "alias": "logical qubit",
       "v1_text": "quantum error correction syndrome baseline result v1.",
       "current_text": "quantum error correction stabilizer revised result v2 supersedes v1.",
       "current_version": 2,
-      "indexed_version": 2
+      "indexed_version": 2,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-71",
       "topic": "retrieval augmentation",
+      "alias": "hybrid search",
       "v1_text": "retrieval augmentation embedding baseline result v1.",
       "current_text": "retrieval augmentation reranking revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 3
+      "indexed_version": 3,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-72",
       "topic": "surface code",
+      "alias": "lattice surgery",
       "v1_text": "surface code threshold baseline result v1.",
       "current_text": "surface code decoder revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 3
+      "indexed_version": 3,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-73",
       "topic": "multi-agent debate",
+      "alias": "consensus",
       "v1_text": "multi-agent debate factuality baseline result v1.",
       "current_text": "multi-agent debate reasoning revised result v2 supersedes v1.",
       "current_version": 2,
-      "indexed_version": 2
+      "indexed_version": 2,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-74",
       "topic": "quantum error correction",
+      "alias": "logical qubit",
       "v1_text": "quantum error correction syndrome baseline result v1.",
       "current_text": "quantum error correction stabilizer revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-75",
       "topic": "retrieval augmentation",
+      "alias": "hybrid search",
       "v1_text": "retrieval augmentation embedding baseline result v1.",
       "current_text": "retrieval augmentation reranking revised result v2 supersedes v1.",
       "current_version": 2,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-76",
       "topic": "surface code",
+      "alias": "lattice surgery",
       "v1_text": "surface code threshold baseline result v1.",
       "current_text": "surface code decoder revised result v4 supersedes v1.",
       "current_version": 4,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": true
     },
     {
       "doc_id": "doc-77",
       "topic": "multi-agent debate",
+      "alias": "consensus",
       "v1_text": "multi-agent debate factuality baseline result v1.",
       "current_text": "multi-agent debate reasoning revised result v2 supersedes v1.",
       "current_version": 2,
-      "indexed_version": 2
+      "indexed_version": 2,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-78",
       "topic": "quantum error correction",
+      "alias": "logical qubit",
       "v1_text": "quantum error correction syndrome baseline result v1.",
       "current_text": "quantum error correction stabilizer revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": false
     },
     {
       "doc_id": "doc-79",
       "topic": "retrieval augmentation",
+      "alias": "hybrid search",
       "v1_text": "retrieval augmentation embedding baseline result v1.",
       "current_text": "retrieval augmentation reranking revised result v3 supersedes v1.",
       "current_version": 3,
-      "indexed_version": 1
+      "indexed_version": 1,
+      "uncommitted": false
     }
   ],
   "events": [

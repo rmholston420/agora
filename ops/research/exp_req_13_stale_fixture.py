@@ -44,10 +44,12 @@ def build(seed: int = 13, n_docs: int = 80, stale_frac: float = 0.5) -> dict:
         topic, terms = TOPICS[i % len(TOPICS)]
         version = rng.randint(2, 4)
         docs.append({
-            "doc_id": f"doc-{i:02d}", "topic": topic,
+            "doc_id": f"doc-{i:02d}", "topic": topic, "alias": terms[2],
             "v1_text": f"{topic} {terms[0]} baseline result v1.",
             "current_text": f"{topic} {terms[1]} revised result v{version} supersedes v1.",
             "current_version": version, "indexed_version": 1 if rng.random() < stale_frac else version,
+            # v4 revisions are uncommitted (not yet authoritative).
+            "uncommitted": version >= 4,
         })
     events = []
     for d in docs:
