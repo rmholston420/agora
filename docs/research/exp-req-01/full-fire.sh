@@ -21,6 +21,10 @@ while IFS=' ' read -r motion arm1 arm2; do
     for arm in "$arm1" "$arm2"; do
       outdir="docs/research/exp-req-01/full/$motion-$arm-$draw"
       mkdir -p "$outdir"
+      if [ -f "$outdir/$motion-bolt.json" ]; then
+        echo "[$(date '+%F %T')] $motion-$arm-$draw SKIP (banked)" | tee -a "$LOG"
+        continue
+      fi
       echo "[$(date '+%F %T')] $motion-$arm-$draw START" | tee -a "$LOG"
       if [ "$arm" = F ]; then
         $PY ops/research/second_opinion_bolt.py --motion "$motion" \
