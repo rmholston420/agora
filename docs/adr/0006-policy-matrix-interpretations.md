@@ -1,6 +1,7 @@
 # ADR-0006: §14.4 matrix interpretations in the pure policy
 
 **Date:** 2026-11-20 (T3.1)
+**Status:** Accepted
 
 The §14.4 permission matrix names actors that the wire model does not
 carry; the pure policy resolves them deterministically and defers the

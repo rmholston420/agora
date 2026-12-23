@@ -1,6 +1,7 @@
 # ADR-0005: step permit-in-flight check precedes the paused-status check
 
 **Date:** 2026-11-20 (T2.4)
+**Status:** Accepted
 
 In `apply_step`, the live-permit/activation check (`409 control_conflict`)
 runs BEFORE the `room.status == paused` check (`422`). Rationale (T-STEP-1,
