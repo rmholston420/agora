@@ -921,8 +921,8 @@ gate verdict is PASS for all 41.
 
 | Motion | Dossier | Substantive verdict (abridged) | ADR status | Bolt |
 |---|---|---|---|---|
-| 01 | D3 | One substrate, per-mode config; thin default (settled) | EXP REQ (audit-cost A/B) | T |
-| 02 | D3 | D3 protocol PASS; motion not adopted (correctly) | EXP REQ (4-arm ablation) | — |
+| 01 | D3 | One substrate, per-mode config; thin default (settled) | EXP REQ (audit-cost A/B) — design: `docs/research/exp-req-01-design.md` | T |
+| 02 | D3 | D3 protocol PASS; motion not adopted (correctly) | EXP REQ (4-arm ablation) — scoping: `docs/research/exp-req-02-scope.md` | — |
 | 03 | D3 | Option (c): store owns status/recovery; transcript = evidence | **CLOSED post-series** (F6 live burn H1 PASS / ADVANCE, ADR-0015 (c), 2026-12-22; `607db45`) | T |
 | 04 | D3 | Option (c): 2–3 personas + one structural axis | EXP REQ (67-pass) | T |
 | 05 | D3 | Retrieval-first vs long-context fill; option (c) adaptive routing | **CLOSED post-series** (ARA Phase 2 H1 CONFIRMED, valid salted n=3, 2026-12-14; `1be59c0`) | T |
@@ -930,7 +930,7 @@ gate verdict is PASS for all 41.
 | 07 | D3 | GraphRAG specialist adoption gate (conservative provisional) | EXP REQ (calibration anchor) | F |
 | 08 | D3 | Bounded adaptive controller; mechanical primary trigger | EXP REQ (4-arm/7-stratum) | F |
 | 09 | D3 | Claim-centered spine + non-coercive schema | EXP REQ (A/B/A/B study) | T |
-| 10 | D3 | Risk/reversibility/scope tier + scope tracker | EXP REQ (sandbox 3-policy) | F |
+| 10 | D3 | Risk/reversibility/scope tier + scope tracker | EXP REQ (sandbox 3-policy) — scoping: `docs/research/exp-req-10-01-scope.md` | F |
 | 11 | D3 | Layered progressive disclosure + expert views | EXP REQ (CMCU-B) | T |
 | 12 | D3 | Tiered preference-scope governance + undo first-class | EXP REQ (3-arm battery) | T |
 | 13 | D3 | Worktree = sole authority; semantic RAG augmentation | EXP REQ (battery v3) | F |
@@ -975,7 +975,12 @@ and IE-1-rerun re-runs.)
 
 **Totals (counted from the sources above):** gate PASS 41/41; ADR status at
 series close: EXPERIMENT REQUIRED 21 (per the triage's per-motion tables),
-3 since closed post-series (03 F6, 05 ARA, a-1), leaving 18 open; DATA REQUIRED 3
+7 since closed — 3 post-series (03 F6, 05 ARA, a-1) and 4 via pre-committed
+fallbacks/probes (06, 15, 17, 18) — leaving 15 open (rows 01, 02, 04, 07–14,
+16, 20, ie-3, ie-4; design-first scoping for 10/01 in
+`docs/research/exp-req-10-01-scope.md`, pre-registered design for 01 in
+`docs/research/exp-req-01-design.md`, scoping for 02 in
+`docs/research/exp-req-02-scope.md`); DATA REQUIRED 3
 (ie-5, b-2, b-3), CONFIRMED/ADOPTED-provisional for the methodological arc;
 Bolt files in `docs/research/second-opinion/`: **59 draws over 58 unique
 motions (a-3 has two: the Dec 9 original + Dec 11 re-draw)** = 31 TRUE / 28
