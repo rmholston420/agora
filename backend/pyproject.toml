@@ -41,6 +41,8 @@ dev = [
     "types-requests",
     # T5.1 TLS test fixtures: generate the fixture CA + server cert/key.
     "cryptography>=42.0",
+    # EXP REQ 20 Arm B: state-machine model-based testing.
+    "hypothesis>=6.100",
 ]
 
 [build-system]

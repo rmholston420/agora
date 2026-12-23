@@ -1,0 +1,20 @@
+{
+  "built": "2026-12-22",
+  "source": "OpenAlex API (arXiv 429, Semantic Scholar quota exhausted)",
+  "n_passages": 477,
+  "n_distinct_papers": 457,
+  "by_stratum": {
+    "answerable": 199,
+    "unanswerable": 104,
+    "stale": 154,
+    "derivative": 20
+  },
+  "by_cluster": {
+    "debate": 211,
+    "surface-code": 162,
+    "offtopic": 104
+  },
+  "n_queries": 25,
+  "n_contradiction_pairs": 15,
+  "notes": "derivative = deterministic near-dupes (dedup test only); stale = year<=2018; contradictory = opposite polarity markers within cluster"
+}

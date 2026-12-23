@@ -42,3 +42,6 @@ ops/research/a3_injected_failure/scratch-logs/
 ops/research/motion15-ablation/results.jsonl
 ops/research/motion15-ablation/m15-fire.log
 ops/research/motion15-ablation/m15-report.json
+
+# EXP REQ 08 corpus fetch cache (regenerable)
+docs/research/exp-req-08-corpus/.cache/
