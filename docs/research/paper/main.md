@@ -921,26 +921,26 @@ gate verdict is PASS for all 41.
 
 | Motion | Dossier | Substantive verdict (abridged) | ADR status | Bolt |
 |---|---|---|---|---|
-| 01 | D3 | One substrate, per-mode config; thin default (settled) | EXP REQ (audit-cost A/B) — design: `docs/research/exp-req-01-design.md` | T |
-| 02 | D3 | D3 protocol PASS; motion not adopted (correctly) | EXP REQ (4-arm ablation) — scoping: `docs/research/exp-req-02-scope.md` | — |
+| 01 | D3 | One substrate, per-mode config; thin default (settled) | EXP REQ (audit-cost A/B) — design: `docs/research/exp-req-01-design.md`; pilot pre-staged: `docs/research/exp-req-01-pilot-prestage.md` | T |
+| 02 | D3 | D3 protocol PASS; motion not adopted (correctly) | EXP REQ (4-arm ablation) — scoping: `docs/research/exp-req-02-scope.md`; metrics: `docs/research/exp-req-02-metrics.md` | — |
 | 03 | D3 | Option (c): store owns status/recovery; transcript = evidence | **CLOSED post-series** (F6 live burn H1 PASS / ADVANCE, ADR-0015 (c), 2026-12-22; `607db45`) | T |
-| 04 | D3 | Option (c): 2–3 personas + one structural axis | EXP REQ (67-pass) | T |
+| 04 | D3 | Option (c): 2–3 personas + one structural axis | EXP REQ (67-pass) — scoping: `docs/research/exp-req-04-scope.md` | T |
 | 05 | D3 | Retrieval-first vs long-context fill; option (c) adaptive routing | **CLOSED post-series** (ARA Phase 2 H1 CONFIRMED, valid salted n=3, 2026-12-14; `1be59c0`) | T |
 | 06 | D3 | Two-gate provisional: RRF default, no reranker before measurement | CLOSED via pre-committed infeasibility fallback (gate NO-GO: 0 S2 queries in log; production-FTS baseline measured: S1 56%, S3 11% recall) | F |
-| 07 | D3 | GraphRAG specialist adoption gate (conservative provisional) | EXP REQ (calibration anchor) | F |
-| 08 | D3 | Bounded adaptive controller; mechanical primary trigger | EXP REQ (4-arm/7-stratum) | F |
+| 07 | D3 | GraphRAG specialist adoption gate (conservative provisional) | EXP REQ (calibration anchor) — scoping: `docs/research/exp-req-07-scope.md` | F |
+| 08 | D3 | Bounded adaptive controller; mechanical primary trigger | EXP REQ (4-arm/7-stratum) — audit: `docs/research/exp-req-08-audit.md`; calibration 2026-12-22: `docs/research/exp-req-08-calibration-2026-12-22.md` | F |
 | 09 | D3 | Claim-centered spine + non-coercive schema | EXP REQ (A/B/A/B study) | T |
 | 10 | D3 | Risk/reversibility/scope tier + scope tracker | EXP REQ (sandbox 3-policy) — scoping: `docs/research/exp-req-10-01-scope.md` | F |
 | 11 | D3 | Layered progressive disclosure + expert views | EXP REQ (CMCU-B) | T |
 | 12 | D3 | Tiered preference-scope governance + undo first-class | EXP REQ (3-arm battery) | T |
-| 13 | D3 | Worktree = sole authority; semantic RAG augmentation | EXP REQ (battery v3) | F |
-| 14 | D3 | Slice-and-handoff default + named exception policy | EXP REQ (compute-matched battery) | F |
+| 13 | D3 | Worktree = sole authority; semantic RAG augmentation | EXP REQ (battery v3) — scoping: `docs/research/exp-req-13-scope.md` | F |
+| 14 | D3 | Slice-and-handoff default + named exception policy | EXP REQ (compute-matched battery) — scoping: `docs/research/exp-req-14-scope.md` | F |
 | 15 | D3 | Risk-tiered four-status gates; option (c) | CLOSED (A/B/C/D ablation 5-draw: self-check sufficient, 0% accepted-but-wrong all subsets; `motion15-ablation/CLOSE-OUT.md`) | — |
-| 16 | D3 | Two-step config selection + overfit guard; ρ decision tree | EXP REQ (ρ vs SWE-bench) | T |
+| 16 | D3 | Two-step config selection + overfit guard; ρ decision tree | EXP REQ (ρ vs SWE-bench) — scoping: `docs/research/exp-req-16-scope.md` | T |
 | 17 | D3 | Partition by edge class, primacy by failure mode | CLOSED (probe: runtime-primary at data-entry + cap-hit cost clause, `17-probe-results.md` §11) | T |
 | 18 | D3 | Three-class task-lifetime hierarchy; PRIMARY resolved: (c) structured-primary | **CLOSED** (orphan_ratio 30-trial, 2026-12-13; ADR-0084) | F |
 | 19 | D3 | Stable op identity + named delivery mode; durable ≠ exactly-once | Provisionally accepted (C1–C5) | F |
-| 20 | D3 | Invariants from 18/19 contracts; coverage = floor | EXP REQ (ablation) | T |
+| 20 | D3 | Invariants from 18/19 contracts; coverage = floor | EXP REQ (ablation) — scoping: `docs/research/exp-req-20-scope.md` | T |
 | ane-1 | D2 | SUPPORTED as framing, NOT as empirical claim | — (hard pre-condition for EXP-1) | — |
 | ane-2 | D2 | Science sound; G1 trip (2/4 wipeout) broke synthesis (pre-B′ baseline) | — | F |
 | ane-2-B′ | D2 | PASS (full) — 0/0 at floor; ladder closed positive | — | T |
