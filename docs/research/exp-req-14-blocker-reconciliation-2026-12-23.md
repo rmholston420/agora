@@ -1,6 +1,6 @@
 # EXP REQ 14 — blocker reconciliation (2026-12-23)
 
-Status: **build-blockers reduced to 3 operator decisions.** The
+Status: **all 3 operator decisions made 2026-12-23; C2 frozen** (spec hash `9fd9dfc3...`, see `14-c2-battery-freeze-record-2026-12-23.md`). Remaining: build + fire-time pre-flight. The
 2026-12-22 scope doc overstated what is missing; the 2026-12-10/21
 C2 draft already specifies the features, metrics, and flip
 conditions. What remains is lane/agent selection, two human-review
@@ -59,15 +59,14 @@ feature, a frozen integration-debt checklist, and the injector.
    agent's own model, so this burn is agent-inference, not a
    debate seat — still subject to the ≥1 h pre-flight rule if it
    runs long, and to the CPU-lane contention check (cbbench).
-2. **Human pins** — name the single standardized human evaluator
-   for metric 5, and freeze the integration-debt review checklist
-   (metric 4). Both are §9 freeze items; neither can be automated
-   without changing the metric definitions.
-3. **C2 selection + freeze** — select C2 from
-   `14-candidate-followups.md`, re-pin §0 for the chosen agent,
-   compute and record the frozen SHA-256. Any post-freeze edit to
-   metrics, thresholds, F3 identity, or the death trigger
-   invalidates the run (draft §0).
+2. **Human pins** — **DECIDED 2026-12-23:** evaluator for metric 5
+   is Rob Holston (single standardized engineer, both arms);
+   integration-debt checklist frozen as §5.1 (D1–D5) of the frozen
+   spec.
+3. **C2 selection + freeze** — **DONE 2026-12-23:** C2 selected,
+   §0 re-pinned for Hermes, SHA-256 `9fd9dfc3f4685e0c735dca3ec19e59be7218089ef77d0c5f9032ec64febce026`
+   recorded in `14-c2-battery-freeze-record-2026-12-23.md`. Any
+   post-freeze edit invalidates the run.
 
 ## 4. Calibration anchor — still unverified
 
@@ -78,9 +77,10 @@ not shown. It must be verified before being quoted in any report
 battery itself, which measures overhead directly via the §5
 diagnostic — only for the narrative framing.
 
-## 5. Build order once decisions 1–3 land
+## 5. Build order (decisions 1–3 landed 2026-12-23)
 
-Fixtures (5 features + acceptance tests) → injector (seeded) →
+Fixtures (5 features + acceptance tests) → injector (Hermes
+session-kill at 50% of token budget, seeded) →
 frozen judge script (prompt version + hash in run log) → pre-fire
 checklist in the decision-memo template → burn (~1 day, CPU/
 container lane) → decision memo. ETA ≈ 1–2 days build + 1 day burn.
