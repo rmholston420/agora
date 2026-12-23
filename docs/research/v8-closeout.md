@@ -4,8 +4,11 @@ Filled 2026-12-22 07:19 EST from `analyze_round.py` on
 `ops/benchmarks/section23/out/v7/benchmark-r7.csv` (launcher exit 0,
 07:19 EST; background `proc_ccd4d1aeece1`, launched 03:47 EST), diffed
 against the v7 baseline (fa65921, commit `66fb4f5`) and the v6
-baseline. Analysis: `~/.hermes/cache/scratch/v8-analysis.md`
-(`--baseline-csv` = v7 fa65921 CSV recovered from git).
+baseline. Analysis: `ops/benchmarks/section23/out/v7/benchmark-r7-analysis.md`
+(committed; the original scratch copy was pruned). NOTE: this is the
+same 9-run ad17202 round as `docs/research/v7-closeout.md` (canonical
+closeout, 09:38 EST) — the two files document one round from two
+angles (v8 = code-only diff vs fa65921; v7 = diff vs v6 baseline).
 
 ## Comparability
 
