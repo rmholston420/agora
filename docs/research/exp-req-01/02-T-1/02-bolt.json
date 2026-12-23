@@ -1,0 +1,65 @@
+{
+  "motion": "02",
+  "claims": [
+    {
+      "claim": "G1 was MET because 3 of 3 substantive briefs met the criterion of self-counterargument, confidence, and recommendation.",
+      "grade": "supported",
+      "note": "The table explicitly states G1 MET, citing 3/3 substantive briefs."
+    },
+    {
+      "claim": "G2 was MET (strong) due to two independent falsifiable designs using MES/SC/CR/DER metrics and a specific decision rule.",
+      "grade": "supported",
+      "note": "The table and subsequent text detail the metrics and decision rule."
+    },
+    {
+      "claim": "G3 was MET as all five D3 elements were present in the draft synthesis, which was adopted without objection.",
+      "grade": "supported",
+      "note": "The table states G3 MET, and the text confirms all five elements were present."
+    },
+    {
+      "claim": "G4 was MET because structural tension was named in >=6 posts and the final recommendation was scoped to options a, b, or c.",
+      "grade": "supported",
+      "note": "The table states G4 MET, citing >=6 posts and specific scoping."
+    },
+    {
+      "claim": "G5 was MET because 90.2% of citations were cross-checked against run results, and confounds were acknowledged in every substantive citation.",
+      "grade": "supported",
+      "note": "The table and text detail the 90.2% cross-check and acknowledgement of confounds."
+    },
+    {
+      "claim": "The three substantive R1 briefs contained zero references to earlier seats' content, indicating genuine independence in this run.",
+      "grade": "supported",
+      "note": "The text explicitly answers this question based on the transcript data."
+    }
+  ],
+  "confidence_assessment": "The stated confidence that the D3 protocol PASSED (full) is justified only to the extent that the evidence confirms the *metrics* (G1-G5) were met as documented. The confidence in the *interpretation*\u2014that this PASS constitutes a 'protocol-decision' rather than just a procedural success\u2014is an assertion by the artifact author, not a verifiable fact from the run data.",
+  "strongest_surviving_alternative": "Nothing changes until the ablation completes; the interim 'SHOULD' recommendation is merely a placeholder awaiting experimental validation.",
+  "dissent_points": [
+    {
+      "point": "The D3 protocol PASS verdict is treated as a final resolution to the motion.",
+      "why": "The artifact itself notes the room correctly refused a bare yes/no, implying the verdict is a design/next step, not a definitive closure on the motion itself."
+    },
+    {
+      "point": "The interim protocol's 'advisory' status should not be confused with a definitive resolution.",
+      "why": "The text explicitly states 'Not a MUST: \"the shared room cannot structurally enforce independence; a MUST without enforcement is a protocol fiction.\""
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The artifact successfully documents that the procedural checks (G1-G5) were met for this run, leading to a PASS verdict. However, the verdict is correctly framed as an 'executable experiment design' rather than a definitive resolution to the motion, which weakens the claim of a 'full' protocol decision.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-02/02-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 787,
+      "prompt_tokens": 1960,
+      "total_tokens": 2747,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      }
+    },
+    "finish": "stop",
+    "wall_s": 86.9
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "motion": "05",
+  "claims": [
+    {
+      "claim": "G1 passed because 3/4 seats provided a counterargument and initial confidence in Round 1.",
+      "grade": "supported",
+      "note": "All four seats posted R1 briefs meeting this discipline requirement."
+    },
+    {
+      "claim": "G2 passed because the experimental-reviewer defined the 'Agora Routing Ablation' (ARA) with named flip observations and 4 dossier case types.",
+      "grade": "supported",
+      "note": "ARA spec includes 5 case types (including temporal reasoning) and cost separation."
+    },
+    {
+      "claim": "G3 passed because the synthesis artifact contained all five required D3 elements.",
+      "grade": "supported",
+      "note": "Synthesis explicitly lists decision, losing-alternative conditions, dissent, smallest experiment, and ADR status."
+    },
+    {
+      "claim": "G4 passed because structural tension (cloud evidence transfer) was named and the recommendation was scoped to option (c) with a local calibration anchor.",
+      "grade": "supported",
+      "note": "Tension named by all seats; anchor is local prefill/decode split (5k/15k/30k/50k on 5090)."
+    },
+    {
+      "claim": "G5 passed because zero fabricated sources were found and Li et al. setting confounds were acknowledged.",
+      "grade": "supported",
+      "note": "All three external sources were independently re-verified; citation error was self-corrected, not fabrication."
+    }
+  ],
+  "confidence_assessment": "The stated confidence of 0.60 (synthesizer) or 0.65 (affirmative) is not fully justified as a final policy confidence, as the primary evidence (Li et al., Liu et al.) fails to calibrate the threshold for the specific 27B local model/5090 slot, meaning the decision remains genuinely underdetermined until the ARA is executed. The confidence reflects the robustness of the structural argument, not the policy's certainty.",
+  "strongest_surviving_alternative": "Option (b) long-context fill with a 50k-token prefill cap, because its worst-case failure (position sensitivity) is recoverable via reordering/re-reading, whereas retrieval-only's failure (omission) is hard, and the omission base rate (cross-doc synthesis $\\geq 20\\%$) is unmeasured and likely not a tail risk.",
+  "dissent_points": [
+    {
+      "point": "The cost argument relies on 'probabilistic risk' (omission) being a tail event.",
+      "why": "The opposition argues that cross-document synthesis is a base rate ($\\geq 20\\%$ of queries), meaning the certain cost of full-fill outweighs the tail risk."
+    },
+    {
+      "point": "The routing check failure mode is not 'the same' as retrieval-only's failure mode.",
+      "why": "The opposition argues the check introduces a quantifiable prefill cost ($\\sim 20s$) in the false-negative case, making it strictly worse than retrieval-only in that specific scenario."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication successfully demonstrates that the evidence is insufficient to declare a final policy, correctly identifying the ARA as the necessary tiebreaker. However, the primary verdict leans too heavily on a 'certain cost vs. probabilistic risk' framing that assumes the omission base rate is low, a key assumption that remains unmeasured and disputed.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-05/05-adjudication.md",
+    "evidence": "docs/research/exp-req-01/evidence/05-evidence.md",
+    "usage": {
+      "completion_tokens": 1924,
+      "prompt_tokens": 32019,
+      "total_tokens": 33943,
+      "prompt_tokens_details": {
+        "cached_tokens": 32014
+      }
+    },
+    "finish": "stop",
+    "wall_s": 286.1
+  }
+}

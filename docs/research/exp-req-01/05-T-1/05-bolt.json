@@ -1,0 +1,56 @@
+{
+  "motion": "05",
+  "claims": [
+    {
+      "claim": "G1 passed because 3 out of 4 seats had an explicit 'strongest counterargument' section and stated initial confidence.",
+      "grade": "supported",
+      "note": "Adjudication explicitly states G1 PASS based on \u22653-of-4 requirement and confidence scores."
+    },
+    {
+      "claim": "G2 passed because the experimental-reviewer defined a specific, falsifiable 'Agora Routing Ablation' (ARA) test.",
+      "grade": "supported",
+      "note": "The ARA definition is provided in detail, outlining specific conditions for option (a) to be correct."
+    },
+    {
+      "claim": "G3 passed by including the decision, losing alternatives, dissent, and a smallest experiment (ARA) with criteria.",
+      "grade": "supported",
+      "note": "The synthesis artifact confirms all five required D3 elements were present."
+    },
+    {
+      "claim": "G4 passed because the structural tension ('cloud evidence does not transfer') was named across all four seats and the recommendation was scoped locally.",
+      "grade": "supported",
+      "note": "The transcript mention count (131) and the specific local calibration anchor validate this."
+    },
+    {
+      "claim": "G5 passed because zero sources were fabricated and the cited papers (Li et al. 2024, LaRA, Liu et al.) were independently re-verified.",
+      "grade": "supported",
+      "note": "The Bolt opinion confirms independent re-verification of the three listed papers."
+    }
+  ],
+  "confidence_assessment": "The primary verdict PASS (FULL) is internally justified by the documented fulfillment of all five gates (G1-G5) based on the provided artifacts. However, confidence is inherently limited by the acceptance of the external source verifications (G5), which, while confirmed by Bolt, remain external to the core debate structure.",
+  "strongest_surviving_alternative": "A fixed default (option a or b) is theoretically possible but is explicitly dominated by the conditional nature of option (c) due to the convergence finding on local resource cost variability.",
+  "dissent_points": [
+    {
+      "point": "G1 scored exactly at the floor requirement (3/4 explicit) rather than exceeding it.",
+      "why": "This is noted as a structural limitation of the D3 visible-room protocol design, not a failure of the adjudication, and the verdict does not rely on G1 exceeding the floor."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication successfully validates the PASS (FULL) verdict by mapping the synthesis results back to the required D3 gate structure. The key finding\u2014the non-transferability of cloud vs. local cost\u2014provides a robust basis for selecting adaptive routing (option c). The audit confirms the internal consistency of the decision.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-05/05-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 672,
+      "prompt_tokens": 2928,
+      "total_tokens": 3600,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop",
+    "wall_s": 73.1
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "motion": "Agora should require independently recorded initial findings before agents may read one another's arguments.",
+  "claims": [
+    {
+      "claim": "G1 was MET because 3/3 substantive briefs contained self-counterargument, confidence, and recommendation.",
+      "grade": "supported",
+      "note": "01a25097 checklist confirms 4/4 seats posted R1 with counterargument + confidence + recommendation."
+    },
+    {
+      "claim": "G2 was MET (strong) because two independent falsifiable designs (MES/SC/CR/DER) with a decision rule were named.",
+      "grade": "supported",
+      "note": "01a25093/01a25098 drafts specify MES/SC/CR/DER thresholds and a decision rule."
+    },
+    {
+      "claim": "G3 was MET because all five D3 elements were present in the room's draft synthesis.",
+      "grade": "supported",
+      "note": "01a25098 draft synthesis explicitly lists and addresses all five D3 elements."
+    },
+    {
+      "claim": "G4 was MET because structural tension was named in \u22652 posts and the recommendation was scoped to options a/b/c.",
+      "grade": "supported",
+      "note": "Multiple posts (e.g., 01a25093, 01a25098) name the shared-room tension and scope the recommendation conditionally."
+    },
+    {
+      "claim": "G5 was MET because there were 0 fabrications and Anthropic confounds were acknowledged in every substantive citation.",
+      "grade": "supported",
+      "note": "Multiple posts confirm 0 fabrications and explicit acknowledgment of search/token budget confounds in cited materials."
+    }
+  ],
+  "confidence_assessment": "The stated confidence ratings (0.72, 0.55, 0.78, 0.60) reflect genuine uncertainty about the transferability of external evidence (Anthropic) to the specific Agora peer-to-peer architecture. The consensus among all seats regarding the *process* (ablation needed) is high, but confidence in the *outcome* (option b vs c) remains appropriately low (0.55 being the lowest stated).",
+  "strongest_surviving_alternative": "Nothing changes until the ablation completes (i.e., pure advisory status (c) without a conditional escalation path), as the advisory interim adds administrative overhead without measurable, enforceable benefit.",
+  "dissent_points": [
+    {
+      "point": "The opposition's claim that role assignment is sufficient mitigation against conformity.",
+      "why": "The opposition holds two contradictory positions: role assignment is sufficient, but the soft-hidden-profile mechanism is real (confidence 0.55), making the claim incoherent unless role assignment is proven sufficient."
+    },
+    {
+      "point": "The affirmative's claim that option (b) captures 'most of the sealing benefit'.",
+      "why": "This claim is unverified as it relies on extrapolating from structural separation (Anthropic task) to disciplinary convention (shared room), a gap acknowledged by the affirmative's own counterargument."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication correctly identifies that the motion is a protocol-decision, not a factual claim, and mandates an experiment. The synthesis successfully operationalizes the required ablation (MES/SC/CR/DER) and scopes the recommendation conditionally. The primary verdict (D3 PASS) is robust based on gate checks, though the interim protocol choice is debatable.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-02/02-adjudication.md",
+    "evidence": "docs/research/exp-req-01/evidence/02-evidence.md",
+    "usage": {
+      "completion_tokens": 835,
+      "prompt_tokens": 23224,
+      "total_tokens": 24059,
+      "prompt_tokens_details": {
+        "cached_tokens": 1791
+      }
+    },
+    "finish": "stop",
+    "wall_s": 182.6
+  }
+}

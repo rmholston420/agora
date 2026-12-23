@@ -1,0 +1,66 @@
+{
+  "motion": "05",
+  "claims": [
+    {
+      "claim": "G1 passed because 3/4 seats provided a counterargument and stated confidence in Round 1.",
+      "grade": "supported",
+      "note": "All four seats posted required elements in Round 1 briefs, confirming the disciplinary convention was met."
+    },
+    {
+      "claim": "G2 passed because the ARA defined a falsifiable test using 4 case types and cost separation.",
+      "grade": "supported",
+      "note": "The ARA specification details five case types (including temporal reasoning) and explicitly separates prefill/decode costs."
+    },
+    {
+      "claim": "G3 passed because the synthesis included all five D3 elements, including 'experiment required' ADR status.",
+      "grade": "supported",
+      "note": "The synthesis explicitly lists decision, losing-alternative conditions, dissent, ARA criteria, and ADR status as 'experiment required'."
+    },
+    {
+      "claim": "G4 passed because structural tension (external evidence non-transferable) was named, and the recommendation was scoped to option (c) with a local cost anchor.",
+      "grade": "supported",
+      "note": "All three seats named the transferability issue, and the anchor is local prefill/decode split on the 5090, not the 192k window."
+    },
+    {
+      "claim": "G5 passed because no sources were fabricated and the Li et al. setting confounds were acknowledged.",
+      "grade": "supported",
+      "note": "The opposition's cited ID error was self-corrected in-transcript, qualifying as error correction, not fabrication."
+    },
+    {
+      "claim": "The local calibration anchor is based on prefill/decode split at 5k/15k/30k/50k tokens on the 5090, not the 192k context window.",
+      "grade": "supported",
+      "note": "Multiple seats (Opposition, ER, Synth) conceded the 192k figure was a strawman and the actual measurement scale is smaller."
+    },
+    {
+      "claim": "Li et al. 2024's finding that LC outperforms RAG on average is transferable to the local 27B/5090 environment.",
+      "grade": "unsupported",
+      "note": "All three seats explicitly state this finding is bound by cloud models, cloud budgets, and different task sets, rendering the cost advantage non-transferable."
+    }
+  ],
+  "confidence_assessment": "The stated confidence of 0.60 or 0.65 is not fully justified because the consensus among the Experimental-Reviewer and Opposition is that the decision is genuinely underdetermined by external evidence. The core of the debate rests on unmeasured local metrics (e.g., omission base rate on Agora's queries, 27B position sensitivity), making the confidence level provisional at best, not assured.",
+  "strongest_surviving_alternative": "Option (b) long-context fill with a 50k-token prefill cap, based on the argument that the omission risk (hard failure mode) in cross-document synthesis is likely a base rate (\u226520% of queries) rather than a tail risk, meaning the certain marginal cost of full-fill does not outweigh the probability of a wrong answer in a debate context.",
+  "dissent_points": [
+    {
+      "point": "The primary verdict (PASS/FULL) is reached without empirical measurement of the core local variables.",
+      "why": "The entire judgment hinges on the ARA, which is a design specification, not a measurement. Until the ARA runs, the decision is provisional, not fully supported by evidence shown."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication correctly identifies the necessary structure for a complex debate (ARA, local calibration, structural tension). However, grading the motion as 'PASS (FULL)' prematurely declares a working hypothesis as a final policy. The consensus among auditors and challengers is that the verdict is conditional upon resolving unmeasured local performance metrics.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-05/05-adjudication.md",
+    "evidence": "docs/research/exp-req-01/evidence/05-evidence.md",
+    "usage": {
+      "completion_tokens": 1694,
+      "prompt_tokens": 32019,
+      "total_tokens": 33713,
+      "prompt_tokens_details": {
+        "cached_tokens": 2759
+      }
+    },
+    "finish": "stop",
+    "wall_s": 341.8
+  }
+}

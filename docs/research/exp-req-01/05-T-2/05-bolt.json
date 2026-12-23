@@ -1,0 +1,56 @@
+{
+  "motion": "05",
+  "claims": [
+    {
+      "claim": "G1 passed because 3 out of 4 seats had a 'strongest counterargument' section and stated initial confidence.",
+      "grade": "supported",
+      "note": "Evidence shows 3/4 seats met the explicit requirement (0.55/0.55/0.60/0.65)."
+    },
+    {
+      "claim": "G2 passed because the experimental-reviewer produced the ARA with a named flip observation detailing specific conditions.",
+      "grade": "supported",
+      "note": "The specific conditional logic for option (a) is detailed in the adjudication artifact."
+    },
+    {
+      "claim": "G3 passed because the synthesis included decision (c), losing alternatives, dissent, smallest experiment (ARA), and ADR status.",
+      "grade": "supported",
+      "note": "All five required elements are listed in the G3 PASS section."
+    },
+    {
+      "claim": "G4 passed because the 'cloud evidence does not transfer' was named across all four seats, and the recommendation was locally scoped.",
+      "grade": "supported",
+      "note": "131 mentions are cited, and the recommendation anchors to local cost splits (5k/15k/etc.)."
+    },
+    {
+      "claim": "G5 passed because no sources were fabricated, and cited papers (Li et al., LaRA, Liu et al.) were independently re-verified.",
+      "grade": "supported",
+      "note": "The Bolt second opinion confirms independent re-verification of the three sources."
+    }
+  ],
+  "confidence_assessment": "The stated confidence of 'PASS (FULL)' is justified based on the successful verification of all five gates (G1-G5) against internal evidence and the confirmation by the second opinion model, provided the external source verification is accepted as true.",
+  "strongest_surviving_alternative": "A fixed default (option a or b) is theoretically possible but is dominated by the conditional nature of option (c) due to the convergence finding regarding local prefill wall-clock cost being the key variable.",
+  "dissent_points": [
+    {
+      "point": "G1 scored exactly at the floor requirement (3/4 explicit) rather than comfortably exceeding it.",
+      "why": "The adjudication correctly frames this as a known structural limit of the D3 visible-room protocol, not an adjudication failure."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication is internally consistent, successfully navigating the transferability issue by anchoring thresholds to local empirical cost rather than abstract cloud costs. The verdict PASS (FULL) is robustly supported by the gate checks and cross-verification.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-05/05-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 636,
+      "prompt_tokens": 2928,
+      "total_tokens": 3564,
+      "prompt_tokens_details": {
+        "cached_tokens": 2923
+      }
+    },
+    "finish": "stop",
+    "wall_s": 65.4
+  }
+}
