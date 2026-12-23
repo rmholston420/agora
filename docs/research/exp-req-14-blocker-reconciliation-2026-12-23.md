@@ -48,11 +48,17 @@ feature, a frozen integration-debt checklist, and the injector.
 
 ## 3. Remaining operator decisions (genuinely change the build)
 
-1. **Agent under test** — OpenHands vs mini-swe-agent vs Hermes.
-   Determines the injector mechanism (container kill at 50% of the
-   token budget vs session kill) and the container-arm launch
-   globals (`NETWORK_MODE`, `IMAGE_NAME`). Pre-register; result is
-   agent-specific.
+1. **Agent under test** — **DECIDED 2026-12-23: Hermes.** This
+   changes the lane framing: Hermes runs on `:8090` (mu_d) by
+   design, so the "no :8090" container-lane rationale applies only
+   to OpenHands/mini-swe. Context death for Hermes = kill the
+   session at 50% of the token budget, restart a fresh session in
+   the same workspace. The injector therefore tracks cumulative
+   token usage per arm and SIGKILLs the `hermes` process group at
+   the threshold (not a container kill). The `:8090` slot is the
+   agent's own model, so this burn is agent-inference, not a
+   debate seat — still subject to the ≥1 h pre-flight rule if it
+   runs long, and to the CPU-lane contention check (cbbench).
 2. **Human pins** — name the single standardized human evaluator
    for metric 5, and freeze the integration-debt review checklist
    (metric 4). Both are §9 freeze items; neither can be automated
