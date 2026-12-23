@@ -247,6 +247,12 @@ class RoomMemberIn(BaseModel):
     #: (frozen standing identity, not an overridable nudge). NULL for
     #: non-debate rooms (byte-identical to pre-ADR-0083).
     seat: str | None = Field(default=None, min_length=1, max_length=64)
+    #: ADR-0083 extension (EXP REQ 02, 2026-12-23): OPTIONAL per-seat
+    #: standing brief bound to this member only. Frozen into the member's
+    #: standing participation at session-open and rendered into that
+    #: member's role-instructions line at every activation. NULL for
+    #: non-debate rooms (byte-identical to pre-ADR-0083).
+    seat_brief: str | None = Field(default=None, min_length=1, max_length=8000)
 
 
 class RoomCreate(BaseModel):
@@ -272,6 +278,9 @@ class RoomMemberOut(BaseModel):
     #: ADR-0083 (B′-platform): operator-readable seat label (NULL for
     #: non-debate rooms).
     seat: str | None = None
+    #: ADR-0083 extension (EXP REQ 02): operator-readable per-seat standing
+    #: brief (NULL for non-debate rooms).
+    seat_brief: str | None = None
 
 
 # --- P9.7 / ADR-0042: external consequential actions (read folds into GET room) ---

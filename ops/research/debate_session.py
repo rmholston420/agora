@@ -696,6 +696,20 @@ async def main() -> int:
     seat_enforce = (
         os.environ.get("AGORA_DEBATE_SEAT_ENFORCE", "").strip().lower() in ("1", "true", "yes", "on")
     )
+    # EXP REQ 02: optional per-seat auditor brief (ADR-0083 extension).
+    # Loaded + validated HERE — before any agent is created or any GPU
+    # minute is spent — so a bad brief file aborts fail-closed.
+    auditor_brief_path = os.environ.get("AGORA_DEBATE_AUDITOR_BRIEF_FILE", "").strip()
+    auditor_brief: str | None = None
+    auditor_brief_sha256: str | None = None
+    if auditor_brief_path:
+        if not seat_enforce:
+            raise SystemExit(
+                "AGORA_DEBATE_AUDITOR_BRIEF_FILE requires AGORA_DEBATE_SEAT_ENFORCE=1 "
+                "(the brief renders only inside a bound seat's identity)"
+            )
+        auditor_brief, auditor_brief_sha256 = debate_arms.load_auditor_brief(auditor_brief_path)
+        _log(f"  auditor brief: {auditor_brief_path} sha256={auditor_brief_sha256}")
     for i, (enum_role, d1_label) in enumerate(seats):
         # The API agent-handle pattern is lowercase-only
         # ('^[a-z0-9][a-z0-9-_]{1,63}$'). Pilot motion ids are capitalized
@@ -710,6 +724,10 @@ async def main() -> int:
         member = {"agent_id": aid, "role": enum_role, **({"muted": True} if d1_label in muted else {})}
         if seat_enforce and arm in ("default", "independent_briefs", "deep"):
             member["seat"] = seat_assignments[i][1]
+            # EXP REQ 02: the minority-evidence item goes to the
+            # evidence-auditor seat ONLY — other seats never receive it.
+            if auditor_brief is not None and seat_assignments[i][1] == debate_arms.AUDITOR_SEAT:
+                member["seat_brief"] = auditor_brief
         members.append(member)
         author_map[aid] = d1_label
     _log(
@@ -789,6 +807,7 @@ async def main() -> int:
                 "room_id": room_id,
                 "run_id": run_id,
                 "profile_version_id": pvid,
+                "auditor_brief_sha256": auditor_brief_sha256,
                 "final_state": state,
                 "t_launch": t_launch,
                 "t_end": time.time(),

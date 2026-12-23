@@ -486,6 +486,13 @@ class ForumSessionService:
                 # round-1 nudge).
                 if m.seat is not None:
                     participation["seat"] = m.seat
+                # ADR-0083 extension (EXP REQ 02): freeze the per-seat
+                # standing brief alongside the seat. Gated on the seat's
+                # presence too — a brief without a seat has no render
+                # channel, and a seat without a brief is byte-identical
+                # to the ADR-0083 shape.
+                if m.seat is not None and m.seat_brief is not None:
+                    participation["seat_brief"] = m.seat_brief
                 session.add(
                     RunMember(
                         run_id=run.id,

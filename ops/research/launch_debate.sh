@@ -202,6 +202,17 @@ docker cp "$AGORA/ops/research/debate_session.py" agora-app-api:/tmp/debate_sess
 docker cp "$AGORA/ops/research/debate_arms.py" agora-app-api:/tmp/debate_arms.py
 docker cp "$AGORA/ops/research/seat_telemetry.py" agora-app-api:/tmp/seat_telemetry.py
 
+# EXP REQ 02: optional per-seat auditor brief. Copied into the container
+# and forwarded as AGORA_DEBATE_AUDITOR_BRIEF_FILE (fail-closed in the
+# driver if set but unreadable / without SEAT_ENFORCE).
+BRIEF_ENV_ARGS=()
+if [ -n "${AGORA_DEBATE_AUDITOR_BRIEF_FILE:-}" ]; then
+  [ -f "$AGORA/$AGORA_DEBATE_AUDITOR_BRIEF_FILE" ] || fail "auditor brief file not found: $AGORA/$AGORA_DEBATE_AUDITOR_BRIEF_FILE"
+  docker cp "$AGORA/$AGORA_DEBATE_AUDITOR_BRIEF_FILE" agora-app-api:/tmp/debate-$MOTION-brief.md
+  BRIEF_ENV_ARGS=(-e "AGORA_DEBATE_AUDITOR_BRIEF_FILE=/tmp/debate-$MOTION-brief.md")
+  note "auditor brief: ${AGORA_DEBATE_AUDITOR_BRIEF_FILE} (evidence-auditor seat only)"
+fi
+
 # Fire in the background (the debate is a 1-2h live-model run). The operator
 # starts this line with background=true + notify; here we just launch it and
 # hand back the state path so the transcript can be collected on completion.
@@ -278,6 +289,7 @@ if [ "${AGORA_DEBATE_DETACHED:-0}" = "1" ]; then
     "${EXEC_ARGS[@]}" \
     "${ARM_ENV_ARGS[@]}" \
     "${SEAT_ENV_ARGS[@]}" \
+    "${BRIEF_ENV_ARGS[@]}" \
     "${SHORT_ENV_ARGS[@]}" \
     agora-app-api python /tmp/debate_session.py &
   EXEC_PID=$!
@@ -287,6 +299,7 @@ else
     "${EXEC_ARGS[@]}" \
     "${ARM_ENV_ARGS[@]}" \
     "${SEAT_ENV_ARGS[@]}" \
+    "${BRIEF_ENV_ARGS[@]}" \
     "${SHORT_ENV_ARGS[@]}" \
     agora-app-api python /tmp/debate_session.py &
   EXEC_PID=$!

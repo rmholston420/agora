@@ -36,6 +36,9 @@ class MemberSpec:
     #: composition validation is role/stance-based and does not inspect the
     #: seat label (the seat is a per-member debate identity, not a role).
     seat: str | None = None
+    #: ADR-0083 extension (EXP REQ 02): per-seat standing brief, carried
+    #: like `seat` for persistence; rendered only for the bound member.
+    seat_brief: str | None = None
 
 
 def _counts(members: list[MemberSpec]) -> dict[ProtocolRole, int]:

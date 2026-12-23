@@ -52,6 +52,7 @@ rule (same class of failure as post-hoc gate rationalization).
 
 from __future__ import annotations
 
+import hashlib
 import os
 
 # (profile_key, seat_name) — profile keys are the §23.1 forum profile set.
@@ -197,6 +198,35 @@ DEEP_NUDGES: list[str] = [
         "candidates for operator curation only."
     ),
 ]
+
+
+#: The seat that receives a per-seat standing brief (EXP REQ 02). The
+#: brief rides the ADR-0083 seat-identity channel: visible only to this
+#: member's activations, never in the shared framing post.
+AUDITOR_SEAT = "evidence-auditor"
+#: RoomMemberIn.seat_brief cap (schemas.py) — a brief above this is a
+#: freeze violation, not a truncation candidate.
+MAX_SEAT_BRIEF_CHARS = 8000
+
+
+def load_auditor_brief(path: str) -> tuple[str, str]:
+    """Read a per-seat auditor brief file; return ``(text, sha256_hex)``.
+
+    Fail-closed (EXP REQ 02 freeze discipline): a missing/unreadable
+    file, an empty brief, or one over the schema cap aborts BEFORE any
+    GPU minute is spent — the manipulation must never silently degrade
+    to a shared-framing run.
+    """
+    try:
+        with open(path) as f:
+            text = f.read().strip()
+    except OSError as exc:
+        raise SystemExit(f"AGORA_DEBATE_AUDITOR_BRIEF_FILE={path!r} unreadable: {exc}") from exc
+    if not text:
+        raise SystemExit(f"AGORA_DEBATE_AUDITOR_BRIEF_FILE={path!r} is empty")
+    if len(text) > MAX_SEAT_BRIEF_CHARS:
+        raise SystemExit(f"auditor brief {path!r} is {len(text)} chars (> {MAX_SEAT_BRIEF_CHARS} cap)")
+    return text, hashlib.sha256(text.encode()).hexdigest()
 
 
 def resolve_arm() -> str:

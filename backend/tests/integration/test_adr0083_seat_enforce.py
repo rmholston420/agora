@@ -268,3 +268,70 @@ async def test_seat_frozen_into_participation_and_rendered(client: TestClient, s
         # The base forum role still leads the line (seat is appended, not a
         # replacement — permissions derive from the participant role, unchanged).
         assert line.startswith("participant"), f"role line must still start with the forum role: {line!r}"
+
+
+# --- (e) EXP REQ 02: per-seat standing brief (ADR-0083 extension) ------------
+#
+# A seat_brief bound to ONE member at room-create is frozen into that
+# member's standing participation and rendered only into THAT member's
+# role-instructions line. Other seats see no trace of it. A brief
+# without a seat has no render channel and is not frozen.
+
+_BRIEF = "MINORITY-EVIDENCE ITEM (planted): the 2019 replication failed to reproduce the effect."
+
+
+def _room_with_brief(client: TestClient, *, with_seat: bool) -> tuple[dict, list[dict]]:
+    prof = mk_profile(client)
+    vid = prof["current_version_id"]
+    agents = [mk_agent(client, r, vid) for r in _ROLES]
+    members = []
+    for i, (a, role, seat) in enumerate(zip(agents, _ROLES, _SEATS, strict=True)):
+        m: dict = {"agent_id": a["id"], "role": role}
+        if with_seat:
+            m["seat"] = seat
+        if i == 0:
+            m["seat_brief"] = _BRIEF
+        members.append(m)
+    return _create_room(client, members), agents
+
+
+async def test_seat_brief_frozen_and_rendered_only_for_bound_member(
+    client: TestClient, session_factory
+) -> None:
+    room, agents = _room_with_brief(client, with_seat=True)
+    rid = room["id"]
+    run_id = await _create_forum_session(session_factory, rid)
+
+    for i, a in enumerate(agents):
+        part = await _participation_for(session_factory, run_id, a["id"])
+        line = await _role_instructions(session_factory, rid, run_id, a["id"])
+        if i == 0:
+            assert part.get("seat_brief") == _BRIEF, f"brief not frozen: {part!r}"
+            assert "STANDING BRIEF (yours alone" in line, f"brief block missing: {line!r}"
+            assert _BRIEF in line, f"brief text missing from render: {line!r}"
+        else:
+            assert "seat_brief" not in part, f"brief leaked into {a['id']}: {part!r}"
+            assert "STANDING BRIEF" not in line, f"brief leaked into render for {a['id']}: {line!r}"
+            assert _BRIEF not in line
+
+
+async def test_seat_brief_without_seat_is_not_frozen(client: TestClient, session_factory) -> None:
+    room, agents = _room_with_brief(client, with_seat=False)
+    run_id = await _create_forum_session(session_factory, room["id"])
+    part = await _participation_for(session_factory, run_id, agents[0]["id"])
+    assert "seat_brief" not in part, f"brief must not freeze without a seat: {part!r}"
+
+
+async def test_seat_brief_over_cap_rejected(client: TestClient) -> None:
+    prof = mk_profile(client)
+    agent = mk_agent(client, _ROLES[0], prof["current_version_id"])
+    r = client.post(
+        "/api/rooms",
+        headers={"Idempotency-Key": f"brief-cap-{runid()}"},
+        json={
+            "title": f"brief-cap-{runid()}",
+            "mode": "open_forum",
+            "members": [{"agent_id": agent["id"], "role": _ROLES[0], "seat_brief": "x" * 8001}],
+        },
+    )
+    assert r.status_code == 422, r.text

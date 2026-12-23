@@ -465,6 +465,14 @@ class RoomMember(Base):
     #: presence, so non-debate forums are byte-identical to pre-ADR-0083.
     #: Opt-in (nullable) — existing rows / callers carry NULL (no default).
     seat: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    #: ADR-0083 extension (EXP REQ 02, 2026-12-23): an OPTIONAL per-seat
+    #: standing brief (e.g. the minority-evidence item) bound to ONE member
+    #: at room-create. When present (with a seat), the session freezes it
+    #: into the member's standing participation and the context loader
+    #: renders it into that member's role-instructions line at EVERY
+    #: activation — visible ONLY to that seat, never in the shared framing
+    #: post. NULL for every non-debate room (byte-identical render).
+    seat_brief: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

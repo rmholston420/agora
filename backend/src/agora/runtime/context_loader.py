@@ -1032,6 +1032,15 @@ async def load_context_inputs(
                 f"general participant — {seat} is your identity here, not a claim "
                 f"to make."
             )
+            # ADR-0083 extension (EXP REQ 02): a per-seat standing brief
+            # rides INSIDE the seat's identity block — visible only to this
+            # member's activations, never in the shared framing post.
+            seat_brief = participation.get("seat_brief")
+            if seat_brief:
+                role_instructions += (
+                    f"\n\nSTANDING BRIEF (yours alone — do not assume other seats "
+                    f"have seen it):\n{seat_brief}"
+                )
         # Surface the forum's ACTIONABLE structure (IDs + state only — full
         # content is read via ``forum_read``) into the trusted run frame so the
         # model knows which threads/proposals/ballots exist without a new

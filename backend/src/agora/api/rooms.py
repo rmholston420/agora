@@ -241,7 +241,12 @@ async def _members_specs(session: AsyncSession, room_id: str) -> list[MemberSpec
             raise not_found("room member agent")
         specs.append(
             MemberSpec(
-                agent_id=m.agent_id, role=m.protocol_role, stance=m.initial_stance, muted=m.muted, seat=m.seat
+                agent_id=m.agent_id,
+                role=m.protocol_role,
+                stance=m.initial_stance,
+                muted=m.muted,
+                seat=m.seat,
+                seat_brief=m.seat_brief,
             )
         )
     return specs
@@ -288,7 +293,12 @@ async def create_room(body: RoomCreate, request: Request) -> Any:
     try:
         specs = [
             MemberSpec(
-                agent_id=m.agent_id, role=normalize_role(m.role), stance=m.stance, muted=m.muted, seat=m.seat
+                agent_id=m.agent_id,
+                role=normalize_role(m.role),
+                stance=m.stance,
+                muted=m.muted,
+                seat=m.seat,
+                seat_brief=m.seat_brief,
             )
             for m in body.members
         ]
@@ -327,6 +337,7 @@ async def create_room(body: RoomCreate, request: Request) -> Any:
                     initial_stance=sp.stance,
                     muted=sp.muted,
                     seat=sp.seat,
+                    seat_brief=sp.seat_brief,
                 )
             )
         await session.flush()
@@ -402,6 +413,7 @@ async def get_room(room_id: str, request: Request) -> Any:
                     handle=a.handle if a else None,
                     muted=m.muted,
                     seat=m.seat,
+                    seat_brief=m.seat_brief,
                 )
             )
         frame = None
@@ -565,6 +577,7 @@ async def add_member(room_id: str, body: RoomMemberIn, request: Request) -> Any:
                 initial_stance=body.stance,
                 muted=body.muted,
                 seat=body.seat,
+                seat_brief=body.seat_brief,
             )
         )
         await session.flush()
