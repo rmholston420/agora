@@ -1,5 +1,12 @@
 # Agora Build Status
 
+> **Historical T-series record — not a current-state source.** 105+
+> commits landed after 2026-12-15. Current state: audit +
+> 5-phase plan at `docs/research/agora-audit-and-implementation-plan-2026-12-23.md`
+> (Phase 0 closed 2026-12-23, `92ea951`: unit 2264 / integration 927 /
+> frontend 395 + build green from a dirty ambient env; Phase 1 gated on
+> r3-retry4 completion). This table records task history only.
+
 Authoritative build contract: `docs/spec/AGORA_SPEC.md`.
 Rules: task IDs and actual results (including failures) are recorded here. Unrun tests are `NOT RUN`, not passed. Phase gates require operator sign-off.
 
