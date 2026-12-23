@@ -1,0 +1,190 @@
+{
+ "experiment": "EXP REQ 16",
+ "frozen": "2026-12-22",
+ "seed": "exp-req-16/v1",
+ "source": "princeton-nlp/SWE-bench_Verified config=default split=test (500)",
+ "selection": "stratified by repo, round-robin over sha256(seed:instance_id)",
+ "split": "10 lowest-hash -> held-out (sealed file); 30 -> tuning",
+ "tuning": [
+  {
+   "instance_id": "pydata__xarray-7233",
+   "repo": "pydata/xarray",
+   "base_commit": "51d37d1be95547059251076b3fadaa317750aab3",
+   "version": "2022.09"
+  },
+  {
+   "instance_id": "sphinx-doc__sphinx-9367",
+   "repo": "sphinx-doc/sphinx",
+   "base_commit": "6918e69600810a4664e53653d6ff0290c3c4a788",
+   "version": "4.1"
+  },
+  {
+   "instance_id": "pylint-dev__pylint-6528",
+   "repo": "pylint-dev/pylint",
+   "base_commit": "273a8b25620467c1e5686aa8d2a1dbb8c02c78d0",
+   "version": "2.14"
+  },
+  {
+   "instance_id": "sphinx-doc__sphinx-7590",
+   "repo": "sphinx-doc/sphinx",
+   "base_commit": "2e506c5ab457cba743bb47eb5b8c8eb9dd51d23d",
+   "version": "3.1"
+  },
+  {
+   "instance_id": "pydata__xarray-3151",
+   "repo": "pydata/xarray",
+   "base_commit": "118f4d996e7711c9aced916e6049af9f28d5ec66",
+   "version": "0.12"
+  },
+  {
+   "instance_id": "matplotlib__matplotlib-25287",
+   "repo": "matplotlib/matplotlib",
+   "base_commit": "f8ffce6d44127d4ea7d6491262ab30046b03294b",
+   "version": "3.7"
+  },
+  {
+   "instance_id": "mwaskom__seaborn-3069",
+   "repo": "mwaskom/seaborn",
+   "base_commit": "54cab15bdacfaa05a88fbc5502a5b322d99f148e",
+   "version": "0.12"
+  },
+  {
+   "instance_id": "pytest-dev__pytest-5787",
+   "repo": "pytest-dev/pytest",
+   "base_commit": "955e54221008aba577ecbaefa15679f6777d3bf8",
+   "version": "5.1"
+  },
+  {
+   "instance_id": "pytest-dev__pytest-7490",
+   "repo": "pytest-dev/pytest",
+   "base_commit": "7f7a36478abe7dd1fa993b115d22606aa0e35e88",
+   "version": "6.0"
+  },
+  {
+   "instance_id": "sympy__sympy-19040",
+   "repo": "sympy/sympy",
+   "base_commit": "b9179e80d2daa1bb6cba1ffe35ca9e6612e115c9",
+   "version": "1.6"
+  },
+  {
+   "instance_id": "pydata__xarray-4629",
+   "repo": "pydata/xarray",
+   "base_commit": "a41edc7bf5302f2ea327943c0c48c532b12009bc",
+   "version": "0.12"
+  },
+  {
+   "instance_id": "sphinx-doc__sphinx-8593",
+   "repo": "sphinx-doc/sphinx",
+   "base_commit": "07983a5a8704ad91ae855218ecbda1c8598200ca",
+   "version": "3.5"
+  },
+  {
+   "instance_id": "astropy__astropy-8707",
+   "repo": "astropy/astropy",
+   "base_commit": "a85a0747c54bac75e9c3b2fe436b105ea029d6cf",
+   "version": "3.1"
+  },
+  {
+   "instance_id": "pytest-dev__pytest-7324",
+   "repo": "pytest-dev/pytest",
+   "base_commit": "19ad5889353c7f5f2b65cc2acd346b7a9e95dfcd",
+   "version": "5.4"
+  },
+  {
+   "instance_id": "scikit-learn__scikit-learn-15100",
+   "repo": "scikit-learn/scikit-learn",
+   "base_commit": "af8a6e592a1a15d92d77011856d5aa0ec4db4c6c",
+   "version": "0.22"
+  },
+  {
+   "instance_id": "psf__requests-1724",
+   "repo": "psf/requests",
+   "base_commit": "1ba83c47ce7b177efe90d5f51f7760680f72eda0",
+   "version": "2.0"
+  },
+  {
+   "instance_id": "astropy__astropy-14365",
+   "repo": "astropy/astropy",
+   "base_commit": "7269fa3e33e8d02485a647da91a5a2a60a06af61",
+   "version": "5.1"
+  },
+  {
+   "instance_id": "astropy__astropy-13977",
+   "repo": "astropy/astropy",
+   "base_commit": "5250b2442501e6c671c6b380536f1edb352602d1",
+   "version": "5.1"
+  },
+  {
+   "instance_id": "scikit-learn__scikit-learn-10297",
+   "repo": "scikit-learn/scikit-learn",
+   "base_commit": "b90661d6a46aa3619d3eec94d5281f5888add501",
+   "version": "0.20"
+  },
+  {
+   "instance_id": "astropy__astropy-14598",
+   "repo": "astropy/astropy",
+   "base_commit": "80c3854a5f4f4a6ab86c03d9db7854767fcd83c1",
+   "version": "5.2"
+  },
+  {
+   "instance_id": "scikit-learn__scikit-learn-25931",
+   "repo": "scikit-learn/scikit-learn",
+   "base_commit": "e3d1f9ac39e4bf0f31430e779acc50fb05fe1b64",
+   "version": "1.3"
+  },
+  {
+   "instance_id": "pylint-dev__pylint-7080",
+   "repo": "pylint-dev/pylint",
+   "base_commit": "3c5eca2ded3dd2b59ebaf23eb289453b5d2930f0",
+   "version": "2.15"
+  },
+  {
+   "instance_id": "pydata__xarray-6599",
+   "repo": "pydata/xarray",
+   "base_commit": "6bb2b855498b5c68d7cca8cceb710365d58e6048",
+   "version": "2022.03"
+  },
+  {
+   "instance_id": "pylint-dev__pylint-8898",
+   "repo": "pylint-dev/pylint",
+   "base_commit": "1f8c4d9eb185c16a2c1d881c054f015e1c2eb334",
+   "version": "3.0"
+  },
+  {
+   "instance_id": "pylint-dev__pylint-4551",
+   "repo": "pylint-dev/pylint",
+   "base_commit": "99589b08de8c5a2c6cc61e13a37420a868c80599",
+   "version": "2.9"
+  },
+  {
+   "instance_id": "psf__requests-1142",
+   "repo": "psf/requests",
+   "base_commit": "22623bd8c265b78b161542663ee980738441c307",
+   "version": "1.1"
+  },
+  {
+   "instance_id": "psf__requests-1766",
+   "repo": "psf/requests",
+   "base_commit": "847735553aeda6e6633f2b32e14ba14ba86887a4",
+   "version": "2.0"
+  },
+  {
+   "instance_id": "psf__requests-2317",
+   "repo": "psf/requests",
+   "base_commit": "091991be0da19de9108dbe5e3752917fea3d7fdc",
+   "version": "2.4"
+  },
+  {
+   "instance_id": "mwaskom__seaborn-3187",
+   "repo": "mwaskom/seaborn",
+   "base_commit": "22cdfb0c93f8ec78492d87edb810f10cb7f57a31",
+   "version": "0.12"
+  },
+  {
+   "instance_id": "pallets__flask-5014",
+   "repo": "pallets/flask",
+   "base_commit": "7ee9ceb71e868944a46e1ff00b506772a53a4f1d",
+   "version": "2.3"
+  }
+ ]
+}

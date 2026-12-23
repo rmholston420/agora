@@ -1,0 +1,68 @@
+{
+ "experiment": "EXP REQ 16",
+ "SEALED": "Do not open until the final read (selection-overfit guard, component 1).",
+ "frozen": "2026-12-22",
+ "seed": "exp-req-16/v1",
+ "held_out": [
+  {
+   "instance_id": "sympy__sympy-17655",
+   "repo": "sympy/sympy",
+   "base_commit": "f5e965947af2410ded92cfad987aaf45262ea434",
+   "version": "1.5"
+  },
+  {
+   "instance_id": "sympy__sympy-15345",
+   "repo": "sympy/sympy",
+   "base_commit": "9ef28fba5b4d6d0168237c9c005a550e6dc27d81",
+   "version": "1.4"
+  },
+  {
+   "instance_id": "django__django-11749",
+   "repo": "django/django",
+   "base_commit": "350123f38c2b6217c38d70bfbd924a9ba3df1289",
+   "version": "3.0"
+  },
+  {
+   "instance_id": "django__django-15957",
+   "repo": "django/django",
+   "base_commit": "f387d024fc75569d2a4a338bfda76cc2f328f627",
+   "version": "4.2"
+  },
+  {
+   "instance_id": "django__django-15741",
+   "repo": "django/django",
+   "base_commit": "8c0886b068ba4e224dd78104b93c9638b860b398",
+   "version": "4.2"
+  },
+  {
+   "instance_id": "matplotlib__matplotlib-26291",
+   "repo": "matplotlib/matplotlib",
+   "base_commit": "fa68f46289adf4a8a4bc7ba97ded8258ec9d079c",
+   "version": "3.7"
+  },
+  {
+   "instance_id": "matplotlib__matplotlib-25332",
+   "repo": "matplotlib/matplotlib",
+   "base_commit": "66ba515e671638971bd11a34cff12c107a437e0b",
+   "version": "3.7"
+  },
+  {
+   "instance_id": "django__django-14373",
+   "repo": "django/django",
+   "base_commit": "b1a4b1f0bdf05adbd3dc4dde14228e68da54c1a3",
+   "version": "4.0"
+  },
+  {
+   "instance_id": "matplotlib__matplotlib-24570",
+   "repo": "matplotlib/matplotlib",
+   "base_commit": "8f0003ae902952372824c9917975fb372c026a42",
+   "version": "3.6"
+  },
+  {
+   "instance_id": "pytest-dev__pytest-10051",
+   "repo": "pytest-dev/pytest",
+   "base_commit": "aa55975c7d3f6c9f6d7f68accc41bb7cadf0eb9a",
+   "version": "7.2"
+  }
+ ]
+}
