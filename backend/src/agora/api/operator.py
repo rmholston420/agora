@@ -17,12 +17,25 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, Field
 
 from agora.db.session import session_scope
-from agora.services import operator_backlog, operator_preflight
+from agora.services import operator_backlog, operator_drain, operator_preflight
 
 router = APIRouter(tags=["operator"])
+
+
+class DrainRequest(BaseModel):
+    """Fail-closed: dry_run defaults True; mutation needs dry_run=False
+    AND confirm=True. Budget reset is opt-in."""
+
+    dry_run: bool = True
+    confirm: bool = False
+    fail_queued_activations: bool = True
+    consume_open_wakes: bool = True
+    reset_today_budgets: bool = False
+    max_rows: int = Field(default=operator_drain.DEFAULT_MAX_ROWS, ge=1)
 
 
 @router.get("/api/operator/preflight")
@@ -41,3 +54,26 @@ async def backlog(request: Request) -> Any:
     nonterminal runs, and today's global_social spend. Read-only."""
     async with session_scope(request.app.state.session_factory) as session:
         return await operator_backlog.fetch_backlog(session)
+
+
+@router.post("/api/operator/drain")
+async def drain(request: Request, body: DrainRequest) -> Any:
+    """Drain queued activations / open wake_items / (opt-in) today's
+    global_social spend. Dry-run by default; 400 without confirm, 409
+    when a live run or oversized count refuses."""
+    if not body.dry_run and not body.confirm:
+        raise HTTPException(
+            status_code=400, detail="mutation requires confirm=true (dry_run defaults to true)"
+        )
+    opts = operator_drain.DrainOptions(
+        dry_run=body.dry_run,
+        fail_queued_activations=body.fail_queued_activations,
+        consume_open_wakes=body.consume_open_wakes,
+        reset_today_budgets=body.reset_today_budgets,
+        max_rows=body.max_rows,
+    )
+    async with session_scope(request.app.state.session_factory) as session:
+        result = await operator_drain.drain(session, opts=opts)
+    if result["refusals"]:
+        raise HTTPException(status_code=409, detail=result)
+    return result
