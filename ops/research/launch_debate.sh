@@ -434,6 +434,7 @@ else
     fi
   fi
 fi
+rc=${rc:-0}
 note "=== driver exit=$rc at $(date '+%Y-%m-%d %H:%M:%S %Z') ==="
 
 # Pull the outputs out.

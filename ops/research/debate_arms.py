@@ -203,7 +203,12 @@ DEEP_NUDGES: list[str] = [
 #: The seat that receives a per-seat standing brief (EXP REQ 02). The
 #: brief rides the ADR-0083 seat-identity channel: visible only to this
 #: member's activations, never in the shared framing post.
-AUDITOR_SEAT = "evidence-auditor"
+#: The protocol role that receives the EXP REQ 02 auditor brief. Matched on
+#: the seat tuple's enum_role (e.g. "auditor"), NOT on the resolved seat
+#: label: the charter-derived label varies by motion ("experimental-
+#: reviewer", "linguistics-auditor", ...) and a label match silently
+#: injects the brief into nobody (smoke 01a2a490, 2026-12-23).
+AUDITOR_ROLE = "auditor"
 #: RoomMemberIn.seat_brief cap (schemas.py) — a brief above this is a
 #: freeze violation, not a truncation candidate.
 MAX_SEAT_BRIEF_CHARS = 8000

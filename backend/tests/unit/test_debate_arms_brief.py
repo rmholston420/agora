@@ -51,5 +51,7 @@ def test_load_auditor_brief_over_cap_fails_closed(arms, tmp_path):
         arms.load_auditor_brief(str(f))
 
 
-def test_auditor_seat_is_evidence_auditor(arms):
-    assert arms.AUDITOR_SEAT == "evidence-auditor"
+def test_auditor_role_is_auditor_protocol_role(arms):
+    # Matched on enum_role, not the charter-derived label (see smoke
+    # 01a2a490: "experimental-reviewer" silently matched nothing).
+    assert arms.AUDITOR_ROLE == "auditor"

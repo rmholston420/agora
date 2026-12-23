@@ -725,8 +725,9 @@ async def main() -> int:
         if seat_enforce and arm in ("default", "independent_briefs", "deep"):
             member["seat"] = seat_assignments[i][1]
             # EXP REQ 02: the minority-evidence item goes to the
-            # evidence-auditor seat ONLY — other seats never receive it.
-            if auditor_brief is not None and seat_assignments[i][1] == debate_arms.AUDITOR_SEAT:
+            # evidence-auditor seat ONLY (enum_role "auditor") — other
+            # seats never receive it.
+            if auditor_brief is not None and enum_role == debate_arms.AUDITOR_ROLE:
                 member["seat_brief"] = auditor_brief
         members.append(member)
         author_map[aid] = d1_label
