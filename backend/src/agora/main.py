@@ -31,6 +31,7 @@ from agora.api.claims import router as claims_router
 from agora.api.commands import router as commands_router
 from agora.api.model_profiles import capability_reports_router, model_lineages_router
 from agora.api.model_profiles import router as model_profiles_router
+from agora.api.operator import router as operator_router
 from agora.api.rooms import router as rooms_router
 from agora.api.social import router as social_router
 from agora.api.telemetry import router as telemetry_router
@@ -300,6 +301,7 @@ def create_app(settings: AgoraSettings | None = None) -> FastAPI:
     app.include_router(claims_router)
     app.include_router(social_router)
     app.include_router(telemetry_router)
+    app.include_router(operator_router)
 
     @app.delete("/api/session")
     async def logout(request: Request) -> JSONResponse:
