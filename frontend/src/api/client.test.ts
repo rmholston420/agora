@@ -70,6 +70,7 @@ describe("ApiError transport", () => {
     expect(JSON.parse(String(c.init.body))).toEqual({
       agent_id: "a1",
       role: "chair",
+      muted: false,
     });
   });
 

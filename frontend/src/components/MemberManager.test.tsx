@@ -47,6 +47,7 @@ describe("MemberManager", () => {
         agent_id: "a2",
         role: "auditor",
         stance: "skeptical",
+        muted: false,
       }),
     );
     expect(screen.queryByTestId("member-add-form")).toBeNull(); // form closes on success
@@ -65,6 +66,7 @@ describe("MemberManager", () => {
         agent_id: "a1",
         role: "investigator", // default role
         stance: null,
+        muted: false,
       }),
     );
   });
