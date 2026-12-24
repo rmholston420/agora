@@ -1,0 +1,23 @@
+{
+  "snapshot": {
+    "passages": 9154,
+    "approx_tokens": 339558,
+    "source_versions": 5845,
+    "alias_pairs": 70,
+    "entity_density": 1.5661248930710008,
+    "synthetic": false
+  },
+  "queries": {
+    "n": 200,
+    "sufficient": true
+  },
+  "mix": {
+    "n": 200,
+    "precise_lookup": 0.03,
+    "relational": 0.18,
+    "corpus_wide": 0.155
+  },
+  "decision": "(c) with narrow triggers (strata 3-4 only)",
+  "bias_declared": "Query mix reconstructed from Hermes session history (agent-generated / operator-to-agent traffic), not a neutral operator query log. Re-measure against a real query log if/when one accumulates.",
+  "provenance": "exp-req-07-frozen-protocol-2026-12-24.md"
+}
