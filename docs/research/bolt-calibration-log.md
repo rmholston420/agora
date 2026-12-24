@@ -1,6 +1,6 @@
 # Bolt second-opinion lane — series calibration log
 
-*Generated 2026-12-24 07:46 UTC from `docs/research/second-opinion/*.json` (59 Bolt draws over 58 unique motions; a-3 has 2 draws).*
+*Generated 2026-12-24 10:43 UTC from `docs/research/second-opinion/*.json` (59 Bolt draws over 58 unique motions; a-3 has 2 draws).*
 
 ## What this log is (and is not)
 
