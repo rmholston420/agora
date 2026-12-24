@@ -6,7 +6,13 @@
  * branch (no framing phase — ADR-0039).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -19,21 +25,49 @@ afterEach(() => {
 });
 
 const agents = [
-  { id: "a1", handle: "inv-1", display_name: "Inv 1", default_role: "investigator" },
+  {
+    id: "a1",
+    handle: "inv-1",
+    display_name: "Inv 1",
+    default_role: "investigator",
+  },
   { id: "a2", handle: "aud-1", display_name: "Aud 1", default_role: "auditor" },
-  { id: "a3", handle: "syn-1", display_name: "Syn 1", default_role: "synthesizer" },
-  { id: "a4", handle: "crit-1", display_name: "Crit 1", default_role: "critic" },
-  { id: "a5", handle: "inv-2", display_name: "Inv 2", default_role: "investigator" },
+  {
+    id: "a3",
+    handle: "syn-1",
+    display_name: "Syn 1",
+    default_role: "synthesizer",
+  },
+  {
+    id: "a4",
+    handle: "crit-1",
+    display_name: "Crit 1",
+    default_role: "critic",
+  },
+  {
+    id: "a5",
+    handle: "inv-2",
+    display_name: "Inv 2",
+    default_role: "investigator",
+  },
 ] as never[];
 
 function wrap() {
   vi.spyOn(api, "listAgents").mockResolvedValue(agents);
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: qc }, children);
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(QueryClientProvider, { client: qc }, children);
   const routes = createElement(
     MemoryRouter,
     { initialEntries: ["/rooms/new"] },
-    createElement(Routes, null, createElement(Route, { path: "/rooms/new", element: createElement(RoomWizard) })),
+    createElement(
+      Routes,
+      null,
+      createElement(Route, {
+        path: "/rooms/new",
+        element: createElement(RoomWizard),
+      }),
+    ),
   );
   return { qc, ...render(routes, { wrapper }) };
 }
@@ -65,7 +99,9 @@ describe("RoomWizard", () => {
     expect(screen.queryByTestId("composition-issues")).toBeNull();
     expect(screen.getByTestId("create-room")).toBeDisabled();
     // Pick all three agents → Create enables (with a title).
-    fireEvent.change(screen.getByTestId("room-title"), { target: { value: "T" } });
+    fireEvent.change(screen.getByTestId("room-title"), {
+      target: { value: "T" },
+    });
     setSelect("member-agent-0", "a1");
     setSelect("member-agent-1", "a2");
     setSelect("member-agent-2", "a3");
@@ -89,8 +125,17 @@ describe("RoomWizard", () => {
     fireEvent.click(screen.getByTestId("mode-debate"));
     expect(screen.getByTestId("mode-debate")).toBeChecked();
     // debate scaffold: investigator, investigator, critic, auditor, synthesizer
-    const roles = [0, 1, 2, 3, 4].map((i) => (screen.getByTestId(`member-role-${i}`) as HTMLSelectElement).value);
-    expect(roles).toEqual(["investigator", "investigator", "critic", "auditor", "synthesizer"]);
+    const roles = [0, 1, 2, 3, 4].map(
+      (i) =>
+        (screen.getByTestId(`member-role-${i}`) as HTMLSelectElement).value,
+    );
+    expect(roles).toEqual([
+      "investigator",
+      "investigator",
+      "critic",
+      "auditor",
+      "synthesizer",
+    ]);
     // The default debate scaffold has no chair, so the framing actor is the
     // operator (a chair would flip it to "moderator").
     expect(screen.getByTestId("framing-actor")).toHaveTextContent("operator");
@@ -100,9 +145,15 @@ describe("RoomWizard", () => {
     wrap();
     const create = vi
       .spyOn(api, "createRoom")
-      .mockResolvedValue({ id: "room-new", title: "T", mode: "research" } as never);
+      .mockResolvedValue({
+        id: "room-new",
+        title: "T",
+        mode: "research",
+      } as never);
     await screen.findByTestId("member-agent-0");
-    fireEvent.change(screen.getByTestId("room-title"), { target: { value: "Does X hold?" } });
+    fireEvent.change(screen.getByTestId("room-title"), {
+      target: { value: "Does X hold?" },
+    });
     setSelect("member-agent-0", "a1"); // investigator
     setSelect("member-agent-1", "a2"); // auditor
     setSelect("member-agent-2", "a3"); // synthesizer
@@ -123,18 +174,29 @@ describe("RoomWizard", () => {
     );
     // After creation the framing step appears.
     await screen.findByTestId("frame-objective");
-    expect(screen.getByTestId("goto-room")).toHaveAttribute("href", "/rooms/room-new");
+    expect(screen.getByTestId("goto-room")).toHaveAttribute(
+      "href",
+      "/rooms/room-new",
+    );
   });
 
   it("open_forum skips the framing step (ADR-0039) and goes straight to the run budget", async () => {
     wrap();
     const create = vi
       .spyOn(api, "createRoom")
-      .mockResolvedValue({ id: "room-forum", title: "F", mode: "open_forum" } as never);
+      .mockResolvedValue({
+        id: "room-forum",
+        title: "F",
+        mode: "open_forum",
+      } as never);
     await screen.findByTestId("mode-open_forum");
     fireEvent.click(screen.getByTestId("mode-open_forum"));
-    expect(screen.getByTestId("framing-actor")).toHaveTextContent("none (no framing phase)");
-    fireEvent.change(screen.getByTestId("room-title"), { target: { value: "Open discussion" } });
+    expect(screen.getByTestId("framing-actor")).toHaveTextContent(
+      "none (no framing phase)",
+    );
+    fireEvent.change(screen.getByTestId("room-title"), {
+      target: { value: "Open discussion" },
+    });
     // open_forum needs 3 members (any role); pick agents.
     setSelect("member-agent-0", "a1");
     setSelect("member-agent-1", "a2");
@@ -152,25 +214,115 @@ describe("RoomWizard", () => {
     wrap();
     const create = vi
       .spyOn(api, "createRoom")
-      .mockResolvedValue({ id: "room-fr", title: "F", mode: "research" } as never);
-    const submitFrame = vi.spyOn(api, "submitFrame").mockResolvedValue({ ok: true } as never);
+      .mockResolvedValue({
+        id: "room-fr",
+        title: "F",
+        mode: "research",
+      } as never);
+    const submitFrame = vi
+      .spyOn(api, "submitFrame")
+      .mockResolvedValue({ ok: true } as never);
     await screen.findByTestId("member-agent-0");
-    fireEvent.change(screen.getByTestId("room-title"), { target: { value: "F" } });
+    fireEvent.change(screen.getByTestId("room-title"), {
+      target: { value: "F" },
+    });
     setSelect("member-agent-0", "a1");
     setSelect("member-agent-1", "a2");
     setSelect("member-agent-2", "a3");
     fireEvent.click(screen.getByTestId("create-room"));
-    await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({ title: "F", mode: "research" })));
+    await waitFor(() =>
+      expect(create).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "F", mode: "research" }),
+      ),
+    );
     // Framing step appears; the run budget is gated behind submit-frame.
     await screen.findByTestId("frame-objective");
     expect(screen.queryByTestId("start-run")).toBeNull();
     // Submit button is disabled without an objective.
     expect(screen.getByTestId("submit-frame")).toBeDisabled();
-    fireEvent.change(screen.getByTestId("frame-objective"), { target: { value: "Reach a verdict" } });
+    fireEvent.change(screen.getByTestId("frame-objective"), {
+      target: { value: "Reach a verdict" },
+    });
     expect(screen.getByTestId("submit-frame")).toBeEnabled();
     fireEvent.click(screen.getByTestId("submit-frame"));
-    await waitFor(() => expect(submitFrame).toHaveBeenCalledWith("room-fr", expect.objectContaining({ objective: "Reach a verdict" })));
+    await waitFor(() =>
+      expect(submitFrame).toHaveBeenCalledWith(
+        "room-fr",
+        expect.objectContaining({ objective: "Reach a verdict" }),
+      ),
+    );
     // After framing succeeds, the run budget + start appear.
     await screen.findByTestId("start-run");
+  });
+
+  it("U02: a generic create failure stays visible and preserves input", async () => {
+    wrap();
+    vi.spyOn(api, "createRoom").mockRejectedValue(
+      Object.assign(new Error("500"), { status: 500 }),
+    );
+    await screen.findByTestId("member-agent-0");
+    fireEvent.change(screen.getByTestId("room-title"), {
+      target: { value: "Keep me" },
+    });
+    setSelect("member-agent-0", "a1");
+    setSelect("member-agent-1", "a2");
+    setSelect("member-agent-2", "a3");
+    fireEvent.click(screen.getByTestId("create-room"));
+    const err = await screen.findByTestId("create-error");
+    expect(err).toHaveTextContent("server reported an error (500)");
+    expect(screen.queryByTestId("composition-issues")).toBeNull();
+    expect(screen.getByTestId("room-title")).toHaveValue("Keep me");
+  });
+
+  it("U03: server composition issues clear when a member is edited", async () => {
+    wrap();
+    vi.spyOn(api, "createRoom").mockRejectedValue(
+      new Error('422 ({"issues":["server says: duplicate member"]})'),
+    );
+    await screen.findByTestId("member-agent-0");
+    fireEvent.change(screen.getByTestId("room-title"), {
+      target: { value: "T" },
+    });
+    setSelect("member-agent-0", "a1");
+    setSelect("member-agent-1", "a2");
+    setSelect("member-agent-2", "a3");
+    fireEvent.click(screen.getByTestId("create-room"));
+    expect(await screen.findByTestId("composition-issues")).toHaveTextContent(
+      "duplicate member",
+    );
+    // A stance edit on the investigator revalidates: the stale server issue
+    // disappears and local validation is still clean.
+    fireEvent.change(screen.getByTestId("member-stance-0"), {
+      target: { value: "skeptical" },
+    });
+    expect(screen.queryByTestId("composition-issues")).toBeNull();
+  });
+
+  it("U02: a frame failure stays visible beside the goal step", async () => {
+    wrap();
+    vi.spyOn(api, "createRoom").mockResolvedValue({
+      id: "room-fe",
+      title: "F",
+      mode: "research",
+    } as never);
+    vi.spyOn(api, "submitFrame").mockRejectedValue(
+      new TypeError("fetch failed"),
+    );
+    await screen.findByTestId("member-agent-0");
+    fireEvent.change(screen.getByTestId("room-title"), {
+      target: { value: "F" },
+    });
+    setSelect("member-agent-0", "a1");
+    setSelect("member-agent-1", "a2");
+    setSelect("member-agent-2", "a3");
+    fireEvent.click(screen.getByTestId("create-room"));
+    await screen.findByTestId("frame-objective");
+    fireEvent.change(screen.getByTestId("frame-objective"), {
+      target: { value: "Goal" },
+    });
+    fireEvent.click(screen.getByTestId("submit-frame"));
+    const err = await screen.findByTestId("frame-error");
+    expect(err).toHaveTextContent("connection failed");
+    expect(screen.getByTestId("frame-objective")).toHaveValue("Goal");
   });
 });

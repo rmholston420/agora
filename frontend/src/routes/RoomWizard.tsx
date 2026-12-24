@@ -43,7 +43,8 @@ export function RoomWizard() {
   const [members, setMembers] = useState<MemberDraft[]>(() =>
     Array.from({ length: MIN_MEMBERS.research }, (_, i) => ({
       agentId: "",
-      role: (["investigator", "auditor", "synthesizer"][i] ?? "investigator") as MemberDraft["role"],
+      role: (["investigator", "auditor", "synthesizer"][i] ??
+        "investigator") as MemberDraft["role"],
       stance: null,
     })),
   );
@@ -55,20 +56,34 @@ export function RoomWizard() {
   const [autoPhaseExit, setAutoPhaseExit] = useState(true);
   const [createdRoomId, setCreatedRoomId] = useState<string | null>(null);
   const [serverIssues, setServerIssues] = useState<string[] | null>(null);
+  const [createError, setCreateError] = useState<string | null>(null);
+  const [frameError, setFrameError] = useState<string | null>(null);
+  const [startError, setStartError] = useState<string | null>(null);
 
   // P9.4 / ADR-0039: an open forum has no framing phase — the wizard skips
   // the operator-framing step and the run starts directly in OPEN_FORUM.
   const isForum = mode === "open_forum";
 
-  const agents = useQuery({ queryKey: ["agents"], queryFn: ({ signal }) => api.listAgents(signal) });
-  const agentsList = useMemo<AgentRow[]>(() => agents.data ?? [], [agents.data]);
+  const agents = useQuery({
+    queryKey: ["agents"],
+    queryFn: ({ signal }) => api.listAgents(signal),
+  });
+  const agentsList = useMemo<AgentRow[]>(
+    () => agents.data ?? [],
+    [agents.data],
+  );
   // P1: the agent list is unbounded (20k+) — rendering every one as an <option>
   // per member row makes the native select janky to open. A shared search
   // field narrows each select to matches; unsearched, each shows a bounded
   // default (the full list is still reachable by typing the handle).
   const [agentQuery, setAgentQuery] = useState("");
   const agentOptions = useMemo(
-    () => filteredCapped(agentsList, agentQuery, (a) => `${a.handle} ${a.display_name}`),
+    () =>
+      filteredCapped(
+        agentsList,
+        agentQuery,
+        (a) => `${a.handle} ${a.display_name}`,
+      ),
     [agentsList, agentQuery],
   );
 
@@ -80,8 +95,11 @@ export function RoomWizard() {
     members.every((m) => m.agentId.length > 0) &&
     issues.length === 0;
 
-  const setMember = (idx: number, patch: Partial<MemberDraft>): void =>
+  const setMember = (idx: number, patch: Partial<MemberDraft>): void => {
+    // U03: any member edit invalidates stale server-side composition issues.
+    setServerIssues(null);
     setMembers((ms) => ms.map((m, i) => (i === idx ? { ...m, ...patch } : m)));
+  };
 
   const changeMode = (next: RoomMode): void => {
     setMode(next);
@@ -94,8 +112,20 @@ export function RoomWizard() {
         ? ["investigator", "auditor", "synthesizer"]
         : next === "open_forum"
           ? ["investigator", "investigator", "investigator"]
-          : ["investigator", "investigator", "critic", "auditor", "synthesizer"];
-    setMembers(base.map((role) => ({ agentId: "", role: role as MemberDraft["role"], stance: null })));
+          : [
+              "investigator",
+              "investigator",
+              "critic",
+              "auditor",
+              "synthesizer",
+            ];
+    setMembers(
+      base.map((role) => ({
+        agentId: "",
+        role: role as MemberDraft["role"],
+        stance: null,
+      })),
+    );
   };
 
   // --- mutations -------------------------------------------------------------
@@ -105,44 +135,66 @@ export function RoomWizard() {
         title: title.trim(),
         topic: topic.trim() || null,
         mode,
-        members: members.map((m) => ({ agent_id: m.agentId, role: m.role, stance: m.stance || null, muted: false })),
+        members: members.map((m) => ({
+          agent_id: m.agentId,
+          role: m.role,
+          stance: m.stance || null,
+          muted: false,
+        })),
       }),
     onSuccess: (room) => {
       setCreatedRoomId(room.id);
       setServerIssues(null);
+      setCreateError(null);
       pushToast(`“${room.title}” created`);
       qc.invalidateQueries({ queryKey: ["rooms"] });
     },
     onError: (e: Error) => {
-      setServerIssues(extractIssues(e));
+      // U02: server composition issues show as issues; anything else (rejected
+      // request, connection failure) must remain visible as a persistent
+      // error beside the action instead of vanishing.
+      const issues = extractIssues(e);
+      setServerIssues(issues);
+      setCreateError(issues ? null : describeMutationError(e));
     },
   });
 
   const frameMut = useMutation({
     mutationFn: () =>
-      api.submitFrame(
-        createdRoomId as string,
-        {
-          objective: frameObjective.trim(),
-          scope: frameScope.trim() || undefined,
-          deliverable: frameDeliverable.trim() || undefined,
-          constraints: frameConstraints.trim() || undefined,
-        },
-      ),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["room", createdRoomId] }),
+      api.submitFrame(createdRoomId as string, {
+        objective: frameObjective.trim(),
+        scope: frameScope.trim() || undefined,
+        deliverable: frameDeliverable.trim() || undefined,
+        constraints: frameConstraints.trim() || undefined,
+      }),
+    onSuccess: () => {
+      setFrameError(null);
+      qc.invalidateQueries({ queryKey: ["room", createdRoomId] });
+    },
+    onError: (e: Error) => setFrameError(describeMutationError(e)),
   });
 
   const startMut = useMutation({
-    mutationFn: () => api.startRun(createdRoomId as string, { max_activations: maxActivations }, {}, undefined, autoPhaseExit),
+    mutationFn: () =>
+      api.startRun(
+        createdRoomId as string,
+        { max_activations: maxActivations },
+        {},
+        undefined,
+        autoPhaseExit,
+      ),
     onSuccess: () => {
+      setStartError(null);
       pushToast("Run started");
       qc.invalidateQueries({ queryKey: ["rooms"] });
       qc.invalidateQueries({ queryKey: ["room", createdRoomId] });
       nav(`/rooms/${createdRoomId}`);
     },
+    onError: (e: Error) => setStartError(describeMutationError(e)),
   });
 
-  const frameValid = createdRoomId !== null && frameObjective.trim().length >= 1;
+  const frameValid =
+    createdRoomId !== null && frameObjective.trim().length >= 1;
 
   return (
     <main className="card">
@@ -153,7 +205,8 @@ export function RoomWizard() {
           </Link>
           <h1>New discussion</h1>
           <p className="page-desc">
-            Three quick steps: what you're discussing, who's in the room, and how it runs.
+            Three quick steps: what you're discussing, who's in the room, and
+            how it runs.
           </p>
         </div>
       </header>
@@ -172,12 +225,18 @@ export function RoomWizard() {
             />
             <span>
               <strong>{plainMode(m)}</strong>
-              <span className="muted mode-desc"> — {MODE_DESCRIPTIONS[m] ?? m}</span>
+              <span className="muted mode-desc">
+                {" "}
+                — {MODE_DESCRIPTIONS[m] ?? m}
+              </span>
             </span>
           </label>
         ))}
         <p className="muted">
-          Framing actor: <strong data-testid="framing-actor">{framingActor(mode, members)}</strong>
+          Framing actor:{" "}
+          <strong data-testid="framing-actor">
+            {framingActor(mode, members)}
+          </strong>
         </p>
       </section>
 
@@ -233,64 +292,92 @@ export function RoomWizard() {
             </tr>
           </thead>
           <tbody>
-            {members.map((m, i) => (
-              <tr key={i}>
-                <td>
-                  <select
-                    data-testid={`member-agent-${i}`}
-                    value={m.agentId}
-                    disabled={createdRoomId !== null}
-                    onChange={(e) => setMember(i, { agentId: e.target.value })}
-                  >
-                    <option value="">— pick agent —</option>
-                    {agentOptions.map((a) => (
-                      <option key={a.id} value={a.id}>
-                        {a.handle}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-                <td>
-                  <select
-                    data-testid={`member-role-${i}`}
-                    value={m.role}
-                    disabled={createdRoomId !== null}
-                    onChange={(e) => setMember(i, { role: e.target.value as MemberDraft["role"] })}
-                  >
-                    {ROLES.map((r) => (
-                      <option key={r} value={r}>
-                        {r}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-                <td>
-                  <input
-                    data-testid={`member-stance-${i}`}
-                    value={m.stance ?? ""}
-                    disabled={createdRoomId !== null || m.role !== "investigator"}
-                    onChange={(e) => setMember(i, { stance: e.target.value || null })}
-                  />
-                </td>
-                <td>
-                  <button
-                    className="btn btn-danger"
-                    data-testid={`member-remove-${i}`}
-                    disabled={createdRoomId !== null || members.length <= 1}
-                    onClick={() => setMembers((ms) => ms.filter((_, j) => j !== i))}
-                  >
-                    ✕
-                  </button>
-                </td>
-              </tr>
-            ))}
+            {members.map((m, i) => {
+              // U03: the row's own selection must survive a search that
+              // filters it out of the shared option list.
+              const selected = agentsList.find((a) => a.id === m.agentId);
+              const opts =
+                selected && !agentOptions.some((a) => a.id === selected.id)
+                  ? [...agentOptions, selected]
+                  : agentOptions;
+              return (
+                <tr key={i}>
+                  <td>
+                    <select
+                      data-testid={`member-agent-${i}`}
+                      value={m.agentId}
+                      disabled={createdRoomId !== null}
+                      onChange={(e) =>
+                        setMember(i, { agentId: e.target.value })
+                      }
+                    >
+                      <option value="">— pick agent —</option>
+                      {opts.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.handle}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>
+                    <select
+                      data-testid={`member-role-${i}`}
+                      value={m.role}
+                      disabled={createdRoomId !== null}
+                      onChange={(e) =>
+                        setMember(i, {
+                          role: e.target.value as MemberDraft["role"],
+                        })
+                      }
+                    >
+                      {ROLES.map((r) => (
+                        <option key={r} value={r}>
+                          {r}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                  <td>
+                    <input
+                      data-testid={`member-stance-${i}`}
+                      value={m.stance ?? ""}
+                      disabled={
+                        createdRoomId !== null || m.role !== "investigator"
+                      }
+                      onChange={(e) =>
+                        setMember(i, { stance: e.target.value || null })
+                      }
+                    />
+                  </td>
+                  <td>
+                    <button
+                      className="btn btn-danger"
+                      data-testid={`member-remove-${i}`}
+                      disabled={createdRoomId !== null || members.length <= 1}
+                      onClick={() => {
+                        setServerIssues(null);
+                        setMembers((ms) => ms.filter((_, j) => j !== i));
+                      }}
+                    >
+                      ✕
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
         <button
           className="btn"
           data-testid="member-add"
           disabled={createdRoomId !== null || members.length >= 6}
-          onClick={() => setMembers((ms) => [...ms, { agentId: "", role: "investigator", stance: null }])}
+          onClick={() => {
+            setServerIssues(null);
+            setMembers((ms) => [
+              ...ms,
+              { agentId: "", role: "investigator", stance: null },
+            ]);
+          }}
         >
           + add member
         </button>
@@ -315,6 +402,14 @@ export function RoomWizard() {
         {createMut.isPending ? "creating…" : "Create discussion"}
       </button>
 
+      {createError !== null && (
+        <p role="alert" data-testid="create-error">
+          Could not create the discussion: {createError} Your input is preserved
+          — fix the cause and try again; no duplicate discussion will be
+          created.
+        </p>
+      )}
+
       {createdRoomId && !isForum && (
         <section aria-label="frame" className="wizard-next">
           <h2>3 · Set the goal</h2>
@@ -329,7 +424,11 @@ export function RoomWizard() {
           </label>
           <label>
             Scope
-            <input data-testid="frame-scope" value={frameScope} onChange={(e) => setFrameScope(e.target.value)} />
+            <input
+              data-testid="frame-scope"
+              value={frameScope}
+              onChange={(e) => setFrameScope(e.target.value)}
+            />
           </label>
           <label>
             Deliverable
@@ -355,6 +454,12 @@ export function RoomWizard() {
           >
             {frameMut.isPending ? "saving…" : "Save goal"}
           </button>
+          {frameError !== null && (
+            <p role="alert" data-testid="frame-error">
+              Could not save the goal: {frameError} Your goal text is preserved
+              — try again.
+            </p>
+          )}
         </section>
       )}
 
@@ -381,7 +486,8 @@ export function RoomWizard() {
             Advance automatically (recommended)
           </label>
           <p className="muted">
-            Uncheck to keep the run in each phase until you step or pause it manually.
+            Uncheck to keep the run in each phase until you step or pause it
+            manually.
           </p>
           <button
             className="btn btn-primary"
@@ -391,12 +497,21 @@ export function RoomWizard() {
           >
             {startMut.isPending ? "starting…" : "Start discussion"}
           </button>
+          {startError !== null && (
+            <p role="alert" data-testid="start-error">
+              Could not start the discussion: {startError} The discussion itself
+              was created — retry starting it.
+            </p>
+          )}
         </section>
       )}
 
       {createdRoomId && (
         <p>
-          Discussion created: <Link to={`/rooms/${createdRoomId}`} data-testid="goto-room">open discussion</Link>
+          Discussion created:{" "}
+          <Link to={`/rooms/${createdRoomId}`} data-testid="goto-room">
+            open discussion
+          </Link>
         </p>
       )}
       <p>
@@ -406,6 +521,17 @@ export function RoomWizard() {
   );
 }
 
+/** Distinguish connection failure from a server rejection for U02 copy. */
+function describeMutationError(e: unknown): string {
+  const status = (e as { status?: number } | null)?.status;
+  if (typeof status === "number") {
+    return status >= 500
+      ? `the server reported an error (${status})`
+      : `the request was rejected (${status})`;
+  }
+  return "the connection failed";
+}
+
 /** Pull §14.2 `details.issues` out of a stable error body when present. */
 function extractIssues(e: unknown): string[] | null {
   const msg = e instanceof Error ? e.message : String(e);
@@ -413,7 +539,9 @@ function extractIssues(e: unknown): string[] | null {
   if (!m) return null;
   try {
     const detail = JSON.parse(m[1]) as { issues?: string[] };
-    return Array.isArray(detail.issues) && detail.issues.length > 0 ? detail.issues : null;
+    return Array.isArray(detail.issues) && detail.issues.length > 0
+      ? detail.issues
+      : null;
   } catch {
     return null;
   }
