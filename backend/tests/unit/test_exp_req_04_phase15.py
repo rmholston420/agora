@@ -73,6 +73,52 @@ def test_flip_rule_no_change_on_low_overlap() -> None:
     assert out["decision"] == "no-change"
 
 
+def test_default_query_vec_fn_normalizes(monkeypatch) -> None:
+    monkeypatch.setattr(
+        h,
+        "_post_json",
+        lambda url, payload, timeout=300: {"data": [{"embedding": [3.0, 4.0]}]},
+    )
+    vec = h.default_query_vec_fn("what is X?")
+    assert np.allclose(vec, [0.6, 0.8])
+
+
+def test_default_judge_fn_parses_digit_and_defaults_zero(monkeypatch) -> None:
+    task = {"id": "t1", "question": "q?"}
+    calls: list[tuple] = []
+
+    def fake_post(url, payload, timeout=300):
+        calls.append((url, payload))
+        return {"choices": [{"message": {"content": " 2 "}}]}
+
+    monkeypatch.setattr(h, "_post_json", fake_post)
+    monkeypatch.setattr(
+        h,
+        "load_corpus",
+        lambda: ([{"id": "p-0001", "title": "A", "abstract": "gold text"}], np.zeros((1, 2))),
+    )
+    assert h.default_judge_fn({"answer": "a"}, task, ["p-0001"]) == 2
+    assert "gold text" in calls[0][1]["messages"][0]["content"]
+
+    monkeypatch.setattr(
+        h,
+        "_post_json",
+        lambda url, payload, timeout=300: {"choices": [{"message": {"content": "not a grade"}}]},
+    )
+    assert h.default_judge_fn({"answer": "a"}, task, ["p-0001"]) == 0
+
+
+def test_run_phase15_defaults_to_http_clients(monkeypatch) -> None:
+    # None defaults must now resolve to the HTTP clients, not raise.
+    monkeypatch.setattr(h, "default_answer_fn", lambda *a: {"answer": "a", "cited_ids": []})
+    monkeypatch.setattr(h, "default_judge_fn", lambda *a: 1)
+    monkeypatch.setattr(h, "default_query_vec_fn", lambda q: np.array([1.0, 0.0]))
+    passages, vecs = _passages()
+    monkeypatch.setattr(h, "load_corpus", lambda: (passages, vecs))
+    out = h.run_phase15(answer_fn=lambda *a: {"answer": "a", "cited_ids": []})
+    assert "flip" in out
+
+
 def test_run_phase15_with_injected_fakes(monkeypatch) -> None:
     passages, vecs = _passages()
     monkeypatch.setattr(h, "load_corpus", lambda: (passages, vecs))

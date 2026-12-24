@@ -4,7 +4,8 @@
 corpus (477 passages, OpenAlex). Phase 1.5 = 4 passes, ~4 min on
 :8090. Zero-GPU build: retrieval, fidelity scoring, and the flip
 rule are pure; answer generation and the 0-2 correctness judge are
-injectable callables (HTTP defaults target :8090 / :8092).
+injectable callables (HTTP defaults target :8090 judge/answer,
+:8095 embedder).
 
 PERSONA_STYLES are UNFROZEN placeholders (style_label only, per the
 scope doc profile spec: cosmetic). Pre-register the three P1 styles
@@ -23,6 +24,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import urllib.request
 from pathlib import Path
 
@@ -188,6 +190,53 @@ def default_answer_fn(question: str, passages_text: str, persona_style: str, see
     return {"answer": text, "cited_ids": re.findall(r"\[(p-\d+)\]", text)}
 
 
+def default_query_vec_fn(question: str) -> np.ndarray:
+    """Default :8095 embedder (Qwen3-Embedding-0.6B). Vectors arrive
+    unnormalized; L2-normalize so cosine == dot product."""
+    out = _post_json(
+        f"{os.environ.get('AGORA_EMBED_BASE_URL', 'http://127.0.0.1:8095/v1')}/embeddings",
+        {"model": os.environ.get("AGORA_EMBED_MODEL", "qwen3-embedding-0.6b"), "input": question},
+        timeout=120,
+    )
+    vec = np.asarray(out["data"][0]["embedding"], dtype=np.float64)
+    norm = np.linalg.norm(vec)
+    return vec / norm if norm else vec
+
+
+JUDGE_RUBRIC = (
+    "You grade a research answer against the gold passages below. "
+    "Reply with exactly one digit: 2 = answer is correct and supported by the gold passages; "
+    "1 = partially correct or partly unsupported; 0 = incorrect or unsupported. "
+    "Digit only, no explanation."
+)
+
+
+def default_judge_fn(resp: dict, task: dict, gold_ids: list[str]) -> int:
+    """Frozen 0-2 correctness judge on :8090. Gold passage abstracts are
+    shown to the judge only (never to the answer model)."""
+    passages, _ = load_corpus()
+    by_id = {p["id"]: p for p in passages}
+    gold_text = "\n".join(
+        f"[{pid}] {by_id[pid]['title']}: {by_id[pid]['abstract'][:600]}" for pid in gold_ids if pid in by_id
+    )
+    prompt = (
+        f"{JUDGE_RUBRIC}\n\nQuestion: {task['question']}\n\n"
+        f"Gold passages:\n{gold_text}\n\nAnswer:\n{resp.get('answer', '')}"
+    )
+    out = _post_json(
+        f"{os.environ.get('AGORA_LLM_BASE_URL', 'http://127.0.0.1:8090/v1')}/chat/completions",
+        {
+            "model": os.environ.get("AGORA_LLM_MODEL", "mu_d"),
+            "max_tokens": 8,
+            "temperature": 0.0,
+            "messages": [{"role": "user", "content": prompt}],
+        },
+    )
+    text = (out["choices"][0]["message"].get("content") or "").strip()
+    m = re.search(r"\b([012])\b", text)
+    return int(m.group(1)) if m else 0
+
+
 def run_phase15(
     answer_fn=default_answer_fn,
     judge_fn=None,
@@ -196,15 +245,13 @@ def run_phase15(
     """Run the 4-pass Phase 1.5 grid. judge_fn(answer, task, gold_ids) -> 0..2.
 
     query_vec_fn(question) -> np.ndarray; default embeds via :8095
-    (Qwen3-0.6B). All three are injectable for offline testing.
+    (Qwen3-0.6B). judge_fn defaults to the frozen :8090 0-2 judge.
+    All three are injectable for offline testing.
     """
     if judge_fn is None:
-        raise NotImplementedError(
-            "Phase 1.5 requires a frozen 0-2 correctness judge; "
-            "pass judge_fn (gold passages are pre-registered in config, not the prompt)"
-        )
+        judge_fn = default_judge_fn
     if query_vec_fn is None:
-        raise NotImplementedError("Phase 1.5 requires a query embedder; pass query_vec_fn (default: :8095)")
+        query_vec_fn = default_query_vec_fn
     passages, vecs = load_corpus()
     by_id = {p["id"]: p for p in passages}
     gold = {
