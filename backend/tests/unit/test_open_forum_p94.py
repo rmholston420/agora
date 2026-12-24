@@ -53,6 +53,16 @@ def test_open_forum_no_mandatory_roles() -> None:
     assert validate_composition(RoomMode("research"), _members(["investigator"] * 3))
 
 
+def test_single_seat_open_forum_opt_in() -> None:
+    # EXP REQ 02 single_agent arm: 1 member valid only with the flag.
+    assert validate_composition(RoomMode.open_forum, _members(["investigator"])) != []
+    assert validate_composition(RoomMode.open_forum, _members(["investigator"]), single_seat=True) == []
+    # Flag never relaxes research/debate floors or the 3-6 ceiling.
+    assert validate_composition(RoomMode.research, _members(["investigator"]), single_seat=True) != []
+    assert validate_composition(RoomMode.debate, _members(["investigator"]), single_seat=True) != []
+    assert validate_composition(RoomMode.open_forum, _members(["investigator"] * 7), single_seat=True) != []
+
+
 def test_open_forum_rejects_2_members() -> None:
     issues = validate_composition(RoomMode("open_forum"), _members(["investigator", "critic"]))
     assert issues == ["open_forum requires 3-6 members (got 2)"]

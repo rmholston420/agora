@@ -305,7 +305,7 @@ async def create_room(body: RoomCreate, request: Request) -> Any:
         ]
     except ValueError as exc:
         raise common.validation_http(str(exc)) from exc
-    issues = validate_composition(body.mode, specs)
+    issues = validate_composition(body.mode, specs, single_seat=body.single_seat)
     if issues:
         raise common.validation_http(
             f"invalid {body.mode.value} composition", {"issues": issues, "mode": body.mode.value}

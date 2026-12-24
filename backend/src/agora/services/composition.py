@@ -48,8 +48,15 @@ def _counts(members: list[MemberSpec]) -> dict[ProtocolRole, int]:
     return out
 
 
-def validate_composition(mode: RoomMode, members: list[MemberSpec]) -> list[str]:
-    """Return stable issue strings; empty list = valid composition (§14.2)."""
+def validate_composition(
+    mode: RoomMode, members: list[MemberSpec], *, single_seat: bool = False
+) -> list[str]:
+    """Return stable issue strings; empty list = valid composition (§14.2).
+
+    ``single_seat`` (EXP REQ 08/02 ``single_agent`` arm) permits a
+    1-member ``open_forum`` room — the only mode with no mandatory
+    roles. It never relaxes research/debate floors.
+    """
     if mode is RoomMode.independent:
         return ["mode 'independent' is not a valid room composition (§14.2)"]
 
@@ -78,8 +85,11 @@ def validate_composition(mode: RoomMode, members: list[MemberSpec]) -> list[str]
     elif mode is RoomMode.open_forum:
         # P9.4 / ADR-0039: an open forum is open participation — 3-6 members,
         # ANY role mix, no mandatory roles (no framing obligation, no
-        # required auditor/synthesizer).
-        if not 3 <= total <= 6:
+        # required auditor/synthesizer). Single-seat rooms (EXP REQ 02
+        # single_agent arm) are permitted only on explicit request.
+        if single_seat and total == 1:
+            pass
+        elif not 3 <= total <= 6:
             issues.append(f"open_forum requires 3-6 members (got {total})")
     else:  # debate
         if not 5 <= total <= 6:

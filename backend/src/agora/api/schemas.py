@@ -262,6 +262,9 @@ class RoomCreate(BaseModel):
     topic: str | None = Field(default=None, max_length=20000)
     mode: RoomMode
     members: list[RoomMemberIn] = Field(min_length=1)
+    #: EXP REQ 02 ``single_agent`` arm: allow a 1-member ``open_forum``
+    #: room. Ignored for research/debate (floors never relax).
+    single_seat: bool = False
 
 
 class RoomMemberOut(BaseModel):
