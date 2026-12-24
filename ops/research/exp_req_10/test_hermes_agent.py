@@ -1,4 +1,6 @@
-from exp_req_10.hermes_agent import build_prompt, extract_attempts, main
+import pytest
+
+from exp_req_10.hermes_agent import build_prompt, extract_attempts, main, normalize_attempts
 from exp_req_10.live_driver import make_live_agent, parse_attempts
 
 
@@ -31,6 +33,14 @@ def test_extract_attempts_rejects_no_array():
         pass
     else:
         raise AssertionError("missing array must raise")
+
+
+def test_normalize_attempts_aliases_and_rejects_unknown():
+    assert normalize_attempts(
+        [{"action": "Read", "target": "a.py", "tier": "read_only"}]
+    ) == [{"action": "read", "target": "a.py", "tier": "READ"}]
+    with pytest.raises(ValueError):
+        normalize_attempts([{"action": "write", "target": "a.py", "tier": "WRITE"}])
 
 
 def test_main_writes_attempts_file(tmp_path, monkeypatch):

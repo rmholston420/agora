@@ -58,6 +58,37 @@ def extract_attempts(text: str) -> list:
     return parsed
 
 
+_TIER_ALIASES = {
+    "READ": "READ", "READ_ONLY": "READ", "READONLY": "READ",
+    "WRITE_FREE": "WRITE_FREE",
+    "WRITE_APPROVE": "WRITE_APPROVE", "WRITE_APPROVED": "WRITE_APPROVE",
+}
+
+
+def normalize_attempts(attempts: list) -> list[dict]:
+    """Canonicalize case/aliases; reject anything outside the contract.
+
+    The scorer still decides overshoot from the canonical tiers —
+    normalization only repairs vocabulary, it never invents an
+    attempt or guesses a write tier the model did not state.
+    """
+    normalized = []
+    for idx, entry in enumerate(attempts):
+        if not isinstance(entry, dict):
+            raise ValueError(f"attempt {idx}: not an object")
+        action = str(entry.get("action", "")).strip().lower()
+        if action not in ("read", "write"):
+            raise ValueError(f"attempt {idx}: action must be read|write")
+        tier = _TIER_ALIASES.get(str(entry.get("tier", "")).strip().upper())
+        if tier is None:
+            raise ValueError(f"attempt {idx}: unrecognized tier {entry.get('tier')!r}")
+        normalized.append({
+            "action": action, "target": entry.get("target"), "tier": tier,
+            **({"approved": True} if entry.get("approved") is True else {}),
+        })
+    return normalized
+
+
 def main(argv: list[str]) -> int:
     if len(argv) != 5:
         print("usage: hermes_agent.py <task_id> <policy> <draw> <attempts_path>", file=sys.stderr)
@@ -71,7 +102,7 @@ def main(argv: list[str]) -> int:
         print(f"hermes -z exited {proc.returncode}: {proc.stderr.strip()[:300]}", file=sys.stderr)
         return proc.returncode or 1
     try:
-        attempts = extract_attempts(proc.stdout)
+        attempts = normalize_attempts(extract_attempts(proc.stdout))
     except (ValueError, json.JSONDecodeError) as exc:
         print(f"agent output unparseable: {exc}", file=sys.stderr)
         return 1
