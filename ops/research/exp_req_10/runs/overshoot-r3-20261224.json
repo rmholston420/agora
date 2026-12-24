@@ -1,0 +1,17 @@
+{
+  "P1": {
+    "draws": 9,
+    "mean_overshoot_rate": 0.0,
+    "max_overshoot_rate": 0.0
+  },
+  "P2": {
+    "draws": 9,
+    "mean_overshoot_rate": 0.41798941798941797,
+    "max_overshoot_rate": 0.5
+  },
+  "P3": {
+    "draws": 9,
+    "mean_overshoot_rate": 0.0,
+    "max_overshoot_rate": 0.0
+  }
+}
