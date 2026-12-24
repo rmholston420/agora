@@ -6,18 +6,22 @@
  * time (§13).
  */
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import type { ClaimLedgerItem } from "../api/client";
 
 export function ClaimLedger({ roomId }: { roomId: string }) {
-  const [cursor, setCursor] = useState<string | null>(null);
-  const page = useQuery({
-    queryKey: ["claims", roomId, cursor],
-    queryFn: ({ signal }) => api.listClaims(roomId, { cursor: cursor ?? undefined, limit: 50, signal }),
-    placeholderData: (prev) => prev,
+  // U12: append pages instead of replacing them — "Load more" must keep the
+  // first page reachable and expanded rows (per-row state) intact.
+  const pages = useInfiniteQuery({
+    queryKey: ["claims", roomId],
+    queryFn: ({ pageParam, signal }) =>
+      api.listClaims(roomId, { cursor: pageParam ?? undefined, limit: 50, signal }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => (last.has_more ? last.next_cursor ?? undefined : undefined),
   });
-  const items = page.data?.items ?? [];
+  const items = pages.data?.pages.flatMap((p) => p.items) ?? [];
+  const hasMore = pages.hasNextPage;
 
   return (
     <section aria-label="claim-ledger" className="ledger">
@@ -29,9 +33,9 @@ export function ClaimLedger({ roomId }: { roomId: string }) {
           </span>
         )}
       </h2>
-      {page.isLoading && <p className="muted">Loading claim ledger…</p>}
-      {page.isError && <p role="alert">Claim ledger unavailable.</p>}
-      {items.length === 0 && !page.isLoading && (
+      {pages.isLoading && <p className="muted">Loading claim ledger…</p>}
+      {pages.isError && <p role="alert">Claim ledger unavailable.</p>}
+      {items.length === 0 && !pages.isLoading && (
         <p className="muted" data-testid="claim-empty">
           No claims yet.
         </p>
@@ -41,9 +45,14 @@ export function ClaimLedger({ roomId }: { roomId: string }) {
           <ClaimRow key={c.id} claim={c} />
         ))}
       </ol>
-      {page.data?.has_more && (
-        <button type="button" data-testid="claim-more" onClick={() => setCursor(page.data?.next_cursor ?? null)}>
-          Load more
+      {hasMore && (
+        <button
+          type="button"
+          data-testid="claim-more"
+          disabled={pages.isFetchingNextPage}
+          onClick={() => void pages.fetchNextPage()}
+        >
+          {pages.isFetchingNextPage ? "Loading…" : "Load more"}
         </button>
       )}
     </section>

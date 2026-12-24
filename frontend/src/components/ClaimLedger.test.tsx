@@ -156,6 +156,10 @@ describe("ClaimLedger", () => {
     const more = await screen.findByTestId("claim-more");
     await userEvent.click(more);
     await screen.findByTestId("claim-c2");
+    // U12: the first page stays mounted (append, not replace).
+    expect(screen.getByTestId("claim-c1")).toBeTruthy();
+    expect(screen.getByTestId("claim-count")).toHaveTextContent("(2)");
+    expect(screen.queryByTestId("claim-more")).toBeNull();
     expect(listClaims).toHaveBeenLastCalledWith(
       "r1",
       expect.objectContaining({ cursor: "CUR", limit: 50 }),
