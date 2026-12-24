@@ -29,6 +29,7 @@ import subprocess
 from pathlib import Path
 
 from exp_req_13.capture import capture, import_transcript
+from exp_req_13.harness_contract import validate_transcript
 from exp_req_13.navigation_log import load_log, measure_anchor
 
 # Fixed task set: small, deterministic, navigation-heavy.
@@ -69,6 +70,7 @@ def run_live_task(task: dict, harness_cmd: list[str], transcript_path: str, log_
         capture_output=True,
         text=True,
     )
+    validate_transcript(transcript_path)  # fail before any event is written
     return import_transcript(transcript_path, log_path)
 
 
