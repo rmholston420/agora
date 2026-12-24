@@ -24,6 +24,21 @@ function renderList(total: number, opts?: { height?: number; rowHeight?: number;
 }
 
 describe("VirtualList", () => {
+  it("U18: keyboard navigation moves the window and announces the row", () => {
+    renderList(500);
+    const list = screen.getByTestId("vlist");
+    expect(list.getAttribute("role")).toBe("region");
+    expect(list.getAttribute("aria-rowcount")).toBe("500");
+    expect(screen.getByTestId("vlist-position")).toHaveTextContent("Row 1 of 500");
+    fireEvent.keyDown(list, { key: "End" });
+    expect(screen.getByTestId("vlist-position")).toHaveTextContent("Row 500 of 500");
+    expect(screen.getByTestId("row-row-499")).toBeTruthy();
+    fireEvent.keyDown(list, { key: "ArrowUp" });
+    expect(screen.getByTestId("vlist-position")).toHaveTextContent("Row 499 of 500");
+    fireEvent.keyDown(list, { key: "Home" });
+    expect(screen.getByTestId("vlist-position")).toHaveTextContent("Row 1 of 500");
+  });
+
   it("mounts only the visible band (20 of 5,000 rows at 400px/20px, no overscan)", () => {
     renderList(5000);
     const rows = screen.getAllByTestId(/^row-/);
