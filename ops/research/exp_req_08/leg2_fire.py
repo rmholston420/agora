@@ -33,7 +33,7 @@ from exp_req_08.gold_materialize import materialize
 from exp_req_08.leg2_retrieval import dedup_by_source, load_corpus, mechanical, one_shot
 
 ARMS = ("one_shot", "mechanical")
-CITATION_RE = re.compile(r"\b(?:p|d)-\d{4}\b")
+CITATION_RE = re.compile(r"\b(?:p|d)-\d{2,4}\b")
 STALE_MARKER_RE = re.compile(r"\b(stale|old|dated|pre-2019|201[0-8])\b", re.IGNORECASE)
 DERIV_MARKER_RE = re.compile(r"\b(duplicate|derivative|same paper|near-duplicate)\b", re.IGNORECASE)
 
