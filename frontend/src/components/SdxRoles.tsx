@@ -34,7 +34,11 @@ function RoleRow({
   const qc = useQueryClient();
   const [reason, setReason] = useState("");
   const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const end = async () => {
+    // U22: re-entry guard against duplicate end actions on double-click.
+    if (busy) return;
+    setBusy(true);
     try {
       setErr(null);
       await api.endSdxRole(roomId, a.id, { reason: reason.trim() });
@@ -43,6 +47,8 @@ function RoleRow({
       onChanged();
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
     }
   };
   return (
@@ -64,7 +70,7 @@ function RoleRow({
           <button
             type="button"
             data-testid={`action-end-role-${a.id}`}
-            disabled={reason.trim().length < 1}
+            disabled={reason.trim().length < 1 || busy}
             onClick={end}
           >
             end
@@ -100,10 +106,15 @@ export function SdxRoles({ roomId }: { roomId: string }) {
   const [polSelector, setPolSelector] = useState("least_represented");
   const [polSeed, setPolSeed] = useState("");
   const [polErr, setPolErr] = useState<string | null>(null);
+  const [assignBusy, setAssignBusy] = useState(false);
+  const [polBusy, setPolBusy] = useState(false);
 
   const onChanged = () => qc.invalidateQueries({ queryKey: ["social", roomId, "roles"] });
 
   const assign = async () => {
+    // U22: re-entry guard against duplicate assignments on double-click.
+    if (assignBusy) return;
+    setAssignBusy(true);
     try {
       setErr(null);
       await api.assignSdxRole(roomId, { agent_id: agentId.trim(), role_key: roleKey });
@@ -111,10 +122,15 @@ export function SdxRoles({ roomId }: { roomId: string }) {
       onChanged();
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setAssignBusy(false);
     }
   };
 
   const approvePolicy = async () => {
+    // U22: re-entry guard against duplicate approvals on double-click.
+    if (polBusy) return;
+    setPolBusy(true);
     try {
       setPolErr(null);
       const rule: Record<string, unknown> = { selector: polSelector };
@@ -123,6 +139,8 @@ export function SdxRoles({ roomId }: { roomId: string }) {
       qc.invalidateQueries({ queryKey: ["social", roomId, "rotation-policies"] });
     } catch (e) {
       setPolErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPolBusy(false);
     }
   };
 
@@ -178,7 +196,7 @@ export function SdxRoles({ roomId }: { roomId: string }) {
         <button
           type="button"
           data-testid="action-assign-role"
-          disabled={agentId.trim().length < 1}
+          disabled={agentId.trim().length < 1 || assignBusy}
           onClick={assign}
         >
           assign role
@@ -235,7 +253,7 @@ export function SdxRoles({ roomId }: { roomId: string }) {
           value={polSeed}
           onChange={(e) => setPolSeed(e.target.value)}
         />
-        <button type="button" data-testid="action-approve-rotation-policy" onClick={approvePolicy}>
+        <button type="button" data-testid="action-approve-rotation-policy" disabled={polBusy} onClick={approvePolicy}>
           approve rotation policy
         </button>
       </div>

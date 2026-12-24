@@ -330,11 +330,15 @@ function RunSummaryCard({ summary }: { summary: import("../api/client").RunSumma
 function OperatorComposer({ roomId, hasRun }: { roomId: string; hasRun: boolean }) {
   const [text, setText] = useState("");
   const [state, setState] = useState<{ status: "idle" | "sending" | "ok" | "error"; detail?: string }>({ status: "idle" });
+  const sendingRef = useRef(false);
   const pushToast = useToastStore((s) => s.push);
 
   const send = async (kind: "message" | "nudge") => {
     const body = text.trim();
-    if (!body) return;
+    // U22: re-entry guard — a second click while a send is in flight must
+    // not issue a duplicate command.
+    if (!body || sendingRef.current) return;
+    sendingRef.current = true;
     setState({ status: "sending" });
     try {
       await api.roomCommand(roomId, kind, { message: body });
@@ -343,6 +347,8 @@ function OperatorComposer({ roomId, hasRun }: { roomId: string; hasRun: boolean 
       pushToast(kind === "nudge" ? "Nudge sent" : "Message sent");
     } catch (err) {
       setState({ status: "error", detail: err instanceof Error ? err.message : String(err) });
+    } finally {
+      sendingRef.current = false;
     }
   };
 
@@ -357,10 +363,10 @@ function OperatorComposer({ roomId, hasRun }: { roomId: string; hasRun: boolean 
         rows={2}
       />
       <div className="row">
-        <button type="button" data-testid="composer-send" onClick={() => void send("message")}>
+        <button type="button" data-testid="composer-send" disabled={state.status === "sending"} onClick={() => void send("message")}>
           Message
         </button>
-        <button type="button" data-testid="composer-nudge" onClick={() => void send("nudge")} disabled={!hasRun}>
+        <button type="button" data-testid="composer-nudge" onClick={() => void send("nudge")} disabled={!hasRun || state.status === "sending"}>
           Nudge
         </button>
         {state.status === "ok" && <span className="muted" data-testid="composer-state">{state.detail}</span>}

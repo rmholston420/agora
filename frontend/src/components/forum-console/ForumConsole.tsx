@@ -264,6 +264,7 @@ function CreateProposalForm({
   const [outcome, setOutcome] = useState("");
   const [mode, setMode] = useState<"research" | "debate">("research");
   const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const valid =
     agentId.length > 0 &&
@@ -302,8 +303,11 @@ function CreateProposalForm({
           <button
             type="button"
             data-testid="action-do-create-proposal"
-            disabled={!valid}
+            disabled={!valid || submitting}
             onClick={async () => {
+              // U22: re-entry guard against duplicate proposals on double-click.
+              if (submitting) return;
+              setSubmitting(true);
               setError(null);
               try {
                 await api.createProposal(roomId, {
@@ -330,6 +334,8 @@ function CreateProposalForm({
                 onChanged();
               } catch (e) {
                 setError(errMsg(e));
+              } finally {
+                setSubmitting(false);
               }
             }}
           >

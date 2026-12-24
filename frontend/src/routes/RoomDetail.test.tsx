@@ -191,6 +191,22 @@ describe("RoomDetail", () => {
     expect(screen.getByTestId("composer-text")).toHaveValue("");
   });
 
+  it("U22: a double-click while a send is in flight issues one command, not two", async () => {
+    mockPage();
+    let resolve!: (v: never) => void;
+    const command = vi.spyOn(api, "roomCommand").mockImplementation(() => new Promise((res) => { resolve = res; }));
+    wrap();
+    const ta = await screen.findByTestId("composer-text");
+    fireEvent.change(ta, { target: { value: "Focus on cost." } });
+    const sendBtn = screen.getByTestId("composer-send");
+    fireEvent.click(sendBtn);
+    fireEvent.click(sendBtn); // second click before the first resolves
+    await waitFor(() => expect(command).toHaveBeenCalledTimes(1));
+    expect(sendBtn).toBeDisabled();
+    resolve({} as never);
+    await screen.findByTestId("composer-state");
+  });
+
   it("disables nudge when there is no active run", async () => {
     mockPage({ room: { ...room, active_run_id: null } });
     wrap();
