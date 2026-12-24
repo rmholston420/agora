@@ -31,10 +31,11 @@ describe("VirtualList", () => {
     expect(list.getAttribute("aria-rowcount")).toBe("500");
     expect(screen.getByTestId("vlist-position")).toHaveTextContent("Row 1 of 500");
     fireEvent.keyDown(list, { key: "End" });
-    expect(screen.getByTestId("vlist-position")).toHaveTextContent("Row 500 of 500");
+    // maxScroll = 500*20 - 400 = 9600 → first visible row is 481
+    expect(screen.getByTestId("vlist-position")).toHaveTextContent("Row 481 of 500");
     expect(screen.getByTestId("row-row-499")).toBeTruthy();
     fireEvent.keyDown(list, { key: "ArrowUp" });
-    expect(screen.getByTestId("vlist-position")).toHaveTextContent("Row 499 of 500");
+    expect(screen.getByTestId("vlist-position")).toHaveTextContent("Row 480 of 500");
     fireEvent.keyDown(list, { key: "Home" });
     expect(screen.getByTestId("vlist-position")).toHaveTextContent("Row 1 of 500");
   });

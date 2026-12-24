@@ -72,7 +72,7 @@ export function VirtualList<T>({
       if (e.key === "End") {
         e.preventDefault();
         scrollToTop(maxScroll);
-        setAnnouncement(`Row ${items.length} of ${items.length}`);
+        setAnnouncement(`Row ${Math.floor(maxScroll / rowHeight) + 1} of ${items.length}`);
         return;
       }
       const delta = steps[e.key];
