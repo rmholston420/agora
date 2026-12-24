@@ -147,20 +147,30 @@ describe("AgentDetail", () => {
     expect(filtered.map((o) => o.value)).toContain("pv-2");
   });
 
-  it("surfaces a CAS conflict as an error and keeps the draft", async () => {
+  it("surfaces a CAS conflict with reload guidance and keeps the draft", async () => {
     const user = userEvent.setup();
-    vi.spyOn(api, "patchAgent").mockRejectedValue(
-      new ApiError(409, "conflict", "instruction version changed (3 -> 4)"),
-    );
+    const patch = vi
+      .spyOn(api, "patchAgent")
+      .mockRejectedValue(new ApiError(409, "conflict", "instruction version changed (3 -> 4)"));
     vi.spyOn(api, "getAgent").mockResolvedValue(AGENT);
     vi.spyOn(api, "listProfiles").mockResolvedValue([] as never);
     wrap();
     await screen.findByTestId("agent-detail");
     await user.type(screen.getByTestId("agent-instructions"), "my edit");
     await user.click(screen.getByTestId("agent-save"));
-    const err = await screen.findByTestId("agent-patch-error");
-    expect(err.textContent).toContain("instruction version changed");
-    // draft preserved for retry
+    // U20: the CAS guard is actually sent (expected_version from the loaded
+    // agent), and a 409 renders actionable conflict guidance, not raw text.
+    expect(patch).toHaveBeenCalledWith(
+      "a1",
+      expect.objectContaining({ instructions: "my edit", expected_version: AGENT.current_instruction_version }),
+    );
+    const conflict = await screen.findByTestId("agent-version-conflict");
+    expect(conflict.textContent).toMatch(/changed by someone else/);
+    expect(screen.queryByTestId("agent-patch-error")).toBeNull();
+    // draft preserved until the operator explicitly discards it
     expect((screen.getByTestId("agent-instructions") as HTMLTextAreaElement).value).toBe("my edit");
+    await user.click(screen.getByTestId("agent-reload-latest"));
+    expect((screen.getByTestId("agent-instructions") as HTMLTextAreaElement).value).toBe("");
+    expect(screen.queryByTestId("agent-version-conflict")).toBeNull();
   });
 });

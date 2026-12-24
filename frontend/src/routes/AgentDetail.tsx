@@ -24,6 +24,7 @@ export function AgentDetail() {
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [profileVersionId, setProfileVersionId] = useState<string | null>(null);
   const [profileQuery, setProfileQuery] = useState("");
+  const [versionConflict, setVersionConflict] = useState(false);
 
   // P1: the profile list is unbounded (each profile → 2 options). Render a
   // bounded default and let a search field narrow it; the currently-selected
@@ -58,12 +59,22 @@ export function AgentDetail() {
         expected_version: instructions !== null ? (agent.data?.current_instruction_version ?? null) : null,
       }),
     onSuccess: () => {
+      setVersionConflict(false);
       void qc.invalidateQueries({ queryKey: ["agent", agentId] });
       void qc.invalidateQueries({ queryKey: ["agents"] });
       setDisplayName(null);
       setInstructions(null);
       setEnabled(null);
       setProfileVersionId(null);
+    },
+    onError: (err) => {
+      // U20: a 409 means the instruction version moved under this edit
+      // (CAS). The raw error is not actionable — surface the conflict and
+      // refetch so the operator re-applies against the current version.
+      if ((err as { status?: number } | null)?.status === 409) {
+        setVersionConflict(true);
+        void qc.invalidateQueries({ queryKey: ["agent", agentId] });
+      }
     },
   });
 
@@ -201,7 +212,27 @@ export function AgentDetail() {
         >
           {patchMut.isPending ? "saving…" : "Save"}
         </button>
-        {patchMut.isError && (
+        {versionConflict && (
+          <p role="alert" data-testid="agent-version-conflict">
+            The instruction was changed by someone else since you started
+            editing, so your edit was not saved. The latest version is loaded
+            below — re-apply your changes and save again.
+            <button
+              type="button"
+              data-testid="agent-reload-latest"
+              onClick={() => {
+                setVersionConflict(false);
+                setDisplayName(null);
+                setInstructions(null);
+                setEnabled(null);
+                setProfileVersionId(null);
+              }}
+            >
+              Discard my edits and show the latest version
+            </button>
+          </p>
+        )}
+        {patchMut.isError && !versionConflict && (
           <p role="alert" data-testid="agent-patch-error">
             {(patchMut.error as Error).message}
           </p>
