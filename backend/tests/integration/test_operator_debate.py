@@ -12,9 +12,17 @@ import uuid
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import delete, update
 
 import agora.api.operator as op_mod
-from agora.db.models import CapabilityReport
+from agora.db.models import (
+    Activation,
+    ActivationState,
+    CapabilityReport,
+    Run,
+    RunState,
+    WakeItem,
+)
 from agora.main import create_app
 from agora.settings import AgoraSettings
 
@@ -48,6 +56,35 @@ def client():
 @pytest.fixture(scope="module")
 def session_factory():
     return create_app(_settings()).state.session_factory
+
+
+@pytest.fixture(autouse=True)
+def _clean_backlog_tables(session_factory):
+    """The scratch DB is session-scoped and shared across integration
+    files; leftover activations/wakes/nonterminal runs from earlier
+    files make the backlog gate report not-ready_for_burn. Neutralize
+    that global state before each test."""
+
+    async def _wipe() -> None:
+        async with session_factory() as session:
+            # Retire leftover queued/running activations (drain and the
+            # backlog gate only count queued/running; deleting would
+            # cascade through context_bundles into model_calls).
+            await session.execute(
+                update(Activation)
+                .where(Activation.state.in_((ActivationState.queued, ActivationState.running)))
+                .values(state=ActivationState.failed)
+            )
+            await session.execute(delete(WakeItem))
+            await session.execute(
+                update(Run)
+                .where(Run.state.in_((RunState.active, RunState.awaiting_operator)))
+                .values(state=RunState.failed)
+            )
+            await session.commit()
+
+    asyncio.run(_wipe())
+    yield
 
 
 async def _seed_usable_report(session_factory, version_id: str) -> None:

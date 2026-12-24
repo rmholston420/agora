@@ -14,7 +14,7 @@ from datetime import UTC, datetime
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 
 from agora.core.ids import new_id
 from agora.db.models import (
@@ -60,6 +60,36 @@ def client(app):
 @pytest.fixture(scope="module")
 def session_factory(app):
     return app.state.session_factory
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _clean_drain_tables(session_factory):
+    """The scratch DB is session-scoped and shared across integration
+    files; earlier files leave queued activations / budget scopes that
+    the drain counts. Clear the tables this file asserts on, once
+    before the file's seed sequence (the tests build on each other)."""
+
+    async def _wipe() -> None:
+        async with session_factory() as session:
+            # Retire leftover queued/running activations (the drain only
+            # counts queued/running; deleting would cascade through
+            # context_bundles into model_calls). Wakes are drained too.
+            await session.execute(
+                update(Activation)
+                .where(Activation.state.in_((ActivationState.queued, ActivationState.running)))
+                .values(state=ActivationState.failed)
+            )
+            await session.execute(delete(WakeItem))
+            await session.execute(
+                delete(ResourceBudgetScope).where(
+                    ResourceBudgetScope.scope_type == "global_social",
+                    ResourceBudgetScope.scope_key == "global",
+                )
+            )
+            await session.commit()
+
+    asyncio.run(_wipe())
+    yield
 
 
 async def _seed(session_factory, *, running: bool = False) -> None:

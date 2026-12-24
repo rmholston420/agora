@@ -70,6 +70,7 @@ SPEC_TABLE: set[tuple[str, str]] = {
     ("DELETE", "/api/rooms/{id}/members"),
     ("POST", "/api/rooms/{id}/frame"),
     ("POST", "/api/rooms/{id}/runs"),
+    ("GET", "/api/rooms/{id}/runs"),  # U05: completed-run reload after room goes idle
     ("GET", "/api/runs/{id}"),
     ("GET", "/api/runs/{id}/summary"),
     ("GET", "/api/runs/{id}/synthesis"),
@@ -180,6 +181,7 @@ P2_SCOPE: set[tuple[str, str]] = {
     ("DELETE", "/api/rooms/{id}/members"),
     ("POST", "/api/rooms/{id}/frame"),
     ("POST", "/api/rooms/{id}/runs"),
+    ("GET", "/api/rooms/{id}/runs"),  # U05: completed-run reload after room goes idle
     ("GET", "/api/runs/{id}"),
     ("GET", "/api/runs/{id}/summary"),
     ("GET", "/api/runs/{id}/synthesis"),
