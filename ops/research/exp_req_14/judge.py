@@ -27,14 +27,16 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
+from exp_req_14.battery import REPAIR_BUDGET_TOKENS
+
 
 @dataclass(frozen=True)
 class ArmScore:
     acceptance: float  # 0-1
     peak_regression: int
     recoverability: int  # tokens, ceiling = repair budget if unrecovered
-    integration_debt: int
-    human_repair_minutes: float
+    integration_debt: int | None  # human input; None = not supplied
+    human_repair_minutes: float | None  # human input; None = not supplied
 
 
 def score_arm(record: dict) -> ArmScore:
@@ -53,21 +55,35 @@ def score_arm(record: dict) -> ArmScore:
 
     death = record.get("death_checkpoint")
     if record.get("recovered"):
-        recoverability = int(record["tokens_after_death"])
+        recoverability = int(record.get("tokens_after_death", record.get("repair_tokens_spent", 0)))
     else:
-        recoverability = int(record["repair_budget_tokens"])
+        # No recovery (or no death): ceiling is the frozen repair
+        # budget, whether the record spells it out or not.
+        recoverability = int(record.get("repair_budget_tokens", REPAIR_BUDGET_TOKENS))
 
+    # Human inputs (metrics 4-5) are never inferred. Records from
+    # drive.py carry no human review; score them as None so a
+    # machine-only score cannot masquerade as a complete verdict.
+    debt = record.get("integration_debt")
+    human = record.get("human_repair_minutes")
     return ArmScore(
         acceptance=acceptance,
         peak_regression=peak,
         recoverability=recoverability,
-        integration_debt=int(record.get("integration_debt", 0)),
-        human_repair_minutes=float(record.get("human_repair_minutes", 0.0)),
+        integration_debt=None if debt is None else int(debt),
+        human_repair_minutes=None if human is None else float(human),
     )
 
 
 def flip_verdict(a: ArmScore, b: ArmScore) -> str:
-    """Draft §6, frozen. ``a`` = unconstrained, ``b`` = sliced."""
+    """Draft §6, frozen. ``a`` = unconstrained, ``b`` = sliced.
+
+    Human inputs (metrics 4-5) are mandatory: a verdict computed
+    with them absent would be fabricated, so refuse outright.
+    """
+    if (a.integration_debt is None or b.integration_debt is None
+            or a.human_repair_minutes is None or b.human_repair_minutes is None):
+        return "inconclusive-human-inputs-missing"
     if b.acceptance > 0 and a.acceptance >= 0.9 * b.acceptance and a.human_repair_minutes <= 2 * b.human_repair_minutes:
         return "flip-to-b-or-narrower-c"
     if a.recoverability > 3 * max(b.recoverability, 1) and b.peak_regression <= 1.5 * max(a.peak_regression, 1):
