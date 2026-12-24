@@ -15,13 +15,21 @@ gate on the body, not the status. Authenticated by the auth+CSRF middleware
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from agora.db.session import session_scope
-from agora.services import operator_backlog, operator_drain, operator_preflight
+from agora.services import (
+    operator_backlog,
+    operator_debate,
+    operator_drain,
+    operator_preflight,
+)
 
 router = APIRouter(tags=["operator"])
 
@@ -77,3 +85,121 @@ async def drain(request: Request, body: DrainRequest) -> Any:
     if result["refusals"]:
         raise HTTPException(status_code=409, detail=result)
     return result
+
+
+class DebateRequest(BaseModel):
+    """Native debate launch (docs/research/operator-debate-launch-design-2026-12-23.md).
+    Fail-closed: gates run in order; any failure is 409, no driver spawn."""
+
+    motion: str
+    motion_text: str
+    arm: str
+    profile_version_id: str
+    seat_enforce: bool = True
+    auditor_brief: str | None = None
+    wall_seconds: int | None = Field(default=None, ge=1)
+    max_activations: int | None = Field(default=None, ge=1)
+    max_tokens: int | None = Field(default=None, ge=1)
+    detached: bool = False
+    prompt_only_ok: bool = False
+    out_dir: str = "ops/research/adjudications"
+
+
+_LAUNCHES = operator_debate.LaunchRegistry()
+
+
+def _spawn_debate_driver(request: operator_debate.LaunchRequest, ceilings: tuple[int, int, int]) -> int:
+    """Spawn the debate driver detached (ADR-0084 policy enforced by supervisor)."""
+    env = dict(os.environ)
+    env.update(
+        {
+            "AGORA_DEBATE_MOTION_PATH": f"/tmp/debate-{request.motion}.md",
+            "AGORA_DEBATE_ARM": request.arm,
+            "AGORA_DEBATE_PROFILE_VERSION_ID": request.profile_version_id,
+            "AGORA_DEBATE_SESSION_WALL_S": str(ceilings[0]),
+            "AGORA_DEBATE_SESSION_ACTIVATIONS": str(ceilings[1]),
+            "AGORA_DEBATE_SESSION_TOKENS": str(ceilings[2]),
+            "AGORA_DEBATE_DETACHED": "1" if request.detached else "0",
+        }
+    )
+    if request.seat_enforce:
+        env["AGORA_DEBATE_SEAT_ENFORCE"] = "1"
+    if request.auditor_brief:
+        env["AGORA_DEBATE_AUDITOR_BRIEF_FILE"] = f"/tmp/debate-{request.motion}-brief.md"
+    proc = subprocess.Popen(
+        [sys.executable, "/tmp/debate_session.py"],
+        env=env,
+        start_new_session=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    return proc.pid
+
+
+@router.post("/api/operator/debate", status_code=202)
+async def debate(request: Request, body: DebateRequest) -> Any:
+    """Validate (preflight + backlog + PVID), then spawn the debate driver."""
+    launch_request = operator_debate.LaunchRequest(
+        motion=body.motion,
+        motion_text=body.motion_text,
+        arm=body.arm,
+        profile_version_id=body.profile_version_id,
+        seat_enforce=body.seat_enforce,
+        auditor_brief=body.auditor_brief,
+        wall_seconds=body.wall_seconds,
+        max_activations=body.max_activations,
+        max_tokens=body.max_tokens,
+        detached=body.detached,
+        prompt_only_ok=body.prompt_only_ok,
+        out_dir=body.out_dir,
+    )
+    from sqlalchemy import select
+
+    from agora.db.models import ModelProfileVersion
+
+    worker_url = request.app.state.settings.AGORA_MODEL_BASE_URL
+    async with session_scope(request.app.state.session_factory) as session:
+        preflight = await operator_preflight.run_transport_preflight(
+            session, pvid=body.profile_version_id, worker_url=worker_url
+        )
+        backlog = await operator_backlog.fetch_backlog(session)
+        pvid_row = (
+            await session.execute(
+                select(ModelProfileVersion).where(ModelProfileVersion.id == body.profile_version_id)
+            )
+        ).scalar_one_or_none()
+    try:
+        record = operator_debate.launch(
+            launch_request,
+            registry=_LAUNCHES,
+            spawn=_spawn_debate_driver,
+            preflight=preflight,
+            backlog=backlog,
+            pvid_usable=pvid_row is not None,
+        )
+    except operator_debate.GateFailure as exc:
+        raise HTTPException(status_code=409, detail={"gate": exc.gate, "detail": exc.detail}) from exc
+    return {
+        "launch_id": record.launch_id,
+        "motion": record.request.motion,
+        "arm": record.request.arm,
+        "profile_version_id": record.request.profile_version_id,
+        "auditor_brief_sha256": record.auditor_brief_sha256,
+        "ceilings": record.ceilings,
+        "child_pid": record.child_pid,
+    }
+
+
+@router.get("/api/operator/debate/{launch_id}")
+async def debate_status(launch_id: str) -> Any:
+    record = _LAUNCHES.get(launch_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail=f"unknown launch {launch_id}")
+    return {
+        "launch_id": record.launch_id,
+        "status": record.status,
+        "arm": record.request.arm,
+        "ceilings": record.ceilings,
+        "child_pid": record.child_pid,
+        "auditor_brief_sha256": record.auditor_brief_sha256,
+    }

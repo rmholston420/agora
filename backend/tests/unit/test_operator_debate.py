@@ -1,0 +1,83 @@
+from agora.services import operator_debate as od
+
+
+def _request(**overrides: object) -> od.LaunchRequest:
+    base = dict(
+        motion="01",
+        motion_text="Deterministic workflows vs LLM-driven loops",
+        arm="default",
+        profile_version_id="01a29721-bf95-76a8-8029-20747be084c0",
+    )
+    base.update(overrides)
+    return od.LaunchRequest(**base)  # type: ignore[arg-type]
+
+
+def _gates(**overrides: object) -> dict[str, object]:
+    base: dict[str, object] = {
+        "preflight": {"ok": True},
+        "backlog": {"ready_for_burn": True},
+        "pvid_usable": True,
+    }
+    base.update(overrides)
+    return base
+
+
+def test_happy_path_records_ceilings_and_brief_hash() -> None:
+    record = od.validate_launch(
+        _request(auditor_brief="  stance S plus fact F  "),
+        **_gates(),  # type: ignore[arg-type]
+    )
+    assert record.ceilings == (10800, 100, 5_000_000)
+    assert record.auditor_brief_sha256 == od.brief_sha256("stance S plus fact F")
+    assert record.launch_id == "01-default"
+
+
+def test_deep_arm_bounds() -> None:
+    record = od.validate_launch(_request(arm="deep"), **_gates())  # type: ignore[arg-type]
+    assert record.ceilings == (25200, 200, 8_000_000)
+
+
+def test_each_gate_fails_closed() -> None:
+    cases = [
+        (_request(arm="bogus"), _gates(), "arm"),
+        (_request(motion_text="  "), _gates(), "motion"),
+        (_request(), _gates(pvid_usable=False), "profile_version"),
+        (_request(), _gates(preflight={"ok": False}), "preflight"),
+        (_request(), _gates(backlog={"ready_for_burn": False}), "backlog"),
+        (_request(seat_enforce=False), _gates(), "seat_enforce"),
+        (_request(auditor_brief="F", seat_enforce=False, prompt_only_ok=True), _gates(), "auditor_brief"),
+        (_request(auditor_brief=""), _gates(), "auditor_brief"),
+        (_request(wall_seconds=99999), _gates(), "ceilings"),
+    ]
+    for request, gates, gate in cases:
+        try:
+            od.validate_launch(request, **gates)  # type: ignore[arg-type]
+        except od.GateFailure as exc:
+            assert exc.gate == gate, f"expected {gate}, got {exc.gate}"
+        else:  # pragma: no cover - failure path
+            raise AssertionError(f"{gate} gate did not fail")
+
+
+def test_prompt_only_baseline_needs_explicit_ok() -> None:
+    record = od.validate_launch(
+        _request(seat_enforce=False, prompt_only_ok=True),
+        **_gates(),  # type: ignore[arg-type]
+    )
+    assert record.request.seat_enforce is False
+
+
+def test_disconnect_action_adr0084() -> None:
+    assert od.disconnect_action(detached=False) == "cancel"
+    assert od.disconnect_action(detached=True) == "survive"
+
+
+def test_launch_spawns_and_registers() -> None:
+    registry = od.LaunchRegistry()
+    record = od.launch(
+        _request(),
+        registry=registry,
+        spawn=lambda req, ceilings: 4242,
+        **_gates(),  # type: ignore[arg-type]
+    )
+    assert record.child_pid == 4242
+    assert registry.get("01-default") is record
