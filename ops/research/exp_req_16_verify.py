@@ -24,8 +24,9 @@ from pathlib import Path
 
 SEED = "exp-req-16/v1"
 FROZEN = "2026-12-22"
-MANIFEST = Path("docs/research/exp-req-16-manifest.json")
-SEALED = Path("docs/research/exp-req-16-heldout-sealed.json")
+_ROOT = Path(__file__).resolve().parents[1]
+MANIFEST = _ROOT / "docs/research/exp-req-16-manifest.json"
+SEALED = _ROOT / "docs/research/exp-req-16-heldout-sealed.json"
 
 
 def key(instance_id: str) -> str:
