@@ -1,0 +1,55 @@
+{
+  "motion": "a single shared substrate with per-mode configuration (\"one substrate, per-mode configuration\") vs. two named architectures; thin (agent-loop default) vs. thick (gated replan, the D3 debate format) for exploratory research modes",
+  "claims": [
+    {
+      "claim": "The codebase is one substrate, per-mode configuration, not two architectures or a binary thick/thin choice.",
+      "grade": "supported",
+      "note": "Settled by consensus in the Decision artifact, supported by the structural tension analysis (G4)."
+    },
+    {
+      "claim": "The default for exploratory research modes is thin (structured termination + fire-and-forget replan log).",
+      "grade": "supported",
+      "note": "Explicitly stated as the default in the Decision artifact (affirmative concession 01a2602a)."
+    },
+    {
+      "claim": "The Anthropic distinction proves workflows win all research tasks.",
+      "grade": "unsupported",
+      "note": "Both affirmative and experimental-reviewer correctly label this as a taxonomy, not a verdict, and cite confounds."
+    },
+    {
+      "claim": "The 0/0 seat-discipline streak proves code-owned transitions hold for exploratory discovery.",
+      "grade": "unsupported",
+      "note": "Experimental-reviewer and synthesizer correctly flag this as evidence for factual-synthesis-like meta-tasks, not discovery."
+    }
+  ],
+  "confidence_assessment": "The stated confidence ratings (0.60-0.68) are justified because the consensus verdict (option C) is explicitly conditional, resting on the un-run, highly defined compute-matched three-arm ablation. The artifact successfully moves the debate from a categorical 'yes/no' to a measurable, experimental design, correctly downgrading the certainty from absolute to provisional.",
+  "strongest_surviving_alternative": "The hybrid approach (Option C) is the agreed-upon path, but the debate underweighted the risk that replan transitions might become per-mode plumbing rather than shared substrate, which would collapse Option C back toward the bespoke-framework cost of Option A.",
+  "dissent_points": [
+    {
+      "point": "The 'PASS (full)' label implies the configuration question is closed.",
+      "why": "Bolt and the Decision artifact clarify 'PASS (full)' is a gate verdict, not a motion settlement, as the ablation remains open."
+    },
+    {
+      "point": "Opposition's concern that bespoke-framework cost is the real regression metric remains unmeasured.",
+      "why": "While the ablation includes this metric, no base rates or prior measurements exist in this activation to definitively prove the cost of Option A/C over Option B."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication successfully reframes the motion from a binary choice to an 'orchestration-boundary' design question, leading to the conditional adoption of Option C. Key claims regarding source integrity (G5) and structural tension (G4) are supported. However, the verdict remains provisional, correctly deferring final acceptance to the specified, calibrated ablation experiment.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-01/01-adjudication.md",
+    "evidence": "docs/research/exp-req-01/evidence/01-evidence.md",
+    "usage": {
+      "completion_tokens": 725,
+      "prompt_tokens": 17895,
+      "total_tokens": 18620,
+      "prompt_tokens_details": {
+        "cached_tokens": 17894
+      }
+    },
+    "finish": "stop",
+    "wall_s": 96.1
+  }
+}

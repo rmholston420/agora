@@ -1,0 +1,61 @@
+{
+  "motion": "09",
+  "claims": [
+    {
+      "claim": "The run 01a26149-97ed produced the 09-metrics.json close bundle.",
+      "grade": "supported",
+      "note": "Artifact explicitly states this run wrote the 09-metrics.json close bundle."
+    },
+    {
+      "claim": "Seat discipline was 21/21, crosstalk 0, and drift 0.",
+      "grade": "supported",
+      "note": "Metrics table and driver/CLI agreement state 21/21, 0/0."
+    },
+    {
+      "claim": "The verdict was PASS (full), which is a gate verdict, not a motion settlement.",
+      "grade": "supported",
+      "note": "The verdict section explicitly defines PASS (full) as 'the gate verdict, not a motion settlement.'"
+    },
+    {
+      "claim": "The design choice was provisional option (c): claim-centered spine with a non-coercive claim schema.",
+      "grade": "supported",
+      "note": "The verdict details option (c) as the provisional interim default."
+    },
+    {
+      "claim": "The single load-bearing external source is arXiv:2606.20630.",
+      "grade": "supported",
+      "note": "G5 section identifies this arXiv citation as the one load-bearing external source."
+    },
+    {
+      "claim": "The HCI Today citation was flagged as UNVERIFIED by the room.",
+      "grade": "supported",
+      "note": "G5 states the experimental-reviewer and synthesizer flagged the HCI Today citation as UNVERIFIED."
+    }
+  ],
+  "confidence_assessment": "The stated synthesizer confidence of 0.75 is reasonably justified given that key procedural elements (seat discipline, verdict type, source verification discipline) are explicitly supported by metrics and procedural definitions, yet critical variables (agent output format, dominant-task distribution) remain unverified and open.",
+  "strongest_surviving_alternative": "chat-primary-with-claim-lens, as functionally equivalent to option (c) and only differing in terminology regarding the default view.",
+  "dissent_points": [
+    {
+      "point": "The PASS (full) status implies a stronger endorsement than just a procedural gate.",
+      "why": "The artifact itself clarifies PASS (full) is NOT a motion settlement, making the perceived strength of endorsement misleading."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication accurately reflects the procedural nature of the PASS (full) verdict, correctly framing it as an 'EXPERIMENT REQUIRED' gate, not a substantive motion settlement. The rigorous tracking of source verification discipline (G5) is sound, although the interim nature of option (c) is correctly maintained.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-09/09-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 666,
+      "prompt_tokens": 2600,
+      "total_tokens": 3266,
+      "prompt_tokens_details": {
+        "cached_tokens": 2595
+      }
+    },
+    "finish": "stop",
+    "wall_s": 68.8
+  }
+}

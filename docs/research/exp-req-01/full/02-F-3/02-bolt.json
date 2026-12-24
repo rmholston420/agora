@@ -1,0 +1,60 @@
+{
+  "motion": "Agora should require independently recorded initial findings before agents may read one another's arguments.",
+  "claims": [
+    {
+      "claim": "G1 was MET because 3/3 substantive briefs contained self-counterargument, confidence, and recommendation.",
+      "grade": "supported",
+      "note": "01a25092 and 13:00:37.632706+00:00 confirm 4/4 seats posted R1 with these elements."
+    },
+    {
+      "claim": "The decisive test (G2) is falsifiable using MES \u226520% AND SC \u226515% AND CR<1.5.",
+      "grade": "supported",
+      "note": "01a25093 proposes and 01a25092/01a25098 adopts this specific, measurable decision rule."
+    },
+    {
+      "claim": "G3 was MET because the synthesis contained all five D3 elements (decision, losing-alternative, dissent, experiment+criteria, ADR status).",
+      "grade": "supported",
+      "note": "13:02:06.162089+00:00 checklist confirms all five elements were assembled in the draft synthesis."
+    },
+    {
+      "claim": "G4 was MET because structural tension was named in \u22652 posts and the recommendation was scoped to options a/b/c.",
+      "grade": "supported",
+      "note": "13:02:06.162089+00:00 confirms naming in \u22656 posts and scoping to a/b/c."
+    },
+    {
+      "claim": "G5 was MET because 0 fabrications existed and Anthropic confounds were acknowledged in every substantive citation.",
+      "grade": "supported",
+      "note": "13:02:06.162089+00:00 confirms 0 fabrications and acknowledgment of search scope/token budget confounds."
+    }
+  ],
+  "confidence_assessment": "The stated confidence levels (e.g., 0.72, 0.78) are generally justified by the weight of evidence presented, which heavily favors the need for empirical testing (ADR='experiment required') over a definitive yes/no verdict. However, the confidence assigned to interim protocol choices (provisional vs. advisory) is speculative until the DER is measured, making the initial confidence slightly inflated.",
+  "strongest_surviving_alternative": "Nothing changes until the ablation completes; the interim protocol should be strictly advisory (SHOULD), not provisional (MUST) or advisory with a compliance report, as the advisory note adds administrative overhead without measurable benefit until the DER is known.",
+  "dissent_points": [
+    {
+      "point": "Adopting provisional (b) with sunset clause for ALL debates immediately.",
+      "why": "The strongest alternative argues this prematurely assumes benefit without empirical DER, costing one round of generation tokens per debate unnecessarily."
+    },
+    {
+      "point": "The opposition's claim that role assignment provides sufficient mitigation.",
+      "why": "The opposition's own counterargument concedes the soft-hidden-profile mechanism is plausible, making their claim of sufficiency internally incoherent pending ablation data."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication correctly identifies that the motion's decision artifact is a protocol design, not a factual claim, leading to the PASS verdict based on D3 protocol adherence. The synthesis is highly structured, falsifiable, and correctly scopes the recommendation conditionally. The primary verdict is sound, though the interim protocol choice should lean more heavily toward pure advisory status pending ablation results.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-02/02-adjudication.md",
+    "evidence": "docs/research/exp-req-01/evidence/02-evidence.md",
+    "usage": {
+      "completion_tokens": 857,
+      "prompt_tokens": 23224,
+      "total_tokens": 24081,
+      "prompt_tokens_details": {
+        "cached_tokens": 23219
+      }
+    },
+    "finish": "stop",
+    "wall_s": 121.3
+  }
+}

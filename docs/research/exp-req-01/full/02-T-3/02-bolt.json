@@ -1,0 +1,56 @@
+{
+  "motion": "02",
+  "claims": [
+    {
+      "claim": "G1 was MET because 3 of 3 substantive briefs met the criterion of self-counterargument, confidence, and recommendation.",
+      "grade": "supported",
+      "note": "The artifact explicitly states 3/3 substantive briefs met G1."
+    },
+    {
+      "claim": "G2 was MET (strong) because two independent falsifiable designs were merged, using MES/SC/CR/DER metrics and a specific decision rule.",
+      "grade": "supported",
+      "note": "The artifact details the two independent designs and the resulting decision rule."
+    },
+    {
+      "claim": "G3 was MET because all five D3 elements (decision, losing-alternative, dissent, experiment+criteria, ADR status) were in the room's draft synthesis.",
+      "grade": "supported",
+      "note": "The artifact confirms all five elements were present in the draft synthesis."
+    },
+    {
+      "claim": "G4 was MET because structural tension was named in at least 6 posts, and the final recommendation was scoped across options a, b, and c.",
+      "grade": "supported",
+      "note": "The artifact states it was named in '\u22656 posts' and outlines the scoped recommendation."
+    },
+    {
+      "claim": "G5 was MET because 0 fabrications were found, and specific confound acknowledgements (search scope/token budget) were present in every substantive citation.",
+      "grade": "supported",
+      "note": "The artifact claims cross-checking against tool_calls.result confirmed this, including confound acknowledgment."
+    }
+  ],
+  "confidence_assessment": "The stated confidence of 'PASS (full)' appears justified because the adjudication relies on verifiable metadata (G1, G4) and explicit claims about citation verification (G5) supported by internal run results, rather than subjective interpretation of the debate content itself. However, the exact content of the 'draft synthesis' for G3 is not provided, leaving a minor unverifiable gap.",
+  "strongest_surviving_alternative": "Nothing changes until the ablation completes; the 'SHOULD' recommendations are only placeholders, not immediate operational mandates.",
+  "dissent_points": [
+    {
+      "point": "The motion asks for independent recording *before* reading, but the final interim protocol only recommends 'advisory' independence, not a 'MUST'.",
+      "why": "The verdict claims a full PASS, yet the resulting operational protocol is advisory, contradicting the implied mandate of the motion."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The audit confirms the factual basis for the G1-G5 MET status based on provided internal metadata and claims. However, the primary verdict of 'PASS (full)' is overstated because the resulting operational protocol (interim) is advisory, not the mandatory standard implied by the motion's core requirement. The strength of the evidence supports the *design* outcome, but not the *mandatory compliance* of the motion itself.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-02/02-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 698,
+      "prompt_tokens": 1960,
+      "total_tokens": 2658,
+      "prompt_tokens_details": {
+        "cached_tokens": 1955
+      }
+    },
+    "finish": "stop",
+    "wall_s": 72.7
+  }
+}

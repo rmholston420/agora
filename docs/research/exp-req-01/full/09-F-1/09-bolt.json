@@ -1,0 +1,55 @@
+{
+  "motion": "Agora's principal research interface should center claims, sources, disagreements, and artifacts, with chat as one interaction channel rather than the organizing structure.",
+  "claims": [
+    {
+      "claim": "The run successfully documented metrics including 21/21 seat discipline and 1.35M tokens.",
+      "grade": "supported",
+      "note": "Metrics table confirms these factual run outcomes."
+    },
+    {
+      "claim": "The primary evidence (Amershi et al., Oversight research) proves a claim-centered dashboard beats chat organization.",
+      "grade": "unsupported",
+      "note": "Auditor and Experimental-Reviewer confirm cited literature supports design *goals*, not specific layout superiority."
+    },
+    {
+      "claim": "The load-bearing external source arXiv:2606.20630 is verified real and structure-agnostic.",
+      "grade": "supported",
+      "note": "G5 check in adjudication artifact and Experimental-Reviewer audit confirm verification and scope."
+    },
+    {
+      "claim": "The HCI Today (2026) task-contingency finding is independently verifiable as cited in the opposition brief.",
+      "grade": "unverifiable",
+      "note": "Experimental-Reviewer audit confirms search results do not independently verify the specific quote from hci.today/en/news/7169."
+    }
+  ],
+  "confidence_assessment": "The stated confidence (0.75) is justified for the procedural convergence on Option (c) and the soundness of the minimal sufficient study design. However, it is not justified for the substantive motion outcome, as the verdict is a 'gate status' (experiment required), not a settlement. The core dispute (default view) remains unresolved empirically.",
+  "strongest_surviving_alternative": "chat-primary-with-claim-lens: This alternative, functionally equivalent to option (c), is underweighted by the primary verdict's framing, which prioritizes 'claim-primary' as the candidate structure rather than acknowledging that the default view must be determined by the study, not pre-committed.",
+  "dissent_points": [
+    {
+      "point": "The primary verdict (PASS full) implies a substantive acceptance of the claim-centered spine.",
+      "why": "The verdict is explicitly defined as a 'gate verdict' (ADR EXPERIMENT REQUIRED), not a motion settlement. The design is provisional (option c), contingent on future study, not adopted."
+    },
+    {
+      "point": "The claim spine is the 'primary' organizing structure.",
+      "why": "The Opposition's asymmetry argument (cost of wrong default is asymmetric) favors chat-primary as the *lower-risk interim default* when the dominant task is uncertain, regardless of the spine being the 'candidate' structure."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication correctly identifies Option (c) as the necessary interim design, grounded by the minimal sufficient counterbalanced study. However, the verdict overstates the motion's resolution; the PASS status is procedural, not substantive. The critical unresolved issue is the default view (claim-primary vs. chat-default) pending empirical data.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-09/09-adjudication.md",
+    "evidence": "docs/research/exp-req-01/evidence/09-evidence.md",
+    "usage": {
+      "completion_tokens": 1616,
+      "prompt_tokens": 28217,
+      "total_tokens": 29833,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop",
+    "wall_s": 314.1
+  }
+}

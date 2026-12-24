@@ -1,0 +1,56 @@
+{
+  "motion": "06",
+  "claims": [
+    {
+      "claim": "BGE-M3 multilingual hybrid retrieval vs. dense-only RAG is the principal retrieval sub-architecture.",
+      "grade": "unverifiable",
+      "note": "The verdict PASS is a 'two-gate provisional default' for RRF fusion, not a definitive selection between the two architectures."
+    },
+    {
+      "claim": "RRF fusion (k=60) is the provisional default for Gate 1, with dense-only as the ablation floor.",
+      "grade": "supported",
+      "note": "Decision artifact states: 'RRF fusion (k=60) is the *provisional* default... Dense-only is the ablation floor'."
+    },
+    {
+      "claim": "No reranker is the default before measurement, with both sides assigning 0.50 confidence to clearing F1b/F2/F3.",
+      "grade": "supported",
+      "note": "Decision artifact states: 'no reranker is the default before measurement \u2014 both affirmative and opposition assigned confidence 0.50'."
+    },
+    {
+      "claim": "ADR status EXPERIMENT REQUIRED was closed via the 10-minute infeasibility fallback.",
+      "grade": "unsupported",
+      "note": "The decision artifact states: 'ADR status = EXPERIMENT REQUIRED' and 'CLOSED 2026-12-13 via the pre-committed infeasibility fallback,' but the verdict also explicitly states ADR status is 'EXPERIMENT REQUIRED'."
+    },
+    {
+      "claim": "The BGE-M3 'sparse weights come without any additional cost' model-card claim was verified via in-run search.",
+      "grade": "supported",
+      "note": "G5 states: 'The BGE-M3 'sparse weights come without any additional cost when generating dense embeddings' model-card claim was verified via search in-run'."
+    }
+  ],
+  "confidence_assessment": "The primary confidence of 0.92 is not fully justified because the artifact itself contradicts the notion of resolution by stating the ADR status is 'EXPERIMENT REQUIRED' despite the 'PASS (full)' gate verdict. This internal ambiguity undermines the high confidence in a final consolidation.",
+  "strongest_surviving_alternative": "The infeasibility fallback becomes the permanent state if the operator's corpus stays <1000 docs or query logs lack S1/S2 queries, meaning the principal remains 'provisional' indefinitely, posing an operational risk not fully mitigated.",
+  "dissent_points": [
+    {
+      "point": "PASS (full) implies motion resolution, contradicting the explicit EXPERIMENT REQUIRED ADR status.",
+      "why": "Bolt-E4B notes that the gate verdict is distinct from motion settlement, meaning the motion is provisionally accepted for testing, not settled."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication correctly establishes provisional defaults for RRF fusion and confirms the verification of a specific model-card claim. However, the verdict conflates a 'gate verdict' with motion settlement, and the claim that the EXPERIMENT REQUIRED status was closed is contradicted by the text itself.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-06/06-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 735,
+      "prompt_tokens": 3310,
+      "total_tokens": 4045,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop",
+    "wall_s": 77.9
+  }
+}

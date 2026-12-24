@@ -1,0 +1,51 @@
+{
+  "motion": "Agentic retrieval should operate under explicit stopping, coverage, provenance, and freshness policies instead of allowing an agent to search until it feels satisfied.",
+  "claims": [
+    {
+      "claim": "The design choice is a bounded adaptive controller (option c) as a provisional pending comparison.",
+      "grade": "supported",
+      "note": "Multiple artifacts state this as the provisional default pending the 4-arm/7-stratum comparison."
+    },
+    {
+      "claim": "The motion was judged as a procedural 'PASS' gate verdict, not a substantive settlement.",
+      "grade": "supported",
+      "note": "The adjudication artifact explicitly defines PASS (full) as a gate verdict, not a motion settlement."
+    },
+    {
+      "claim": "All cited external works (e.g., arXiv:2506.00054, Xiong et al.) were verified as real and not fabricated.",
+      "grade": "supported",
+      "note": "G5 claims 0 fabricated and lists specific external works, which are cited as verified."
+    },
+    {
+      "claim": "The calibration pilot (grounding thresholds in 06 corpus stats) was completed before the main experiment.",
+      "grade": "unsupported",
+      "note": "The text states it is a prerequisite BEFORE the experiment, not that it has been completed."
+    }
+  ],
+  "confidence_assessment": "The stated confidence of 0.85 (Synthesizer) is reasonable given the procedural consensus among all four seats regarding the 'PASS' being a gate status, but it is not justified as definitive on the *substantive* merits of the motion, which remains open until external measurement.",
+  "strongest_surviving_alternative": "Arm 2 + source-independence check (minimal two-check mechanical policy) is noted as the strongest surviving alternative by multiple seats.",
+  "dissent_points": [
+    {
+      "point": "The PASS verdict is too strong, implying substantive approval for a provisional design.",
+      "why": "The primary verdict is procedural, not substantive, and this distinction is clarified in the artifact itself, though Bolt-E4B highlights the risk of implication."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The primary verdict correctly frames 'PASS' as a procedural gate status pending external measurement, aligning with the internal caveats provided. However, the artifact does not confirm the completion of the critical calibration prerequisite, weakening the full endorsement of the provisional design.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-08/08-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 578,
+      "prompt_tokens": 3342,
+      "total_tokens": 3920,
+      "prompt_tokens_details": {
+        "cached_tokens": 3337
+      }
+    },
+    "finish": "stop",
+    "wall_s": 61.8
+  }
+}

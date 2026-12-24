@@ -1,0 +1,56 @@
+{
+  "motion": "07",
+  "claims": [
+    {
+      "claim": "Key metrics like wall time (34.3 min), 26 posts, 53 model calls, and ~1.52M tokens were recorded during the debate.",
+      "grade": "supported",
+      "note": "The artifact explicitly lists these metrics under the Metrics table."
+    },
+    {
+      "claim": "Seat discipline was confirmed as 22/22, 0/0 by both the driver and the CLI.",
+      "grade": "supported",
+      "note": "The artifact explicitly states: 'in_seat 22/22, crosstalk 0, drift 0' and 'CLI agrees'."
+    },
+    {
+      "claim": "The adjudication verdict was 'PASS (full, GATE),' but the ADR status remains 'EXPERIMENT REQUIRED.'",
+      "grade": "supported",
+      "note": "This dual status is explicitly defined in the verdict section and confirmed by Bolt's opinion."
+    },
+    {
+      "claim": "The GraphRAG citation (arXiv:2404.16130) is listed as a pre-verified primary source.",
+      "grade": "unverifiable",
+      "note": "The citation is present, but the content of the external arXiv source cannot be checked within the provided text."
+    },
+    {
+      "claim": "The decision artifact identifies the 'calibration anchor' as a corpus snapshot and stratified query log.",
+      "grade": "supported",
+      "note": "This specific definition is listed under the 'Decision artifact' section."
+    }
+  ],
+  "confidence_assessment": "The stated synthesizer confidence (0.85) is not justified regarding substantive resolution because the artifact explicitly concludes the motion is not substantively settled, remaining 'EXPERIMENT REQUIRED.' Confidence is high only in the artifact's procedural accuracy, not its definitive conclusion.",
+  "strongest_surviving_alternative": "The debate underweighted the independent evaluation of workspace/discovery value (usability/navigation) and routing-heuristic accuracy, which are necessary before design mode choices can be finalized.",
+  "dissent_points": [
+    {
+      "point": "The 'PASS (full, GATE)' verdict implies a substantive resolution to Motion 07.",
+      "why": "The artifact itself clarifies that 'PASS (full)' is a procedural gate status, explicitly distinct from a motion settlement, and ADR status remains 'EXPERIMENT REQUIRED'."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication correctly distinguishes the procedural 'GATE PASS' from substantive motion settlement, confirming the ADR status is 'EXPERIMENT REQUIRED.' The core design choice between (a) and (c) remains contingent on the unmeasured calibration anchor, not the debate's evidence alone.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-07/07-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 1485,
+      "prompt_tokens": 3396,
+      "total_tokens": 4881,
+      "prompt_tokens_details": {
+        "cached_tokens": 3391
+      }
+    },
+    "finish": "stop",
+    "wall_s": 156.3
+  }
+}

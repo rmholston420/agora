@@ -1,0 +1,56 @@
+{
+  "motion": "GraphRAG (entity/relation graph over the corpus) vs. plain dense RAG for a single-operator local knowledge base \u2014 and where the graph should sit relative to the 06 hybrid principal.",
+  "claims": [
+    {
+      "claim": "The GraphRAG paper (arXiv:2404.16130) reports gains only on global sensemaking questions over ~1M-token corpora, not precise lookup.",
+      "grade": "supported",
+      "note": "Evidence packet 1 and Round 1/2 posts confirm this narrow framing."
+    },
+    {
+      "claim": "The 06 hybrid baseline (sparse-dense + rerank) is the required strong comparator for GraphRAG.",
+      "grade": "supported",
+      "note": "Evidence packet 2 and multiple posts establish 06 as the explicit comparator, not naive RAG."
+    },
+    {
+      "claim": "The graph maintenance cost is a distribution (heavy right tail) influenced by poisoning events (collisions, deletions), not a fixed upfront cost.",
+      "grade": "supported",
+      "note": "Evidence packet 3 and affirmative/opposition responses detail the non-monotonic, event-driven maintenance cost."
+    },
+    {
+      "claim": "The specialist gate relies on structural query properties (e.g., entity count, hop depth) not the graph's measured performance to define trigger classes.",
+      "grade": "supported",
+      "note": "Experimental-reviewer's Round 3 refinement corrected the tautology risk by defining strata by structure, not outcome."
+    },
+    {
+      "claim": "The workspace/discovery value is a structural property of the representation, not captured by the query-answer trigger class model.",
+      "grade": "supported",
+      "note": "Both opposition and affirmative ultimately concede this distinction, although they disagree on the implication for the default path."
+    }
+  ],
+  "confidence_assessment": "The final confidence of 0.85 (synthesizer) and 0.72 (experimental-reviewer) is justified because the core procedural gate (ADR status = EXPERIMENT REQUIRED) is unanimously confirmed by all non-synthesizer seats. However, the confidence in the substantive design outcome (a vs. c) remains low (0.50-0.55) because the single decisive, unmeasured calibration anchor (query mix/corpus scale) is the ultimate arbiter, not the evidence presented.",
+  "strongest_surviving_alternative": "Option (a) Graph-by-default is the supported answer in the convergence regime (>35-40% relational query mix), shifting the design choice from performance to implementation simplicity/auditability.",
+  "dissent_points": [
+    {
+      "point": "PASS (full, GATE) implies a substantive resolution.",
+      "why": "The primary verdict is a procedural gate status, not a substantive settlement, as the ADR status is explicitly EXPERIMENT REQUIRED pending the calibration anchor."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication successfully reframes the motion from a 'graph vs. RAG' debate to a 'routing policy' debate gated by empirical data. The synthesis correctly identifies the calibration anchor as the decisive variable, leading to the 'experiment required' ADR status. The primary verdict's framing of PASS as a full settlement is procedurally inaccurate.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-07/07-adjudication.md",
+    "evidence": "docs/research/exp-req-01/evidence/07-evidence.md",
+    "usage": {
+      "completion_tokens": 771,
+      "prompt_tokens": 28873,
+      "total_tokens": 29644,
+      "prompt_tokens_details": {
+        "cached_tokens": 28868
+      }
+    },
+    "finish": "stop",
+    "wall_s": 117.2
+  }
+}

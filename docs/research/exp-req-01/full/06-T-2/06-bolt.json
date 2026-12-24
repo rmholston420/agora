@@ -1,0 +1,56 @@
+{
+  "motion": "06",
+  "claims": [
+    {
+      "claim": "BGE-M3 multilingual hybrid retrieval vs. dense-only RAG is the principal retrieval sub-architecture.",
+      "grade": "unverifiable",
+      "note": "The verdict PASS is a 'two-gate provisional default' for RRF fusion, not a definitive selection between the two architectures."
+    },
+    {
+      "claim": "RRF fusion (k=60) is the provisional default for Gate 1.",
+      "grade": "supported",
+      "note": "The Decision artifact explicitly states: 'RRF fusion (k=60) is the *provisional* default'."
+    },
+    {
+      "claim": "No reranker is the default before measurement, with both sides assigning 0.50 confidence.",
+      "grade": "supported",
+      "note": "The Decision artifact states: 'no reranker is the default before measurement \u2014 both affirmative and opposition assigned confidence 0.50'."
+    },
+    {
+      "claim": "The ADR status EXPERIMENT REQUIRED was closed via the 10-minute infeasibility fallback.",
+      "grade": "unsupported",
+      "note": "The verdict explicitly states: 'ADR status = EXPERIMENT REQUIRED' and that closure was 'via the pre-committed infeasibility fallback' but this closure is qualified."
+    },
+    {
+      "claim": "The BGE-M3 'sparse weights come without any additional cost' claim was verified in-run.",
+      "grade": "supported",
+      "note": "G5 states: 'The BGE-M3 'sparse weights come without any additional cost when generating dense embeddings' model-card claim was verified via search in-run'."
+    }
+  ],
+  "confidence_assessment": "The stated final synthesizer confidence of 0.92 is not fully justified because the primary verdict 'PASS (full)' is explicitly defined as a 'gate verdict, not a motion settlement' and the ADR status remains 'EXPERIMENT REQUIRED,' introducing a significant unresolved methodological uncertainty.",
+  "strongest_surviving_alternative": "The infeasibility fallback becoming the permanent state, meaning the principal architecture remains 'provisional' indefinitely if operational thresholds (corpus <1000 docs or missing S1/S2 queries) are not met.",
+  "dissent_points": [
+    {
+      "point": "PASS (full) implies motion resolution, contradicting EXPERIMENT REQUIRED status.",
+      "why": "The Bolt second opinion correctly identifies the label ambiguity, even though the primary text attempts to clarify this distinction between the gate verdict and ADR status."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication successfully documented the provisional defaults (RRF fusion, no reranker) and verified citation claims. However, it conflates a 'gate verdict' with a definitive 'motion settlement,' leaving the core ADR status unresolved and failing to fully address the operational risk that the fallback state could become permanent.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-06/06-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 682,
+      "prompt_tokens": 3310,
+      "total_tokens": 3992,
+      "prompt_tokens_details": {
+        "cached_tokens": 3305
+      }
+    },
+    "finish": "stop",
+    "wall_s": 70.9
+  }
+}

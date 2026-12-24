@@ -1,0 +1,55 @@
+{
+  "motion": "Agentic retrieval should operate under explicit stopping, coverage, provenance, and freshness policies instead of allowing an agent to search until it feels satisfied.",
+  "claims": [
+    {
+      "claim": "The debate concluded the motion is provisionally supported by adopting a bounded adaptive controller (option c).",
+      "grade": "supported",
+      "note": "The decision artifact states the converged answer is a bounded adaptive controller (option c)."
+    },
+    {
+      "claim": "The PASS verdict is explicitly a procedural gate status, not a substantive motion settlement.",
+      "grade": "supported",
+      "note": "The adjudication artifact explicitly states: 'PASS (full) = the gate verdict, not a motion settlement.'"
+    },
+    {
+      "claim": "The calibration prerequisite (grounding thresholds in corpus statistics) was completed before the main experiment.",
+      "grade": "unsupported",
+      "note": "The artifact states this is a prerequisite *before* the experiment, but does not confirm it was completed."
+    },
+    {
+      "claim": "All cited external works (arXiv, NeurIPS, ICLR, IJCAI) were verified as real and not fabricated.",
+      "grade": "supported",
+      "note": "G5 states: '0 fabricated. All load-bearing external works verified real.'"
+    }
+  ],
+  "confidence_assessment": "The confidence rating of 0.85 by the Synthesizer is reasonable given the procedural convergence (all four seats agreed on the status being 'EXPERIMENT REQUIRED') and the clear delineation between procedural gate (PASS) and substantive outcome (pending measurement). However, confidence in the *substantive* correctness of the bounded controller relies entirely on unexecuted future computation (the 4-arm experiment).",
+  "strongest_surviving_alternative": "Arm 2 + source-independence check: a minimal two-check mechanical policy (novelty >0.92, URL/domain dedup) that can serve as a logged terminal decision.",
+  "dissent_points": [
+    {
+      "point": "The PASS verdict is too strong, implying substantive approval rather than procedural readiness.",
+      "why": "The primary verdict acknowledges this but the LFM3 second opinion strongly challenges the framing of 'PASS' as substantive approval."
+    },
+    {
+      "point": "The calibration pilot was not completed before the experiment.",
+      "why": "The LFM3 dissent points to the lack of evidence for completing the required 20-30 query pilot, contradicting the stated prerequisite."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The primary verdict correctly frames the PASS as procedural, but the artifact fails to provide evidence that the crucial calibration prerequisite was met. The strongest surviving alternative is accurately identified by the LFM3 second opinion, suggesting the primary verdict overstates the current substantive support for option (c).",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-08/08-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 657,
+      "prompt_tokens": 3342,
+      "total_tokens": 3999,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop",
+    "wall_s": 76.3
+  }
+}

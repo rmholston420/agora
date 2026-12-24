@@ -1,0 +1,56 @@
+{
+  "motion": "a durable execution store should own workflow status and recovery (append-only transcripts remain evidence/context), rather than reconstructing run state from conversation transcripts.",
+  "claims": [
+    {
+      "claim": "G1 passed because opposition independently reached 'narrow idempotency keys suffice for \u22643 non-idempotent tools' before affirmative's counterargument.",
+      "grade": "supported",
+      "note": "G1 explicitly states opposition reached this before affirmative forced concession."
+    },
+    {
+      "claim": "G2 passed because the experimental-reviewer proposed a falsifiable FLIP condition and CONFIRM condition based on specific repair time/duplicate effects thresholds.",
+      "grade": "supported",
+      "note": "G2 details the verbatim FLIP and CONFIRM conditions and the 7x3=21-run failure battery."
+    },
+    {
+      "claim": "G3 passed as synthesis included a decision (option c), losing-alternative conditions, 4 unresolved dissent items, and a smallest experiment (F6-config-c).",
+      "grade": "supported",
+      "note": "G3 lists all five D3 elements and confirms the 4 unresolved items."
+    },
+    {
+      "claim": "G5 passed because both external claims (DBOS status, Anthropic architecture) were verified against documentation, and no sources were fabricated.",
+      "grade": "supported",
+      "note": "G5 confirms 0 fabricated sources and independent verification of both external claims."
+    },
+    {
+      "claim": "The final decision is state-ownership (option c) for Tiers 2\u20133, while the transcript remains evidence, not the authoritative status source.",
+      "grade": "supported",
+      "note": "Decision artifact confirms: 'The durable store owns workflow status and recovery; the transcript is append-only evidence...'"
+    }
+  ],
+  "confidence_assessment": "The primary verdict of PASS (full) is strongly justified by the interlocking, verifiable criteria (G1-G5), especially the empirical gates (G2/G3) and citation verification (G5). However, the verdict is correctly tempered by the 'experiment required' ADR status, meaning the final conclusion remains provisional and conditional on F6 success.",
+  "strongest_surviving_alternative": "inverted-c (transcript-primary + completion-record table scoped to \u22643 non-idempotent tools) for Tiers 1\u20132.",
+  "dissent_points": [
+    {
+      "point": "Reconciliation mechanicality and overhead proportionality remain unresolved.",
+      "why": "While listed as UNRESOLVED Dissent items in G3, the verdict correctly frames this as the *gating unknown* for the required experiment, not a flaw in the process, as noted by Bolt."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication robustly follows the D3 protocol, moving the debate from a binary framing ('store vs transcript') to a solvable operational question ('reconciliation rule mechanicality'). The verdict is appropriately conditional ('experiment required'), balancing strong evidence with acknowledged unknowns.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-03/03-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 704,
+      "prompt_tokens": 3179,
+      "total_tokens": 3883,
+      "prompt_tokens_details": {
+        "cached_tokens": 3174
+      }
+    },
+    "finish": "stop",
+    "wall_s": 75.9
+  }
+}

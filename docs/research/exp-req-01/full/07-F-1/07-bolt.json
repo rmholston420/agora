@@ -1,0 +1,61 @@
+{
+  "motion": "GraphRAG (entity/relation graph over the corpus) vs. plain dense RAG for a single-operator local knowledge base \u2014 and where the graph should sit relative to the 06 hybrid principal.",
+  "claims": [
+    {
+      "claim": "The GraphRAG paper (arXiv:2404.16130) reports gains primarily on global sensemaking over ~1M tokens, not precise lookup.",
+      "grade": "supported",
+      "note": "Evidence Packet 1 confirms the paper's task framing is narrower and focused on global/corpus-wide sensemaking, not precise lookup."
+    },
+    {
+      "claim": "The 06 hybrid baseline (sparse-dense + rerank) is the required strong comparator against which GraphRAG's marginal value must be measured.",
+      "grade": "supported",
+      "note": "Evidence Packet 2 and multiple seat briefs confirm the motion is explicitly framed against 06, not naive RAG."
+    },
+    {
+      "claim": "The graph's extraction/maintenance cost is a real, fixed LLM cost on a single-operator local GPU stack.",
+      "grade": "supported",
+      "note": "Affirmative Round 1 observation cites LLM extraction stages (entity/relation, Leiden) as non-trivial costs on the local stack."
+    },
+    {
+      "claim": "Source-span preservation must be mandatory for every graph edge and community summary.",
+      "grade": "supported",
+      "note": "This is a shared constraint explicitly agreed upon by both affirmative and opposition seats."
+    },
+    {
+      "claim": "The calibration anchor is the frozen corpus snapshot, real query mix stratified by structural properties, and corpus scale (80K-120K band).",
+      "grade": "supported",
+      "note": "Experimental-reviewer and synthesizer detail this as the decisive, unmeasured variable."
+    },
+    {
+      "claim": "The adoption gate is provisional (conservative) because it requires less measured evidence than the graph-by-default option.",
+      "grade": "supported",
+      "note": "The synthesizer and opposition both clarify this: (c) is conservative (low evidence burden), not necessarily preferred."
+    }
+  ],
+  "confidence_assessment": "The stated confidence in the synthesis (0.85) is justified because all four seats converge on the necessity of the 'experiment required' ADR status, the seven metrics, the mandatory source-span check, and the calibration anchor as the decisive variable. However, confidence in the *final design conclusion* (c) is explicitly low (0.55) because the calibration anchor is unmeasured, leaving the convergence regime unresolved.",
+  "strongest_surviving_alternative": "Graph-by-default (Option a) is the strongest surviving alternative, conditional on the calibration anchor demonstrating a high relational query mix (>35-40%) and a high escalation rate (>40% on strata 1-2), in which case the design choice becomes a policy judgment favoring implementation simplicity over auditability.",
+  "dissent_points": [
+    {
+      "point": "PASS (full, GATE) implies substantive resolution.",
+      "why": "Bolt's dissent is correctly rejected by the artifact itself, which explicitly labels PASS as a procedural gate status, not a substantive settlement, confirming the ADR status is EXPERIMENT REQUIRED."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication correctly identifies the motion as empirically undetermined, correctly setting the ADR status to EXPERIMENT REQUIRED based on the unmeasured calibration anchor. The synthesis successfully navigates the procedural 'PASS' status while capturing the critical nuance: the provisional design (c) is conservative, not definitive. The core unresolved tension is the design-value disagreement in the convergence regime.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-07/07-adjudication.md",
+    "evidence": "docs/research/exp-req-01/evidence/07-evidence.md",
+    "usage": {
+      "completion_tokens": 861,
+      "prompt_tokens": 28873,
+      "total_tokens": 29734,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop",
+    "wall_s": 213.4
+  }
+}

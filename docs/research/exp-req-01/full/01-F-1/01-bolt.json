@@ -1,0 +1,55 @@
+{
+  "motion": "a single shared substrate with per-mode configuration (\"one substrate, per-mode configuration\") vs. two named architectures; thin (agent-loop default) vs. thick (gated replan, the D3 debate format) for exploratory research modes",
+  "claims": [
+    {
+      "claim": "The codebase is one substrate, per-mode configuration, not two architectures or a binary thick/thin choice.",
+      "grade": "supported",
+      "note": "Settled by consensus in the Decision artifact, supported by the structural tension analysis (G4)."
+    },
+    {
+      "claim": "The default for exploratory research modes is thin (structured termination + fire-and-forget replan log).",
+      "grade": "supported",
+      "note": "Explicitly stated as the default in the Decision artifact (affirmative concession 01a2602a)."
+    },
+    {
+      "claim": "The Anthropic distinction proves workflows win all research tasks.",
+      "grade": "unsupported",
+      "note": "Both affirmative and experimental-reviewer correctly label this a taxonomy, not a verdict, citing confounds in the evidence packet."
+    },
+    {
+      "claim": "The D3 format (rounds, gates, seat enforcement) proves code-owned transitions hold for exploratory discovery.",
+      "grade": "unsupported",
+      "note": "Experimental-reviewer and synthesizer correctly note the D3 format is factual-synthesis-like, not exploratory discovery, making the streak a calibration anchor, not proof for discovery."
+    }
+  ],
+  "confidence_assessment": "The stated confidence levels (0.68, 0.62, 0.60) are not definitively justified as final because the critical element\u2014the compute-matched three-arm ablation\u2014has not been run; the high confidence reflects consensus on the *boundary* (c), not the *outcome* in the exploratory arm. The experimental-reviewer correctly lowered confidence by demanding pilot base rates.",
+  "strongest_surviving_alternative": "Option (b): LLM-controlled lifecycle as primary, if replan transitions prove to be per-mode plumbing that increases bespoke framework cost without measurable gains in discovery success over the fixed pipeline.",
+  "dissent_points": [
+    {
+      "point": "PASS (full) verdict implies the configuration question is settled.",
+      "why": "Bolt-E4B noted that the 'PASS (full)' label is a *gate* verdict, not a substantive settlement, which the Decision artifact itself clarifies by leaving the audit-cost A/B open."
+    },
+    {
+      "point": "The deterministic workflow is strictly safer than any LLM-driven loop.",
+      "why": "The experimental-reviewer noted a counterexample (deterministic deadlock recovered by LLM loop) meaning 'checkability' does not entail 'recoverability,' invalidating an unqualified 'strictly safer' claim."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication correctly settles the core architecture (one substrate) and defines the necessary 'orchestration-boundary ADR core' (explicit replan transitions). However, the verdict should be 'provisionally accepted - experiment required' rather than 'PASS (full, GATE),' as the crucial exploratory discovery claims lack empirical grounding in the evidence presented.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-01/01-adjudication.md",
+    "evidence": "docs/research/exp-req-01/evidence/01-evidence.md",
+    "usage": {
+      "completion_tokens": 747,
+      "prompt_tokens": 17895,
+      "total_tokens": 18642,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop",
+    "wall_s": 143.5
+  }
+}

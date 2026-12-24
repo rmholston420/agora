@@ -1,0 +1,60 @@
+{
+  "motion": "BGE-M3 multilingual hybrid retrieval (dense + sparse, RRF fusion, optional cross-encoder rerank) vs. dense-only RAG as the principal retrieval sub-architecture.",
+  "claims": [
+    {
+      "claim": "RRF fusion (k=60) is the provisional default retrieval mechanism before measurement.",
+      "grade": "supported",
+      "note": "Supported by final synthesis (14:22:45) based on negligible cost and structural gap."
+    },
+    {
+      "claim": "Dense-only retrieval (A2) serves as the automatic fallback and ablation floor in all cases.",
+      "grade": "supported",
+      "note": "Confirmed across the synthesis and opposition's final response (14:24:42)."
+    },
+    {
+      "claim": "The decision structure is two-gate: Gate 1 (fusion vs. dense-only) followed by Gate 2 (reranker yes/no).",
+      "grade": "supported",
+      "note": "Confirmed by the convergence of all seats, especially the experimental-reviewer's final spec (14:15:47)."
+    },
+    {
+      "claim": "The ADR status is EXPERIMENT REQUIRED, as no cited benchmark confirms per-stratum performance on this corpus.",
+      "grade": "supported",
+      "note": "Explicitly supported by evidence packet G5 checks and final synthesis (14:22:45)."
+    },
+    {
+      "claim": "The decisive experiment requires compute-matched arms (A1-A4) and stratified metrics (exact-hit for S1/S2, Recall@50 for S3-S5).",
+      "grade": "supported",
+      "note": "The full 4-arm, 5-strata, 5-metric design is detailed in the experimental-reviewer's final spec (14:15:47)."
+    }
+  ],
+  "confidence_assessment": "The stated confidence (0.90 in the synthesis) is justified because the debate converged on a robust, falsifiable, two-gate decision *procedure*. The remaining uncertainty is purely *empirical* (corpus size, query mix, hardware feasibility), not *methodological*.",
+  "strongest_surviving_alternative": "The operational risk that the infeasibility fallback (RRF fusion provisional) becomes permanent if the operator's corpus never grows beyond 1000 documents or query logs lack S1/S2 entries, potentially leaving the ADR unresolved indefinitely.",
+  "dissent_points": [
+    {
+      "point": "The primary verdict's framing of 'PASS (full)' implies resolution.",
+      "why": "The synthesis correctly clarifies that 'PASS (full)' is only a 'gate verdict,' not a motion settlement, contradicting the initial artifact's implication."
+    },
+    {
+      "point": "The 'guaranteed failure mode' language regarding exact-token salience.",
+      "why": "The opposition correctly noted this framing pre-emptively decides the question the experiment is designed to adjudicate; the structural vulnerability is a strong prior, not a certainty."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication artifact correctly reframes the initial 'PASS (full)' as a provisional default gated to measurement, not a settlement. The final synthesis robustly incorporates the two-gate decomposition and the necessary per-stratum measurement plan. The core decision procedure is sound, but the initial artifact's framing was misleading regarding finality.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-06/06-adjudication.md",
+    "evidence": "docs/research/exp-req-01/evidence/06-evidence.md",
+    "usage": {
+      "completion_tokens": 1867,
+      "prompt_tokens": 31490,
+      "total_tokens": 33357,
+      "prompt_tokens_details": {
+        "cached_tokens": 3141
+      }
+    },
+    "finish": "stop",
+    "wall_s": 359.7
+  }
+}

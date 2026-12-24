@@ -1,0 +1,56 @@
+{
+  "motion": "GraphRAG vs. plain dense RAG for a single-operator local knowledge base",
+  "claims": [
+    {
+      "claim": "The ADR status is explicitly EXPERIMENT REQUIRED, not a substantive settlement.",
+      "grade": "supported",
+      "note": "The adjudication explicitly states: 'the ADR status is explicitly EXPERIMENT REQUIRED.'"
+    },
+    {
+      "claim": "The verdict 'PASS (full, GATE)' is a procedural gate status, not a substantive motion settlement.",
+      "grade": "supported",
+      "note": "The artifact defines: 'PASS (full) = the gate verdict, not a motion settlement.'"
+    },
+    {
+      "claim": "The GraphRAG citation (arXiv:2404.16130) was pre-verified as a primary source.",
+      "grade": "unverifiable",
+      "note": "The input only states it was 'pre-verified'; external verification is impossible."
+    },
+    {
+      "claim": "The claim regarding graph surfacing connections the operator didn't know to ask about is labeled a SPECULATION.",
+      "grade": "supported",
+      "note": "The artifact explicitly states: 'is currently a SPECULATION (no usability data).'"
+    },
+    {
+      "claim": "The calibration anchor requires freezing the operator's corpus and logging 100+ stratified natural-language queries.",
+      "grade": "supported",
+      "note": "The artifact details this requirement for the calibration anchor measurement."
+    }
+  ],
+  "confidence_assessment": "The stated confidence in the synthesis (0.85) appears justified given the internal consistency and cross-verification of procedural details (e.g., ADR status, G1-G5 checks). However, the confidence in the *design choice* itself is appropriately low because the artifact mandates an unmeasured variable (the calibration anchor) to resolve it.",
+  "strongest_surviving_alternative": "The practical necessity of Candidate 2 (Routing-heuristic accuracy) should be evaluated concurrently with Candidate 1, as its failure (misroute rate >15%) narrows the benefit to auditability alone, rather than being a mere secondary consideration.",
+  "dissent_points": [
+    {
+      "point": "Bolt's disagreement with the primary verdict.",
+      "why": "Bolt correctly notes the procedural nature of 'PASS (full, GATE)' but misinterprets it as contradicting the substantive unresolved status, which the adjudication itself clarifies."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The primary verdict's 'PASS (full, GATE)' is procedurally accurate but substantively misleading as a resolution. The artifact correctly identifies the core design choice (a vs. c) as dependent on the unmeasured calibration anchor, yielding a 'PARTIAL' status rather than a 'FULL' settlement.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-07/07-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 655,
+      "prompt_tokens": 3396,
+      "total_tokens": 4051,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop",
+    "wall_s": 76.6
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "motion": "a durable execution store should own workflow status and recovery (append-only transcripts remain evidence/context), rather than reconstructing run state from conversation transcripts.",
+  "claims": [
+    {
+      "claim": "G1 passed because the opposition reached a key technical consensus before the affirmative forced a concession.",
+      "grade": "supported",
+      "note": "G1 pass notes opposition independently reached 'narrow idempotency keys suffice for \u22643 non-idempotent tools' prior to affirmative's argument."
+    },
+    {
+      "claim": "G2 established falsifiable test conditions (FLIP/CONFIRM) using a 21-run failure battery.",
+      "grade": "supported",
+      "note": "G2 details the FLIP/CONFIRM conditions and the 7x3=21-run failure battery."
+    },
+    {
+      "claim": "G5 confirmed no fabricated sources, verifying DBOS and Anthropic architectural claims.",
+      "grade": "supported",
+      "note": "G5 explicitly states '0 fabricated sources' and verifies the two external claims against docs.dbos.dev and anthropic.com/engineering."
+    },
+    {
+      "claim": "The final decision was state-ownership (option c) for Tiers 2-3, with ADR status: experiment required.",
+      "grade": "supported",
+      "note": "The Decision artifact states: 'State-ownership map, option (c) for Tiers 2\u20133, ADR status: experiment required.'"
+    },
+    {
+      "claim": "The strongest surviving alternative is inverted-c (transcript-primary + completion-record) for Tiers 1-2.",
+      "grade": "supported",
+      "note": "The Decision artifact names this as the 'Strongest surviving alternative'."
+    }
+  ],
+  "confidence_assessment": "The confidence rating of 'PASS (full)' is largely justified by the interlocking gate structure (G2+G3+G5 protocol pass + G1+G4 structural support) and the documented 0/0 telemetry. However, the verdict is correctly conditional on 'experiment required,' tempering absolute certainty regarding final operational success.",
+  "strongest_surviving_alternative": "Inverted-c (transcript-primary + completion-record table scoped to \u22643 non-idempotent tools) for Tiers 1\u20132, which the FLIP condition is designed to validate.",
+  "dissent_points": [
+    {
+      "point": "Reconciliation mechanicality and overhead proportionality remain unresolved.",
+      "why": "The primary verdict acknowledges these as UNRESOLVED Dissent items, but the Bolt second opinion treats this as corroborating the 'experiment required' status, not challenging the core verdict."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication successfully navigated the initial framing to identify the critical unknown: the reconciliation rule's operational cost. The verdict is robustly supported by verifiable external documentation (G5) and internal protocol adherence (G2, G3). The primary verdict is soundly conditional, matching the ADR status.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-03/03-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 704,
+      "prompt_tokens": 3179,
+      "total_tokens": 3883,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop",
+    "wall_s": 78.6
+  }
+}

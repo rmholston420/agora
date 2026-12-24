@@ -1,0 +1,55 @@
+{
+  "motion": "Agentic retrieval should operate under explicit stopping, coverage, provenance, and freshness policies instead of allowing an agent to search until it feels satisfied.",
+  "claims": [
+    {
+      "claim": "The design choice is a bounded adaptive controller (option c) as a provisional pending comparison.",
+      "grade": "supported",
+      "note": "Stated explicitly in the Verdict and Decision artifact."
+    },
+    {
+      "claim": "The ADR status is explicitly EXPERIMENT REQUIRED, not a motion settlement.",
+      "grade": "supported",
+      "note": "Stated explicitly multiple times (Verdict, Bolt opinion, Note for the operator)."
+    },
+    {
+      "claim": "G5 cites five external works, all verified as real and not fabricated.",
+      "grade": "supported",
+      "note": "G5 lists five specific arXiv/ICLR/NeurIPS papers and claims verification."
+    },
+    {
+      "claim": "The calibration pilot (grounding triggers in corpus stats) was completed before the experiment.",
+      "grade": "unsupported",
+      "note": "The text states this is a prerequisite, not that it was completed prior to the ADR decision."
+    }
+  ],
+  "confidence_assessment": "The primary verdict's confidence (0.85) seems justified as a 'faithful record' of the debate process, not as substantive approval of the motion. However, the confidence in the *substance* of the solution remains low because the critical 'compute-matched comparison' is pending, meaning the 'PASS' is purely procedural.",
+  "strongest_surviving_alternative": "arm 2 + source-independence check (a minimal two-check mechanical policy using novelty >0.92 and URL/domain dedup).",
+  "dissent_points": [
+    {
+      "point": "PASS verdict implies substantive approval despite procedural gate status.",
+      "why": "The primary artifact mitigates this by defining PASS as a 'gate verdict, not a motion settlement' and linking ADR status to EXPERIMENT REQUIRED."
+    },
+    {
+      "point": "Coverage/confidence signals are advisory, not trigger-causing.",
+      "why": "The LFM3 opinion challenges this, stating fallible signals could prematurely halt correct searches, a tension noted but not resolved in the final decision."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication correctly frames the verdict as a procedural gate ('PASS') contingent on future empirical evidence, not a substantive settlement of the motion. The strongest surviving alternative was correctly identified as a live threat, not a strawman. The primary verdict overstates substantive approval by labeling the procedural gate as a conclusive pass.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-08/08-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 615,
+      "prompt_tokens": 3342,
+      "total_tokens": 3957,
+      "prompt_tokens_details": {
+        "cached_tokens": 1293
+      }
+    },
+    "finish": "stop",
+    "wall_s": 68.7
+  }
+}

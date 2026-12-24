@@ -1,0 +1,55 @@
+{
+  "motion": "a durable execution store should own workflow status and recovery (append-only transcripts remain evidence/context), rather than reconstructing run state from conversation transcripts.",
+  "claims": [
+    {
+      "claim": "The durable store owns workflow status and recovery for Tiers 2-3, while the transcript is append-only evidence, not authoritative for status.",
+      "grade": "supported",
+      "note": "Synthesizer (01a25d8a) establishes this map, and both sides conceded this scope for Tiers 2-3."
+    },
+    {
+      "claim": "The reconciliation rule requires code-version metadata, making the transcript-adjacent data a prerequisite input, not merely evidence.",
+      "grade": "supported",
+      "note": "Opposition (01a25d8d) and Synthesizer (01a25d8a) both detail this operational dependency."
+    },
+    {
+      "claim": "The stuck-ENQUEUED incident is a liveness failure (stale row) not an authority failure.",
+      "grade": "supported",
+      "note": "Experimental-Reviewer (01a25d89) and Affirmative (01a25d8b) confirmed this orthogonal decomposition."
+    },
+    {
+      "claim": "The F6/F7 test isolates the replay-compatibility gap by changing output semantics while keeping step names/count constant.",
+      "grade": "supported",
+      "note": "Experimental-Reviewer (01a25d89) specified this pre-registered code change for F6."
+    }
+  ],
+  "confidence_assessment": "The primary verdict (option c for Tiers 2-3, experiment required) is well-justified based on the successful execution of the D3 protocol gates (G3, G5) and the refinement of the experimental design (G2). However, the confidence (0.74/0.62) is rightly tempered because the critical measurement\u2014the mechanicality of the reconciliation rule under code upgrade (F6)\u2014remains pending, preventing a full transition to 'provisionally accepted'.",
+  "strongest_surviving_alternative": "Inverted-c for Tiers 1-2: transcript-as-primary with a completion-record table scoped to \u22643 non-idempotent tools, which wins when the reconciliation rule degenerates to full re-run (>50% flag rate).",
+  "dissent_points": [
+    {
+      "point": "Reconciliation rule dependency requires transcript-adjacent data (code version metadata) to be a prerequisite input, not merely audit evidence.",
+      "why": "The synthesis's description of the transcript's role as 'evidence' understates its operational necessity for the boundary policy."
+    },
+    {
+      "point": "The operational cost of the durable store (migration, retention, backup) is underweighted by the 'one additional write' framing.",
+      "why": "The opposition argued that the full operational surface of a checkpoint store exceeds the simplicity of the inverted-c alternative for all runs, not just Tiers 2-3."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication correctly identifies Option (c) as the best-supported policy for Tiers 2-3, successfully narrowing the debate from a binary choice to a measurement problem regarding reconciliation mechanicality. The synthesis has incorporated the rigorous refinements from the experimental-reviewer's pre-registered criteria (R2 flip condition, 7-scenario battery) and the opposition's operational challenges.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-03/03-adjudication.md",
+    "evidence": "docs/research/exp-req-01/evidence/03-evidence.md",
+    "usage": {
+      "completion_tokens": 812,
+      "prompt_tokens": 28959,
+      "total_tokens": 29771,
+      "prompt_tokens_details": {
+        "cached_tokens": 28954
+      }
+    },
+    "finish": "stop",
+    "wall_s": 123.0
+  }
+}

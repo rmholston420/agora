@@ -1,0 +1,51 @@
+{
+  "motion": "Agora should show concise run summaries with drill-down evidence and operational traces, rather than streaming every internal event into the main interface.",
+  "claims": [
+    {
+      "claim": "The Affirmative cited Amershi et al. (CHI 2019) with a mistyped DOI (3300442).",
+      "grade": "supported",
+      "note": "Verified by Experimental-Reviewer and Opposition using live search against the correct DOI 3300233."
+    },
+    {
+      "claim": "The Opposition's Motadata (2024) citation was unverified and directionally misaligned.",
+      "grade": "supported",
+      "note": "Experimental-Reviewer flagged the source as unverified and the claim as supporting the affirmative, not the opposition."
+    },
+    {
+      "claim": "The debate collapses to determining the default layer within the layered progressive disclosure architecture (option c).",
+      "grade": "supported",
+      "note": "This scope narrowing was explicitly conceded by the Opposition, confirming the focus is default-layer hierarchy, not architecture existence."
+    },
+    {
+      "claim": "The decisive test is the compute-matched counterbalanced usability battery (CMCU-B) comparing V1/V2/V3.",
+      "grade": "supported",
+      "note": "The experimental-reviewer designed this test with defined metrics and predeclared acceptance criteria, making it a falsifiable test."
+    }
+  ],
+  "confidence_assessment": "The stated confidence ratings (0.68/0.73) are justified because the primary decision variable\u2014summary-first vs. stream-first default\u2014remains empirically undetermined, pending the results of the CMCU-B. The lean toward option (c) is currently supported by normative principles (calibration) and structural concessions (R1/R2), not by measurement.",
+  "strongest_surviving_alternative": "Stream-first (V1) as default with summary as an optional overlay, based on the argument that the stream preserves *retrospective salience through causal adjacency* (context), which the ticker/summary's sliding window destroys, making the stream superior for the debugging class of task.",
+  "dissent_points": [
+    {
+      "point": "The primary verdict favors summary-first as the default layer within option (c).",
+      "why": "The verdict underweights the opposition's argument that the stream's *contextual sequence* (warning appearing between trigger and consumption) is a more robust mechanism for real-time salience than the ticker's *de-contextualized, sliding window* visibility, regardless of the summary's existence."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication correctly narrows the debate to the default layer within option (c) and correctly establishes the CMCU-B as the necessary arbiter. However, the primary verdict favors summary-first based on the ticker's visibility, failing to adequately weigh the opposition's structural argument regarding context preservation in the raw event stream for single-operator, high-stakes debugging tasks.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-11/11-adjudication.md",
+    "evidence": "docs/research/exp-req-01/evidence/11-evidence.md",
+    "usage": {
+      "completion_tokens": 1526,
+      "prompt_tokens": 29379,
+      "total_tokens": 30905,
+      "prompt_tokens_details": {
+        "cached_tokens": 29374
+      }
+    },
+    "finish": "stop",
+    "wall_s": 230.9
+  }
+}

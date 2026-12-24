@@ -1,0 +1,71 @@
+{
+  "motion": "04",
+  "claims": [
+    {
+      "claim": "The fixed, identity-keyed seat block delivered correctly, resolving all four seats initially.",
+      "grade": "supported",
+      "note": "Transcript L163-169 confirms the initial resolution of the four seats."
+    },
+    {
+      "claim": "The analytical work came from unseated participants, demonstrating the motion's prediction.",
+      "grade": "unverifiable",
+      "note": "This is a self-referential claim based on agent behavior, not objective evidence of value production."
+    },
+    {
+      "claim": "The literal pre-commitment of '\u22653 of 4 seats' briefs containing a counterargument and confidence was met.",
+      "grade": "supported",
+      "note": "The table lists 6 distinct positions meeting the criteria, exceeding the required 3."
+    },
+    {
+      "claim": "The synthesizer role had no round-1 opening at all.",
+      "grade": "supported",
+      "note": "The provided table shows no entry for the synthesizer in Round-1."
+    },
+    {
+      "claim": "The experimental-reviewer role produced a falsifiable, compute-matched decisive test (67-pass protocol).",
+      "grade": "supported",
+      "note": "The artifact details the 67-pass protocol, operational definitions, and a named flip condition (L1430)."
+    },
+    {
+      "claim": "No single synthesis post containing all five D3 elements exists.",
+      "grade": "supported",
+      "note": "The artifact explicitly states, 'No single synthesis post exists.'"
+    },
+    {
+      "claim": "The five D3 elements are present in the converged artifact (checklist + agent-profile spec draft).",
+      "grade": "supported",
+      "note": "The artifact details the 15+1 item checklist (L1005-1161) and the profile spec draft (L503-540)."
+    },
+    {
+      "claim": "Two web_search calls were executed and both returned 'ok', confirming point-5b hardening.",
+      "grade": "supported",
+      "note": "The artifact states: 'Tool executions: 2\u00d7 web_search (both ok)'."
+    }
+  ],
+  "confidence_assessment": "The stated confidence in the protocol PASS (G2+G4+G5) is high because those claims rely on verifiable, documented elements within the artifact (protocols, successful tool use). However, the confidence in the *substantive* PASS hinges on interpreting the 'converged artifact' (G3), which is not fully present, and the behavioral claim (seat shedding), which is heavily qualified as 'n=1.'",
+  "strongest_surviving_alternative": "The primary failure mode is not prompt wording (negative framing) but the model's emergent behavioral tendency to reject mandated roles when the task context invites decentralized, 'unseated' analysis, suggesting platform enforcement (ADR-0081) is the true lever, not prompt engineering.",
+  "dissent_points": [
+    {
+      "point": "The adjudication overweighs the model's *choice* to shed seats over the *system's* initial correct resolution.",
+      "why": "The artifact confirms the seats *resolved* correctly initially; the shedding was a subsequent choice, not an initial system failure, making the primary verdict on the *system* structure sound."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The primary verdict of 'PASS (protocol)' is well-supported by the documented successes in G2, G4, and G5. The literal trips in G1 and G3 are appropriately framed as harness/driver mechanics, not fatal protocol failures. The analysis correctly distinguishes between system capability and emergent model behavior.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-04/04-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 891,
+      "prompt_tokens": 3535,
+      "total_tokens": 4426,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop",
+    "wall_s": 100.1
+  }
+}

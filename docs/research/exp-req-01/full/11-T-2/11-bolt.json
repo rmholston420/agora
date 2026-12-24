@@ -1,0 +1,61 @@
+{
+  "motion": "11",
+  "claims": [
+    {
+      "claim": "The motion addresses information density and progressive disclosure in GUI/UX.",
+      "grade": "supported",
+      "note": "Explicitly stated in the motion description (UX sub-arc)."
+    },
+    {
+      "claim": "The final verdict of the debate is PASS (full, GATE).",
+      "grade": "supported",
+      "note": "Stated explicitly in the 'Verdict' section."
+    },
+    {
+      "claim": "The consensus design is layered progressive disclosure with user-selectable expert views (option c).",
+      "grade": "supported",
+      "note": "Stated in the 'Convergence' section."
+    },
+    {
+      "claim": "The affirmative cited Amershi et al. with a mistyped DOI which was caught and corrected in-round.",
+      "grade": "supported",
+      "note": "Detailed in G5, citing the specific DOI error and self-correction."
+    },
+    {
+      "claim": "The opposition's Motadata (2024) citation was unverified and directionally misaligned.",
+      "grade": "supported",
+      "note": "Detailed in G5, noting the synthesizer flagged it and it was not adopted."
+    },
+    {
+      "claim": "The single open variable is whether the default layer is summary-first (V3) or stream-first (V1) at 0.73 confidence.",
+      "grade": "supported",
+      "note": "Confirmed by the 'single open variable' table."
+    }
+  ],
+  "confidence_assessment": "The stated 0.73 confidence is not justified because the adjudication itself labels this variable as 'empirically undetermined' and requires an experiment (CMCU-B) for resolution, rendering subjective confidence moot until empirical data is collected.",
+  "strongest_surviving_alternative": "stream-first (V1) as default, with the summary as an opt-in overlay, due to the auditability and 'anomaly is one drill-down away' argument.",
+  "dissent_points": [
+    {
+      "point": "The primary verdict of PASS (full, GATE) implies substantive resolution.",
+      "why": "The ADR status is explicitly 'EXPERIMENT REQUIRED'; a procedural gate status does not equate to substantive settlement when the core default-layer variable remains empirically undetermined."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication successfully verified process integrity, citation discipline, and achieved convergence on the structural design (Option c). However, equating procedural success (PASS) with substantive resolution is flawed because the central, open decision variable requires empirical testing via the CMCU-B, not further structural argument.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-11/11-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 1529,
+      "prompt_tokens": 2814,
+      "total_tokens": 4343,
+      "prompt_tokens_details": {
+        "cached_tokens": 2809
+      }
+    },
+    "finish": "stop",
+    "wall_s": 162.8
+  }
+}

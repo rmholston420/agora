@@ -1,0 +1,61 @@
+{
+  "motion": "09",
+  "claims": [
+    {
+      "claim": "The run 01a26149-97ed produced the 09-metrics.json close bundle.",
+      "grade": "supported",
+      "note": "Mentioned in the context of the run details."
+    },
+    {
+      "claim": "Seat discipline was 21/21 with 0 crosstalk and 0 drift, verified by both driver and CLI.",
+      "grade": "supported",
+      "note": "Metrics table and G2 explicitly state this."
+    },
+    {
+      "claim": "The verdict was PASS (full) as a gate verdict, not a motion settlement.",
+      "grade": "supported",
+      "note": "Explicitly stated in the verdict section."
+    },
+    {
+      "claim": "The interim design chosen was option (c): claim-centered spine with a non-coercive schema, chat demoted, and single end-user density.",
+      "grade": "supported",
+      "note": "Detailed in the Decision artifact section."
+    },
+    {
+      "claim": "The external source arXiv:2606.20630 was verified real and treated as structure-agnostic.",
+      "grade": "supported",
+      "note": "G5 verifies the source and its application."
+    },
+    {
+      "claim": "The HCI Today citation was flagged as UNVERIFIED by the room and is not load-bearing.",
+      "grade": "supported",
+      "note": "G5 documents this process correctly."
+    }
+  ],
+  "confidence_assessment": "The synthesizer's confidence of 0.75 seems justified because the procedural elements (seat discipline, verdict type, source vetting) are fully supported by internal execution logs and self-reports (G2, G5). However, the substantive aspects\u2014the actual utility of the claim-centered spine versus chat-primary\u2014remain explicitly conditional on the required A/B/A/B study, meaning the final outcome is not settled.",
+  "strongest_surviving_alternative": "chat-primary-with-claim-lens",
+  "dissent_points": [
+    {
+      "point": "The PASS verdict implies a substantive endorsement of option (c).",
+      "why": "The artifact explicitly clarifies that PASS (full) is a *procedural gate* status, not a *motion settlement*, making the endorsement provisional."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication accurately distinguishes between procedural gate status and substantive settlement, correctly framing the outcome as provisional. All material factual claims regarding metrics and source vetting are supported by the provided evidence. The structure correctly mandates further experimental validation before any design is finalized.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-09/09-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 643,
+      "prompt_tokens": 2600,
+      "total_tokens": 3243,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop",
+    "wall_s": 70.8
+  }
+}

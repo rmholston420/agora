@@ -1,0 +1,51 @@
+{
+  "motion": "01",
+  "claims": [
+    {
+      "claim": "The codebase is settled as one substrate, per-mode configuration, not two architectures.",
+      "grade": "supported",
+      "note": "Decision artifact explicitly states this settlement based on seat consensus."
+    },
+    {
+      "claim": "The default for exploratory research modes is thin (structured termination + fire-and-forget replan log).",
+      "grade": "supported",
+      "note": "Decision artifact specifies this default unconditionally."
+    },
+    {
+      "claim": "The Anthropic source, 'Building effective agents', was verified as real and correctly characterized.",
+      "grade": "supported",
+      "note": "G5 states the experimental-reviewer verified the source and taxonomy."
+    },
+    {
+      "claim": "The gate verdict 'PASS (full)' settles the architecture question and leaves the configuration question open.",
+      "grade": "unsupported",
+      "note": "The artifact states PASS (full) is a 'gate verdict, not a motion settlement,' while the Decision artifact settles the architecture."
+    }
+  ],
+  "confidence_assessment": "The confidence in the factual settlement (one substrate, thin default) is high as it is consistently recorded across the Decision artifact and supported by seat convergence (G2, G4). However, confidence in the nuance of the 'PASS (full)' label is lower because the artifact itself defines it as a gate, not a motion settlement, creating ambiguity in the stated conclusion.",
+  "strongest_surviving_alternative": "Candidate 3 (New-mode cost metric) is the cheapest, most direct empirical test to confirm the 'one substrate' framing empirically, rather than relying solely on ADR convention.",
+  "dissent_points": [
+    {
+      "point": "The 'PASS (full)' label minimizes substantive settlement on the architecture, according to Bolt-E4B.",
+      "why": "The primary verdict uses 'PASS (full, GATE)', but the Decision artifact itself clarifies this is a *gate* verdict, not a final motion settlement, contradicting the implication of the label."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication successfully settles the core architectural question (one substrate) and establishes a clear default (thin). The primary verdict's use of 'PASS (full, GATE)' is technically distinct from a full motion settlement, which is clarified in the Decision artifact, resolving a potential conflict.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-01/01-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 564,
+      "prompt_tokens": 2074,
+      "total_tokens": 2638,
+      "prompt_tokens_details": {
+        "cached_tokens": 2073
+      }
+    },
+    "finish": "stop",
+    "wall_s": 57.4
+  }
+}

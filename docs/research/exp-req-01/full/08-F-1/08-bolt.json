@@ -1,0 +1,56 @@
+{
+  "motion": "Agentic retrieval should operate under explicit stopping, coverage, provenance, and freshness policies instead of allowing an agent to search until it feels satisfied.",
+  "claims": [
+    {
+      "claim": "The primary stopping trigger should be mechanical signals (novelty, source-independence) not model-estimated coverage/confidence.",
+      "grade": "supported",
+      "note": "Both affirmative and opposition converge on this as the superior, proactively preventative mechanism, supported by miscalibration literature."
+    },
+    {
+      "claim": "Coverage and confidence signals should be advisory (logged, named as fallible) but not trigger a stop.",
+      "grade": "supported",
+      "note": "Both affirmative and opposition agree that using them as hard triggers risks false-stops due to model miscalibration."
+    },
+    {
+      "claim": "Abstention should be a first-class, named outcome (RETURN-UNRESOLVED) triggered by mechanical novelty exhaustion (N=3).",
+      "grade": "supported",
+      "note": "Both sides accept the principle of abstention-as-result, and N=3 is specified as a reasonable starting point pending experiment."
+    },
+    {
+      "claim": "Contradiction detection is necessary for the contradictory-reports stratum and should be a named response policy, not a stopping trigger.",
+      "grade": "supported",
+      "note": "Both affirmative and opposition converge on this, classifying it as a response policy (semantic judgment) rather than a stopping trigger (similarity judgment)."
+    },
+    {
+      "claim": "The four policy families (stopping/coverage/provenance/freshness) should be included in the log as a structured vocabulary for cross-query auditability.",
+      "grade": "supported",
+      "note": "Both sides acknowledge the value of structured logging for auditability at scale, separating it from the triggering mechanism."
+    }
+  ],
+  "confidence_assessment": "The stated confidence levels (0.72/0.68) are justified to the degree that the core principle (bounded controller, mechanical trigger) is established, but they are not fully justified for the specific implementation details (N=3, exact weighting, and the necessity of the four-family vocabulary) because the decisive compute-matched controller comparison has not been run.",
+  "strongest_surviving_alternative": "The minimal novelty+abstention+logged-decision policy (Arm 2/3a without source/freshness checks) remains a viable, lower-cost, purely mechanical baseline that should be the primary falsification point, as it achieves the core anti-loop/anti-fabrication goals without the structural complexity of all four families.",
+  "dissent_points": [
+    {
+      "point": "The affirmative's initial confidence (0.78) in the four-family triggering design was too high.",
+      "why": "The affirmative's own evidence (miscalibration literature) proves the primary trigger signal (coverage estimator) is inherently unreliable, making the 0.78 unsubstantiated without empirical calibration."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication correctly identifies the core conflict (policy vs. no-policy) and resolves it into a question of *trigger mechanism* (mechanical vs. model-estimated), not policy existence. The final synthesis correctly moves away from the rigid four-family trigger model to a proactive, mechanical primary stop, while retaining the four-family structure for log auditability. The ADR status 'EXPERIMENT REQUIRED' is correctly maintained.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-08/08-adjudication.md",
+    "evidence": "docs/research/exp-req-01/evidence/08-evidence.md",
+    "usage": {
+      "completion_tokens": 794,
+      "prompt_tokens": 28655,
+      "total_tokens": 29449,
+      "prompt_tokens_details": {
+        "cached_tokens": 3173
+      }
+    },
+    "finish": "stop",
+    "wall_s": 195.0
+  }
+}

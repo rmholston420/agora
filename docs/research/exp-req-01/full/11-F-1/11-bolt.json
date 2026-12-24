@@ -1,0 +1,60 @@
+{
+  "motion": "Agora should show concise run summaries with drill-down evidence and operational traces, rather than streaming every internal event into the main interface.",
+  "claims": [
+    {
+      "claim": "The debate successfully narrowed to the single decision variable: summary-first (V3) vs. stream-first (V1) within the layered design (option c).",
+      "grade": "supported",
+      "note": "Supported by opposition R2 final and reviewer E3, who confirmed the scope narrowing."
+    },
+    {
+      "claim": "R1 (drill-down integrity) and R2 (observed/generated split) were established as non-negotiable requirements for the policy.",
+      "grade": "supported",
+      "note": "Explicitly conceded by the opposition and confirmed by the experimental-reviewer (E3)."
+    },
+    {
+      "claim": "The initial citation error by the affirmative regarding Amershi et al. (2019) was a mistyped DOI, not fabrication, and was corrected in-round.",
+      "grade": "supported",
+      "note": "Verified by reviewer A1; the correct DOI was confirmed via live search."
+    },
+    {
+      "claim": "The opposition's Motadata (2024) citation was unverified and factually misaligned with the opposition's core anti-filtering argument.",
+      "grade": "supported",
+      "note": "Confirmed by reviewer A2; the source was flagged as unverified and directionally opposed to their stated claim."
+    },
+    {
+      "claim": "The decisive experiment, CMCU-B, is design-complete, testing three variants (V1, V2, V3) against five specific anomaly classes (A1-A5).",
+      "grade": "supported",
+      "note": "Confirmed in reviewer I, detailing the final, mode-conditioned protocol."
+    }
+  ],
+  "confidence_assessment": "The confidence rating (0.73 for affirmative, 0.72 for opposition) is justified because the artifact correctly frames the default layer question as 'empirically undetermined'\u2014it is a decision variable requiring empirical testing (CMCU-B), not a settled structural argument. The verdict is procedural (GATE), not substantive.",
+  "strongest_surviving_alternative": "Stream-primary (V1) as default, with summary as an optional overlay, due to the argument for 'retrospective salience through causal adjacency' within the stream sequence, which the summary's sliding-window ticker destroys.",
+  "dissent_points": [
+    {
+      "point": "The verdict PASS (full) is a procedural gate status, not a substantive settlement of the motion.",
+      "why": "The adjudication itself states the ADR status is EXPERIMENT REQUIRED, meaning the motion remains substantively open pending CMCU-B results."
+    },
+    {
+      "point": "Stream-primary default is superior to summary-primary default for a single-operator *expert* stack.",
+      "why": "The single-watcher asymmetry means the cost of a missed, low-level root-cause event (A5) in a filtered summary is unbounded, while the cost of scanning a raw stream is bounded, making the stream the safer default for high-stakes debugging tasks."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication artifact accurately defines the scope (option c + R1/R2) and correctly identifies the CMCU-B as the decisive experiment. However, it conflates a procedural gate status (PASS) with a substantive settlement. The strongest surviving argument against summary-default is the stream's preservation of causal context, which the summary's sliding ticker fails to provide.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-11/11-adjudication.md",
+    "evidence": "docs/research/exp-req-01/evidence/11-evidence.md",
+    "usage": {
+      "completion_tokens": 1716,
+      "prompt_tokens": 29379,
+      "total_tokens": 31095,
+      "prompt_tokens_details": {
+        "cached_tokens": 2645
+      }
+    },
+    "finish": "stop",
+    "wall_s": 338.4
+  }
+}

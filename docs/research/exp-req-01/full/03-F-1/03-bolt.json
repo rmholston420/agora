@@ -1,0 +1,60 @@
+{
+  "motion": "a durable execution store should own workflow status and recovery (append-only transcripts remain evidence/context), rather than reconstructing run state from conversation transcripts.",
+  "claims": [
+    {
+      "claim": "The durable store owns workflow status and recovery for Tiers 2-3, while the transcript is append-only evidence, not authoritative for status.",
+      "grade": "supported",
+      "note": "Synthesizer (01a25d8a) establishes this map, and both sides conceded this scope for Tiers 2-3."
+    },
+    {
+      "claim": "The reconciliation rule requires code-version metadata, making the transcript-adjacent data a prerequisite input, not merely evidence.",
+      "grade": "supported",
+      "note": "Opposition (01a25d8d) and Synthesizer (01a25d8a) both acknowledge the dependency on code-version mapping for the reconciliation policy."
+    },
+    {
+      "claim": "The stuck-ENQUEUED incident was a liveness failure (stale row), not an authority failure of the store.",
+      "grade": "supported",
+      "note": "Experimental-Reviewer (01a25d89) and Affirmative (01a25d8b) explicitly resolve this as an orthogonal liveness/authority issue."
+    },
+    {
+      "claim": "The F6 test isolates replay-compatibility by changing step output semantics while keeping step names and count identical.",
+      "grade": "supported",
+      "note": "Experimental-Reviewer (01a25d89) and Synthesizer (01a25d8a) define this precise, pre-registered test specification."
+    },
+    {
+      "claim": "The R2 flip condition, including trust-decision count, is the single named observation that flips the recommendation to inverted-c.",
+      "grade": "supported",
+      "note": "Synthesizer (01a25d92) incorporates the R2 flip condition verbatim, satisfying G2."
+    }
+  ],
+  "confidence_assessment": "The stated confidence of 0.74 (Synthesizer) is justified as the core motion (Tiers 2-3) is strongly supported by the D3 protocol gates (G2, G3, G5) and resolved structural tensions (liveness/authority orthogonality). However, the confidence must remain tempered by the unresolved operational questions: reconciliation mechanicality in the upgrade split (F6) and total operational overhead cost, meaning 'experiment required' is the correct ADR status.",
+  "strongest_surviving_alternative": "Inverted-c for Tiers 1\u20132 (transcript-primary with completion-record table for \u22643 non-idempotent tools), which is strictly cheaper than option (c) if the reconciliation rule degenerates to a full re-run (>50% of steps flagged in F6).",
+  "dissent_points": [
+    {
+      "point": "Reconciliation rule dependency requires transcript-adjacent data (code-version metadata).",
+      "why": "The synthesis correctly frames this as a prerequisite input to the boundary policy, but the opposition maintains this operational dependency means the transcript is more than 'merely evidence' for status recovery."
+    },
+    {
+      "point": "Tiering boundary requires maintaining both transcript and store for all runs, understating the total operational overhead.",
+      "why": "The synthesis frames the store cost as 'one additional write' to existing infrastructure, while the opposition argues this ignores schema migration, retention, and backup costs across all runs."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The primary verdict (Option C, Experiment Required) is robustly supported by the D3 protocol adherence (G2, G3, G5) and successful resolution of the liveness/authority conflation. The debate successfully narrowed the focus from a binary choice to the operational cost/mechanicality of the reconciliation rule. The primary weakness remains the uncertainty of F6/F7 and the operational cost burden, which prevents full provisional acceptance.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-03/03-adjudication.md",
+    "evidence": "docs/research/exp-req-01/evidence/03-evidence.md",
+    "usage": {
+      "completion_tokens": 928,
+      "prompt_tokens": 28959,
+      "total_tokens": 29887,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop",
+    "wall_s": 223.3
+  }
+}

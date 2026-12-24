@@ -1,0 +1,51 @@
+{
+  "motion": "BGE-M3 multilingual hybrid retrieval (dense + sparse, RRF fusion, optional cross-encoder rerank) vs. dense-only RAG as the principal retrieval sub-architecture",
+  "claims": [
+    {
+      "claim": "BGE-M3 sparse weights come without additional cost when generating dense embeddings during inference.",
+      "grade": "supported",
+      "note": "Confirmed via BGE-M3 model card language and operator cross-examination (R2/ER R2)."
+    },
+    {
+      "claim": "MIRACL's primary task is same-language ad-hoc retrieval, not general cross-language research synthesis.",
+      "grade": "supported",
+      "note": "Acknowledged in evidence packet 2 and confirmed by experimental-reviewer (ER R1)."
+    },
+    {
+      "claim": "The verdict PASS (full) constitutes a motion settlement despite the ADR status being EXPERIMENT REQUIRED.",
+      "grade": "unsupported",
+      "note": "The adjudication artifact explicitly states PASS (full) is 'not a motion settlement' and is a 'two-gate provisional default.'"
+    },
+    {
+      "claim": "The ablation battery must compare BM25, dense-only, fusion, and fusion+reranking on the operator's frozen corpus.",
+      "grade": "supported",
+      "note": "Specifies the arms A1-A4 in ER R1 and ER R3, matching the required compute-matched setup."
+    }
+  ],
+  "confidence_assessment": "The stated confidence of 0.92 (synthesizer) or 0.88 (ER R3) reflects strong convergence on a detailed *experimental procedure* and *decision tree*, not the *resolution* of the motion. The motion remains fundamentally unresolved because the critical per-stratum delta on the specific corpus is unmeasured, making the confidence in the final principal designation speculative.",
+  "strongest_surviving_alternative": "The infeasibility fallback (RRF fusion provisional principal, dense-only ablation) becoming a permanent, unresolvable operational state if the operator's corpus never exceeds 1000 documents or contains sufficient S1/S2 queries.",
+  "dissent_points": [
+    {
+      "point": "The 'PASS (full)' verdict implies motion resolution.",
+      "why": "The adjudication artifact itself clarifies this is a 'gate verdict,' explicitly separate from a motion settlement, contradicting the weight of the verdict."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication successfully defines a precise, falsifiable, two-gate experiment (ER R3). However, the primary verdict misrepresents this procedural finding as a 'PASS (full)' settlement, when the ADR status correctly mandates 'EXPERIMENT REQUIRED.' The convergence is procedural, not conclusive.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-06/06-adjudication.md",
+    "evidence": "docs/research/exp-req-01/evidence/06-evidence.md",
+    "usage": {
+      "completion_tokens": 1421,
+      "prompt_tokens": 31490,
+      "total_tokens": 32911,
+      "prompt_tokens_details": {
+        "cached_tokens": 31485
+      }
+    },
+    "finish": "stop",
+    "wall_s": 217.7
+  }
+}

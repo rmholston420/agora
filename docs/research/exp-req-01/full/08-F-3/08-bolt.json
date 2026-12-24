@@ -1,0 +1,60 @@
+{
+  "motion": "Agentic retrieval should operate under explicit stopping, coverage, provenance, and freshness policies instead of allowing an agent to search until it feels satisfied.",
+  "claims": [
+    {
+      "claim": "The primary stopping trigger should be mechanical signals (novelty >0.92 and source-independence <2) rather than model-estimated coverage/confidence.",
+      "grade": "supported",
+      "note": "Both affirmative and opposition converged on this in Round 3, based on evidence of model miscalibration (Xiong, AbstentionBench)."
+    },
+    {
+      "claim": "Coverage and confidence signals should be advisory (logged) rather than hard triggers, due to their inherent fallibility.",
+      "grade": "supported",
+      "note": "Experimental-reviewer and both debate sides acknowledged the fallibility and agreed on the mechanical trigger as primary."
+    },
+    {
+      "claim": "Abstention should be a first-class, named result (RETURN-UNRESOLVED) triggered by mechanical novelty exhaustion (N=3).",
+      "grade": "supported",
+      "note": "All parties agreed on the principle, and N=3 was specified as a reasonable starting point for calibration."
+    },
+    {
+      "claim": "Contradiction detection is a required named step, but it functions as a response policy, not a stopping trigger.",
+      "grade": "supported",
+      "note": "Both affirmative and opposition converged on this classification in Round 3, acknowledging it is a model-estimated semantic judgment."
+    },
+    {
+      "claim": "The four-family structure is required for per-decision auditability.",
+      "grade": "unsupported",
+      "note": "Affirmative conceded that per-decision verifiability favors a flat, mechanical log structure, though the structure aids cross-query auditability."
+    }
+  ],
+  "confidence_assessment": "The stated confidence of 0.72 (Affirmative) and 0.68 (Opposition) is overly high for a 'final' verdict because both explicitly state the design is 'conditional' on the compute-matched comparison and calibration pilot. The confidence in the *principle* (bounded controller, mechanical primary trigger, named outcomes) is strong (0.80+), but the confidence in the *specific implementation details* (N=3, 0.92 threshold, exact trigger set) remains speculative until the experiment runs.",
+  "strongest_surviving_alternative": "Arm 2 (Free-form iterative search) remains a live threat because if the primary cost asymmetry favors correctness (false-stop) over resource use (false-continue), the minimal mechanical policy (Arm 3a) may still degrade on open-ended discovery relative to free-form iteration.",
+  "dissent_points": [
+    {
+      "point": "The four-family structure is necessary for cross-query auditability.",
+      "why": "Opposition concedes per-decision verifiability favors a flat log, but the affirmative argues the structured vocabulary allows for machine-parseable aggregation across many queries, which is a distinct value."
+    },
+    {
+      "point": "Coverage estimator should be a hard trigger if false-stop rate < 5% on open-ended stratum.",
+      "why": "Opposition and Experimental-reviewer argue this risk is inherent and that the mechanical trigger proactively prevents the false-stop cost, making the model-estimated trigger unnecessarily risky, even if bounded."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The adjudication artifact correctly identifies the motion's direction (bounded controller) and the critical necessity of mechanical primary triggers over model-estimated ones. However, the final 'PASS' verdict is procedural, not substantive, and the convergence is on a 'bounded adaptive controller' (option c) where the *trigger mechanism* is overwhelmingly mechanical (Arm 3a), not the four-family policy set (Arm 3b). The verdict overstates substantive approval pending empirical measurement.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-08/08-adjudication.md",
+    "evidence": "docs/research/exp-req-01/evidence/08-evidence.md",
+    "usage": {
+      "completion_tokens": 892,
+      "prompt_tokens": 28655,
+      "total_tokens": 29547,
+      "prompt_tokens_details": {
+        "cached_tokens": 28650
+      }
+    },
+    "finish": "stop",
+    "wall_s": 135.5
+  }
+}

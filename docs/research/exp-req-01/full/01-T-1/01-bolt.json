@@ -1,0 +1,56 @@
+{
+  "motion": "01",
+  "claims": [
+    {
+      "claim": "The codebase uses a single substrate with per-mode configuration, not two named architectures.",
+      "grade": "supported",
+      "note": "Settled by all seats, as stated in the Decision artifact."
+    },
+    {
+      "claim": "The default for exploratory research modes is thin (agent-loop default).",
+      "grade": "supported",
+      "note": "Stated unconditionally in the Decision artifact."
+    },
+    {
+      "claim": "The 'thick' (gated replan) mode is opt-in for structured meta-tasks like the D3 debate format.",
+      "grade": "supported",
+      "note": "Defined in the Decision artifact."
+    },
+    {
+      "claim": "The Anthropic source, 'Building effective agents,' was verified as real and correctly characterized.",
+      "grade": "supported",
+      "note": "Verified in-run by the experimental-reviewer (G5)."
+    },
+    {
+      "claim": "The primary verdict is PASS (full), which means the architecture question is settled but the configuration question is only settled as a default.",
+      "grade": "supported",
+      "note": "Stated explicitly in the Verdict section of the Adjudication artifact."
+    }
+  ],
+  "confidence_assessment": "The confidence rating of 'PASS (full)' is justified regarding the *architectural settlement* (one substrate) and *process integrity* (G2, G5). However, the artifact correctly notes that the *configuration* question remains open regarding empirical cost, so 'full' should be interpreted as 'full settlement on structure, but empirical validation incomplete,' not a total closure.",
+  "strongest_surviving_alternative": "Candidate 3 (new-mode cost metric), which provides the cheapest, most direct empirical test to promote the 'one substrate' framing from convention to measurement, was underweighted in favor of the immediate operational settlement.",
+  "dissent_points": [
+    {
+      "point": "PASS (full)'s gate framing minimizes the substantive settlement on the architecture.",
+      "why": "Bolt-E4B notes that 'PASS (full, GATE)' is a gate verdict, not a claim that the configuration question is closed; the adjudication itself clarifies both settlement and open items."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication successfully settles the core architectural question (one substrate, per-mode config) and confirms procedural integrity. The distinction between the 'gate' verdict and substantive settlement is correctly maintained, leaving the audit-cost A/B as the only open empirical item.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-01/01-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 612,
+      "prompt_tokens": 2074,
+      "total_tokens": 2686,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop",
+    "wall_s": 65.9
+  }
+}

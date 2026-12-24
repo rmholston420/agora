@@ -1,0 +1,61 @@
+{
+  "motion": "04",
+  "claims": [
+    {
+      "claim": "The fixed, identity-keyed seat block delivered correctly, resolving all four seats (investigator\u2192affirmative, critic\u2192opposition, auditor\u2192experimental-reviewer, synthesizer\u2192synthesizer) in the transcript.",
+      "grade": "supported",
+      "note": "Transcript L163-169 confirms all four seats were resolved correctly."
+    },
+    {
+      "claim": "The value-producing work came from unseated, general participant exchanges, not the designated roles.",
+      "grade": "unverifiable",
+      "note": "While the challenger claims this (L1544), the evidence only shows agents *choosing* to shed seats, not that the analytical quality *depended* solely on unseated work."
+    },
+    {
+      "claim": "The literal pre-commitment requiring '\u22653 of 4 seats' briefs with a counterargument and confidence was met.",
+      "grade": "supported",
+      "note": "The table shows 6 distinct positions meeting this criterion, exceeding the required 3."
+    },
+    {
+      "claim": "The synthesizer role failed to produce the required synthesis post, leading to a literal trip in G3.",
+      "grade": "supported",
+      "note": "The text explicitly states 'No single synthesis post exists' and the required synthesis never arrived."
+    },
+    {
+      "claim": "The artifact contains a two-branch conditional specification (15+1 checklist + agent-profile spec) which substantively fulfills G3.",
+      "grade": "supported",
+      "note": "The detailed breakdown lists the 5 required D3 elements derived from the collaboratively built checklist (L1005-1161) and spec draft (L503-540)."
+    },
+    {
+      "claim": "Two web_search calls were executed and both were successful, confirming point-5b hardening.",
+      "grade": "supported",
+      "note": "The text states '2\u00d7 web_search (both ok) \u2014 the point-5b fix held.'"
+    }
+  ],
+  "confidence_assessment": "The confidence that G2, G4, and G5 passed is high as the criteria are verifiable against the provided text (e.g., protocol structure, tool execution confirmation). However, the confidence in the *causality* (i.e., whether the seat-shedding is due to prompt wording vs. emergent behavior) is low due to the 'n=1, self-referential' nature of the run.",
+  "strongest_surviving_alternative": "The seat disengagement is an emergent behavioral property of the model at this context size, not primarily a failure of prompt wording, meaning the platform enforcement (ADR-0081) is the ultimate lever, not merely prompt refinement (v2).",
+  "dissent_points": [
+    {
+      "point": "The adjudication overweighs the model's 'choice' to shed seats against the system's initial correct resolution.",
+      "why": "The Bolt opinion suggests the initial resolution was correct, meaning the problem isn't a system failure but an emergent behavior that the current prompt structure did not anticipate, rather than a simple 'literal trip' requiring only prompt refinement."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The primary verdict (PASS protocol) is supported by verifiable evidence in G2, G4, and G5, and the substantive aspects of G3. The literal trips in G1 and G3 are correctly classified as harness/driver mechanic issues requiring defined fixes (v2, explicit nudge), not fundamental protocol failures. The verdict holds despite the uncertainty regarding the root cause of seat disengagement.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-04/04-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 855,
+      "prompt_tokens": 3535,
+      "total_tokens": 4390,
+      "prompt_tokens_details": {
+        "cached_tokens": 3530
+      }
+    },
+    "finish": "stop",
+    "wall_s": 88.7
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "motion": "11",
+  "claims": [
+    {
+      "claim": "The debate addressed showing concise run summaries versus streaming every internal event in the main interface.",
+      "grade": "supported",
+      "note": "The motion description explicitly frames this dichotomy."
+    },
+    {
+      "claim": "The consensus recommendation was option (c): layered progressive disclosure with user-selectable expert views.",
+      "grade": "supported",
+      "note": "The Decision artifact confirms convergence on option (c)."
+    },
+    {
+      "claim": "The single unresolved variable is whether the default layer should be summary-first (V3) or stream-first (V1).",
+      "grade": "supported",
+      "note": "The Decision artifact isolates this as the single open decision variable."
+    },
+    {
+      "claim": "Both affirmative and opposition held an initial stated confidence of 0.73 regarding their preferred default.",
+      "grade": "supported",
+      "note": "G1 notes both affirmative and opposition cited 0.73 confidence."
+    },
+    {
+      "claim": "The Amershi et al., CHI 2019 citation was real despite a mistyped DOI, and this error was caught and corrected in-round.",
+      "grade": "supported",
+      "note": "G5 confirms the paper is real and the self-correction occurred in R2."
+    },
+    {
+      "claim": "The opposition's Motadata (2024) citation was unverified and directionally misaligned with their argument.",
+      "grade": "supported",
+      "note": "G5 states the citation is unverified and correctly flagged by the synthesizer."
+    }
+  ],
+  "confidence_assessment": "The stated confidence of 0.73 for both sides is justified because the adjudication explicitly labels this equality as 'empirically undetermined,' correctly shifting the decision from argumentative contest to empirical study (CMCU-B).",
+  "strongest_surviving_alternative": "Stream-first (V1) as default, with the summary as an opt-in overlay, due to its superior auditability and 'anomaly is one drill-down away' guarantee.",
+  "dissent_points": [
+    {
+      "point": "The verdict 'PASS (full, GATE)' implies a substantive resolution.",
+      "why": "The ADR status is explicitly 'EXPERIMENT REQUIRED,' meaning the core default layer question (V1 vs V3) remains open until the CMCU-B experiment."
+    }
+  ],
+  "agrees_with_primary_verdict": false,
+  "overall_assessment": "The artifact accurately details the convergence on option (c) and the procedural gate (PASS), but it overstates the substantive resolution. The motion is provisionally designed but remains empirically undetermined regarding the default layer.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-11/11-adjudication.md",
+    "evidence": null,
+    "usage": {
+      "completion_tokens": 1483,
+      "prompt_tokens": 2814,
+      "total_tokens": 4297,
+      "prompt_tokens_details": {
+        "cached_tokens": 141
+      }
+    },
+    "finish": "stop",
+    "wall_s": 159.8
+  }
+}

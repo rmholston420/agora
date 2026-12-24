@@ -1,0 +1,51 @@
+{
+  "motion": "Agora's principal research interface should center claims, sources, disagreements, and artifacts, with chat as one interaction channel rather than the organizing structure.",
+  "claims": [
+    {
+      "claim": "The four core oversight tasks (locate unsupported claim, identify decisive disagreement, resume stalled run, verify a citation) are structural lookups across turns, not conversations.",
+      "grade": "supported",
+      "note": "Stated consistently by affirmative and detailed in the debate transcript based on task semantics."
+    },
+    {
+      "claim": "The interim design must be option (c): a claim-centered spine with a non-coercive claim schema and chat demoted to one channel, pending A/B/A/B study.",
+      "grade": "supported",
+      "note": "Explicitly stated in the final synthesis record and supported by convergence among all active seats."
+    },
+    {
+      "claim": "The primary organization structure is definitively claim-centered, not chat-primary.",
+      "grade": "unsupported",
+      "note": "The verdict is conditional on an experiment; the remaining disagreement is framing priority, not structural substance."
+    },
+    {
+      "claim": "The opposition's argument that the operator's dominant task is exploratory research, not oversight auditing, is supported by run data.",
+      "grade": "unverifiable",
+      "note": "Both sides assert this premise, but no usage logs or run-data frequency counts were cited to verify the dominant task distribution."
+    }
+  ],
+  "confidence_assessment": "The stated synthesis confidence (0.75) is slightly inflated. While the convergence on option (c) and the study design is robust, the synthesis minimizes the critical, unresolved dissent regarding the default view's *risk profile* (asymmetry argument) and fails to adequately weight the unverified claims about agent-populated projections, which affects the maintenance cost calculus.",
+  "strongest_surviving_alternative": "chat-primary-with-claim-lens: This is explicitly identified as functionally equivalent under option (c), and the study is designed to determine the default view, not the functional capability.",
+  "dissent_points": [
+    {
+      "point": "The primary verdict frames the framing priority (claim-primary vs. chat-default) as merely a technical nuance, not a risk decision.",
+      "why": "The opposition's asymmetry argument\u2014that the cost of a wrong default is lower (incremental fix vs. paradigm shift) when starting with chat-primary\u2014is a critical design consideration for the interim default that the synthesis underweighted by treating it as non-substantive framing."
+    }
+  ],
+  "agrees_with_primary_verdict": true,
+  "overall_assessment": "The adjudication correctly identifies option (c) as the necessary interim design and the counterbalanced study as the decisive test. However, it underweights the operational risk mitigation provided by the chat-primary default under uncertainty and minimizes the unresolved empirical question of task dominance.",
+  "_source": {
+    "model": "nemotron-bolt-e4b",
+    "lane": "http://127.0.0.1:8092/v1",
+    "artifact": "ops/research/adjudications/debate-09/09-adjudication.md",
+    "evidence": "docs/research/exp-req-01/evidence/09-evidence.md",
+    "usage": {
+      "completion_tokens": 1438,
+      "prompt_tokens": 28217,
+      "total_tokens": 29655,
+      "prompt_tokens_details": {
+        "cached_tokens": 28212
+      }
+    },
+    "finish": "stop",
+    "wall_s": 216.2
+  }
+}
