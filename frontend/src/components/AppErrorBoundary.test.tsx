@@ -45,7 +45,27 @@ describe("AppErrorBoundary", () => {
     expect(card).toHaveAttribute("role", "alert");
     expect(card.textContent).toContain("Something went wrong");
     expect(card.textContent).toContain("capability report malformed");
-    expect(card.textContent).toContain("Your data is safe");
+    expect(card.textContent).toContain("Committed server data is safe");
+    expect(card.textContent).toContain("Unsaved drafts");
+    expect(card.textContent).not.toContain("Your data is safe — reloading will recover the session");
+  });
+
+  it("recovers in place when the operator clicks Try rendering again", async () => {
+    let shouldThrow = true;
+    class Flaky extends Component {
+      render() {
+        if (shouldThrow) throw new Error("transient");
+        return createElement("p", { "data-testid": "recovered" }, "back");
+      }
+    }
+    const user = userEvent.setup();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    render(createElement(AppErrorBoundary, null, createElement(Flaky)));
+    expect(screen.getByTestId("app-error-boundary")).toBeTruthy();
+    shouldThrow = false;
+    await user.click(screen.getByRole("button", { name: "Try rendering again" }));
+    expect(screen.getByTestId("recovered")).toHaveTextContent("back");
+    expect(screen.queryByTestId("app-error-boundary")).toBeNull();
   });
 
   it("reloads the page when the operator clicks Reload", async () => {

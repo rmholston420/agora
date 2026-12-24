@@ -32,6 +32,23 @@ export function SynthesisNotebook({ runId }: { runId: string | null }) {
   if (runId === null) return null;
 
   if (synth.data === undefined) {
+    // 503 is the expected pre-closure state (poll until the closure lands),
+    // not a load failure — only non-503 errors take the error path (U06).
+    const isPending = (synth.error as { status?: number } | null)?.status === 503;
+    if (synth.isError && !isPending) {
+      return (
+        <section aria-label="notebook" className="card" data-testid="notebook-error">
+          <h2>Notebook</h2>
+          <p role="alert" data-testid="notebook-status">
+            The result could not be loaded. This is a load failure, not a
+            pending run — the run may have completed normally.
+          </p>
+          <button className="btn" onClick={() => void synth.refetch()} data-testid="notebook-retry">
+            Retry loading result
+          </button>
+        </section>
+      );
+    }
     return (
       <section aria-label="notebook" className="card" data-testid="notebook-pending">
         <h2>Notebook</h2>

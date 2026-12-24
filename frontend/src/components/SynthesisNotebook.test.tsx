@@ -59,6 +59,15 @@ describe("SynthesisNotebook", () => {
     expect(screen.getByTestId("notebook-status")).toHaveTextContent("not reached a terminal phase");
   });
 
+  it("shows a load-failure state (not pending) for non-503 errors, with retry", async () => {
+    vi.spyOn(api, "getRunSynthesis").mockRejectedValue(Object.assign(new Error("500"), { status: 500 }));
+    wrap("run-1");
+    expect(await screen.findByTestId("notebook-error")).toBeTruthy();
+    expect(screen.queryByTestId("notebook-pending")).toBeNull();
+    expect(screen.getByTestId("notebook-status")).toHaveTextContent("not a pending run");
+    expect(screen.getByTestId("notebook-retry")).toHaveTextContent("Retry loading result");
+  });
+
   it("renders all six §18.1 sections in SPEC order despite wire-sorted keys", async () => {
     vi.spyOn(api, "getRunSynthesis").mockResolvedValue(synthPayload(false));
     wrap("run-1");

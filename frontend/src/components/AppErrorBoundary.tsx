@@ -31,8 +31,15 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, State> 
           <p>
             The page failed to render{this.state.error.message ? `: ${this.state.error.message}` : "."}
           </p>
-          <p className="muted">Your data is safe — reloading will recover the session.</p>
-          <button className="btn btn-primary" onClick={() => window.location.reload()}>
+          <p className="muted">
+            Committed server data is safe. Unsaved drafts on this page may be
+            lost, and reloading restarts the session — it does not guarantee
+            sign-in is still valid.
+          </p>
+          <button className="btn btn-primary" onClick={() => this.setState({ error: null })}>
+            Try rendering again
+          </button>{" "}
+          <button className="btn" onClick={() => window.location.reload()}>
             Reload
           </button>
         </div>
