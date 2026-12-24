@@ -4,11 +4,47 @@ health protected)."""
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+
 import pytest
 from fastapi.testclient import TestClient
 
-from agora.main import create_app
+from agora.main import _probe_database, create_app
 from agora.settings import AgoraSettings
+
+
+class _StubConn:
+    async def execute(self, _stmt):  # noqa: ANN001, ANN202
+        return None
+
+
+class _StubEngine:
+    def __init__(self, fail: bool = False) -> None:
+        self.fail = fail
+
+    def connect(self):  # noqa: ANN201
+        @asynccontextmanager
+        async def _ctx():
+            if self.fail:
+                raise RuntimeError("connection refused")
+            yield _StubConn()
+
+        return _ctx()
+
+
+async def test_probe_database_reachable() -> None:
+    assert await _probe_database(_StubEngine()) == "reachable"  # type: ignore[arg-type]
+
+
+async def test_probe_database_unreachable_on_failure() -> None:
+    assert await _probe_database(_StubEngine(fail=True)) == "unreachable"  # type: ignore[arg-type]
+
+
+def test_health_reports_database_state(client: TestClient) -> None:
+    token = client.app.state.auth.operator_token
+    r = client.get("/api/health", headers={"Authorization": f"Bearer {token}"})
+    assert r.status_code == 200
+    assert r.json()["database"] in {"reachable", "unreachable"}
 
 
 def _fake_settings() -> AgoraSettings:

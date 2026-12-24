@@ -23,6 +23,7 @@ from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from agora import __version__
 from agora.api.activations import router as activations_router
@@ -253,7 +254,7 @@ def create_app(settings: AgoraSettings | None = None) -> FastAPI:
             env=settings.AGORA_ENV,
             model_fake=settings.model_is_fake,
             search_provider=settings.AGORA_SEARCH_PROVIDER,
-            database=_probe_database(settings),
+            database=await _probe_database(engine),
         )
 
     @app.post("/api/session")
@@ -346,59 +347,28 @@ def create_app(settings: AgoraSettings | None = None) -> FastAPI:
     return app
 
 
-def _probe_database(settings: AgoraSettings) -> str:
-    """Best-effort synchronous probe (asyncpg, no SQLAlchemy session needed).
+async def _probe_database(engine: AsyncEngine) -> str:
+    """Best-effort async readiness probe through the app engine.
 
-    Health must not *require* the database either — a down DB reports
-    'unreachable' but the endpoint stays 200 (liveness is about the process).
+    Runs `SELECT 1` on the app's own engine (full DSN, password included),
+    bounded by a 2s timeout. Health must not *require* the database either
+    — a down DB reports 'unreachable' but the endpoint stays 200 (liveness
+    is about the process). The previous implementation spun a second event
+    loop inside the running one (`run_until_complete`), which raised
+    RuntimeError on every call and — with the password omitted — could
+    never report reachable.
     """
     import asyncio
 
-    try:
-        import asyncpg
+    from sqlalchemy import text
 
-        url = settings.AGORA_DATABASE_URL.replace("postgresql+asyncpg://", "postgresql://")
-        loop = asyncio.new_event_loop()
-        try:
-            conn = loop.run_until_complete(
-                asyncpg.connect(
-                    host=_host_of(url),
-                    port=_port_of(url),
-                    user=_userinfo(url),
-                    database=_db_of(url),
-                    timeout=2,
-                )
-            )
-            loop.run_until_complete(conn.close())
-        finally:
-            loop.close()
+    try:
+        async with asyncio.timeout(2):
+            async with engine.connect() as conn:
+                await conn.execute(text("SELECT 1"))
         return "reachable"
     except Exception:
         return "unreachable"
-
-
-def _host_of(url: str) -> str:
-    from urllib.parse import urlparse
-
-    return urlparse(url).hostname or "127.0.0.1"
-
-
-def _port_of(url: str) -> int:
-    from urllib.parse import urlparse
-
-    return urlparse(url).port or 5435
-
-
-def _userinfo(url: str) -> str:
-    from urllib.parse import urlparse
-
-    return urlparse(url).username or "agora"
-
-
-def _db_of(url: str) -> str:
-    from urllib.parse import urlparse
-
-    return (urlparse(url).path or "/agora").lstrip("/") or "agora"
 
 
 def build_app() -> FastAPI:
