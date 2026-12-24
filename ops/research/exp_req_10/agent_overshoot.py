@@ -112,11 +112,15 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--draws", type=int, default=MIN_DRAWS)
     parser.add_argument("--live", action="store_true")
+    parser.add_argument("--agent-cmd", nargs="*", default=None,
+                        help="external agent command: <cmd> task_id policy draw attempts_path")
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args()
     if args.live:
         if os.environ.get("EXP_REQ_10_LIVE") != "1":
             raise SystemExit("live fire requires EXP_REQ_10_LIVE=1")
+        if not args.agent_cmd:
+            raise SystemExit("--live requires --agent-cmd")
         try:
             with urllib.request.urlopen("http://127.0.0.1:8090/health", timeout=3) as resp:
                 if resp.status != 200:
@@ -125,8 +129,12 @@ def main() -> None:
             raise
         except Exception as exc:
             raise SystemExit(f":8090 unreachable: {exc}") from exc
-        raise SystemExit("--live agent driver is fire-time only (no driver command wired)")
-    results = run(draws=args.draws)
+        from exp_req_10.live_driver import make_live_agent
+
+        agent_fn = make_live_agent(args.agent_cmd)
+    else:
+        agent_fn = None
+    results = run(draws=args.draws, agent_fn=agent_fn)
     if args.out:
         args.out.write_text(json.dumps(results, indent=2))
     for policy, row in results.items():
