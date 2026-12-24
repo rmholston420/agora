@@ -58,12 +58,14 @@ def test_drive_arm_detects_death_and_repairs(tmp_path):
     assert len(record["checkpoints"]) == len(FEATURES) + 1
 
 
-def test_drive_arm_budget_guard_raises(tmp_path):
+def test_drive_arm_budget_guard_records_exhaustion(tmp_path):
     def greedy(feature, arm, workspace):
         return 1_000_000
 
-    with pytest.raises(PermissionError):
-        drive_arm(arm="A", workspace=_make_workspace(tmp_path), driver_fn=greedy)
+    record = drive_arm(arm="A", workspace=_make_workspace(tmp_path), driver_fn=greedy)
+    assert record["budget_exceeded"] is True
+    assert record["checkpoints"]  # checkpoint after the unpaid session captured
+    assert record["tokens_spent"] == 0
 
 
 if __name__ == "__main__":
