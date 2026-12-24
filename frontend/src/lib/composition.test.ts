@@ -182,4 +182,21 @@ describe("§14.2 composition mirror (open_forum, ADR-0039)", () => {
     const issues = validateComposition("open_forum", [m("investigator", "x"), m("critic", "x"), m("auditor")]);
     expect(issues).toContain("agent x is listed twice");
   });
+  it("single-seat opt-in allows exactly 1 open_forum member (EXP REQ 02)", () => {
+    expect(
+      validateComposition("open_forum", [m("investigator")], { singleSeat: true }),
+    ).toEqual([]);
+    expect(validateComposition("open_forum", [m("investigator")])).toEqual([
+      "open_forum requires 3-6 members (got 1)",
+    ]);
+  });
+  it("single-seat does not relax other modes or the 6-member ceiling", () => {
+    expect(
+      validateComposition("research", [m("investigator")], { singleSeat: true }).length,
+    ).toBeGreaterThan(0);
+    const seven = Array.from({ length: 7 }, (_, i) => m("investigator", `a${i}`));
+    expect(
+      validateComposition("open_forum", seven, { singleSeat: true }).length,
+    ).toBeGreaterThan(0);
+  });
 });

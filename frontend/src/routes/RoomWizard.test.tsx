@@ -207,6 +207,32 @@ describe("RoomWizard", () => {
     expect(screen.queryByTestId("submit-frame")).toBeNull();
   });
 
+  it("single-seat opt-in posts single_seat:true with one member (EXP REQ 02)", async () => {
+    wrap();
+    const create = vi.spyOn(api, "createRoom").mockResolvedValue({
+      id: "room-solo",
+      title: "Solo",
+      mode: "open_forum",
+    } as never);
+    await screen.findByTestId("mode-open_forum");
+    fireEvent.click(screen.getByTestId("mode-open_forum"));
+    fireEvent.change(screen.getByTestId("room-title"), {
+      target: { value: "Solo discussion" },
+    });
+    fireEvent.click(screen.getByTestId("single-seat"));
+    fireEvent.click(screen.getByTestId("member-remove-2"));
+    fireEvent.click(screen.getByTestId("member-remove-1"));
+    setSelect("member-agent-0", "a1");
+    expect(screen.getByTestId("create-room")).toBeEnabled();
+    fireEvent.click(screen.getByTestId("create-room"));
+    await waitFor(() => expect(create).toHaveBeenCalled());
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({ mode: "open_forum", single_seat: true }),
+    );
+    const payload = create.mock.calls[0]?.[0] as { members: unknown[] };
+    expect(payload.members).toHaveLength(1);
+  });
+
   it("gates the run budget behind framing for a research room (start appears only after submit-frame)", async () => {
     wrap();
     const create = vi.spyOn(api, "createRoom").mockResolvedValue({

@@ -69,6 +69,7 @@ export function RoomWizard() {
   );
   const [pendingMode, setPendingMode] = useState<RoomMode | null>(null);
   const [restoredDraft, setRestoredDraft] = useState(draft !== null);
+  const [singleSeat, setSingleSeat] = useState(false);
   const [serverIssues, setServerIssues] = useState<string[] | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
   const [frameError, setFrameError] = useState<string | null>(null);
@@ -138,7 +139,7 @@ export function RoomWizard() {
     [agentsList, agentQuery],
   );
 
-  const localIssues = validateComposition(mode, members);
+  const localIssues = validateComposition(mode, members, { singleSeat });
   const issues = serverIssues ?? localIssues;
   const valid =
     title.trim().length >= 1 &&
@@ -195,6 +196,7 @@ export function RoomWizard() {
         title: title.trim(),
         topic: topic.trim() || null,
         mode,
+        single_seat: singleSeat,
         members: members.map((m) => ({
           agent_id: m.agentId,
           role: m.role,
@@ -391,6 +393,23 @@ export function RoomWizard() {
 
       <section aria-label="members">
         <h2>2 · Who's participating? ({members.length})</h2>
+        {isForum && (
+          <label className="row">
+            <input
+              type="checkbox"
+              data-testid="single-seat"
+              checked={singleSeat}
+              onChange={(e) => {
+                setSingleSeat(e.target.checked);
+                setServerIssues(null);
+              }}
+            />
+            <span>
+              Single-seat room (1 member — EXP REQ 02 single-agent arm).
+              Off by default; open_forum otherwise requires 3–6 members.
+            </span>
+          </label>
+        )}
         {agents.isError && (
           <p role="alert" data-testid="agents-error">
             Failed to load agents — create agents first (Participants tab).

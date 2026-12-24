@@ -29,7 +29,11 @@ export interface MemberDraft {
   stance?: string | null;
 }
 
-export function validateComposition(mode: RoomMode, members: readonly MemberDraft[]): string[] {
+export function validateComposition(
+  mode: RoomMode,
+  members: readonly MemberDraft[],
+  opts: { singleSeat?: boolean } = {},
+): string[] {
   const counts = new Map<ProtocolRole, number>();
   for (const m of members) counts.set(m.role, (counts.get(m.role) ?? 0) + 1);
 
@@ -47,8 +51,13 @@ export function validateComposition(mode: RoomMode, members: readonly MemberDraf
   } else if (mode === "open_forum") {
     // ADR-0039: an open forum is open participation — 3-6 members, any role
     // mix, no mandatory roles (no framing obligation, no required
-    // auditor/synthesizer).
-    if (total < 3 || total > 6) issues.push(`open_forum requires 3-6 members (got ${total})`);
+    // auditor/synthesizer). EXP REQ 02 `single_agent` arm: the explicit
+    // singleSeat opt-in allows exactly 1 member (server: RoomCreate.single_seat).
+    if (opts.singleSeat && total === 1) {
+      // allowed
+    } else if (total < 3 || total > 6) {
+      issues.push(`open_forum requires 3-6 members (got ${total})`);
+    }
   } else {
     // debate
     if (total < 5 || total > 6) issues.push(`debate requires 5-6 members (got ${total})`);
