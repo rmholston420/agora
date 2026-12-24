@@ -16,13 +16,20 @@ export function GlobalControls() {
   const [busy, setBusy] = useState<"kill" | "clear" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const { data: gs } = useQuery({
+  const {
+    data: gs,
+    isPending,
+    isError,
+  } = useQuery({
     queryKey: ["global-state"],
     queryFn: ({ signal }) => api.getGlobalState(signal),
     refetchInterval: 5000, // hold/kill is global: poll so a kill in one tab surfaces in the nav
   });
 
-  const held = gs?.scheduling_hold ?? false;
+  // U08: unknown is not "not held" — while the query is loading or failed,
+  // never present scheduling as healthy or enable hold actions on a guess.
+  const unknown = isPending || isError;
+  const held = !unknown && (gs?.scheduling_hold ?? false);
   const gen = gs?.kill_generation ?? 0;
 
   // §16.2 / ADR-0075: live in-flight cancellation view. "draining" = a pause
@@ -53,8 +60,21 @@ export function GlobalControls() {
 
   return (
     <span className="global-controls" role="group" aria-label="global controls">
+      {unknown && (
+        <span
+          role="status"
+          data-testid="global-state-unknown"
+          className="nav-status hold"
+        >
+          {isError ? "GLOBAL STATE UNKNOWN" : "LOADING…"}
+        </span>
+      )}
       {held && (
-        <span role="status" data-testid="global-hold" className="nav-status hold">
+        <span
+          role="status"
+          data-testid="global-hold"
+          className="nav-status hold"
+        >
           HOLD · gen {gen}
         </span>
       )}
@@ -71,8 +91,12 @@ export function GlobalControls() {
       <button
         type="button"
         data-testid="global-kill"
-        disabled={busy !== null || held}
-        title={held ? "hold already active" : "kill all runs and persist a scheduling hold"}
+        disabled={busy !== null || unknown || held}
+        title={
+          held
+            ? "hold already active"
+            : "kill all runs and persist a scheduling hold"
+        }
         onClick={() => void act("kill")}
       >
         Kill
@@ -80,7 +104,7 @@ export function GlobalControls() {
       <button
         type="button"
         data-testid="global-clear-hold"
-        disabled={busy !== null || !held}
+        disabled={busy !== null || unknown || !held}
         title={held ? "release the scheduling hold" : "no hold to release"}
         onClick={() => void act("clear")}
       >

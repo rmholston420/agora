@@ -7,7 +7,13 @@
  * hold) is displayed, never an optimistic toggle.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { GlobalControls } from "./GlobalControls";
 import { api } from "../api/client";
@@ -17,7 +23,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const gs = { scheduling_hold: false, kill_generation: 0, thermal_hold: false } as const;
+const gs = {
+  scheduling_hold: false,
+  kill_generation: 0,
+  thermal_hold: false,
+} as const;
 
 type GlobalState = {
   scheduling_hold: boolean;
@@ -40,11 +50,32 @@ function wrap(state: Partial<GlobalState> = gs) {
 }
 
 describe("GlobalControls", () => {
+  it("U08: a failed global-state query shows UNKNOWN, never healthy, and disables actions", async () => {
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    vi.spyOn(api, "getGlobalState").mockRejectedValue(new Error("offline"));
+    render(
+      <QueryClientProvider client={qc}>
+        <GlobalControls />
+      </QueryClientProvider>,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("global-state-unknown")).toHaveTextContent(
+        "GLOBAL STATE UNKNOWN",
+      ),
+    );
+    expect(screen.queryByTestId("global-hold")).toBeNull();
+    expect(screen.getByTestId("global-kill")).toBeDisabled();
+    expect(screen.getByTestId("global-clear-hold")).toBeDisabled();
+  });
+
   it("shows no hold indicator when not held; Kill enabled, Release disabled", async () => {
     wrap({ scheduling_hold: false, kill_generation: 2 });
     const kill = await screen.findByTestId("global-kill");
+    // Actions stay disabled until the state query resolves (U08).
+    await waitFor(() => expect(kill).toBeEnabled());
     expect(screen.queryByTestId("global-hold")).toBeNull();
-    expect(kill).toBeEnabled();
     expect(screen.getByTestId("global-clear-hold")).toBeDisabled();
   });
 
@@ -60,12 +91,16 @@ describe("GlobalControls", () => {
     // Kill flips the hold on the server; the invalidation refetch shows it.
     let held = false;
     wrap();
-    vi.spyOn(api, "getGlobalState").mockImplementation(async () => ({ ...gs, scheduling_hold: held }));
+    vi.spyOn(api, "getGlobalState").mockImplementation(async () => ({
+      ...gs,
+      scheduling_hold: held,
+    }));
     const kill = vi.spyOn(api, "globalKill").mockImplementation(async () => {
       held = true;
       return { kill_generation: 1, hold: true };
     });
     const btn = await screen.findByTestId("global-kill");
+    await waitFor(() => expect(btn).toBeEnabled());
     fireEvent.click(btn);
     await waitFor(() => expect(kill).toHaveBeenCalledTimes(1));
     // After the invalidation refetch, the HOLD indicator appears and Kill disables.
@@ -81,10 +116,12 @@ describe("GlobalControls", () => {
       scheduling_hold: held,
       kill_generation: 4,
     }));
-    const clear = vi.spyOn(api, "globalClearHold").mockImplementation(async () => {
-      held = false;
-      return { scheduling_hold: false, kill_generation: 4 };
-    });
+    const clear = vi
+      .spyOn(api, "globalClearHold")
+      .mockImplementation(async () => {
+        held = false;
+        return { scheduling_hold: false, kill_generation: 4 };
+      });
     const btn = await screen.findByTestId("global-clear-hold");
     // Wait for the query to resolve (HOLD visible) so `held` is true and the
     // button is actually enabled before we click.
@@ -95,11 +132,16 @@ describe("GlobalControls", () => {
   });
 
   it("a failed kill surfaces an error and re-enables the button", async () => {
-    vi.spyOn(api, "globalKill").mockRejectedValue(new Error("503: worker unavailable"));
+    vi.spyOn(api, "globalKill").mockRejectedValue(
+      new Error("503: worker unavailable"),
+    );
     wrap({ scheduling_hold: false, kill_generation: 0 });
     const btn = await screen.findByTestId("global-kill");
+    await waitFor(() => expect(btn).toBeEnabled());
     fireEvent.click(btn);
-    expect(await screen.findByTestId("global-controls-error")).toHaveTextContent("503: worker unavailable");
+    expect(
+      await screen.findByTestId("global-controls-error"),
+    ).toHaveTextContent("503: worker unavailable");
     // Busy cleared: the button is usable again.
     await waitFor(() => expect(btn).toBeEnabled());
   });

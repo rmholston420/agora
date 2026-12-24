@@ -14,9 +14,21 @@ export function SystemSettings() {
   const [busy, setBusy] = useState<"kill" | "clear" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const version = useQuery({ queryKey: ["app-version"], queryFn: ({ signal }) => api.version(signal), staleTime: Infinity });
-  const gs = useQuery({ queryKey: ["global-state"], queryFn: ({ signal }) => api.getGlobalState(signal), refetchInterval: 5000 });
-  const gpu = useQuery({ queryKey: ["gpu"], queryFn: ({ signal }) => api.gpuTelemetry({ signal }), refetchInterval: 5000 });
+  const version = useQuery({
+    queryKey: ["app-version"],
+    queryFn: ({ signal }) => api.version(signal),
+    staleTime: Infinity,
+  });
+  const gs = useQuery({
+    queryKey: ["global-state"],
+    queryFn: ({ signal }) => api.getGlobalState(signal),
+    refetchInterval: 5000,
+  });
+  const gpu = useQuery({
+    queryKey: ["gpu"],
+    queryFn: ({ signal }) => api.gpuTelemetry({ signal }),
+    refetchInterval: 5000,
+  });
 
   const act = async (kind: "kill" | "clear") => {
     setBusy(kind);
@@ -41,7 +53,9 @@ export function SystemSettings() {
       <header className="page-head">
         <div>
           <h1>System settings</h1>
-          <p className="page-desc">Build information, environment, and operational controls.</p>
+          <p className="page-desc">
+            Build information, environment, and operational controls.
+          </p>
         </div>
       </header>
 
@@ -64,23 +78,44 @@ export function SystemSettings() {
           </p>
         ) : latest && latest.available ? (
           <dl className="system-gpu" data-testid="system-gpu">
-            <div><dt>temperature</dt><dd>{latest.temperature} °C</dd></div>
-            <div><dt>utilization</dt><dd>{latest.utilization}%</dd></div>
+            <div>
+              <dt>temperature</dt>
+              <dd>{latest.temperature} °C</dd>
+            </div>
+            <div>
+              <dt>utilization</dt>
+              <dd>{latest.utilization}%</dd>
+            </div>
             <div>
               <dt>memory</dt>
               <dd>
                 {latest.used_memory} / {latest.total_memory}
               </dd>
             </div>
-            <div><dt>power</dt><dd>{latest.power} / {latest.power_limit} W</dd></div>
-            <div><dt>sm clock</dt><dd>{latest.sm_clock} MHz</dd></div>
-            <div><dt>throttle</dt><dd>{latest.throttle_reasons ?? "none"}</dd></div>
+            <div>
+              <dt>power</dt>
+              <dd>
+                {latest.power} / {latest.power_limit} W
+              </dd>
+            </div>
+            <div>
+              <dt>sm clock</dt>
+              <dd>{latest.sm_clock} MHz</dd>
+            </div>
+            <div>
+              <dt>throttle</dt>
+              <dd>{latest.throttle_reasons ?? "none"}</dd>
+            </div>
           </dl>
         ) : (
           <p className="muted">sampling…</p>
         )}
         {thermal && (
-          <p role="status" data-testid="system-thermal-hold" className="nav-status hold">
+          <p
+            role="status"
+            data-testid="system-thermal-hold"
+            className="nav-status hold"
+          >
             THERMAL HOLD active
           </p>
         )}
@@ -89,8 +124,16 @@ export function SystemSettings() {
       <section aria-label="scheduling">
         <h2>Scheduling</h2>
         <p data-testid="system-hold" role="status">
-          {held ? "PERSISTED HOLD — scheduling blocked." : "Scheduling enabled."}{" "}
-          <span className="muted">kill generation {gs.data?.kill_generation ?? 0}</span>
+          {gs.isPending || gs.isError
+            ? "Scheduling state unknown — waiting on the server."
+            : held
+              ? "PERSISTED HOLD — scheduling blocked."
+              : "Scheduling enabled."}{" "}
+          <span className="muted">
+            {gs.isPending || gs.isError
+              ? "kill generation unknown"
+              : `kill generation ${gs.data?.kill_generation ?? 0}`}
+          </span>
         </p>
         {error !== null && (
           <span role="alert" data-testid="system-controls-error">
@@ -100,8 +143,12 @@ export function SystemSettings() {
         <button
           type="button"
           data-testid="system-kill"
-          disabled={busy !== null || held}
-          title={held ? "hold already active" : "kill all runs and persist a scheduling hold"}
+          disabled={busy !== null || gs.isPending || gs.isError || held}
+          title={
+            held
+              ? "hold already active"
+              : "kill all runs and persist a scheduling hold"
+          }
           onClick={() => void act("kill")}
         >
           Kill all + hold
@@ -109,7 +156,7 @@ export function SystemSettings() {
         <button
           type="button"
           data-testid="system-clear-hold"
-          disabled={busy !== null || !held}
+          disabled={busy !== null || gs.isPending || gs.isError || !held}
           title={held ? "release the scheduling hold" : "no hold to release"}
           onClick={() => void act("clear")}
         >
