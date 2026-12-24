@@ -134,15 +134,36 @@ export async function runRoomStream(
   const backoffMs = (n: number): number =>
     Math.min(BACKOFF_BASE_MS * 2 ** (n - 1), BACKOFF_MAX_MS);
 
-  const handle = async (res: Response | null, afterSeq: number): Promise<void> => {
+  /** Open a stream, converting opener rejections (fetch network errors)
+   * into `undefined` so they are handled as transport errors with backoff
+   * instead of escaping the reconnect machinery. */
+  const openGuarded = async (url: string): Promise<Response | null | undefined> => {
+    try {
+      return await openStream(url, signal);
+    } catch {
+      return undefined;
+    }
+  };
+
+  const handle = async (res: Response | null | undefined, afterSeq: number): Promise<void> => {
     if (signal.aborted) return;
-    if (!res) {
+    if (res === undefined) {
+      // The opener itself rejected (network error, abort of the fetch):
+      // transport error — backoff and reconnect from the current cursor.
+      attempt += 1;
+      notify("reconnecting");
+      if (attempt > maxReconnects) return;
+      await sleep(backoffMs(attempt));
+      await handle(await openGuarded(streamUrl(roomId, afterSeq)), afterSeq);
+      return;
+    }
+    if (res === null) {
       // Test-only contract: an injected opener returning null models a
       // permanently-down transport (real fetch throws or returns a Response).
       return;
     }
     if (!res.ok || !res.body) {
-      if (res && res.status === 422) {
+      if (res.status === 422) {
         // Recreated stream: cursor is in the future (room history re-based).
         // The room's event table is authoritative — reset and re-catch-up.
         Object.assign(state, resumedStreamState(0));
@@ -150,7 +171,7 @@ export async function runRoomStream(
         attempt += 1;
         notify("resyncing");
         if (attempt > maxReconnects) return;
-        await handle(await openStream(streamUrl(roomId, 0), signal), 0);
+        await handle(await openGuarded(streamUrl(roomId, 0)), 0);
         return;
       }
       // Transport / 5xx: cursor-based backoff reconnect.
@@ -158,7 +179,7 @@ export async function runRoomStream(
       notify("reconnecting");
       if (attempt > maxReconnects) return;
       await sleep(backoffMs(attempt));
-      await handle(await openStream(streamUrl(roomId, afterSeq), signal), afterSeq);
+      await handle(await openGuarded(streamUrl(roomId, afterSeq)), afterSeq);
       return;
     }
     attempt = 0;
@@ -168,11 +189,14 @@ export async function runRoomStream(
         if (signal.aborted) return;
         const seq = Number(frame.id);
         if (!Number.isFinite(seq) || frame.event === null) continue;
-        let payload: unknown = {};
+        if (!frame.data) continue; // no envelope — never advance the cursor on empty frames
+        let payload: unknown;
         try {
-          payload = frame.data ? JSON.parse(frame.data) : {};
+          payload = JSON.parse(frame.data);
         } catch {
-          payload = {};
+          // Malformed envelope: skip without feeding the reducer — a
+          // synthesized empty payload must never advance the cursor.
+          continue;
         }
         const p = payload as Record<string, unknown>;
         const event: RoomEvent = {
@@ -197,7 +221,7 @@ export async function runRoomStream(
           attempt += 1;
           notify("resyncing");
           if (attempt > maxReconnects) return;
-          return handle(await openStream(streamUrl(roomId, out.action.anchor), signal), out.action.anchor);
+          return handle(await openGuarded(streamUrl(roomId, out.action.anchor)), out.action.anchor);
         }
         // "duplicate": no-op by construction (never re-applied).
       }
@@ -212,8 +236,8 @@ export async function runRoomStream(
     notify("reconnecting");
     if (attempt > maxReconnects) return;
     await sleep(backoffMs(attempt));
-    await handle(await openStream(streamUrl(roomId, state.lastSeq), signal), state.lastSeq);
+    await handle(await openGuarded(streamUrl(roomId, state.lastSeq)), state.lastSeq);
   };
 
-  await handle(await openStream(streamUrl(roomId, initialAfterSeq), signal), initialAfterSeq);
+  await handle(await openGuarded(streamUrl(roomId, initialAfterSeq)), initialAfterSeq);
 }

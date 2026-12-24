@@ -18,7 +18,7 @@ import {
   resyncRoomEventCache,
   upsertRoomEvent,
 } from "../api/room-cache";
-import { dispatchEvent, EVENT_TYPES } from "../api/events";
+import { dispatchEvent, EVENT_TYPES, type RoomEvent } from "../api/events";
 import { readSseFrames, runRoomStream, type StreamOpener } from "../api/room-stream";
 
 const frame = (seq: number, type = "note.written", n = seq): WireFrame => ({
@@ -224,7 +224,68 @@ describe("SSE wire parsing", () => {
   });
 });
 
-// --- named handlers -------------------------------------------------------------
+// --- runRoomStream driver (A12: transport rejections + malformed frames) ------
+
+describe("runRoomStream transport resilience", () => {
+  const sinks = () => {
+    const applied: RoomEvent[] = [];
+    const statuses: string[] = [];
+    return {
+      applied,
+      statuses,
+      sink: {
+        applyEvent: (ev: RoomEvent) => applied.push(ev),
+        replaceCache: () => undefined,
+        onStatus: (s: string) => statuses.push(s),
+      },
+    };
+  };
+
+  it("reconnects when the opener rejects instead of escaping", async () => {
+    const { applied, statuses, sink } = sinks();
+    let calls = 0;
+    const openStream: StreamOpener = async () => {
+      calls += 1;
+      if (calls === 2) return sseResponse([frame(1, EVENT_TYPES.ROOM_CREATED)]);
+      // First call and every later one: transport down. The attempt counter
+      // resets on an applied frame, so only repeated failures exhaust the
+      // reconnect budget — exactly the bound this test exercises.
+      throw new Error("network down");
+    };
+    await runRoomStream("room-1", 0, sink, new AbortController().signal, {
+      openStream,
+      sleep: async () => undefined,
+      maxReconnects: 2,
+    });
+    expect(calls).toBeGreaterThanOrEqual(3);
+    expect(applied.map((e) => e.room_seq)).toEqual([1]);
+    expect(statuses).toContain("reconnecting");
+  });
+
+  it("skips malformed frames without advancing the cursor", async () => {
+    const { applied, sink } = sinks();
+    const text =
+      sseFrame(1, EVENT_TYPES.ROOM_CREATED, { id: "e1", payload: { t: 1 } }) +
+      `id: 2\nevent: ${EVENT_TYPES.NOTE_WRITTEN}\ndata: {not json\n\n` +
+      sseFrame(2, EVENT_TYPES.NOTE_WRITTEN, { id: "e2", payload: { t: 2 } });
+    const it = chunksOf(text);
+    const rs = new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        const r = await it.next();
+        if (r.done) controller.close();
+        else controller.enqueue(r.value);
+      },
+    });
+    await runRoomStream(
+      "room-1",
+      0,
+      sink,
+      new AbortController().signal,
+      { openStream: async () => new Response(rs as unknown as BodyInit), sleep: async () => undefined, maxReconnects: 0 },
+    );
+    expect(applied.map((e) => e.room_seq)).toEqual([1, 2]);
+  });
+});
 
 describe("named handlers", () => {
   it("dispatches to the named slot and falls back to default", () => {
