@@ -69,6 +69,31 @@ def summarize(records: Iterable[PilotRecord]) -> dict:
     }
 
 
+def flip_rule_11(arm_summaries: Mapping) -> str:
+    """Pilot-directional (pilot packs): the disclosure arm must not
+    lose any task vs the flat arm at n=1. Arms keyed "disclosure"
+    and "flat"; summary needs success_rate per arm."""
+    disclosure = arm_summaries.get("disclosure")
+    flat = arm_summaries.get("flat")
+    if not disclosure or not flat:
+        return "INCOMPLETE"
+    if disclosure["success_rate"] >= flat["success_rate"]:
+        return "proceed to panel"
+    return "redesign before recruiting"
+
+
+def flip_rule_12(arm_summaries: Mapping) -> str:
+    """Pilot-directional (pilot packs): arm 1 (tiered scope + undo
+    first-class) must show undo success = 3/3 at n=1; otherwise the
+    undo-first-class claim is not supported at pilot scale."""
+    arm1 = arm_summaries.get("1")
+    if not arm1:
+        return "INCOMPLETE"
+    if arm1["undo_success_rate"] == 1.0 and arm1.get("undo_attempts", 3) == 3:
+        return "proceed to panel"
+    return "redesign before recruiting"
+
+
 def flip_rule_09(arm_summaries: Mapping) -> str:
     """Directional only: A must beat B on time AND missed-claim rate
     in >=3 of 4 tasks — approximated at summary level: A faster and

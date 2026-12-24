@@ -3,7 +3,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from exp_req_09_11_12.pilot import PilotRecord, flip_rule_09, summarize  # noqa: E402
+from exp_req_09_11_12.pilot import PilotRecord, flip_rule_09, flip_rule_11, flip_rule_12, summarize  # noqa: E402
 
 
 def _r(row, arm, task, seconds, success, **kw):
@@ -36,6 +36,18 @@ def test_flip_rule_09_directional():
     assert flip_rule_09({"A": {"median_seconds": 50, "missed_claim_rate": 0.1}, "B": {"median_seconds": 80, "missed_claim_rate": 0.2}}) == "proceed to panel"
     assert flip_rule_09({"A": {"median_seconds": 90, "missed_claim_rate": 0.1}, "B": {"median_seconds": 80, "missed_claim_rate": 0.2}}) == "redesign before recruiting"
     assert flip_rule_09({"A": {}}) == "INCOMPLETE"
+
+
+def test_flip_rule_11_no_task_lost():
+    assert flip_rule_11({"disclosure": {"success_rate": 1.0}, "flat": {"success_rate": 1.0}}) == "proceed to panel"
+    assert flip_rule_11({"disclosure": {"success_rate": 0.5}, "flat": {"success_rate": 1.0}}) == "redesign before recruiting"
+    assert flip_rule_11({"disclosure": {}}) == "INCOMPLETE"
+
+
+def test_flip_rule_12_requires_3_of_3_undo():
+    assert flip_rule_12({"1": {"undo_success_rate": 1.0, "undo_attempts": 3}}) == "proceed to panel"
+    assert flip_rule_12({"1": {"undo_success_rate": 0.67, "undo_attempts": 3}}) == "redesign before recruiting"
+    assert flip_rule_12({}) == "INCOMPLETE"
 
 
 def test_from_dict_filters_unknown_fields():
