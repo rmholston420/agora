@@ -430,7 +430,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * List Room Runs
+         * @description U05: every run of a room, newest first — lets the UI recover the
+         *     latest (or any prior) completed result without client-side memory.
+         */
+        get: operations["list_room_runs_api_rooms__room_id__runs_get"];
         put?: never;
         /** Start Run */
         post: operations["start_run_api_rooms__room_id__runs_post"];
@@ -2854,6 +2859,33 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /**
+         * RunListItem
+         * @description U05: authoritative per-room run history — the source of truth for
+         *     rediscovering completed results after reload (active_run_id is cleared
+         *     when a run finishes).
+         */
+        RunListItem: {
+            /** Id */
+            id: string;
+            /** Room Id */
+            room_id: string;
+            state: components["schemas"]["RunState"];
+            /** Phase */
+            phase: string;
+            /** Round */
+            round: number;
+            /** Kind */
+            kind: string;
+            /** Started At */
+            started_at: string | null;
+            /** Ended At */
+            ended_at: string | null;
+            /** Stop Reason */
+            stop_reason: string | null;
+            /** Created At */
+            created_at: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -3617,6 +3649,37 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_room_runs_api_rooms__room_id__runs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                room_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunListItem"][];
                 };
             };
             /** @description Validation Error */

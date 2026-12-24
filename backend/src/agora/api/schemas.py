@@ -396,6 +396,25 @@ class RunStart(BaseModel):
     profile_overrides: dict[str, str] = Field(default_factory=dict)
 
 
+class RunListItem(BaseModel):
+    """U05: authoritative per-room run history — the source of truth for
+    rediscovering completed results after reload (active_run_id is cleared
+    when a run finishes)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    room_id: str
+    state: RunState
+    phase: str
+    round: int
+    kind: str
+    started_at: datetime | None
+    ended_at: datetime | None
+    stop_reason: str | None
+    created_at: str
+
+
 class RunOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

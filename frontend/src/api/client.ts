@@ -1285,6 +1285,8 @@ export const api = {
       `/api/rooms/${encodeURIComponent(roomId)}`,
       signal,
     ),
+  listRoomRuns: (roomId: string, signal?: AbortSignal) =>
+    getJson<Schemas["RunListItem"][]>(`/api/rooms/${encodeURIComponent(roomId)}/runs`, signal),
   createRoom: (
     body: Schemas["RoomCreate"],
     opts: { signal?: AbortSignal } = {},

@@ -45,6 +45,7 @@ from agora.api.schemas import (
     RoomDetail,
     RoomMemberIn,
     RoomMemberOut,
+    RunListItem,
     RunOut,
     RunStart,
     normalize_role,
@@ -995,6 +996,36 @@ async def start_run(room_id: str, body: RunStart, request: Request) -> Any:
             phase = moved.to_phase
     # Async acceptance: the run intent is durable; runtime execution lands in T3.x.
     return {"run_id": run_id["id"], "state": "active", "phase": phase, "accepted": True}
+
+
+@router.get("/api/rooms/{room_id}/runs", response_model=list[RunListItem])
+async def list_room_runs(room_id: str, request: Request) -> Any:
+    """U05: every run of a room, newest first — lets the UI recover the
+    latest (or any prior) completed result without client-side memory."""
+    async with session_scope(request.app.state.session_factory) as session:
+        room = (await session.execute(select(Room).where(Room.id == room_id))).scalar_one_or_none()
+        if room is None:
+            raise not_found("room")
+        rows = (
+            (await session.execute(select(Run).where(Run.room_id == room_id).order_by(desc(Run.created_at))))
+            .scalars()
+            .all()
+        )
+        return [
+            RunListItem(
+                id=r.id,
+                room_id=r.room_id,
+                state=r.state,
+                phase=r.phase,
+                round=r.round,
+                kind=r.kind,
+                started_at=r.started_at,
+                ended_at=r.ended_at,
+                stop_reason=r.stop_reason,
+                created_at=r.created_at.isoformat() if isinstance(r.created_at, datetime) else r.created_at,
+            )
+            for r in rows
+        ]
 
 
 @router.get("/api/runs/{run_id}", response_model=RunOut)

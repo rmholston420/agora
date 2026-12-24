@@ -238,6 +238,22 @@ describe("RoomDetail", () => {
     expect(screen.queryByTestId("run-summary")).toBeNull();
   });
 
+  it("U05: with no active run, the newest historical run's result is recoverable", async () => {
+    vi.spyOn(api, "getRoom").mockResolvedValue({ ...room, active_run_id: null, status: "idle" } as never);
+    vi.spyOn(api, "listRoomRuns").mockResolvedValue([
+      { id: "run-old", room_id: "room-1", state: "completed", phase: "DONE", round: 3, kind: "research_protocol", started_at: null, ended_at: null, stop_reason: null, created_at: "2026-11-23T10:00:00Z" },
+    ] as never);
+    vi.spyOn(api, "getRunSummary").mockResolvedValue(runSummary);
+    vi.spyOn(api, "getGlobalState").mockResolvedValue({ scheduling_hold: false, kill_generation: 0, thermal_hold: false });
+    vi.spyOn(api, "listThreads").mockResolvedValue({ room_id: "room-1", threads: [] });
+    vi.spyOn(api, "listClaims").mockResolvedValue({ room_id: "room-1", items: [], next_cursor: null, has_more: false });
+    vi.spyOn(api, "listAgents").mockResolvedValue([]);
+    wrapAt("/rooms/room-1/notebook");
+    // SynthesisNotebook mounts for run-old (its synthesis fetch is left
+    // unmocked, so it shows pending/error — the point is the run is chosen).
+    await waitFor(() => expect(screen.queryByTestId("notebook-empty")).toBeNull());
+  });
+
   it("U25: /evidence in plain mode exposes the claim ledger, and /notebook opens results", async () => {
     mockPage();
     vi.spyOn(api, "getRunSynthesis").mockResolvedValue({ partial: true, phase: "SYNTHESIS", stop_reason: "synthesis_fallback", report: { Question: ["q?"] } } as never);

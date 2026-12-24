@@ -590,6 +590,34 @@ def test_run_start_freezes_config_and_marks_running(client: TestClient) -> None:
     assert run["config_snapshot"]["budget"] == {"max_tokens": 50_000}
 
 
+def test_room_runs_history_lists_started_runs_newest_first(client: TestClient) -> None:
+    """U05: GET /api/rooms/{id}/runs recovers run history (incl. after the
+    room's active_run_id is cleared) instead of exposing only the live run."""
+    agents = research_agents(client)
+    room = _create_room(client, "research", research_members(agents)).json()
+    # No runs yet: empty list, not an error.
+    assert client.get(f"/api/rooms/{room['id']}/runs").json() == []
+    client.post(
+        f"/api/rooms/{room['id']}/frame",
+        headers={"Idempotency-Key": f"u05-{runid()}"},
+        json={"frame": {"objective": "Does X hold?"}},
+    )
+    r = client.post(
+        f"/api/rooms/{room['id']}/runs",
+        headers={"Idempotency-Key": f"u05-{runid()}"},
+        json={"budget": {"max_tokens": 50_000}, "phase_caps": {"independent": 4}},
+    )
+    assert r.status_code == 202, r.text
+    history = client.get(f"/api/rooms/{room['id']}/runs").json()
+    assert len(history) == 1
+    assert history[0]["id"] == r.json()["run_id"]
+    assert history[0]["room_id"] == room["id"]
+    assert history[0]["state"] == "active"
+    assert history[0]["created_at"]
+    # Unknown room is a stable 404.
+    assert client.get(f"/api/rooms/{uuid.uuid4().hex}/runs").status_code == 404
+
+
 def test_second_run_blocked_while_active(client: TestClient) -> None:
     agents = research_agents(client)
     room = _create_room(client, "research", research_members(agents)).json()

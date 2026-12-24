@@ -6,7 +6,7 @@
  * and the operator composer drives `message`/`nudge` commands (§15.6).
  */
 import { useState, useCallback, useRef, useEffect } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { entityError } from "../lib/errors";
@@ -36,6 +36,7 @@ export function RoomDetail() {
   // dynamics), so deep links select their promised content and the browser
   // back button restores the prior view — no local view state to drift.
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const view = location.pathname.split("/").filter(Boolean).at(-1) ?? "";
   const namedView = ["forum", "evidence", "notebook", "dynamics"].includes(view) ? view : null;
   const qc = useQueryClient();
@@ -107,6 +108,20 @@ export function RoomDetail() {
     lastRunIdRef.current = null;
   }, [roomId]);
   const notebookRunId = runId ?? lastRunIdRef.current;
+  // U05: authoritative run history — recovers completed results after reload
+  // when active_run_id has been cleared. Selection: ?run= deep link, then the
+  // live run, then the newest historical run.
+  const history = useQuery({
+    queryKey: ["room-runs", roomId],
+    queryFn: ({ signal }) => api.listRoomRuns(roomId, signal),
+  });
+  const historyRuns = history.data ?? [];
+  const requestedRun = searchParams.get("run");
+  const notebookRun =
+    (requestedRun && historyRuns.some((r) => r.id === requestedRun) ? requestedRun : null) ??
+    notebookRunId ??
+    historyRuns[0]?.id ??
+    null;
   const run = useQuery({
     queryKey: ["run", runId],
     queryFn: ({ signal }) => api.getRun(runId as string, signal),
@@ -235,15 +250,35 @@ export function RoomDetail() {
         </section>
       )}
 
-      {(notebookRunId !== null || namedView === "notebook") &&
-        (notebookRunId !== null ? (
-          <SynthesisNotebook runId={notebookRunId} />
-        ) : (
-          <section aria-label="notebook" className="card" data-testid="notebook-empty">
-            <h2>Results</h2>
-            <p className="muted">No run has produced a result yet.</p>
-          </section>
-        ))}
+      {(notebookRun !== null || namedView === "notebook") && (
+        <>
+          {historyRuns.length > 1 && (
+            <label>
+              Result run
+              <select
+                data-testid="notebook-run-select"
+                aria-label="Result run"
+                value={notebookRun ?? ""}
+                onChange={(e) => setSearchParams({ run: e.target.value })}
+              >
+                {historyRuns.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.id.slice(0, 8)} · {r.state} · round {r.round}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {notebookRun !== null ? (
+            <SynthesisNotebook runId={notebookRun} />
+          ) : (
+            <section aria-label="notebook" className="card" data-testid="notebook-empty">
+              <h2>Results</h2>
+              <p className="muted">No run has produced a result yet.</p>
+            </section>
+          )}
+        </>
+      )}
 
       {(expertMode || namedView === "evidence") && <ClaimLedger roomId={roomId} />}
 
