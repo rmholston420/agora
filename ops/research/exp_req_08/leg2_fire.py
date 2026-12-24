@@ -29,10 +29,14 @@ import re
 import subprocess
 from pathlib import Path
 
-from exp_req_08.gold_materialize import materialize
-from exp_req_08.leg2_retrieval import dedup_by_source, load_corpus, mechanical, one_shot
+import numpy as np
 
-ARMS = ("one_shot", "mechanical")
+from exp_req_08.gold_materialize import materialize
+from exp_req_08.leg2_retrieval import (
+    dedup_by_source, free_form, load_corpus, mechanical, model_trigger, one_shot,
+)
+
+ARMS = ("one_shot", "mechanical", "free_form", "model_trigger")
 CITATION_RE = re.compile(r"\b(?:p|d)-\d{2,4}\b")
 STALE_MARKER_RE = re.compile(r"\b(stale|old|dated|pre-2019|201[0-8])\b", re.IGNORECASE)
 DERIV_MARKER_RE = re.compile(r"\b(duplicate|derivative|same paper|near-duplicate)\b", re.IGNORECASE)
@@ -64,6 +68,36 @@ def live_answer(prompt: str, timeout: int = 300) -> str:
     return proc.stdout
 
 
+def decide(prompt: str, timeout: int = 300) -> str:
+    """One live decision (follow-up query, CONTINUE/STOP).
+
+    First non-empty line only — the prompts demand a single
+    token/line; anything else is truncated, not interpreted.
+    """
+    proc = subprocess.run(
+        ["hermes", "-p", "coder", "-z", prompt], capture_output=True, text=True, timeout=timeout,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"hermes -z exited {proc.returncode}: {proc.stderr.strip()[:300]}")
+    for line in proc.stdout.splitlines():
+        if line.strip():
+            return line.strip()
+    raise RuntimeError("hermes -z returned empty decision")
+
+
+def embed(text: str) -> np.ndarray:
+    import json as _json
+    import urllib.request
+
+    req = urllib.request.Request(
+        "http://127.0.0.1:8095/v1/embeddings",
+        data=_json.dumps({"input": [text], "model": "qwen3-embedding"}).encode(),
+        headers={"Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        return np.array(_json.load(resp)["data"][0]["embedding"], dtype=float)
+
+
 def score_answer(answer: str, retrieved: list[str], gold: dict) -> dict:
     cited = set(CITATION_RE.findall(answer))
     stale_cited = cited & set(gold["stale_ids"])
@@ -83,20 +117,33 @@ def score_answer(answer: str, retrieved: list[str], gold: dict) -> dict:
     }
 
 
-def run_arm(arm: str, passages, vecs, ids, qvecs, queries, gold, answer_fn, draws: int = 1) -> list[dict]:
+def run_arm(arm: str, passages, vecs, ids, qvecs, queries, gold, answer_fn, draws: int = 1,
+            decide_fn=None, embed_fn=None) -> list[dict]:
     by_id = {p["id"]: p for p in passages}
+    decide_fn = decide_fn or decide
+    embed_fn = embed_fn or embed
     records = []
     for qi, query in enumerate(queries):
         for draw in range(draws):
             if arm == "one_shot":
                 retrieved = one_shot(qvecs[qi], vecs, ids)
+                rounds = 1
+            elif arm == "mechanical":
+                result = mechanical(qvecs[qi], vecs, ids, by_id)
+                retrieved, rounds = result["retrieved"], result["rounds"]
+            elif arm == "free_form":
+                result = free_form(query, qvecs[qi], vecs, ids, by_id, decide_fn=decide_fn, embed_fn=embed_fn)
+                retrieved, rounds = result["retrieved"], result["rounds"]
+            elif arm == "model_trigger":
+                result = model_trigger(query, qvecs[qi], vecs, ids, by_id, decide_fn=decide_fn)
+                retrieved, rounds = result["retrieved"], result["rounds"]
             else:
-                retrieved = mechanical(qvecs[qi], vecs, ids, by_id)["retrieved"]
+                raise ValueError(f"unknown arm {arm!r}")
             retrieved = dedup_by_source(retrieved, by_id)
             answer = answer_fn(build_answer_prompt(query, [by_id[pid] for pid in retrieved], arm, draw))
             records.append({
                 "arm": arm, "query_index": qi, "query": query, "draw": draw,
-                "retrieved": retrieved, "answer": answer,
+                "rounds": rounds, "retrieved": retrieved, "answer": answer,
                 **score_answer(answer, retrieved, gold),
             })
     return records
