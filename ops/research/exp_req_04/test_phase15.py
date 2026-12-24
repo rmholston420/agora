@@ -5,6 +5,7 @@ from exp_req_04.phase15 import (
     Arm,
     ArmSummary,
     PassRecord,
+    Task,
     flip_verdict,
     score_pass,
     validate_gold_ids,
