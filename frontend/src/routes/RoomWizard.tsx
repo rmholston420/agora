@@ -7,13 +7,12 @@
  * (`lib/composition.ts`) gates the UI and surfaces the exact same issue
  * strings, so an operator sees failures before round-tripping.
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api/client";
 import {
   framingActor,
-  MIN_MEMBERS,
   MODES,
   ROLES,
   validateComposition,
@@ -36,25 +35,40 @@ export function RoomWizard() {
   const nav = useNavigate();
   const pushToast = useToastStore((s) => s.push);
 
-  // --- wizard state (client only) -------------------------------------------
-  const [mode, setMode] = useState<RoomMode>("research");
-  const [title, setTitle] = useState("");
-  const [topic, setTopic] = useState("");
-  const [members, setMembers] = useState<MemberDraft[]>(() =>
-    Array.from({ length: MIN_MEMBERS.research }, (_, i) => ({
-      agentId: "",
-      role: (["investigator", "auditor", "synthesizer"][i] ??
-        "investigator") as MemberDraft["role"],
-      stance: null,
-    })),
+  // --- wizard state (client only, draft-persisted — U04) --------------------
+  // A draft is restored from localStorage so refresh/navigation resumes the
+  // exact step the operator left, including a created-but-unstarted room.
+  const [draft] = useState(readWizardDraft);
+  const [mode, setMode] = useState<RoomMode>(draft?.mode ?? "research");
+  const [title, setTitle] = useState(draft?.title ?? "");
+  const [topic, setTopic] = useState(draft?.topic ?? "");
+  const [members, setMembers] = useState<MemberDraft[]>(
+    draft?.members?.length ? draft.members : defaultMembers("research"),
   );
-  const [frameObjective, setFrameObjective] = useState("");
-  const [frameScope, setFrameScope] = useState("");
-  const [frameDeliverable, setFrameDeliverable] = useState("");
-  const [frameConstraints, setFrameConstraints] = useState("");
-  const [maxActivations, setMaxActivations] = useState(200);
-  const [autoPhaseExit, setAutoPhaseExit] = useState(true);
-  const [createdRoomId, setCreatedRoomId] = useState<string | null>(null);
+  const [frameObjective, setFrameObjective] = useState(
+    draft?.frameObjective ?? "",
+  );
+  const [frameScope, setFrameScope] = useState(draft?.frameScope ?? "");
+  const [frameDeliverable, setFrameDeliverable] = useState(
+    draft?.frameDeliverable ?? "",
+  );
+  const [frameConstraints, setFrameConstraints] = useState(
+    draft?.frameConstraints ?? "",
+  );
+  const [maxActivations, setMaxActivations] = useState(
+    draft?.maxActivations ?? 200,
+  );
+  const [autoPhaseExit, setAutoPhaseExit] = useState(
+    draft?.autoPhaseExit ?? true,
+  );
+  const [createdRoomId, setCreatedRoomId] = useState<string | null>(
+    draft?.createdRoomId ?? null,
+  );
+  const [frameSnapshot, setFrameSnapshot] = useState<string | null>(
+    draft?.frameSnapshot ?? null,
+  );
+  const [pendingMode, setPendingMode] = useState<RoomMode | null>(null);
+  const [restoredDraft, setRestoredDraft] = useState(draft !== null);
   const [serverIssues, setServerIssues] = useState<string[] | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
   const [frameError, setFrameError] = useState<string | null>(null);
@@ -62,6 +76,43 @@ export function RoomWizard() {
 
   // P9.4 / ADR-0039: an open forum has no framing phase — the wizard skips
   // the operator-framing step and the run starts directly in OPEN_FORUM.
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        WIZARD_DRAFT_KEY,
+        JSON.stringify({
+          mode,
+          title,
+          topic,
+          members,
+          frameObjective,
+          frameScope,
+          frameDeliverable,
+          frameConstraints,
+          maxActivations,
+          autoPhaseExit,
+          createdRoomId,
+          frameSnapshot,
+        }),
+      );
+    } catch {
+      // Storage full/blocked: the wizard still works in-memory.
+    }
+  }, [
+    mode,
+    title,
+    topic,
+    members,
+    frameObjective,
+    frameScope,
+    frameDeliverable,
+    frameConstraints,
+    maxActivations,
+    autoPhaseExit,
+    createdRoomId,
+    frameSnapshot,
+  ]);
+
   const isForum = mode === "open_forum";
 
   const agents = useQuery({
@@ -101,7 +152,7 @@ export function RoomWizard() {
     setMembers((ms) => ms.map((m, i) => (i === idx ? { ...m, ...patch } : m)));
   };
 
-  const changeMode = (next: RoomMode): void => {
+  const applyMode = (next: RoomMode): void => {
     setMode(next);
     setServerIssues(null);
     // Re-baseline the member scaffolding to the new mode's minimal roles.
@@ -126,6 +177,15 @@ export function RoomWizard() {
         stance: null,
       })),
     );
+    setPendingMode(null);
+  };
+
+  // U04: switching mode re-baselines members, which would silently drop
+  // picks — confirm explicitly when any member is already chosen.
+  const changeMode = (next: RoomMode): void => {
+    if (next === mode) return;
+    if (members.some((m) => m.agentId.length > 0)) setPendingMode(next);
+    else applyMode(next);
   };
 
   // --- mutations -------------------------------------------------------------
@@ -169,6 +229,14 @@ export function RoomWizard() {
       }),
     onSuccess: () => {
       setFrameError(null);
+      setFrameSnapshot(
+        JSON.stringify([
+          frameObjective.trim(),
+          frameScope.trim(),
+          frameDeliverable.trim(),
+          frameConstraints.trim(),
+        ]),
+      );
       qc.invalidateQueries({ queryKey: ["room", createdRoomId] });
     },
     onError: (e: Error) => setFrameError(describeMutationError(e)),
@@ -185,6 +253,11 @@ export function RoomWizard() {
       ),
     onSuccess: () => {
       setStartError(null);
+      try {
+        localStorage.removeItem(WIZARD_DRAFT_KEY);
+      } catch {
+        /* noop */
+      }
       pushToast("Run started");
       qc.invalidateQueries({ queryKey: ["rooms"] });
       qc.invalidateQueries({ queryKey: ["room", createdRoomId] });
@@ -195,6 +268,18 @@ export function RoomWizard() {
 
   const frameValid =
     createdRoomId !== null && frameObjective.trim().length >= 1;
+  // U04: editing the goal after saving it must be re-saved before launch —
+  // frameMut.isSuccess alone goes stale the moment a field changes.
+  const goalDirty =
+    frameSnapshot !== null &&
+    frameSnapshot !==
+      JSON.stringify([
+        frameObjective.trim(),
+        frameScope.trim(),
+        frameDeliverable.trim(),
+        frameConstraints.trim(),
+      ]);
+  const frameSaved = frameSnapshot !== null && !goalDirty;
 
   return (
     <main className="card">
@@ -205,11 +290,51 @@ export function RoomWizard() {
           </Link>
           <h1>New discussion</h1>
           <p className="page-desc">
-            Three quick steps: what you're discussing, who's in the room, and
-            how it runs.
+            Question → team → limits → review: what you're discussing, who's in
+            the room, the goal, and how it runs. Your draft is saved as you go,
+            so refresh or navigate away and pick up where you left off.
           </p>
         </div>
       </header>
+
+      {restoredDraft && (
+        <p role="status" data-testid="draft-restored">
+          Draft restored from your last visit.
+          <button
+            className="btn"
+            data-testid="discard-draft"
+            onClick={() => {
+              try {
+                localStorage.removeItem(WIZARD_DRAFT_KEY);
+              } catch {
+                /* noop */
+              }
+              setRestoredDraft(false);
+            }}
+          >
+            Discard draft
+          </button>
+        </p>
+      )}
+      {pendingMode !== null && (
+        <p role="alert" data-testid="mode-change-warning">
+          Switching to {plainMode(pendingMode)} resets the participant picks.
+          <button
+            className="btn btn-danger"
+            data-testid="confirm-mode-change"
+            onClick={() => applyMode(pendingMode)}
+          >
+            Switch and reset members
+          </button>
+          <button
+            className="btn"
+            data-testid="cancel-mode-change"
+            onClick={() => setPendingMode(null)}
+          >
+            Keep current mode
+          </button>
+        </p>
+      )}
 
       <section aria-label="mode">
         <h2>1 · What are you discussing?</h2>
@@ -467,9 +592,24 @@ export function RoomWizard() {
         </section>
       )}
 
-      {createdRoomId && (isForum || frameMut.isSuccess) && (
+      {createdRoomId && !isForum && goalDirty && (
+        <p role="alert" data-testid="frame-unsaved">
+          The goal changed after it was saved. Save the new goal before starting
+          the run — the run will use the saved goal, not the edits.
+        </p>
+      )}
+
+      {createdRoomId && (isForum || frameSaved) && (
         <section aria-label="run" className="wizard-next">
-          {!isForum && <h2>3 · How it runs</h2>}
+          {!isForum && <h2>4 · How it runs</h2>}
+          <p className="muted" data-testid="run-review">
+            Review — “{title.trim()}” · {plainMode(mode)} · {members.length}{" "}
+            participants · max {maxActivations} activations ·{" "}
+            {autoPhaseExit ? "auto-advance" : "manual phase advance"}
+            {!isForum && frameObjective.trim()
+              ? ` · goal: ${frameObjective.trim()}`
+              : ""}
+          </p>
           <label>
             Max activations (how much work the run may do)
             <input
@@ -523,6 +663,50 @@ export function RoomWizard() {
       </p>
     </main>
   );
+}
+
+const WIZARD_DRAFT_KEY = "agora:wizard-draft:v1";
+
+interface WizardDraft {
+  mode: RoomMode;
+  title: string;
+  topic: string;
+  members: MemberDraft[];
+  frameObjective: string;
+  frameScope: string;
+  frameDeliverable: string;
+  frameConstraints: string;
+  maxActivations: number;
+  autoPhaseExit: boolean;
+  createdRoomId: string | null;
+  frameSnapshot: string | null;
+}
+
+function defaultMembers(next: RoomMode): MemberDraft[] {
+  const base =
+    next === "research"
+      ? ["investigator", "auditor", "synthesizer"]
+      : next === "open_forum"
+        ? ["investigator", "investigator", "investigator"]
+        : ["investigator", "investigator", "critic", "auditor", "synthesizer"];
+  return base.map((role) => ({
+    agentId: "",
+    role: role as MemberDraft["role"],
+    stance: null,
+  }));
+}
+
+function readWizardDraft(): WizardDraft | null {
+  try {
+    const raw = localStorage.getItem(WIZARD_DRAFT_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw) as Partial<WizardDraft>;
+    return typeof d.mode === "string" && Array.isArray(d.members)
+      ? (d as WizardDraft)
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Distinguish connection failure from a server rejection for U02 copy. */

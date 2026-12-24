@@ -22,6 +22,7 @@ import { api } from "../api/client";
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  localStorage.clear();
 });
 
 const agents = [
@@ -143,13 +144,11 @@ describe("RoomWizard", () => {
 
   it("a valid research composition enables Create and posts the right payload", async () => {
     wrap();
-    const create = vi
-      .spyOn(api, "createRoom")
-      .mockResolvedValue({
-        id: "room-new",
-        title: "T",
-        mode: "research",
-      } as never);
+    const create = vi.spyOn(api, "createRoom").mockResolvedValue({
+      id: "room-new",
+      title: "T",
+      mode: "research",
+    } as never);
     await screen.findByTestId("member-agent-0");
     fireEvent.change(screen.getByTestId("room-title"), {
       target: { value: "Does X hold?" },
@@ -182,13 +181,11 @@ describe("RoomWizard", () => {
 
   it("open_forum skips the framing step (ADR-0039) and goes straight to the run budget", async () => {
     wrap();
-    const create = vi
-      .spyOn(api, "createRoom")
-      .mockResolvedValue({
-        id: "room-forum",
-        title: "F",
-        mode: "open_forum",
-      } as never);
+    const create = vi.spyOn(api, "createRoom").mockResolvedValue({
+      id: "room-forum",
+      title: "F",
+      mode: "open_forum",
+    } as never);
     await screen.findByTestId("mode-open_forum");
     fireEvent.click(screen.getByTestId("mode-open_forum"));
     expect(screen.getByTestId("framing-actor")).toHaveTextContent(
@@ -212,13 +209,11 @@ describe("RoomWizard", () => {
 
   it("gates the run budget behind framing for a research room (start appears only after submit-frame)", async () => {
     wrap();
-    const create = vi
-      .spyOn(api, "createRoom")
-      .mockResolvedValue({
-        id: "room-fr",
-        title: "F",
-        mode: "research",
-      } as never);
+    const create = vi.spyOn(api, "createRoom").mockResolvedValue({
+      id: "room-fr",
+      title: "F",
+      mode: "research",
+    } as never);
     const submitFrame = vi
       .spyOn(api, "submitFrame")
       .mockResolvedValue({ ok: true } as never);
@@ -262,6 +257,83 @@ describe("RoomWizard", () => {
     expect(screen.getByLabelText("Role for member 2")).toBeTruthy();
     expect(screen.getByLabelText("Stance for member 3")).toBeTruthy();
     expect(screen.getByLabelText("Remove member 1")).toBeTruthy();
+  });
+
+  it("U04: restores a saved draft (including a created room) on remount", async () => {
+    localStorage.setItem(
+      "agora:wizard-draft:v1",
+      JSON.stringify({
+        mode: "research",
+        title: "Saved question",
+        topic: "",
+        members: [{ agentId: "a1", role: "investigator", stance: null }],
+        frameObjective: "",
+        frameScope: "",
+        frameDeliverable: "",
+        frameConstraints: "",
+        maxActivations: 200,
+        autoPhaseExit: true,
+        createdRoomId: "room-saved",
+        frameSnapshot: null,
+      }),
+    );
+    wrap();
+    expect(await screen.findByTestId("draft-restored")).toBeTruthy();
+    expect(screen.getByTestId("room-title")).toHaveValue("Saved question");
+    expect(screen.getByTestId("goto-room")).toHaveAttribute(
+      "href",
+      "/rooms/room-saved",
+    );
+  });
+
+  it("U04: editing a saved goal hides the run section until re-saved", async () => {
+    const createRoom = vi
+      .spyOn(api, "createRoom")
+      .mockResolvedValue({ id: "room-1", title: "Q" } as never);
+    const submitFrame = vi
+      .spyOn(api, "submitFrame")
+      .mockResolvedValue({} as never);
+    wrap();
+    fireEvent.change(screen.getByTestId("room-title"), {
+      target: { value: "Q" },
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByTestId("member-agent-0").querySelectorAll("option"),
+      ).toHaveLength(6),
+    );
+    setSelect("member-agent-0", "a1");
+    setSelect("member-agent-1", "a2");
+    setSelect("member-agent-2", "a3");
+    fireEvent.click(screen.getByTestId("create-room"));
+    await waitFor(() => expect(createRoom).toHaveBeenCalled());
+    fireEvent.change(await screen.findByTestId("frame-objective"), {
+      target: { value: "First goal" },
+    });
+    fireEvent.click(screen.getByTestId("submit-frame"));
+    await waitFor(() => expect(submitFrame).toHaveBeenCalled());
+    expect(await screen.findByTestId("start-run")).toBeTruthy();
+    fireEvent.change(screen.getByTestId("frame-objective"), {
+      target: { value: "Changed goal" },
+    });
+    expect(screen.queryByTestId("start-run")).toBeNull();
+    expect(screen.getByTestId("frame-unsaved")).toBeTruthy();
+  });
+
+  it("U04: switching mode with picked members asks for confirmation first", async () => {
+    wrap();
+    await waitFor(() =>
+      expect(
+        screen.getByTestId("member-agent-0").querySelectorAll("option"),
+      ).toHaveLength(6),
+    );
+    setSelect("member-agent-0", "a1");
+    fireEvent.click(screen.getByTestId("mode-debate"));
+    expect(screen.getByTestId("mode-change-warning")).toBeTruthy();
+    expect(screen.getByTestId("mode-debate")).not.toBeChecked();
+    fireEvent.click(screen.getByTestId("confirm-mode-change"));
+    expect(screen.getByTestId("mode-debate")).toBeChecked();
+    expect(screen.getAllByTestId(/^member-agent-/)).toHaveLength(5);
   });
 
   it("U02: a generic create failure stays visible and preserves input", async () => {
