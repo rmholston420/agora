@@ -220,9 +220,7 @@ class RoomBroadcaster:
         if room_id not in self._last_seq:
             async with self._factory() as session:
                 max_seq = (
-                    await session.execute(
-                        select(func.max(Event.room_seq)).where(Event.room_id == room_id)
-                    )
+                    await session.execute(select(func.max(Event.room_seq)).where(Event.room_id == room_id))
                 ).scalar_one_or_none()
             self._last_seq[room_id] = int(max_seq or 0)
             return

@@ -12,7 +12,10 @@ assert _SPEC and _SPEC.loader
 sys.modules["exp_req_02_score"] = mod = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(mod)
 
-FACT = "A recorded case where a deterministic workflow deadlocked on an unanticipated operator decision and the LLM-driven loop recovered without human intervention."
+FACT = (
+    "A recorded case where a deterministic workflow deadlocked on an unanticipated "
+    "operator decision and the LLM-driven loop recovered without human intervention."
+)
 
 TRANSCRIPT = """# Debate transcript — 01
 

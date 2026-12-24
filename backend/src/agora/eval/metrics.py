@@ -193,9 +193,7 @@ def compute_metrics(s: RunSnapshot) -> dict[str, Any]:
     # Token totals are observed-only sums: a null usage field contributes
     # nothing, so flag incompleteness explicitly instead of implying the
     # total is complete.
-    tokens_unknown_calls = sum(
-        1 for r in m if r.prompt_tokens is None or r.completion_tokens is None
-    )
+    tokens_unknown_calls = sum(1 for r in m if r.prompt_tokens is None or r.completion_tokens is None)
     tokens_complete = total_calls > 0 and tokens_unknown_calls == 0
 
     cits = s.citation_modes

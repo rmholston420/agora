@@ -246,8 +246,7 @@ async def collect_run(
             dist_rows = (
                 await c.execute(
                     text(
-                        "SELECT count(*) FROM sdx_stances "
-                        "WHERE room_id=:r GROUP BY position ORDER BY 1 DESC"
+                        "SELECT count(*) FROM sdx_stances WHERE room_id=:r GROUP BY position ORDER BY 1 DESC"
                     ),
                     {"r": room_id},
                 )
