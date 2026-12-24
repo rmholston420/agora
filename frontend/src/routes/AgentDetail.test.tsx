@@ -118,7 +118,7 @@ describe("AgentDetail", () => {
     await user.click(screen.getByTestId("agent-save"));
     expect(patch).toHaveBeenCalledWith(
       "a1",
-      expect.objectContaining({ instructions: "stay on charter", expected_version: 3 }),
+      expect.objectContaining({ instructions: "stay on charter", expected_version: "3" }),
     );
   });
 
