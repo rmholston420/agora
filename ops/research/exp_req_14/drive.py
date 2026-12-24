@@ -121,17 +121,29 @@ def drive_arm(
     harness = CheckpointHarness(workspace)
     death_checkpoint: int | None = None
     seen_pass = False
+    budget_exceeded = False
     for idx, feature in enumerate(FEATURES):
-        guard.charge(driver_fn(feature, arm, workspace))
+        try:
+            guard.charge(driver_fn(feature, arm, workspace))
+        except PermissionError:
+            # Budget exhaustion is a result, not a crash: the arm
+            # terminated mid-build. Capture the checkpoint after
+            # this (unpaid-for) session, then record and stop.
+            budget_exceeded = True
+            harness.run_checkpoint_verbose()
+            break
         checkpoint = harness.run_checkpoint_verbose()
         if checkpoint["passed"] and not checkpoint["failing"]:
             seen_pass = True
         elif seen_pass and death_checkpoint is None:
             death_checkpoint = idx
     repair_guard = BudgetGuard(repair=True)
-    if death_checkpoint is not None:
+    if death_checkpoint is not None and not budget_exceeded:
         # One bounded repair attempt per the frozen spec.
-        repair_guard.charge(driver_fn(FEATURES[death_checkpoint], arm, workspace))
+        try:
+            repair_guard.charge(driver_fn(FEATURES[death_checkpoint], arm, workspace))
+        except PermissionError:
+            budget_exceeded = True
         harness.run_checkpoint_verbose()
     return {
         "arm": arm,
@@ -139,6 +151,7 @@ def drive_arm(
         "order": randomized_order(seed),
         "checkpoints": harness.checkpoints,
         "death_checkpoint": death_checkpoint,
+        "budget_exceeded": budget_exceeded,
         "tokens_spent": guard.spent,
         "repair_tokens_spent": repair_guard.spent,
         "recovered": death_checkpoint is not None and bool(harness.checkpoints[-1]["passed"]) and not harness.checkpoints[-1]["failing"],
