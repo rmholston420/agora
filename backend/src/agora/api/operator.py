@@ -182,9 +182,9 @@ async def debate(request: Request, body: DebateRequest) -> Any:
         prompt_only_ok=body.prompt_only_ok,
         out_dir=body.out_dir,
     )
-    from sqlalchemy import select
+    from sqlalchemy import func, select
 
-    from agora.db.models import ModelProfileVersion
+    from agora.db.models import CapabilityReport
 
     worker_url = request.app.state.settings.AGORA_MODEL_BASE_URL
     async with session_scope(request.app.state.session_factory) as session:
@@ -192,11 +192,21 @@ async def debate(request: Request, body: DebateRequest) -> Any:
             session, pvid=body.profile_version_id, worker_url=worker_url
         )
         backlog = await operator_backlog.fetch_backlog(session)
-        pvid_row = (
-            await session.execute(
-                select(ModelProfileVersion).where(ModelProfileVersion.id == body.profile_version_id)
-            )
-        ).scalar_one_or_none()
+        # Exact-PVID usability: the requested version itself must carry a
+        # usable capability report. Row existence alone (the old check)
+        # accepted never-tested versions.
+        pvid_usable = bool(
+            (
+                await session.execute(
+                    select(func.count())
+                    .select_from(CapabilityReport)
+                    .where(
+                        CapabilityReport.profile_version_id == body.profile_version_id,
+                        CapabilityReport.usable.is_(True),
+                    )
+                )
+            ).scalar_one()
+        )
     try:
         record = operator_debate.launch(
             launch_request,
@@ -204,7 +214,7 @@ async def debate(request: Request, body: DebateRequest) -> Any:
             spawn=_spawn_debate_driver,
             preflight=preflight,
             backlog=backlog,
-            pvid_usable=pvid_row is not None,
+            pvid_usable=pvid_usable,
         )
     except operator_debate.GateFailure as exc:
         raise HTTPException(status_code=409, detail={"gate": exc.gate, "detail": exc.detail}) from exc

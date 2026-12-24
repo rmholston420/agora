@@ -31,7 +31,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import asyncpg
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.engine import make_url
 
 from agora.db.models import Event
@@ -95,11 +95,27 @@ class RoomBroadcaster:
 
     async def register(self, room_id: str) -> _Sub:
         """Subscribe to a room. Returns the subscriber handle: ``.q`` is the
-        bounded hint queue, ``.drop`` is set once the queue overflowed (step 8)."""
+        bounded hint queue, ``.drop`` is set once the queue overflowed (step 8).
+
+        Seeds the high-water mark at registration time: events inserted
+        after this call are fanned out by the poller; pre-existing history
+        is never scanned. (Seeding on first poll would swallow events
+        inserted between register and the first poll.)"""
         async with self._lock:
             q: asyncio.Queue[str] = asyncio.Queue(maxsize=self._queue_max)
             sub = _Sub(q=q)
             self._subs[room_id].add(sub)
+        if room_id not in self._last_seq:
+            # Best-effort: non-UUID room ids (unit-test fakes) or a transient
+            # DB error must not break subscription; the poll fallback seeds.
+            with contextlib.suppress(Exception):
+                async with self._factory() as session:
+                    max_seq = (
+                        await session.execute(
+                            select(func.max(Event.room_seq)).where(Event.room_id == room_id)
+                        )
+                    ).scalar_one_or_none()
+                self._last_seq[room_id] = int(max_seq or 0)
         return sub
 
     async def unregister(self, room_id: str, sub: _Sub) -> None:
@@ -198,12 +214,24 @@ class RoomBroadcaster:
                     logger.warning("stream: poll error room=%s: %s", room_id, exc)
 
     async def _poll_room(self, room_id: str) -> None:
+        # The high-water mark is seeded at register(); if a poll ever runs
+        # for an untracked room, seed it now and emit nothing (history is
+        # replayed from the event table by clients, in bounded pages).
+        if room_id not in self._last_seq:
+            async with self._factory() as session:
+                max_seq = (
+                    await session.execute(
+                        select(func.max(Event.room_seq)).where(Event.room_id == room_id)
+                    )
+                ).scalar_one_or_none()
+            self._last_seq[room_id] = int(max_seq or 0)
+            return
         async with self._factory() as session:
             rows = (
                 (
                     await session.execute(
                         select(Event)
-                        .where(Event.room_id == room_id, Event.room_seq > self._last_seq.get(room_id, 0))
+                        .where(Event.room_id == room_id, Event.room_seq > self._last_seq[room_id])
                         .order_by(Event.room_seq)
                     )
                 )
@@ -212,6 +240,7 @@ class RoomBroadcaster:
             )
         if not rows:
             return
-        for row in rows:
-            await self._fanout(room_id, json.dumps({"room_id": room_id, "room_seq": row.room_seq}))
+        # One coalesced wake hint per poll; subscribers re-fetch from their
+        # own cursor, so per-event hints were pure queue pressure.
+        await self._fanout(room_id, json.dumps({"room_id": room_id, "room_seq": rows[-1].room_seq}))
         self._last_seq[room_id] = rows[-1].room_seq

@@ -19,18 +19,24 @@ import asyncpg
 
 async def main() -> bool:
     base = os.environ.get("AGORA_DATABASE_URL", "").replace("postgresql+asyncpg://", "postgresql://")
-    if not base:
+    dbos = os.environ.get("DBOS_SYSTEM_DATABASE_URL", "")
+    if not base or not dbos:
         return False
     try:
+        # Probe the app DSN with a real query...
         conn = await asyncpg.connect(base, timeout=5)
         try:
             await conn.fetchval("SELECT 1")
-            db = base.rsplit("/", 1)[-1]
-            dbos = os.environ.get("DBOS_SYSTEM_DATABASE_URL", "").rsplit("/", 1)[-1]
-            await conn.fetchval("SELECT 1 FROM pg_database WHERE datname = $1", dbos)
-            return True
         finally:
             await conn.close()
+        # ...and the DBOS DSN itself (existence in pg_database is not
+        # connectivity — wrong credentials must fail readiness, not hide).
+        conn = await asyncpg.connect(dbos, timeout=5)
+        try:
+            await conn.fetchval("SELECT 1")
+        finally:
+            await conn.close()
+        return True
     except Exception:
         return False
 
