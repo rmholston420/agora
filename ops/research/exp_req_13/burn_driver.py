@@ -1,0 +1,102 @@
+"""EXP REQ 13 burn driver: task -> transcript -> anchor.
+
+The capture layer (`capture.py`) classifies tool calls; this
+driver runs a task against a coding-agent harness and records
+the transcript in the JSONL shape `import_transcript` consumes,
+then measures the calibration anchor with
+`navigation_log.measure_anchor`.
+
+Two modes:
+
+- ``--dry-run`` (default): uses a scripted fixture transcript —
+  zero GPU, zero agent. Proves the pipeline end to end.
+- ``--live``: requires a harness command that takes a task file
+  and writes a JSONL transcript to a path. The harness is an
+  external coding agent (Hermes/coder); this driver never
+  imports or spawns a model directly. Fire-gated by the caller
+  (exclusive :8090 window + the EXP REQ 13 pre-flight).
+
+Transcript records are emitted exactly as `capture.py`
+documents; `stale` is set only when the harness reports it
+explicitly — the driver never infers staleness.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+from pathlib import Path
+
+from exp_req_13.capture import capture, import_transcript
+from exp_req_13.navigation_log import load_log, measure_anchor
+
+# Fixed task set: small, deterministic, navigation-heavy.
+TASKS: tuple[dict, ...] = (
+    {
+        "task_id": "find-lifecycle-contract",
+        "prompt": "Locate the lifecycle contract module and report its invariants.",
+        "fixture_records": [
+            {"tool": "search_files", "arguments": {"pattern": "ALLOWED_TRANSITIONS"}, "duration_ms": 120.0, "success": True},
+            {"tool": "read_file", "arguments": {"path": "backend/src/agora/contracts/lifecycle.py"}, "duration_ms": 40.0, "success": True},
+            {"tool": "terminal", "arguments": {"command": "git log --oneline -3"}, "duration_ms": 90.0, "success": True},
+        ],
+    },
+    {
+        "task_id": "semantic-lookup",
+        "prompt": "Find where single-seat validation lives, without knowing the file.",
+        "fixture_records": [
+            {"tool": "web_search", "arguments": {"query": "single_seat validation agora"}, "duration_ms": 800.0, "success": True},
+            {"tool": "read_file", "arguments": {"path": "backend/src/agora/services/composition.py"}, "duration_ms": 35.0, "success": True, "stale": True},
+        ],
+    },
+)
+
+
+def run_fixture_task(task: dict, log_path: str, *, session_id: str) -> list:
+    records = [
+        {**r, "session_id": session_id, "condition": "fixture"} for r in task["fixture_records"]
+    ]
+    return capture(records, log_path)
+
+
+def run_live_task(task: dict, harness_cmd: list[str], transcript_path: str, log_path: str) -> list:
+    task_file = Path(transcript_path).with_suffix(".task.txt")
+    task_file.write_text(task["prompt"], encoding="utf-8")
+    subprocess.run(
+        [*harness_cmd, str(task_file), transcript_path],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return import_transcript(transcript_path, log_path)
+
+
+def burn(*, live: bool = False, harness_cmd: list[str] | None = None, out_dir: str) -> dict:
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    log_path = str(out / "navigation.jsonl")
+    for task in TASKS:
+        if live:
+            if not harness_cmd:
+                raise SystemExit("--live requires --harness-cmd")
+            run_live_task(task, harness_cmd, str(out / f"{task['task_id']}.transcript.jsonl"), log_path)
+        else:
+            run_fixture_task(task, log_path, session_id=f"fixture-{task['task_id']}")
+    events = load_log(log_path)
+    anchor = measure_anchor(events, synthetic=not live)
+    return {"events": len(events), "log_path": log_path, "anchor": anchor.to_dict()}
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--live", action="store_true")
+    parser.add_argument("--harness-cmd", nargs="*", default=None)
+    parser.add_argument("--out-dir", default="ops/research/exp_req_13/runs/local")
+    args = parser.parse_args()
+    result = burn(live=args.live, harness_cmd=args.harness_cmd, out_dir=args.out_dir)
+    print(json.dumps({"events": result["events"], "log_path": result["log_path"], "anchor": result["anchor"]}, indent=2, default=str))
+
+
+if __name__ == "__main__":
+    main()
