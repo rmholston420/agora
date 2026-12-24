@@ -20,9 +20,12 @@ Operations:
 
 from __future__ import annotations
 
+import os
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import and_, or_, select, text, update
@@ -44,6 +47,34 @@ class OutboxItem:
 
 def _utcnow() -> datetime:
     return datetime.now(UTC)
+
+
+def _test_barrier(item_ids: list[str]) -> None:
+    """EXP REQ 20 F1/F4 test-only kill barrier (design: dd233dd).
+
+    Inert no-op unless ``AGORA_TEST_BARRIER_DIR`` is set. When set, writes
+    ``claim-entered`` (with the leased item ids) into the barrier dir and
+    blocks until a ``go`` file appears, then returns and the enclosing
+    transaction commits. A SIGKILL while blocked leaves the lease UPDATE
+    uncommitted, so Postgres rolls it back — exactly the F1 boundary
+    (claim decided, no durable lease yet). Timeout raises ``TimeoutError``
+    (the caller's ``except BaseException`` rolls back). Production never
+    sets the env var, so this function returns immediately on every
+    real claim. Blocking is synchronous by design: the harness drives
+    the process, not the event loop.
+    """
+    barrier_dir = os.environ.get("AGORA_TEST_BARRIER_DIR")
+    if not barrier_dir:
+        return
+    directory = Path(barrier_dir)
+    directory.mkdir(parents=True, exist_ok=True)
+    (directory / "claim-entered").write_text("\n".join(item_ids) + "\n", encoding="utf-8")
+    timeout = float(os.environ.get("AGORA_TEST_BARRIER_TIMEOUT", "60"))
+    deadline = time.monotonic() + timeout
+    while not (directory / "go").exists():
+        if time.monotonic() > deadline:
+            raise TimeoutError(f"test barrier in {directory} not released within {timeout}s")
+        time.sleep(0.05)
 
 
 class OutboxService:
@@ -123,6 +154,9 @@ class OutboxService:
                             attempts=row.attempts,
                         )
                     )
+                # EXP REQ 20 F1/F4 barrier: lease decided, not yet committed.
+                # No-op unless AGORA_TEST_BARRIER_DIR is set (tests only).
+                _test_barrier([item.id for item in items])
                 await session.commit()
                 return items
             except BaseException:
