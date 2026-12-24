@@ -1,0 +1,37 @@
+{
+  "09": {
+    "title": "A/B/A/B oversight tasks",
+    "tasks": [
+      "Find the claim with no supporting evidence.",
+      "Identify the claim whose evidence was retracted after grading.",
+      "Decide whether a dissenting grade is a claim error or a",
+      "Write a one-paragraph oversight summary naming the top risk."
+    ],
+    "metrics": "completion time (s/task),",
+    "flip_rule": "if A beats B on both time",
+    "panel_gate": "n>=8"
+  },
+  "11": {
+    "title": "CMCU-B usability battery",
+    "tasks": [
+      "From a room list, open the most recent completed run.",
+      "From the run, reach its synthesis without scrolling past",
+      "Find the budget-exhaustion event for a run.",
+      "Switch to expert view and locate the raw activation log."
+    ],
+    "metrics": "task success rate, disclosure-level confusion",
+    "flip_rule": "disclosure arm must not lose any task vs flat arm",
+    "panel_gate": "n>=8"
+  },
+  "12": {
+    "title": "3-arm preference-scope UX battery",
+    "tasks": [
+      "Set \"prefer concise syntheses\" for one room only.",
+      "Change the default model for new rooms.",
+      "Undo the change from task 1 without losing task 2."
+    ],
+    "metrics": "preference override rate (correct scope on",
+    "flip_rule": "arm 1 must show undo success = 3/3 at n=1;",
+    "panel_gate": "n>=6/arm"
+  }
+}
