@@ -6,6 +6,7 @@ Pure by design (§24: no live inference, no DB) — every snapshot is synthetic.
 from __future__ import annotations
 
 import csv
+import math
 from pathlib import Path
 
 import pytest
@@ -17,6 +18,36 @@ from agora.eval.metrics import ModelCallRow, RunSnapshot, ToolCallRow, compute_m
 # ---------------------------------------------------------------------------
 # topics
 # ---------------------------------------------------------------------------
+
+
+def test_stance_diversity_is_normalized_entropy() -> None:
+    assert metrics._stance_diversity(None) is None
+    assert metrics._stance_diversity(()) is None
+    assert metrics._stance_diversity((4,)) == 0.0  # unanimity: no diversity
+    assert metrics._stance_diversity((1, 1)) == pytest.approx(1.0)  # uniform
+    assert metrics._stance_diversity((10, 10)) == pytest.approx(1.0)  # scale-invariant
+    assert metrics._stance_diversity((2, 1, 1)) == pytest.approx(1.5 / math.log2(3))
+    assert metrics._stance_diversity((3, 1)) < metrics._stance_diversity((2, 2))
+    # legacy coverage ratio kept under its own name
+    m = compute_metrics(_snap(forum_stance_count=4, forum_stance_positions=3))
+    assert m["forum_stance_position_coverage"] == pytest.approx(3 / 4)
+    assert m["forum_stance_position_diversity"] is None  # no distribution collected
+    assert m["metric_version"] == metrics.METRIC_VERSION
+
+
+def test_token_totals_flag_incompleteness() -> None:
+    m = compute_metrics(
+        _snap(
+            model_calls=[
+                ModelCallRow("ok", 1, prompt_tokens=100, completion_tokens=50),
+                ModelCallRow("ok", 1, prompt_tokens=None, completion_tokens=20),
+            ]
+        )
+    )
+    assert m["tokens_in"] == 100
+    assert m["tokens_out"] == 70
+    assert m["tokens_unknown_calls"] == 1
+    assert m["tokens_complete"] is False
 
 
 def _valid_doc() -> dict:

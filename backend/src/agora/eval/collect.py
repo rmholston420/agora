@@ -216,6 +216,7 @@ async def collect_run(
         forum_stance_count: int | None = None
         forum_stance_positions: int | None = None
         forum_stance_oppose: int | None = None
+        forum_stance_distribution: tuple[int, ...] | None = None
         forum_interaction_edges: int | None = None
         forum_dynamics: dict[str, float] = {}
         if is_forum:
@@ -242,6 +243,16 @@ async def collect_run(
                 forum_stance_count = int(f_st[0])
                 forum_stance_positions = int(f_st[1])
                 forum_stance_oppose = int(f_st[2])
+            dist_rows = (
+                await c.execute(
+                    text(
+                        "SELECT count(*) FROM sdx_stances "
+                        "WHERE room_id=:r GROUP BY position ORDER BY 1 DESC"
+                    ),
+                    {"r": room_id},
+                )
+            ).fetchall()
+            forum_stance_distribution = tuple(int(r[0]) for r in dist_rows) or None
             forum_interaction_edges = int(
                 (
                     await c.execute(
@@ -380,6 +391,7 @@ async def collect_run(
             forum_stance_count=forum_stance_count,
             forum_stance_positions=forum_stance_positions,
             forum_stance_oppose=forum_stance_oppose,
+            forum_stance_distribution=forum_stance_distribution,
             forum_interaction_edges=forum_interaction_edges,
             forum_dynamics=forum_dynamics,
         )

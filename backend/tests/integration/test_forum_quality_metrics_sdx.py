@@ -7,7 +7,8 @@ test pins the fix: the collector surfaces the SDX forum structure + the S3
 room-scoped dynamics snapshots, and ``compute_metrics`` derives the three
 named quality signals:
 
-- ``forum_stance_position_diversity`` = distinct positions / stances
+- ``forum_stance_position_diversity`` = normalized Shannon entropy of the
+  per-position stance distribution (0 = unanimous, 1 = uniform)
 - ``forum_disagreement_rate``         = oppose / stances
 - ``forum_interaction_density``       = interaction edges / posts
 
@@ -20,6 +21,7 @@ Live DB reads against the hermetic scratch DB (NO live inference, §24).
 
 from __future__ import annotations
 
+import math
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -238,13 +240,16 @@ async def test_forum_run_surfaces_quality_metrics(session_factory) -> None:
     assert snap.forum_stance_count == 4
     assert snap.forum_stance_positions == 3
     assert snap.forum_stance_oppose == 1
+    assert snap.forum_stance_distribution == (2, 1, 1)
     assert snap.forum_interaction_edges == 1
     assert snap.forum_dynamics["attention_hhi"] == pytest.approx(0.42)
     assert snap.forum_dynamics["modularity"] == pytest.approx(0.0)
 
     m = compute_metrics(snap)
-    # the three named signals
-    assert m["forum_stance_position_diversity"] == pytest.approx(3 / 4)  # 0.75
+    # normalized Shannon entropy of (2,1,1) = 1.5 / log2(3) ≈ 0.9464
+    # (the old distinct/stances ratio read 0.75 and fell as unanimity grew)
+    assert m["forum_stance_position_diversity"] == pytest.approx(1.5 / math.log2(3))
+    assert m["forum_stance_position_coverage"] == pytest.approx(3 / 4)
     assert m["forum_disagreement_rate"] == pytest.approx(1 / 4)  # 0.25
     assert m["forum_interaction_density"] == pytest.approx(1 / 3)
     # S3 dynamics scalars carried through
@@ -309,7 +314,8 @@ async def test_forum_quality_columns_in_csv(session_factory, tmp_path) -> None:
     ):
         assert col in export.METRIC_COLS, f"{col} missing from METRIC_COLS"
     assert row["forum_post_count"] == 3
-    assert row["forum_stance_position_diversity"] == pytest.approx(2 / 2)  # support+oppose = 2 distinct / 2
+    # uniform (1,1) distribution -> normalized entropy 1.0
+    assert row["forum_stance_position_diversity"] == pytest.approx(1.0)
     csv_p = export.write_csv([row], tmp_path / "fqq.csv")
     import csv as _csv
 

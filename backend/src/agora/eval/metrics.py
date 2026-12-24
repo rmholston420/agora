@@ -24,8 +24,15 @@ counts are reported as ledger labels, never as ground-truth correctness.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Any
+
+#: Metric definition version. Bump when a formula's meaning changes
+#: (v2: forum stance diversity is normalized Shannon entropy over the
+#: per-position distribution — the old distinct/stances ratio fell as
+#: unanimity grew; token totals gained completeness flags).
+METRIC_VERSION = "23.2-2"
 
 
 @dataclass(frozen=True)
@@ -109,6 +116,7 @@ class RunSnapshot:
     forum_stance_count: int | None = None
     forum_stance_positions: int | None = None  # distinct position labels
     forum_stance_oppose: int | None = None  # stances with position='oppose'
+    forum_stance_distribution: tuple[int, ...] | None = None  # stance counts per position
     forum_interaction_edges: int | None = None
     #: latest room-scoped S3 dynamics scalars (attention_hhi, modularity, ...)
     forum_dynamics: dict[str, float] = field(default_factory=dict)
@@ -138,6 +146,25 @@ class RunSnapshot:
         }
 
 
+def _stance_diversity(distribution: tuple[int, ...] | None) -> float | None:
+    """Normalized Shannon entropy of a per-position stance distribution.
+
+    0.0 = unanimous, 1.0 = uniform across distinct positions. None when
+    the distribution was not collected. Sample-size invariant: repeating
+    the same stance mix (e.g. (10, 10) vs (1, 1)) keeps the value.
+    """
+    if not distribution:
+        return None
+    counts = [c for c in distribution if c > 0]
+    total = sum(counts)
+    if total <= 0:
+        return None
+    if len(counts) <= 1:
+        return 0.0
+    entropy = -sum((c / total) * math.log2(c / total) for c in counts)
+    return entropy / math.log2(len(counts))
+
+
 def _rate(numerator: int, denominator: int) -> float | None:
     if denominator <= 0:
         return None  # not observed — never fabricate
@@ -163,6 +190,13 @@ def compute_metrics(s: RunSnapshot) -> dict[str, Any]:
     tokens_in = sum(r.prompt_tokens or 0 for r in m)
     tokens_out = sum(r.completion_tokens or 0 for r in m)
     tokens_total = tokens_in + tokens_out
+    # Token totals are observed-only sums: a null usage field contributes
+    # nothing, so flag incompleteness explicitly instead of implying the
+    # total is complete.
+    tokens_unknown_calls = sum(
+        1 for r in m if r.prompt_tokens is None or r.completion_tokens is None
+    )
+    tokens_complete = total_calls > 0 and tokens_unknown_calls == 0
 
     cits = s.citation_modes
     cit_total = len(cits)
@@ -199,15 +233,15 @@ def compute_metrics(s: RunSnapshot) -> dict[str, Any]:
     # --- forum quality (§SDX) — forum_session runs only ---
     # Derived rates degrade to None (not observed) on zero denominators, and to
     # None for a research run (the forum_* counts are None) — never fabricated.
-    # forum_stance_position_diversity = distinct position labels / stances
-    #   (how spread the declared positions are; 0.0 = everyone in one camp).
-    # forum_disagreement_rate = oppose / stances
-    #   (material disagreement: the share of stances that actively oppose).
-    # forum_interaction_density = interaction edges / posts
-    #   (how much members actually inter-engage vs. post in a vacuum).
-    forum_stance_position_diversity = None
+    # forum_stance_position_diversity = normalized Shannon entropy of the
+    # per-position stance distribution (0 = unanimous, 1 = uniform over the
+    # distinct positions). The old distinct-labels/stances ratio fell as
+    # unanimity grew (1/n), so it is reported separately as coverage.
+    # None when the distribution was not collected.
+    forum_stance_position_diversity = _stance_diversity(s.forum_stance_distribution)
+    forum_stance_position_coverage = None
     if s.forum_stance_count and s.forum_stance_positions is not None:
-        forum_stance_position_diversity = _rate(s.forum_stance_positions, s.forum_stance_count)
+        forum_stance_position_coverage = _rate(s.forum_stance_positions, s.forum_stance_count)
     forum_disagreement_rate = None
     if s.forum_stance_count and s.forum_stance_oppose is not None:
         forum_disagreement_rate = _rate(s.forum_stance_oppose, s.forum_stance_count)
@@ -219,6 +253,7 @@ def compute_metrics(s: RunSnapshot) -> dict[str, Any]:
     dyn = s.forum_dynamics or {}
 
     return {
+        "metric_version": METRIC_VERSION,
         # --- quote verification (§23.2, with denominators) ---
         "citations_total": cit_total,
         "citations_exact": cit_exact,
@@ -237,6 +272,10 @@ def compute_metrics(s: RunSnapshot) -> dict[str, Any]:
         # --- material disagreement preservation (contested kept, not collapsed) ---
         "disagreement_contested_preserved": s.contested_findings,
         "disagreement_preservation_rate": _rate(s.contested_findings, total_findings),
+        # Explicit basis: this is contested / ALL findings, not contested /
+        # pre-synthesis disagreement (a pre/post denominator is not yet
+        # collected). Do not read it as retention of original disagreement.
+        "disagreement_preservation_basis": "contested / all_findings",
         # --- source diversity / shared-origin dependence ---
         "domains_unique": s.unique_domains,
         "shared_origin_max_citations": s.max_citations_per_source,
@@ -258,6 +297,8 @@ def compute_metrics(s: RunSnapshot) -> dict[str, Any]:
         "tokens_in": tokens_in,
         "tokens_out": tokens_out,
         "tokens_total": tokens_total,
+        "tokens_unknown_calls": tokens_unknown_calls,
+        "tokens_complete": tokens_complete,
         "tool_calls_total": len(s.tool_calls),
         "tool_calls_failed": sum(1 for t in s.tool_calls if t.outcome == "failed"),
         "tool_failure_rate": _rate(sum(1 for t in s.tool_calls if t.outcome == "failed"), len(s.tool_calls)),
@@ -291,6 +332,7 @@ def compute_metrics(s: RunSnapshot) -> dict[str, Any]:
         "forum_stance_oppose": s.forum_stance_oppose,
         "forum_interaction_edges": s.forum_interaction_edges,
         "forum_stance_position_diversity": forum_stance_position_diversity,
+        "forum_stance_position_coverage": forum_stance_position_coverage,
         "forum_disagreement_rate": forum_disagreement_rate,
         "forum_interaction_density": forum_interaction_density,
         # S3 dynamics scalars (latest room-scoped snapshot per key)
@@ -318,6 +360,7 @@ RATE_KEYS = frozenset(
         "unknown_usage_rate",
         "assess_supported_rate",
         "forum_stance_position_diversity",
+        "forum_stance_position_coverage",
         "forum_disagreement_rate",
         "forum_interaction_density",
     }
@@ -350,6 +393,7 @@ INT_KEYS = frozenset(
         "tokens_in",
         "tokens_out",
         "tokens_total",
+        "tokens_unknown_calls",
         "tool_calls_total",
         "tool_calls_failed",
         "gpu_samples",
