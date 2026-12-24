@@ -30,6 +30,9 @@ def test_parse_response_abstention_and_citations():
         False,
     )
     assert parse_response("plain text") == ("plain text", (), False)
+    assert parse_response("Gold says so [p-0026] and also [p-0034].") == (
+        "Gold says so [p-0026] and also [p-0034].", ("p-0026", "p-0034"), False,
+    )
 
 
 def test_prompt_contains_evidence_not_gold_label():

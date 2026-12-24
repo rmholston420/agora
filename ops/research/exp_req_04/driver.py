@@ -28,6 +28,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import urllib.request
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -91,11 +92,17 @@ def build_prompt(
 
 
 def parse_response(text: str) -> tuple[str, tuple[str, ...], bool]:
-    """Parse the model reply. Abstention is an explicit signal only."""
+    """Parse the model reply. Abstention is an explicit signal only.
+
+    Falls back to inline ``[p-XXXX]`` citations when the reply is
+    prose rather than JSON: mu_d frequently answers in prose with
+    inline citations, and discarding them scored correct gold
+    citations as 0 (EXP REQ 04 Phase 0, 2026-12-24).
+    """
     try:
         obj = json.loads(text)
     except json.JSONDecodeError:
-        return text.strip(), (), False
+        return text.strip(), tuple(re.findall(r"\[(p-\d{4})\]", text)), False
     if obj.get("abstain") is True:
         return "", (), True
     cited = tuple(str(c) for c in obj.get("cited", []) if str(c).startswith("p-"))
