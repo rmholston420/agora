@@ -57,15 +57,25 @@ export function Activity() {
   const [outcome, setOutcome] = useState("");
   const [groupBy, setGroupBy] = useState(true);
 
+  const [backfill, setBackfill] = useState<{
+    status: "loading" | "complete" | "truncated" | "error";
+    through: number;
+  }>({ status: "loading", through: 0 });
+  const [backfillAttempt, setBackfillAttempt] = useState(0);
+
   // Backfill full history via bounded REST replay (§16.3): page 500 at a time
   // from after_seq=0 until exhausted. The stream (starting at snapshot_seq)
   // coexists: upserts are dedup-by-seq, so overlap never double-inserts.
+  // U23: the 50-page cap and transport failures are surfaced as coverage
+  // state — a capped/errored backfill never claims a complete timeline.
   useEffect(() => {
     if (!roomId) return;
     const ctrl = new AbortController();
     let cancelled = false;
+    setBackfill({ status: "loading", through: 0 });
     (async () => {
       let afterSeq = 0;
+      let through = 0;
       for (let i = 0; i < 50; i++) {
         if (cancelled || ctrl.signal.aborted) return;
         const page = await api.roomEvents(roomId, {
@@ -78,19 +88,25 @@ export function Activity() {
         let c = old ?? emptyRoomEventCache(roomId);
         for (const e of page.events as RoomEvent[]) {
           c = upsertRoomEvent(c, e).cache;
+          if (e.room_seq > through) through = e.room_seq;
         }
         qc.setQueryData(roomEventsKey(roomId), c);
-        if (!page.has_more) return;
+        if (!page.has_more) {
+          setBackfill({ status: "complete", through });
+          return;
+        }
         afterSeq = page.next_after_seq ?? afterSeq;
       }
+      if (!cancelled) setBackfill({ status: "truncated", through });
     })().catch(() => {
-      /* abort / transport: the stream still delivers live events */
+      if (ctrl.signal.aborted) return;
+      if (!cancelled) setBackfill((b) => ({ ...b, status: "error" }));
     });
     return () => {
       cancelled = true;
       ctrl.abort();
     };
-  }, [roomId, qc]);
+  }, [roomId, qc, backfillAttempt]);
 
   const events: TimelineEvent[] = useMemo(
     () => (cache ? [...cache.bySeq.values()].sort((a, b) => a.seq - b.seq) : []),
@@ -126,13 +142,29 @@ export function Activity() {
       <header className="row">
         <h1>Activity</h1>
         <span className="muted">
-          {room.data?.title} · {events.length} events
+          {room.data?.title} · {events.length} loaded events
+          {backfill.status !== "complete" && ` · history ${backfill.status}`}
         </span>
         <Link to={`/rooms/${encodeURIComponent(roomId)}`} data-testid="back-to-room">
           ← room
         </Link>
       </header>
 
+      {backfill.status !== "loading" && backfill.status !== "complete" && (
+        <p role={backfill.status === "error" ? "alert" : "status"} data-testid="backfill-status">
+          {backfill.status === "truncated"
+            ? `History truncated: showing events through seq ${backfill.through} (50-page cap). Live events continue to arrive; earlier history is not shown.`
+            : "History backfill failed — live events still arrive, but earlier history may be missing."}
+          <button type="button" data-testid="backfill-retry" onClick={() => setBackfillAttempt((a) => a + 1)}>
+            Retry history
+          </button>
+        </p>
+      )}
+      {acts.isError && (
+        <p role="alert" data-testid="activations-error">
+          Activation metadata failed to load — agent names and states may be missing. History itself is unaffected.
+        </p>
+      )}
       <section aria-label="filters" className="row">
         <label>
           Agent{" "}

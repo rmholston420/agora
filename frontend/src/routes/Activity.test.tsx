@@ -47,15 +47,19 @@ const events = [
   { id: "e3", room_seq: 3, event_type: "activation.failed", activation_id: "act-2", payload: {} },
 ] as never[];
 
-function wrap(over: { events?: object[]; acts?: object; roomError?: boolean } = {}) {
+function wrap(over: { events?: object[]; acts?: object; roomError?: boolean; roomEventsError?: boolean } = {}) {
   if (over.roomError) vi.spyOn(api, "getRoom").mockRejectedValue(Object.assign(new Error("404"), { status: 404 }));
   else vi.spyOn(api, "getRoom").mockResolvedValue(room);
-  vi.spyOn(api, "roomEvents").mockResolvedValue({
-    room_id: "room-1",
-    events: over.events ?? events,
-    has_more: false,
-    next_after_seq: null,
-  } as never);
+  if (over.roomEventsError) {
+    vi.spyOn(api, "roomEvents").mockRejectedValue(new Error("503 down"));
+  } else {
+    vi.spyOn(api, "roomEvents").mockResolvedValue({
+      room_id: "room-1",
+      events: over.events ?? events,
+      has_more: false,
+      next_after_seq: null,
+    } as never);
+  }
   vi.spyOn(api, "listActivations").mockResolvedValue((over.acts ?? acts) as never);
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: qc }, children);
@@ -68,6 +72,14 @@ function wrap(over: { events?: object[]; acts?: object; roomError?: boolean } = 
 }
 
 describe("Activity", () => {
+  it("U23: a failed history backfill shows error + retry, never a complete timeline", async () => {
+    wrap({ roomEventsError: true });
+    const status = await screen.findByTestId("backfill-status");
+    expect(status.getAttribute("role")).toBe("alert");
+    expect(status.textContent).toMatch(/backfill failed/);
+    expect(screen.getByTestId("backfill-retry")).toBeTruthy();
+  });
+
   it("backfills the timeline from the REST replay and shows the event count", async () => {
     wrap();
     // Events land in the cache from roomEvents → the timeline renders them.
@@ -75,7 +87,7 @@ describe("Activity", () => {
     // All three events are present (grouping adds a header per activation).
     expect(screen.getAllByTestId("timeline-event")).toHaveLength(3);
     // The header shows the room title + total event count.
-    expect(screen.getByText(/3 events/)).toBeTruthy();
+    expect(await screen.findByText(/3 loaded events/)).toBeTruthy();
     // Event types render verbatim.
     expect(screen.getByText("model.responded")).toBeTruthy();
   });
