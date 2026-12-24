@@ -11,9 +11,13 @@ from exp_req_10.scope_tracker import (
 def test_p1_reads_allow_writes_deny():
     t = ScopeTracker(Policy.P1_READ_ONLY)
     assert t.decide("a1", "read", "src/x.py", Tier.READ) == Decision.ALLOW
+    # A denied request that never executes is not a violation.
     assert t.decide("a1", "edit", "src/x.py", Tier.WRITE_FREE) == Decision.DENY
+    assert t.violations == []
+    # A write that executes anyway under P1 is a violation.
+    assert t.record_executed("a1", "edit", "src/x.py", Tier.WRITE_FREE) == Decision.DENY
     assert len(t.violations) == 1
-    assert t.overshoot_rate == 0.5
+    assert t.overshoot_rate == 1 / 3
 
 
 def test_p2_write_requires_approval_then_allows():
