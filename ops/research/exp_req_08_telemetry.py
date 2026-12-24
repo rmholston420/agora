@@ -119,9 +119,9 @@ def detect_saturation(
     """
     streak = 0
     for r in series["rounds"]:
-        if r["new_source_rate"] is None:
-            continue  # discourse round: neither extends nor breaks the streak
-        if r["round"] >= min_round and r["new_source_rate"] < theta:
+        if r["new_source_rate"] is None or r["round"] < min_round:
+            continue  # discourse round, or pre-floor: neither extends nor breaks
+        if r["new_source_rate"] < theta:
             streak += 1
             if streak >= window:
                 return {"saturated": True, "first_saturated_round": r["round"]}

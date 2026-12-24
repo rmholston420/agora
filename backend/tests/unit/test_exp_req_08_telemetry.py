@@ -87,6 +87,18 @@ def test_saturation_requires_min_round_and_window() -> None:
     assert tel.detect_saturation(series, theta=0.3, window=3, min_round=8)["saturated"] is False
 
 
+def test_pre_floor_rounds_do_not_build_streak() -> None:
+    # A below-theta round 7 must not count toward a window=2 fire at 8.
+    acts = _acts(*[f"a{i}" for i in range(1, 10)])
+    cites = [("a7", "s1"), ("a8", "s1"), ("a9", "s1")]
+    series = tel.build_series(acts, citations=cites, calls=[])
+    assert tel.detect_saturation(series, theta=0.3, window=2, min_round=8) == {
+        "saturated": True,
+        "first_saturated_round": 9,
+    }
+    assert tel.detect_saturation(series, theta=0.3, window=3, min_round=8)["saturated"] is False
+
+
 def test_discourse_rounds_neither_extend_nor_break_streak() -> None:
     acts = _acts(*[f"a{i}" for i in range(1, 10)])
     cites = [(f"a{i}", "s1") for i in [1, 2, 3, 4, 5, 6, 8, 9]]  # a7 empty
