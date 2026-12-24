@@ -111,7 +111,7 @@ def test_launch_spawns_stub_driver_and_reports_status(client, session_factory, m
     r = client.post("/api/operator/debate", json=_payload(vid))
     assert r.status_code == 202, r.text
     body = r.json()
-    assert body["launch_id"] == "01-default"
+    assert body["launch_id"].startswith("01-default-")
     assert body["ceilings"] == [600, 12, 5_000_000]
     assert body["child_pid"] == 4242
     assert len(spawned) == 1

@@ -12,9 +12,15 @@ cancelled.
 from __future__ import annotations
 
 import hashlib
+import re
+import uuid
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
+
+# Motion ids are interpolated into filesystem paths (driver inputs, out
+# dirs). Only slug-safe ids may reach a path — no separators, no "..".
+MOTION_SLUG = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 ARMS = ("default", "independent_briefs", "single_agent", "deep")
 MAX_BRIEF_CHARS = 8000
@@ -48,8 +54,9 @@ class LaunchRecord:
     request: LaunchRequest
     auditor_brief_sha256: str | None
     ceilings: tuple[int, int, int]
-    status: str = "launched"  # launched | stopped | completed | failed
+    status: str = "launched"  # launched | stopping | stopped | completed | failed | stop_failed
     child_pid: int | None = None
+    exit_code: int | None = None
 
 
 @dataclass
@@ -98,6 +105,8 @@ def validate_launch(
         raise GateFailure("arm", f"unknown arm {request.arm!r}")
     if not request.motion or not request.motion_text.strip():
         raise GateFailure("motion", "motion id and motion_text required")
+    if not MOTION_SLUG.match(request.motion):
+        raise GateFailure("motion", "motion id must be slug-safe (letters, digits, . _ -)")
     if not pvid_usable:
         raise GateFailure("profile_version", "PVID missing or profile not usable")
     if not preflight or not preflight.get("ok"):
@@ -118,7 +127,10 @@ def validate_launch(
     if any(c > b for c, b in zip(ceilings, bounds, strict=True)):
         raise GateFailure("ceilings", f"{ceilings} exceeds arm bounds {bounds}")
     return LaunchRecord(
-        launch_id=f"{request.motion}-{request.arm}",
+        # Unique per launch: identical motion+arm requests must not
+        # overwrite each other in the registry (A05 partial — durable
+        # idempotency receipts remain Stage-2 work).
+        launch_id=f"{request.motion}-{request.arm}-{uuid.uuid4().hex[:8]}",
         request=request,
         auditor_brief_sha256=(brief_sha256(request.auditor_brief) if request.auditor_brief else None),
         ceilings=ceilings,

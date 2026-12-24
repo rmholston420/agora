@@ -27,6 +27,22 @@ def _gates(**overrides: object) -> dict[str, object]:
     return base
 
 
+def test_motion_must_be_slug_safe() -> None:
+    registry = od.LaunchRegistry()
+    with pytest.raises(od.GateFailure) as exc:
+        od.launch(_request(motion="../evil"), registry=registry, spawn=lambda r, c: 1, **_gates())
+    assert exc.value.gate == "motion"
+
+
+def test_identical_requests_get_unique_launch_ids() -> None:
+    registry = od.LaunchRegistry()
+    first = od.launch(_request(), registry=registry, spawn=lambda r, c: 1, **_gates())
+    second = od.launch(_request(), registry=registry, spawn=lambda r, c: 2, **_gates())
+    assert first.launch_id != second.launch_id
+    assert registry.get(first.launch_id) is first
+    assert registry.get(second.launch_id) is second
+
+
 def test_spawn_exports_accepted_ceilings_in_driver_namespaces(monkeypatch: pytest.MonkeyPatch) -> None:
     """Accepted (wall, activations, tokens) must reach debate_session.py:
     SESSION_* for every arm, DEEP_* additionally for the deep arm."""
@@ -62,7 +78,7 @@ def test_happy_path_records_ceilings_and_brief_hash() -> None:
     )
     assert record.ceilings == (10800, 100, 5_000_000)
     assert record.auditor_brief_sha256 == od.brief_sha256("stance S plus fact F")
-    assert record.launch_id == "01-default"
+    assert record.launch_id.startswith("01-default-")  # unique suffix per launch
 
 
 def test_deep_arm_bounds() -> None:
@@ -113,4 +129,4 @@ def test_launch_spawns_and_registers() -> None:
         **_gates(),  # type: ignore[arg-type]
     )
     assert record.child_pid == 4242
-    assert registry.get("01-default") is record
+    assert registry.get(record.launch_id) is record

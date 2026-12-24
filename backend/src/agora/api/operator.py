@@ -19,6 +19,7 @@ import os
 import signal
 import subprocess
 import sys
+import time
 from contextlib import suppress
 from typing import Any
 
@@ -108,6 +109,7 @@ class DebateRequest(BaseModel):
 
 
 _LAUNCHES = operator_debate.LaunchRegistry()
+_SPAWN_LOG_PATHS: dict[int, str] = {}
 
 
 def _write_if_set(path: str, content: str | None) -> None:
@@ -117,9 +119,17 @@ def _write_if_set(path: str, content: str | None) -> None:
 
 
 def _spawn_debate_driver(request: operator_debate.LaunchRequest, ceilings: tuple[int, int, int]) -> int:
-    """Spawn the debate driver detached (ADR-0084 policy enforced by supervisor)."""
-    motion_path = f"/tmp/debate-{request.motion}.md"
-    brief_path = f"/tmp/debate-{request.motion}-brief.md"
+    """Spawn the debate driver detached (ADR-0084 policy enforced by supervisor).
+
+    Files live in a server-generated per-launch directory (mkdtemp) —
+    client-supplied paths are never used. Driver stdout/stderr go to a
+    retained log artifact instead of DEVNULL."""
+    import tempfile
+
+    launch_dir = tempfile.mkdtemp(prefix=f"agora-{request.motion}-{request.arm}-")
+    motion_path = os.path.join(launch_dir, "motion.md")
+    brief_path = os.path.join(launch_dir, "brief.md")
+    log_path = os.path.join(launch_dir, "driver.log")
     _write_if_set(motion_path, request.motion_text)
     _write_if_set(brief_path, request.auditor_brief)
     env = dict(os.environ)
@@ -127,7 +137,7 @@ def _spawn_debate_driver(request: operator_debate.LaunchRequest, ceilings: tuple
         {
             "AGORA_DEBATE_MOTION": request.motion,
             "AGORA_DEBATE_MOTION_PATH": motion_path,
-            "AGORA_DEBATE_OUT": f"/tmp/debate-{request.motion}",
+            "AGORA_DEBATE_OUT": launch_dir,
             "AGORA_DEBATE_ARM": request.arm,
             "AGORA_DEBATE_PROFILE_VERSION_ID": request.profile_version_id,
             "AGORA_DEBATE_SESSION_WALL_S": str(ceilings[0]),
@@ -150,13 +160,15 @@ def _spawn_debate_driver(request: operator_debate.LaunchRequest, ceilings: tuple
         env["AGORA_DEBATE_SEAT_ENFORCE"] = "1"
     if request.auditor_brief:
         env["AGORA_DEBATE_AUDITOR_BRIEF_FILE"] = brief_path
+    log_fh = open(log_path, "wb")  # noqa: SIM115 - handle outlives this frame (child writes)
     proc = subprocess.Popen(
         [sys.executable, "/tmp/debate_session.py"],
         env=env,
         start_new_session=True,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
+        stdout=log_fh,
+        stderr=subprocess.STDOUT,
     )
+    _SPAWN_LOG_PATHS[proc.pid] = log_path
     return proc.pid
 
 
@@ -229,17 +241,43 @@ async def debate(request: Request, body: DebateRequest) -> Any:
     }
 
 
+def _reap(record: operator_debate.LaunchRecord) -> bool:
+    """Non-blocking reap of the driver child. Returns True when reaped;
+    sets exit_code/status from the real exit status."""
+    if record.child_pid is None:
+        return True
+    try:
+        pid, status = os.waitpid(record.child_pid, os.WNOHANG)
+    except ChildProcessError:
+        # Already reaped (e.g. by a previous poll) — the child is gone.
+        if record.status == "stopping":
+            record.status = "stopped"
+        return True
+    if pid == 0:
+        return False
+    record.exit_code = os.waitstatus_to_exitcode(status)
+    if record.status == "stopping":
+        record.status = "stopped"
+    elif record.status == "launched":
+        record.status = "completed" if record.exit_code == 0 else "failed"
+    return True
+
+
 @router.get("/api/operator/debate/{launch_id}")
 async def debate_status(launch_id: str) -> Any:
     record = _LAUNCHES.get(launch_id)
     if record is None:
         raise HTTPException(status_code=404, detail=f"unknown launch {launch_id}")
+    if record.status in ("launched", "stopping"):
+        _reap(record)
     return {
         "launch_id": record.launch_id,
         "status": record.status,
         "arm": record.request.arm,
         "ceilings": record.ceilings,
         "child_pid": record.child_pid,
+        "exit_code": record.exit_code,
+        "log_path": _SPAWN_LOG_PATHS.get(record.child_pid or -1),
         "auditor_brief_sha256": record.auditor_brief_sha256,
     }
 
@@ -247,14 +285,22 @@ async def debate_status(launch_id: str) -> Any:
 @router.post("/api/operator/debate/{launch_id}/stop")
 async def debate_stop(launch_id: str) -> Any:
     """Operator kill switch: terminate the driver's process group (ADR-0084
-    stop-on-disconnect, on demand)."""
+    stop-on-disconnect, on demand). Reports `stopped` only after the child
+    is actually reaped; `stop_failed` if it survives the reap window."""
     record = _LAUNCHES.get(launch_id)
     if record is None:
         raise HTTPException(status_code=404, detail=f"unknown launch {launch_id}")
     if record.status != "launched":
         raise HTTPException(status_code=409, detail=f"launch already {record.status}")
+    record.status = "stopping"
     if record.child_pid is not None:
-        with suppress(ProcessLookupError):  # already gone; still mark stopped
+        with suppress(ProcessLookupError):  # already gone; reap below
             _kill_debate_driver(record.child_pid)
-    record.status = "stopped"
+        deadline = time.monotonic() + 3.0
+        while not _reap(record) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        if record.status == "stopping":
+            record.status = "stop_failed"
+    else:
+        record.status = "stopped"
     return {"launch_id": record.launch_id, "status": record.status}
