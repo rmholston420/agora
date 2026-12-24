@@ -282,17 +282,24 @@ export function RoomDetail() {
 
       {(expertMode || namedView === "evidence") && <ClaimLedger roomId={roomId} />}
 
-      <Forum roomId={roomId} feed={{ events: latest }} />
-
-      {room.data?.mode === "open_forum" && (
-        <ForumConsole
-          roomId={roomId}
-          feed={{ events: latest }}
-          members={(room.data?.members ?? []).map((m) => ({ agent_id: m.agent_id, handle: m.handle ?? null }))}
-        />
+      {/* U07: reading/posting surfaces (forum + console + composer) live on
+       * Overview and Discussion only — governance panels are Dynamics/expert. */}
+      {(namedView === null || namedView === "forum") && (
+        <>
+          <Forum roomId={roomId} feed={{ events: latest }} />
+          {room.data?.mode === "open_forum" && (
+            <ForumConsole
+              roomId={roomId}
+              feed={{ events: latest }}
+              members={(room.data?.members ?? []).map((m) => ({ agent_id: m.agent_id, handle: m.handle ?? null }))}
+            />
+          )}
+        </>
       )}
 
-      {room.data?.mode === "open_forum" && <DynamicsGraph roomId={roomId} />}
+      {room.data?.mode === "open_forum" && (namedView === "dynamics" || expertMode) && (
+        <>
+          <DynamicsGraph roomId={roomId} />
 
       {/* SDX S4 (T4.1/T4.7): norms + moderation queue. Server-side flag-gated
        * (422 mode_not_enabled → muted note, same pattern as the S3 graph). */}
@@ -304,9 +311,16 @@ export function RoomDetail() {
       {/* SDX S1/S3: role roster + rotation policies, dynamics alerts + intervention policy.
        * Same server-side flag-gating pattern (422 → muted note). */}
       {room.data?.mode === "open_forum" && <SdxRoles roomId={roomId} />}
-      {room.data?.mode === "open_forum" && <SdxDynamics roomId={roomId} />}
+          <SdxDynamics roomId={roomId} />
+        </>
+      )}
 
-      <OperatorComposer roomId={roomId} hasRun={room.data?.active_run_id !== null && room.data?.active_run_id !== undefined} />
+      {(namedView === null || namedView === "forum") && (
+        <OperatorComposer
+          roomId={roomId}
+          hasRun={room.data?.active_run_id !== null && room.data?.active_run_id !== undefined}
+        />
+      )}
 
       {expertMode && (
         <section aria-label="stream">

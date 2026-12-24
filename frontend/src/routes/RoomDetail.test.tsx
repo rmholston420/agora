@@ -266,6 +266,20 @@ describe("RoomDetail", () => {
     expect(await screen.findByTestId("notebook")).toBeTruthy();
   });
 
+  it("U07: governance panels live on Dynamics only; overview keeps forum/composer", async () => {
+    mockPage();
+    vi.spyOn(api, "getRoom").mockResolvedValue({ ...room, mode: "open_forum" } as never);
+    wrapAt("/rooms/room-1");
+    await screen.findByTestId("composer-text");
+    expect(screen.queryByTestId("sdx-norms")).toBeNull();
+    expect(screen.queryByTestId("sdx-norms-loading")).toBeNull();
+    cleanup();
+    wrapAt("/rooms/room-1/dynamics");
+    await screen.findByTestId("room-view");
+    await waitFor(() => expect(screen.queryByTestId("sdx-norms-loading")).not.toBeNull());
+    expect(screen.queryByTestId("composer-text")).toBeNull();
+  });
+
   it("U25: plain overview keeps the ledger hidden (deep link is what reveals it)", async () => {
     mockPage();
     wrapAt("/rooms/room-1");
