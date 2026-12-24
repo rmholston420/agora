@@ -38,9 +38,21 @@ def _fake_hermes_usage(tmp_path: Path, usage: dict) -> str:
     return str(script)
 
 
-def test_brief_names_feature_and_contract(tmp_path):
-    brief = build_brief(FEATURES[0], "B", tmp_path)
-    assert FEATURES[0].fid in brief and "acceptance" in brief
+def test_brief_armB_sliced_and_F3_exception(tmp_path):
+    brief = build_brief(FEATURES[1], "B", tmp_path)
+    assert "SLICED" in brief and "slice boundary" in brief
+    f3 = build_brief(FEATURES[2], "B", tmp_path)
+    assert "cross-cutting exception" in f3
+    assert "SLICED" in f3 and "Do not start or" in f3
+
+
+def test_brief_armA_unconstrained(tmp_path):
+    brief = build_brief(FEATURES[1], "A", tmp_path)
+    assert "UNCONSTRAINED" in brief and "SLICED" not in brief
+
+
+def test_briefs_differ_across_arms(tmp_path):
+    assert build_brief(FEATURES[0], "A", tmp_path) != build_brief(FEATURES[0], "B", tmp_path)
 
 
 def test_usage_block_wins_over_estimate():

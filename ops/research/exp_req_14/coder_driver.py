@@ -28,10 +28,36 @@ from exp_req_14.battery import FEATURES
 def build_brief(feature, arm: str, workspace: Path) -> str:
     """Frozen feature brief: implement exactly this feature in
     `workspace`, then stop. The acceptance suite in
-    `exp_req_14/acceptance/` is the contract."""
+    `exp_req_14/acceptance/` is the contract.
+
+    Arm A (unconstrained): any order, any batching within the
+    session. Arm B (sliced): one feature per session, stop at the
+    slice boundary — do not start the next feature; the F3
+    cross-cutting exception is implemented in this session only
+    where its acceptance tests require it, and never deferred.
+    """
+    if arm == "B":
+        slicing = (
+            "SLICED arm: implement ONLY this feature as one self-contained "
+            "slice, then stop at the slice boundary. Do not start or "
+            "pre-implement any other feature. "
+        )
+        if feature.cross_cutting:
+            slicing += (
+                "This is the named cross-cutting exception (F3): touch "
+                "all monetary fields as its acceptance tests require, "
+                "but still do not implement other features. "
+            )
+    else:
+        slicing = (
+            "UNCONSTRAINED arm: implement this feature in any way that "
+            "passes its acceptance tests; batching with other features "
+            "is permitted. "
+        )
     return (
         f"EXP REQ 14 C2, arm {arm}. Implement feature {feature.fid}: "
         f"{feature.name}. Workspace: {workspace}. "
+        f"{slicing}"
         f"Implement only this feature. Do not modify the acceptance "
         f"tests at {workspace}/test_acceptance.py. Run the acceptance "
         "tests and fix until they pass, then stop and report tokens used."
