@@ -12,12 +12,19 @@ deterministically checkable without process kills:
 F1/F2/F4/F6 require worker SIGKILL / Postgres failover at step
 boundaries and are reported as NOT RUN by :func:`run_faults` until
 the kill-injection layer lands — never as green.
+
+The kill-injection layer (`kill_injection.py`) now exercises F2/F6
+at journal level (SIGKILL at a deterministic step barrier, resume
+from the durable journal, exactly-once terminal write). F1/F4
+still need the DBOS/Postgres boundary and stay NOT RUN.
 """
 
 from __future__ import annotations
 
 import dataclasses
 import enum
+import tempfile
+from pathlib import Path
 
 from agora.contracts.lifecycle import (
     COMPLETED,
@@ -63,17 +70,29 @@ def check_f5_duplicate_completion() -> FaultResult:
 
 
 NOT_RUN_FAULTS = {
-    "F1": "kill worker mid-claim: needs SIGKILL injection at claim/step boundary",
-    "F2": "kill worker mid-execution: needs SIGKILL injection at step boundary",
+    "F1": "kill worker mid-claim: needs DBOS workflow_status insert boundary",
     "F4": "DB failover mid-write: needs Postgres restart injection",
-    "F6": "crash before terminal write: needs SIGKILL injection after final step",
 }
+
+
+def _kill_fault_result(fault: str) -> FaultResult:
+    from exp_req_20.kill_injection import run_kill_fault
+
+    with tempfile.TemporaryDirectory() as tmp:
+        r = run_kill_fault(fault, Path(tmp) / fault)
+    return FaultResult(
+        fault,
+        FaultStatus.PASS if r.ok else FaultStatus.FAIL,
+        f"kill={r.killed} resumed={r.resumed} duplicates={r.duplicate_steps} terminals={r.terminal_writes}",
+    )
 
 
 def run_faults() -> list[FaultResult]:
     return [
         check_f3_stale_epoch(),
         check_f5_duplicate_completion(),
+        _kill_fault_result("F2"),
+        _kill_fault_result("F6"),
         *(
             FaultResult(name, FaultStatus.NOT_RUN, reason)
             for name, reason in sorted(NOT_RUN_FAULTS.items())

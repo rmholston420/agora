@@ -27,9 +27,9 @@ def test_f5_duplicate_completion_passes():
 def test_unimplemented_faults_report_not_run_not_green():
     results = run_faults()
     by_fault = {r.fault: r for r in results}
-    assert by_fault["F3"].status == FaultStatus.PASS
-    assert by_fault["F5"].status == FaultStatus.PASS
-    for fault in ("F1", "F2", "F4", "F6"):
+    for fault in ("F3", "F5", "F2", "F6"):
+        assert by_fault[fault].status == FaultStatus.PASS, fault
+    for fault in ("F1", "F4"):
         assert by_fault[fault].status == FaultStatus.NOT_RUN
 
 
