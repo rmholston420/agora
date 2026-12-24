@@ -70,10 +70,10 @@ never under-flags to `agree` (the dangerous miss). So:
   (previously it printed "straightforward agreement" even when a note was
   raised — the one real defect this log surfaced; fixed in the detector).
 
-## Contested-claim adjudications (the 3 with `unsupported` claims)
+## Contested-claim adjudications (the 4 with `unsupported` claims)
 
 The calibration rule routes any FALSE carrying an `unsupported` claim to
-manual adjudication. The full series has exactly three; each was checked
+manual adjudication. The full series has exactly four; each was checked
 against the adjudication text:
 
 - **`14`** — Bolt unsupported claim: *"the Anthropic work cited is a
@@ -97,9 +97,20 @@ against the adjudication text:
   unsupported. **The one draw in the series where Bolt's `unsupported`
   grades caught a genuine overstatement.**
 
-**Net:** 2 of 3 were Bolt misreads (non-blocking, no change); 1 was Bolt
-correct against an adjudication that a later erratum already corrected. None
-required changing a current record.
+- **`m21b` (Motion 21, Part B, 2026-12-15)** — Bolt unsupported claim:
+  *"the final outcome was 'PROVISIONALLY ACCEPTED' based on Part B success,
+  resolving the primary discipline."* → **Bolt factually right on the
+  premise, dispositioned accepted-in-part.** Part A was `PARTIAL`
+  (cognitive-load leg DATA-REQUIRED), so the "both pass" key rested on the
+  two decisive pre-committed legs (Part A evidence-comparability + Part B);
+  the cognitive leg was pre-assigned to the artifact-scope follow-up riding
+  on a-1, and "provisionally" already encodes the condition. No verdict
+  change; Bolt's residual concern recorded.
+
+**Net:** 2 of 4 were Bolt misreads (non-blocking, no change); 1 was Bolt
+correct against an adjudication that a later erratum already corrected; 1
+(m21b) was a genuine-but-pre-committed-mapping dissent, accepted-in-part.
+None required changing a current record.
 
 ## Reproduction
 

@@ -427,19 +427,7 @@ The dissents were dispositioned, not tallied, into classes
    *understates* convergence). All were adopted as the standing header convention
    rather than as verdict changes.
 
-Calibration summary (2026-12-14 re-count): of the **26 FALSE draws**, **3
-carry a factually-contradicted claim** (`unsupported` > 0) and were routed to
-manual adjudication — **14** (Bolt *misread*: the cited Anthropic work is a
-harness case study, "not a controlled comparison; no control arm"), **a-1**
-(Bolt *misread*: the adjudication itself pre-refutes the dissent as "a misread
-of the artifact's own language"), and **a-3's original Dec 9 draw** (Bolt
-*correct*: the injected-failure experiment was "the next step / NOT run
-in-room," and the A-3 erratum of 2026-12-12 confirms the overstatement was
-real; the Dec 11 re-draw shows 0 unsupported). **Net: 2 of 3 were Bolt
-misreads (non-blocking, no change); 1 was Bolt right against an adjudication
-a later erratum already corrected.** The remaining 21 FALSEs carry no
-contradicted claim (label-only / unverifiable-only dissents) and are
-non-blocking; the detector's A-3-class coverage auto-handles them.
+Calibration summary (re-counted 2026-12-24 against the 59-draw log): of the **28 FALSE draws**, **4 carry a factually-contradicted claim** (`unsupported` > 0) and were routed to manual adjudication — **14** (Bolt *misread*: the cited Anthropic work is a harness case study, "not a controlled comparison; no control arm"), **a-1** (Bolt *misread*: the adjudication itself pre-refutes the dissent as "a misread of the artifact's own language"), **a-3's original Dec 9 draw** (Bolt *correct*: the injected-failure experiment was "the next step / NOT run in-room," and the A-3 erratum of 2026-12-12 confirms the overstatement was real; the Dec 11 re-draw shows 0 unsupported), and **m21b** (Bolt factually right that Part A was `PARTIAL`, but the outcome map pre-committed on the two decisive legs — accepted-in-part, no verdict change). **Net: 2 of 4 were Bolt misreads (non-blocking, no change); 1 was Bolt right against an adjudication a later erratum already corrected; 1 was a genuine-but-pre-committed-mapping dissent.** The remaining 24 FALSEs carry no contradicted claim (label-only / unverifiable-only dissents) and are non-blocking; the detector's A-3-class coverage auto-handles them.
 **No dissent ever tripped a gate**; the operating rule is to treat Bolt's
 *claim grades* as real signal and its *overall FALSE* as a class-check
 prompt (route through `bolt_calibration.py` first), never as an acceptance

@@ -28,6 +28,11 @@ Submission-ready draft of:
   freeze (k 5→57) are all reflected; a-1 is reported as staged-and-held (not
   in-flight). Full D-arm run staged and HELD (operator hold on 8+ h :8090
   burns).
+- **Submittability pass 2026-12-24:** §4.4 calibration summary re-counted
+  against the 59-draw log (28 FALSE, **4** contested — m21b adjudicated
+  accepted-in-part, correcting the stale "3" in both the paper and the
+  calibration-log narrative); `main.html` rebuilt rendered via
+  `build_paper.py` (previous copy was raw markdown, Dec 12 status).
 - No file outside `docs/research/paper/` was touched by the draft.
 
 ## Provenance discipline
