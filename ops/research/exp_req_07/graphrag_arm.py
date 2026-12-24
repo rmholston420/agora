@@ -127,11 +127,16 @@ def summarize(results: list[ArmResult]) -> dict[str, dict[str, float | int | Non
     return out
 
 
+def sweep(ks: tuple[int, ...] = (3, 5, 10, 20)) -> dict[int, dict[str, dict[str, float | int | None]]]:
+    """Recall@k for both arms across k — the frozen protocol's
+    depth check (n=2 answerable tasks: directional only)."""
+    return {k: summarize(run_comparison(k=k)) for k in ks}
+
+
 def main() -> int:
-    results = run_comparison()
-    for r in results:
-        print(f"{r.arm:6} {r.task_id:22} k={r.k} gold={list(r.gold)} retrieved={list(r.retrieved)} recall={r.recall}")
-    print(summarize(results))
+    print("k-sweep (mean recall over 2 answerable tasks; unanswerable excluded):")
+    for k, summary in sweep().items():
+        print(f"  k={k:2} dense={summary['dense']['mean_recall']:.2f} graph={summary['graph']['mean_recall']:.2f}")
     return 0
 
 

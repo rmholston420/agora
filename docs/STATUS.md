@@ -1,24 +1,25 @@
 # Agora Build Status
 
-## Current state — 2026-12-24 04:15 EST (lane-safe Top 20, #1–#10 done; #17–#20 excluded)
+## Current state — 2026-12-24 14:48 EST (Top 20 #1–#10 done; #17–#20 excluded)
 
 All lane-safe increments are committed and gated; gated fires remain
-**NOT RUN** (never reported as green). Lane: `cpubench-retry5` still
-**active** (T2 code tasks), `:8090` 200, `:8092` down by design, `:8097` 200.
+**NOT RUN** until their gates clear. Lane: `cpubench-retry5` **banked**
+(DONE 07:16, 5.5 h, exit 0), `:8090` 200, `:8092` **restored**
+(Bolt healthy, native build), `:8097` 200. `leg2_preflight.py` exits
+**0** (all 9 GREEN) — Leg 2 burn unblocked.
 
 | # | Item | Status / evidence |
 |---|---|---|
-| 1 | Frontend single-seat wizard parity | DONE `bff8e24` — tsc clean, 39 tests |
-| 2 | EXP REQ 04 live Phase 1.5 driver | DONE `1c7cfef` — dry-run proven (18 tests), `--live` fire-gated |
-| 3 | EXP REQ 13 burn driver | DONE `6ddca4c` — fixture pipeline, 14 tests; live harness gated |
-| 4 | EXP REQ 14 Hermes-driving loop + 12-pt pre-flight | DONE `41e4277` — 15 tests; fire needs pre-flight GREEN |
-| 5 | EXP REQ 16 held-out seal verifier | DONE `8e1f2a9` — SEAL OK, 5 tests |
-| 6 | EXP REQ 01 post-fire audit | DONE `00a017f` — floors re-derived: agreement 60% FAIL, 4.63 vs 4.30 |
-| 7 | EXP REQ 02 fire-gap closure | DONE `452b2dc` — brief injection verified (5 tests); scorer CLI added; burn1: default 0/10, indep 1/10 |
-| 8 | EXP REQ 20 F1/F4 barrier-hook design | DONE `dd233dd` — design only; F1/F4 stay `NOT_RUN` |
-| 9 | EXP REQ 10 agent overshoot harness | DONE `7c06922` — fixture-proven, n≥3 enforced, `--live` gated |
-| 10 | This STATUS refresh | DONE |
-| 11–16 | retry5 bank / :8092 restore, Leg 2 burn, §23 v7, EXP REQ 04/13/14 fires | **GATED / NOT RUN** — retry5 active, :8092 down, quota unproven |
+| 1 | STATUS refresh | DONE — this header |
+| 2 | retry5 triage + :8092 verification | DONE `docs/research/retry5-bank-8092-verification-2026-12-24.md` — gemma-4-12b-it__Q4_0 recommended fallback; Bolt healthy |
+| 3–10 | GraphRAG k-sweep, EXP REQ 14 coder driver, EXP REQ 13 harness contract, EXP REQ 10 live template, EXP REQ 16 live adapter, panel export, Tavily probe, paper pass | in progress (lane-safe) |
+| 11–16 | Leg 2 burn, EXP REQ 04/13/14/10 fires, §23 v7 | GATED — pre-flight GREEN; fires sequenced after #3–#10 |
+
+Previous batch (all done): EXP REQ 13 judge, EXP REQ 14 acceptance
+tests, EXP REQ 20 barrier hook, EXP REQ 07 GraphRAG arm, EXP REQ 16
+tuning scaffold, EXP REQ 08 Leg 2 pre-stage, canonical suite
+(unit 2348 + integration 948 + frontend 436), EXP REQ 10 approval
+fixture, Bolt/LFM3 parity refresh.
 
 Prior batch (also done): EXP REQ 20 Arm A kill-injection F2/F6, Arm B
 Hypothesis model, EXP REQ 10 container conformance, citation diversity

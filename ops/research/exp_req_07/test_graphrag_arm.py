@@ -3,7 +3,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from exp_req_07.graphrag_arm import EntityGraph, run_comparison, summarize  # noqa: E402
+from exp_req_07.graphrag_arm import EntityGraph, run_comparison, summarize, sweep  # noqa: E402
 from exp_req_04.corpus import load_corpus  # noqa: E402
 
 
@@ -26,3 +26,12 @@ def test_comparison_deterministic_and_scored():
     assert summary["graph"]["unanswerable"] == 1
     # Baseline finding (do not tune away): graph underperforms dense at k=5.
     assert summary["dense"]["mean_recall"] > summary["graph"]["mean_recall"]
+
+
+def test_k_sweep_graph_plateaus_dense_wins_every_k():
+    results = sweep()
+    assert set(results) == {3, 5, 10, 20}
+    for k, summary in results.items():
+        assert summary["dense"]["mean_recall"] > summary["graph"]["mean_recall"], k
+    # Graph saturates: recall@10 == recall@20 (entity-overlap ceiling).
+    assert results[10]["graph"]["mean_recall"] == results[20]["graph"]["mean_recall"]
