@@ -105,7 +105,7 @@ export interface RunRoomStreamOptions {
  * Drive one room stream to completion (until `signal` aborts):
  *  - catch-up + live frames folded through the `stream-state` reducer;
  *  - new events applied to the sinks, duplicates dropped by construction;
- *  - **gap** (a frame runs more than REORDER_WINDOW ahead): reconnect at
+ *  - **gap** (a frame jumps ahead of the contiguous cursor): reconnect at
  *    the last contiguous seq — the server's authoritative replay re-fills
  *    the gap, and the cache upsert dedups whatever already landed;
  *  - **recreated stream** (server 422: cursor in the future): reset state,

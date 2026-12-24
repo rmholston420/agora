@@ -2,10 +2,13 @@
  * stream-state reducer tests (T4.1, §16.3 steps 4–8): the gap / duplicate /
  * recreated-stream guarantees that the live SSE hook relies on. Pure — no
  * server, no browser.
+ *
+ * The cursor is contiguous: only seq == lastSeq + 1 applies. Any jump is a
+ * gap (resync, cursor untouched), so a missing event that arrives late is
+ * applied on replay rather than rejected as a duplicate.
  */
 import { describe, expect, it } from "vitest";
 import {
-  REORDER_WINDOW,
   feedFrame,
   feedPage,
   newStreamState,
@@ -22,27 +25,22 @@ function frame(seq: number, event_type = "run.started"): WireFrame {
 }
 
 describe("newStreamState / resumedStreamState", () => {
-  it("starts at seq 0 with an empty in-window set", () => {
+  it("starts at seq 0 with no resyncs", () => {
     const st = newStreamState();
     expect(st.lastSeq).toBe(0);
     expect(st.resyncs).toBe(0);
-    expect(st.seen.size).toBe(0);
   });
 
-  it("resumed state pre-seeds the window around the history cursor", () => {
+  it("resumed state starts at the history cursor", () => {
     const st = resumedStreamState(100);
     expect(st.lastSeq).toBe(100);
-    // Window is (100 - 64 + 1, 100] = 37..100: 36 just outside, 37 in.
-    expect(st.seen.has(97)).toBe(true);
-    expect(st.seen.has(100)).toBe(true);
-    expect(st.seen.has(37)).toBe(true);
-    expect(st.seen.has(36)).toBe(false);
+    expect(st.resyncs).toBe(0);
   });
 });
 
 describe("feedFrame — duplicate case (§16.3 step 4 dedup on room_seq)", () => {
   it("a frame at or below the cursor is a duplicate and never re-applied", () => {
-    const st: StreamState = { lastSeq: 5, resyncs: 0, seen: new Set([5]) };
+    const st: StreamState = { lastSeq: 5, resyncs: 0 };
     const same = feedFrame(st, frame(5));
     expect(same.action.kind).toBe("duplicate");
     expect(same.apply).toBe(false);
@@ -52,58 +50,41 @@ describe("feedFrame — duplicate case (§16.3 step 4 dedup on room_seq)", () =>
   });
 
   it("duplicates do not mutate state (resync count stable)", () => {
-    const st: StreamState = { lastSeq: 5, resyncs: 2, seen: new Set() };
+    const st: StreamState = { lastSeq: 5, resyncs: 2 };
     const out = feedFrame(st, frame(2));
     expect(out.state.resyncs).toBe(2);
     expect(out.state).toBe(st); // no new object for a no-op
   });
 });
 
-describe("feedFrame — in-window new frame", () => {
+describe("feedFrame — contiguous new frame", () => {
   it("contiguous next seq applies and advances the cursor", () => {
     const st = newStreamState();
     const out = feedFrame(st, frame(1));
     expect(out.action).toEqual({ kind: "applied", seq: 1 });
     expect(out.apply).toBe(true);
     expect(out.state.lastSeq).toBe(1);
-    expect(out.state.seen.has(1)).toBe(true);
   });
 
-  it("an in-window head-start (skipped ids) applies and marks the holes seen", () => {
-    // 1..4 never arrive, 5 does: apply, and 1..4 become seen so a late page
-    // covering them dedups instead of re-applying.
+  it("a jump of even one resyncs instead of skipping ahead", () => {
+    // 1..4 never arrive, 5 does: the cursor must NOT advance to 5, and
+    // 1..4 must NOT be marked seen — a late page covering them replays.
     const st = newStreamState();
-    expect(REORDER_WINDOW).toBeGreaterThanOrEqual(5);
     const out = feedFrame(st, frame(5));
-    expect(out.action.kind).toBe("applied");
-    expect(out.state.lastSeq).toBe(5);
-    for (const hole of [1, 2, 3, 4]) expect(out.state.seen.has(hole)).toBe(true);
-    // A late page covering the holes is now a duplicate.
-    const late = feedFrame(out.state, frame(2));
-    expect(late.action.kind).toBe("duplicate");
-    expect(late.apply).toBe(false);
-  });
-
-  it("sliding the window drops ids that leave it", () => {
-    let st = newStreamState();
-    // Jump the cursor by the full window: in-window by the > boundary (not a gap).
-    const jump = REORDER_WINDOW;
-    st = feedFrame(st, frame(jump)).state;
-    expect(st.seen.has(jump)).toBe(true);
-    // Id 1 is still in-window after exactly one jump (prune threshold = 1).
-    expect(st.seen.has(1)).toBe(true);
-    // One more contiguous frame slides the window: threshold becomes 2.
-    st = feedFrame(st, frame(jump + 1)).state;
-    expect(st.seen.has(1)).toBe(false);
-    expect(st.seen.has(2)).toBe(true);
-    expect(st.seen.has(jump + 1)).toBe(true);
+    expect(out.action.kind).toBe("resync");
+    expect((out.action as ResyncAction).anchor).toBe(0);
+    expect(out.apply).toBe(false);
+    expect(out.state.lastSeq).toBe(0);
+    const replay = feedPage(out.state, [frame(1), frame(2), frame(3), frame(4), frame(5)]);
+    expect(replay.resync).toBeNull();
+    expect(replay.applied.map((f) => f.room_seq)).toEqual([1, 2, 3, 4, 5]);
   });
 });
 
 describe("feedFrame — gap / recreated stream (§16.3 resync)", () => {
-  it("a jump beyond the reorder window resyncs from the anchor, never applies", () => {
+  it("a large jump resyncs from the anchor, never applies", () => {
     const st = newStreamState();
-    const out = feedFrame(st, frame(REORDER_WINDOW + 1));
+    const out = feedFrame(st, frame(200));
     expect(out.action.kind).toBe("resync");
     const resync = out.action as ResyncAction; // narrowed: kind === "resync"
     expect(resync.reason).toBe("gap");
@@ -115,7 +96,7 @@ describe("feedFrame — gap / recreated stream (§16.3 resync)", () => {
   it("repeated gaps accumulate resync diagnostics without advancing the cursor", () => {
     let st = newStreamState();
     for (let i = 0; i < 3; i++) {
-      const out = feedFrame(st, frame(REORDER_WINDOW + 1));
+      const out = feedFrame(st, frame(200));
       expect(out.state.lastSeq).toBe(0); // cursor never advances on a gap
       st = out.state;
     }

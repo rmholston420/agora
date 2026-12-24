@@ -9,21 +9,14 @@
  * server or a browser.
  *
  * Server contract (`api/rooms.py::room_stream`): frames arrive in ordered
- * bounded pages; `id` = `room_seq` (room-local, strictly increasing). The
- * server never emits a *future* seq relative to the table, but a client may
- * miss frames (network blip, reconnect before catch-up) — that is the gap
- * case. A re-delivery of an already-seen seq is the duplicate case
- * (§16.3 step 4 dedups on `room_seq`).
+ * bounded pages; `id` = `room_seq` (room-local, strictly increasing).
+ * The cursor is contiguous by construction: only `seq == lastSeq + 1`
+ * applies. Any jump — even by one — is a gap: the cursor does NOT advance
+ * and the skipped seqs are NOT marked seen, so a later delivery of the
+ * missing event is not rejected as a duplicate. The caller re-reads from
+ * the anchor (last contiguous seq) and replays.
  */
 
-/**
- * How far ahead of the contiguous cursor a frame may arrive without being
- * treated as a gap. Bounded: catch-up pages are 50 frames (STREAM_PAGE), so
- * a page cannot run more than a page ahead of the cursor it was built from.
- */
-export const REORDER_WINDOW = 64;
-
-/** One wire event (`data:` of an SSE frame). `room_seq` is the cursor. */
 export interface WireFrame {
   id: string;
   room_seq: number;
@@ -41,14 +34,13 @@ export type StreamAction =
   /** A seq gap: re-read from `anchor` (the last contiguous seq). */
   | { kind: "resync"; anchor: number; reason: "gap" };
 
-/** Reducer state. `seen` is the in-window id set (dedup within the window). */
+/** Reducer state. `lastSeq` is the contiguous cursor — nothing below it
+ * is outstanding, nothing above it has been applied. */
 export interface StreamState {
-  /** Highest `room_seq` applied so far (the reconnect cursor). */
+  /** Highest contiguous `room_seq` applied so far (the reconnect cursor). */
   lastSeq: number;
   /** Resync signals issued so far (diagnostics / observability). */
   resyncs: number;
-  /** In-window seen ids (bounds duplicate detection for late pages). */
-  seen: Set<number>;
 }
 
 export type FrameOutcome = {
@@ -58,35 +50,23 @@ export type FrameOutcome = {
   apply: boolean;
 };
 
-/**
- * Slide `seen` so it covers `(lastSeq - REORDER_WINDOW, lastSeq]`.
- */
-function seenWindow(lastSeq: number): Set<number> {
-  const s = new Set<number>();
-  for (let i = Math.max(1, lastSeq - REORDER_WINDOW + 1); i <= lastSeq; i++) s.add(i);
-  return s;
-}
-
 /** Fresh stream state for a room (no events seen yet). */
 export function newStreamState(): StreamState {
-  return { lastSeq: 0, resyncs: 0, seen: seenWindow(0) };
+  return { lastSeq: 0, resyncs: 0 };
 }
 
 /** Stream state for a client that already has history up to `lastSeq`. */
 export function resumedStreamState(lastSeq: number): StreamState {
-  return { lastSeq, resyncs: 0, seen: seenWindow(lastSeq) };
+  return { lastSeq, resyncs: 0 };
 }
 
 /**
  * Advance the stream over one frame.
  *
- * - `seq <= lastSeq`: duplicate (already applied or past the cursor).
- * - `lastSeq < seq <= lastSeq + REORDER_WINDOW`: new; apply and advance.
- *   Pages are ordered, so an in-window arrival is always contiguous or a
- *   re-delivery of an early page — the `seen` set keeps the latter a
- *   duplicate, never a double-apply.
- * - `seq > lastSeq + REORDER_WINDOW`: gap (missed frames) or a recreated
- *   stream whose history was wiped — resync from `lastSeq` (or 0).
+ * - `seq <= lastSeq`: duplicate (already applied) — never re-applied.
+ * - `seq == lastSeq + 1`: new and contiguous; apply and advance.
+ * - `seq > lastSeq + 1`: gap — resync from `lastSeq`; the cursor and
+ *   applied set are untouched so the missing frames replay cleanly.
  */
 export function feedFrame(st: StreamState, frame: WireFrame): FrameOutcome {
   const seq = frame.room_seq;
@@ -95,7 +75,7 @@ export function feedFrame(st: StreamState, frame: WireFrame): FrameOutcome {
     return { state: st, action: { kind: "duplicate", seq }, apply: false };
   }
 
-  if (seq - st.lastSeq > REORDER_WINDOW) {
+  if (seq > st.lastSeq + 1) {
     return {
       state: { ...st, resyncs: st.resyncs + 1 },
       action: { kind: "resync", anchor: st.lastSeq, reason: "gap" },
@@ -103,17 +83,8 @@ export function feedFrame(st: StreamState, frame: WireFrame): FrameOutcome {
     };
   }
 
-  const seen = new Set(st.seen);
-  if (seq - st.lastSeq > 1) {
-    // In-window headroom: mark the skipped ids as seen so a late page
-    // covering them dedups instead of re-applying.
-    for (let i = st.lastSeq + 1; i < seq; i++) seen.add(i);
-  }
-  seen.add(seq);
-  for (const id of [...seen]) if (id < seq - REORDER_WINDOW + 1) seen.delete(id);
-
   return {
-    state: { lastSeq: seq, resyncs: st.resyncs, seen },
+    state: { lastSeq: seq, resyncs: st.resyncs },
     action: { kind: "applied", seq },
     apply: true,
   };

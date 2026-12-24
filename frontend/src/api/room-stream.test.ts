@@ -6,7 +6,6 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  REORDER_WINDOW,
   feedFrame,
   feedPage,
   newStreamState,
@@ -55,27 +54,26 @@ describe("duplicate", () => {
 // --- gap ----------------------------------------------------------------------
 
 describe("gap", () => {
-  it("resyncs when a frame runs more than REORDER_WINDOW ahead", () => {
+  it("resyncs when a frame jumps ahead of the contiguous cursor", () => {
     let st = newStreamState();
     for (let s = 1; s <= 10; s++) st = feedFrame(st, frame(s)).state;
-    const jumped = feedFrame(st, frame(10 + REORDER_WINDOW + 1));
+    const jumped = feedFrame(st, frame(12));
     expect(jumped.action).toEqual({
       kind: "resync",
       anchor: 10,
       reason: "gap",
     });
     expect(jumped.apply).toBe(false);
+    expect(jumped.state.lastSeq).toBe(10);
     expect(jumped.state.resyncs).toBe(1);
   });
 
-  it("applies an in-window headroom frame without a resync", () => {
+  it("applies only the contiguous next frame", () => {
     let st = newStreamState();
     for (let s = 1; s <= 10; s++) st = feedFrame(st, frame(s)).state;
-    // A catch-up page can be up to a page ahead; 10 + REORDER_WINDOW is the
-    // boundary that still applies (dist == REORDER_WINDOW is allowed).
-    const head = feedFrame(st, frame(10 + REORDER_WINDOW));
-    expect(head.action.kind).toBe("applied");
-    expect(head.state.lastSeq).toBe(10 + REORDER_WINDOW);
+    const next = feedFrame(st, frame(11));
+    expect(next.action.kind).toBe("applied");
+    expect(next.state.lastSeq).toBe(11);
   });
 
   it("driver: a gap reconnects at the last contiguous seq and the replay refills", async () => {
