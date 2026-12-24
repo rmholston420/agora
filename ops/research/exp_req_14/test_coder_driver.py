@@ -25,6 +25,19 @@ def _fake_hermes(tmp_path: Path, body: str) -> str:
     return str(script)
 
 
+def _fake_hermes_usage(tmp_path: Path, usage: dict) -> str:
+    """Fake `hermes` that writes a flat --usage-file payload, like the real CLI."""
+    script = tmp_path / "fake-hermes-usage"
+    script.write_text(
+        "#!/bin/sh\n"
+        'while [ $# -gt 0 ]; do case "$1" in --usage-file) shift; '
+        f'printf %s \'{json.dumps(usage)}\' > "$1";; esac; shift; done\n'
+        "echo built\n"
+    )
+    script.chmod(0o755)
+    return str(script)
+
+
 def test_brief_names_feature_and_contract(tmp_path):
     brief = build_brief(FEATURES[0], "B", tmp_path)
     assert FEATURES[0].fid in brief and "acceptance" in brief
@@ -42,8 +55,9 @@ def test_estimate_fallback_is_nonzero(tmp_path):
 
 
 def test_usage_json_from_fake_command(tmp_path):
-    body = json.dumps({"usage": {"total_tokens": 4200}, "text": "built"})
-    driver = make_coder_driver(hermes_cmd=_fake_hermes(tmp_path, body))
+    driver = make_coder_driver(
+        hermes_cmd=_fake_hermes_usage(tmp_path, {"total_tokens": 4200})
+    )
     assert driver(FEATURES[1], "A", tmp_path) == 4200
 
 
