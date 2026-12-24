@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from exp_req_14.coder_driver import make_coder_driver
 from exp_req_14.battery import (
     FEATURES,
     BudgetGuard,
@@ -159,7 +160,12 @@ def main() -> None:
             print(f"{'OK ' if c.ok else 'FAIL'} {c.name}: {c.detail}")
         if not preflight_ok(checks):
             raise SystemExit("pre-flight RED: refusing to fire")
-    record = drive_arm(arm=args.arm, workspace=args.workspace, seed=args.seed)
+    record = drive_arm(
+        arm=args.arm,
+        workspace=args.workspace,
+        seed=args.seed,
+        driver_fn=make_coder_driver() if args.live else None,
+    )
     args.out.write_text(json.dumps(record, indent=2))
     print(f"arm={record['arm']} death_checkpoint={record['death_checkpoint']} tokens={record['tokens_spent']}")
 
