@@ -18,11 +18,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function wrap() {
+function wrap(props: Partial<{ members: { agent_id: string; handle?: string | null }[] }> = {}) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) =>
     createElement(QueryClientProvider, { client: qc }, children);
-  return render(createElement(SdxRoles, { roomId: "r1" }), { wrapper });
+  return render(createElement(SdxRoles, { roomId: "r1", ...props }), { wrapper });
 }
 
 const roster = {
@@ -113,7 +113,7 @@ describe("SdxRoles (T1.5)", () => {
     const assignSpy = vi.spyOn(api, "assignSdxRole").mockResolvedValue({ ok: true } as never);
     vi.spyOn(api, "getSdxRoles").mockResolvedValue(roster);
     vi.spyOn(api, "getSdxRotationPolicies").mockResolvedValue(policies);
-    wrap(<SdxRoles roomId="r1" members={[{ agent_id: "a-9", handle: "scout-9" }]} />);
+    wrap({ members: [{ agent_id: "a-9", handle: "scout-9" }] });
     const picker = await screen.findByTestId("sdx-role-agent");
     expect(picker.tagName).toBe("SELECT");
     expect(screen.getByTestId("sdx-role-assign").textContent).toMatch(/operator intervention/);
