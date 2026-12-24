@@ -290,7 +290,7 @@ def test_make_migrate_idempotent() -> None:
     same commit."""
     _alembic("upgrade", "head")
     cur = _alembic("current")
-    assert "f6cons" in cur  # ADR-0015 F6 head: code_checkpoints (widened code-version)
+    assert "seatbrief1" in cur  # current head: EXP REQ 02 seat brief
     assert "head" in cur
 
 

@@ -264,6 +264,14 @@ P2_SCOPE: set[tuple[str, str]] = {
 # documented as minimal ops routes (§16.1 notes /api/version, docs).
 ALLOWED_EXTRA: set[tuple[str, str]] = {
     ("GET", "/api/version"),
+    # Operator-only self-management surface (native preflight / backlog /
+    # debate launch+stop / drain), intentionally off the §16.2 public table.
+    ("GET", "/api/operator/preflight"),
+    ("GET", "/api/operator/backlog"),
+    ("POST", "/api/operator/debate"),
+    ("GET", "/api/operator/debate/{id}"),
+    ("POST", "/api/operator/debate/{id}/stop"),
+    ("POST", "/api/operator/drain"),
 }
 
 
