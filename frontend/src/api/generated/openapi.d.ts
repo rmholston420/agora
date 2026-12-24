@@ -1842,6 +1842,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/operator/preflight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preflight
+         * @description Transport preflight for a seat PVID against a worker base URL.
+         */
+        get: operations["preflight_api_operator_preflight_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/operator/backlog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Backlog
+         * @description Drain pre-check: queued/running activations, open wake_items,
+         *     nonterminal runs, and today's global_social spend. Read-only.
+         */
+        get: operations["backlog_api_operator_backlog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/operator/drain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Drain
+         * @description Drain queued activations / open wake_items / (opt-in) today's
+         *     global_social spend. Dry-run by default; 400 without confirm, 409
+         *     when a live run or oversized count refuses.
+         */
+        post: operations["drain_api_operator_drain_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/operator/debate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Debate
+         * @description Validate (preflight + backlog + PVID), then spawn the debate driver.
+         */
+        post: operations["debate_api_operator_debate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/operator/debate/{launch_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Debate Status */
+        get: operations["debate_status_api_operator_debate__launch_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/operator/debate/{launch_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Debate Stop
+         * @description Operator kill switch: terminate the driver's process group (ADR-0084
+         *     stop-on-disconnect, on demand). Reports `stopped` only after the child
+         *     is actually reaped; `stop_failed` if it survives the reap window.
+         */
+        post: operations["debate_stop_api_operator_debate__launch_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2082,6 +2204,86 @@ export interface components {
             external_status: number | null;
             /** Created At */
             created_at?: string | null;
+        };
+        /**
+         * DebateRequest
+         * @description Native debate launch (docs/research/operator-debate-launch-design-2026-12-23.md).
+         *     Fail-closed: gates run in order; any failure is 409, no driver spawn.
+         */
+        DebateRequest: {
+            /** Motion */
+            motion: string;
+            /** Motion Text */
+            motion_text: string;
+            /** Arm */
+            arm: string;
+            /** Profile Version Id */
+            profile_version_id: string;
+            /**
+             * Seat Enforce
+             * @default true
+             */
+            seat_enforce: boolean;
+            /** Auditor Brief */
+            auditor_brief?: string | null;
+            /** Wall Seconds */
+            wall_seconds?: number | null;
+            /** Max Activations */
+            max_activations?: number | null;
+            /** Max Tokens */
+            max_tokens?: number | null;
+            /**
+             * Detached
+             * @default false
+             */
+            detached: boolean;
+            /**
+             * Prompt Only Ok
+             * @default false
+             */
+            prompt_only_ok: boolean;
+            /**
+             * Out Dir
+             * @default ops/research/adjudications
+             */
+            out_dir: string;
+        };
+        /**
+         * DrainRequest
+         * @description Fail-closed: dry_run defaults True; mutation needs dry_run=False
+         *     AND confirm=True. Budget reset is opt-in.
+         */
+        DrainRequest: {
+            /**
+             * Dry Run
+             * @default true
+             */
+            dry_run: boolean;
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm: boolean;
+            /**
+             * Fail Queued Activations
+             * @default true
+             */
+            fail_queued_activations: boolean;
+            /**
+             * Consume Open Wakes
+             * @default true
+             */
+            consume_open_wakes: boolean;
+            /**
+             * Reset Today Budgets
+             * @default false
+             */
+            reset_today_budgets: boolean;
+            /**
+             * Max Rows
+             * @default 1000
+             */
+            max_rows: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2528,6 +2730,11 @@ export interface components {
             mode: components["schemas"]["RoomMode"];
             /** Members */
             members: components["schemas"]["RoomMemberIn"][];
+            /**
+             * Single Seat
+             * @default false
+             */
+            single_seat: boolean;
         };
         /**
          * RoomDetail
@@ -2593,6 +2800,8 @@ export interface components {
             muted: boolean;
             /** Seat */
             seat?: string | null;
+            /** Seat Brief */
+            seat_brief?: string | null;
         };
         /** RoomMemberOut */
         RoomMemberOut: {
@@ -2612,6 +2821,8 @@ export interface components {
             muted: boolean;
             /** Seat */
             seat?: string | null;
+            /** Seat Brief */
+            seat_brief?: string | null;
         };
         /**
          * RoomMode
@@ -2625,6 +2836,33 @@ export interface components {
          * @enum {string}
          */
         RoomStatus: "idle" | "running" | "paused" | "stepping" | "completed" | "failed";
+        /**
+         * RunListItem
+         * @description U05: authoritative per-room run history — the source of truth for
+         *     rediscovering completed results after reload (active_run_id is cleared
+         *     when a run finishes).
+         */
+        RunListItem: {
+            /** Id */
+            id: string;
+            /** Room Id */
+            room_id: string;
+            state: components["schemas"]["RunState"];
+            /** Phase */
+            phase: string;
+            /** Round */
+            round: number;
+            /** Kind */
+            kind: string;
+            /** Started At */
+            started_at: string | null;
+            /** Ended At */
+            ended_at: string | null;
+            /** Stop Reason */
+            stop_reason: string | null;
+            /** Created At */
+            created_at: string;
+        };
         /** RunOut */
         RunOut: {
             /** Id */
@@ -2858,33 +3096,6 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
-        };
-        /**
-         * RunListItem
-         * @description U05: authoritative per-room run history — the source of truth for
-         *     rediscovering completed results after reload (active_run_id is cleared
-         *     when a run finishes).
-         */
-        RunListItem: {
-            /** Id */
-            id: string;
-            /** Room Id */
-            room_id: string;
-            state: components["schemas"]["RunState"];
-            /** Phase */
-            phase: string;
-            /** Round */
-            round: number;
-            /** Kind */
-            kind: string;
-            /** Started At */
-            started_at: string | null;
-            /** Ended At */
-            ended_at: string | null;
-            /** Stop Reason */
-            stop_reason: string | null;
-            /** Created At */
-            created_at: string;
         };
     };
     responses: never;
@@ -6008,6 +6219,186 @@ export interface operations {
             };
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preflight_api_operator_preflight_get: {
+        parameters: {
+            query: {
+                pvid: string;
+                worker_url?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    backlog_api_operator_backlog_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    drain_api_operator_drain_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrainRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    debate_api_operator_debate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DebateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    debate_status_api_operator_debate__launch_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                launch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    debate_stop_api_operator_debate__launch_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                launch_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
