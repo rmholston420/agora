@@ -203,6 +203,35 @@ async def fetch_close_metrics(run_id: str, room_id: str) -> dict:
                     )
                 )
             ).fetchall()
+            # Citation diversity (structured capture: post_citations ->
+            # passages -> source_versions -> sources, scoped to this
+            # run). Same definition as eval/collect.py's domains_unique
+            # / max_citations_per_source, post_citations surface only;
+            # evidence_links are not yet persisted for forum runs.
+            cited = (
+                "SELECT pc.passage_id FROM post_citations pc "
+                "JOIN posts p ON p.id = pc.post_id WHERE p.run_id='" + run_id + "'"
+            )
+            dom_rows = (
+                await conn.execute(
+                    text(
+                        "SELECT DISTINCT s.domain FROM (" + cited + ") cited "
+                        "JOIN passages pg ON pg.id = cited.passage_id "
+                        "JOIN source_versions sv ON sv.id = pg.source_version_id "
+                        "JOIN sources s ON s.id = sv.source_id;"
+                    )
+                )
+            ).fetchall()
+            per_src = (
+                await conn.execute(
+                    text(
+                        "SELECT sv.source_id, count(*) FROM (" + cited + ") cited "
+                        "JOIN passages pg ON pg.id = cited.passage_id "
+                        "JOIN source_versions sv ON sv.id = pg.source_version_id "
+                        "GROUP BY sv.source_id;"
+                    )
+                )
+            ).fetchall()
     finally:
         await eng.dispose()
 
@@ -213,6 +242,11 @@ async def fetch_close_metrics(run_id: str, room_id: str) -> dict:
         "wall_seconds": round(float(run_row[1]), 1) if run_row and run_row[1] is not None else None,
         "wall_minutes": round(float(run_row[1]) / 60.0, 1) if run_row and run_row[1] is not None else None,
         "post_count": post_row[0] if post_row else None,
+        "citation_diversity": {
+            "domains_unique": len([d for d in (r[0] for r in dom_rows) if d]),
+            "shared_origin_max_citations": max((r[1] for r in per_src), default=0),
+            "citations_total": sum(r[1] for r in per_src),
+        },
         "model_calls": {
             "count": tok_row[0] if tok_row else 0,
             "prompt_tokens": int(tok_row[1] or 0) if tok_row else 0,
