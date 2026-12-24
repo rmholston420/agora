@@ -169,6 +169,8 @@ describe("Forum — post rendering (§17.2 kinds + peer-hidden draft label)", ()
   it("shows the reply target for a reply post", async () => {
     await openThread();
     expect(screen.getByTestId("post-p2")).toHaveTextContent("↳ reply to p1");
+    // U13: reply target is a jump link to the parent post, not a dead code chip
+    expect(screen.getByTestId("reply-link-p2")).toHaveAttribute("href", "#p1");
   });
 
   it("surfaces a post-list failure as an alert", async () => {

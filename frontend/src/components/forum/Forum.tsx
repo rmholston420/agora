@@ -151,6 +151,7 @@ function ForumPostItem({ post, animate = false }: { post: ForumPost; animate?: b
   const bodyHtml = highlightHtml(renderMarkdown(post.body), quotes);
   return (
     <li
+      id={post.id}
       data-testid={`post-${post.id}`}
       data-kind={post.kind}
       data-visibility={post.visibility}
@@ -174,7 +175,20 @@ function ForumPostItem({ post, animate = false }: { post: ForumPost; animate?: b
       </header>
       {post.reply_target && (
         <p className="muted">
-          ↳ reply to <code>{post.reply_target.slice(0, 8)}</code>
+          ↳ reply to{" "}
+          <a
+            href={`#${post.reply_target}`}
+            data-testid={`reply-link-${post.id}`}
+            onClick={(e) => {
+              const target = document.getElementById(post.reply_target as string);
+              if (target) {
+                e.preventDefault();
+                target.scrollIntoView({ behavior: "smooth", block: "center" });
+              }
+            }}
+          >
+            <code>{post.reply_target.slice(0, 8)}</code>
+          </a>
         </p>
       )}
       <div className="post-body" data-testid={`post-body-${post.id}`} dangerouslySetInnerHTML={{ __html: bodyHtml }} />

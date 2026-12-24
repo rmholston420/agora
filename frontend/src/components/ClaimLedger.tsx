@@ -142,15 +142,7 @@ function ClaimBody({ claimId, d }: { claimId: string; d: import("../api/client")
           <summary>Evidence</summary>
           <ol className="ledger-list">
             {d.evidence.map((e) => (
-              <li key={e.id} data-verification={e.verification ?? "unchecked"}>
-                <span className={`citation-badge citation-badge--${e.verification ?? "unchecked"}`}>
-                  {e.verification ?? "unchecked"}
-                </span>{" "}
-                <span className="muted">
-                  {e.relation ?? "cites"} · passage {e.passage_id.slice(0, 8)}
-                </span>
-                {e.quote && <em> “{e.quote}”</em>}
-              </li>
+              <EvidenceRow key={e.id} evidence={e} />
             ))}
           </ol>
         </details>
@@ -172,6 +164,52 @@ function ClaimBody({ claimId, d }: { claimId: string; d: import("../api/client")
         </details>
       )}
     </>
+  );
+}
+
+/** U13: evidence rows drill down to the stored passage — the exact text,
+ * its source version, and the verification mode recorded for the link. */
+function EvidenceRow({ evidence: e }: { evidence: import("../api/client").ClaimEvidenceOut }) {
+  const [open, setOpen] = useState(false);
+  const passage = useQuery({
+    queryKey: ["passage", e.passage_id],
+    queryFn: ({ signal }) => api.getPassage(e.passage_id, signal),
+    enabled: open,
+    staleTime: 10_000,
+  });
+  return (
+    <li data-verification={e.verification ?? "unchecked"}>
+      <span className={`citation-badge citation-badge--${e.verification ?? "unchecked"}`}>
+        {e.verification ?? "unchecked"}
+      </span>{" "}
+      <span className="muted">
+        {e.relation ?? "cites"} · passage {e.passage_id.slice(0, 8)}
+      </span>
+      {e.quote && <em> “{e.quote}”</em>}{" "}
+      <button
+        type="button"
+        data-testid={`evidence-passage-${e.id}`}
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        {open ? "Hide passage" : "Show passage"}
+      </button>
+      {open && (
+        <div data-testid={`passage-${e.id}`}>
+          {passage.isLoading && <p className="muted">Loading passage…</p>}
+          {passage.isError && <p role="alert">Passage unavailable.</p>}
+          {passage.data && (
+            <>
+              <blockquote>{passage.data.text}</blockquote>
+              <p className="muted">
+                source version {passage.data.source_version_id} · ordinal {passage.data.ordinal} · chars{" "}
+                {passage.data.char_start}–{passage.data.char_end}
+              </p>
+            </>
+          )}
+        </div>
+      )}
+    </li>
   );
 }
 

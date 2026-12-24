@@ -97,6 +97,28 @@ describe("ClaimLedger", () => {
     expect(await screen.findByTestId("claim-empty")).toHaveTextContent("No claims yet.");
   });
 
+  it("U13: evidence rows drill down to the stored passage", async () => {
+    const getPassage = vi.spyOn(api, "getPassage").mockResolvedValue({
+      id: "p12345678", source_version_id: "sv1", ordinal: 3,
+      text: "Full stored passage text: the evidence shows adapters matter.",
+      char_start: 10, char_end: 55, prev_id: null, next_id: null,
+      provenance: { source_id: "src1", url: null, title: null, fetched_at: null, fetch_status: "ok" },
+      citations: [],
+    } as never);
+    vi.spyOn(api, "listClaims").mockResolvedValue({
+      room_id: "r1", items: [item("c1")], next_cursor: null, has_more: false,
+    } as never);
+    vi.spyOn(api, "getClaim").mockResolvedValue(detail("c1"));
+    wrap(<ClaimLedger roomId="r1" />);
+    await userEvent.click(await screen.findByTestId("claim-open-c1"));
+    await screen.findByTestId("claim-detail-c1");
+    const ev = screen.getByTestId("evidence-passage-c1-e1");
+    expect(getPassage).not.toHaveBeenCalled();
+    await userEvent.click(ev);
+    expect(await screen.findByText("Full stored passage text: the evidence shows adapters matter.")).toBeTruthy();
+    expect(getPassage).toHaveBeenCalledWith("p12345678", expect.anything());
+  });
+
   it("renders rows with status badges and a count", async () => {
     vi.spyOn(api, "listClaims").mockResolvedValue({
       room_id: "r1",
