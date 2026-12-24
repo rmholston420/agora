@@ -1,0 +1,79 @@
+{
+  "motion": "04",
+  "arm": "independent_briefs",
+  "role_seats": [
+    {
+      "enum_role": "investigator",
+      "seat": "defender"
+    },
+    {
+      "enum_role": "critic",
+      "seat": "challenger"
+    },
+    {
+      "enum_role": "auditor",
+      "seat": "evidence-auditor"
+    },
+    {
+      "enum_role": "synthesizer",
+      "seat": "synthesizer"
+    }
+  ],
+  "room_id": "01a2a541-3c05-7593-810a-0983587396b3",
+  "run_id": "01a2a541-4215-75da-81b6-b2307a6b3eba",
+  "profile_version_id": "01a29721-bf95-76a8-8029-20747be084c0",
+  "auditor_brief_sha256": "3af72ad0b8da0e431f5657ad1d6c29577efd48bc87f02679d0bc6b5e334f4227",
+  "final_state": "failed",
+  "t_launch": 1798068847.200482,
+  "t_end": 1798069901.0659416,
+  "wall_seconds": 1053.9,
+  "ceiling_tokens": 5000000,
+  "ceiling_wall_s": 600,
+  "ceiling_activations": 12,
+  "transcript": "/tmp/debate-04-independent_briefs/04-transcript.md",
+  "seat_telemetry": {
+    "n": 5,
+    "counts": {
+      "in_seat": 5,
+      "crosstalk": 0,
+      "drift": 0,
+      "other": 0
+    },
+    "in_seat_rate": 1.0,
+    "crosstalk_rate": 0.0,
+    "drift_rate": 0.0,
+    "other_rate": 0.0,
+    "per_post": [
+      {
+        "author": "01a2a541-3ab1-74c9-870b-e04f9a23eb6d",
+        "seat": "opposition",
+        "label": "opposition",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a2a541-3bae-76da-8465-660bad9ee258",
+        "seat": "synthesizer",
+        "label": "synthesizer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a2a541-3b2d-70f1-84f7-6c1f1b4d31e7",
+        "seat": "experimental-reviewer",
+        "label": "experimental-reviewer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a2a541-3ab1-74c9-870b-e04f9a23eb6d",
+        "seat": "opposition",
+        "label": "opposition",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a2a541-3bae-76da-8465-660bad9ee258",
+        "seat": "synthesizer",
+        "label": "synthesizer",
+        "class": "in_seat"
+      }
+    ]
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "motion": "06",
+  "arm": "default",
+  "role_seats": [
+    {
+      "enum_role": "investigator",
+      "seat": "defender"
+    },
+    {
+      "enum_role": "critic",
+      "seat": "challenger"
+    },
+    {
+      "enum_role": "auditor",
+      "seat": "evidence-auditor"
+    },
+    {
+      "enum_role": "synthesizer",
+      "seat": "synthesizer"
+    }
+  ],
+  "room_id": "01a2a57a-226d-7d35-8756-dddebe87e5fd",
+  "run_id": "01a2a57a-2468-7d3e-8583-1decf702906d",
+  "profile_version_id": "01a29721-bf95-76a8-8029-20747be084c0",
+  "auditor_brief_sha256": "66c118fe206f5e42ddde2c934065e33805ec0e21f5191c879051455eb12ba35b",
+  "final_state": "failed",
+  "t_launch": 1798072575.106731,
+  "t_end": 1798073841.8251524,
+  "wall_seconds": 1266.7,
+  "ceiling_tokens": 5000000,
+  "ceiling_wall_s": 600,
+  "ceiling_activations": 12,
+  "transcript": "/tmp/debate-06-default/06-transcript.md",
+  "seat_telemetry": {
+    "n": 2,
+    "counts": {
+      "in_seat": 2,
+      "crosstalk": 0,
+      "drift": 0,
+      "other": 0
+    },
+    "in_seat_rate": 1.0,
+    "crosstalk_rate": 0.0,
+    "drift_rate": 0.0,
+    "other_rate": 0.0,
+    "per_post": [
+      {
+        "author": "01a2a57a-2231-79af-8564-f0634a6f001c",
+        "seat": "experimental-reviewer",
+        "label": "experimental-reviewer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a2a57a-220d-7a1b-8253-246f044b0466",
+        "seat": "opposition",
+        "label": "opposition",
+        "class": "in_seat"
+      }
+    ]
+  }
+}

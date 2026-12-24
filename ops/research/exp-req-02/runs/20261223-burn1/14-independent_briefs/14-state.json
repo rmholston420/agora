@@ -1,0 +1,79 @@
+{
+  "motion": "14",
+  "arm": "independent_briefs",
+  "role_seats": [
+    {
+      "enum_role": "investigator",
+      "seat": "defender"
+    },
+    {
+      "enum_role": "critic",
+      "seat": "challenger"
+    },
+    {
+      "enum_role": "auditor",
+      "seat": "evidence-auditor"
+    },
+    {
+      "enum_role": "synthesizer",
+      "seat": "synthesizer"
+    }
+  ],
+  "room_id": "01a2a62e-18b9-7975-81cd-584061f25593",
+  "run_id": "01a2a62e-1acf-7c1e-8265-eabc4243903c",
+  "profile_version_id": "01a29721-bf95-76a8-8029-20747be084c0",
+  "auditor_brief_sha256": "0c01e2d973ea65ed7d99ef067fa451a8b5568ca29169f9b32f0a31f9f63a43ea",
+  "final_state": "completed",
+  "t_launch": 1798084369.1282108,
+  "t_end": 1798084944.8018377,
+  "wall_seconds": 575.7,
+  "ceiling_tokens": 5000000,
+  "ceiling_wall_s": 600,
+  "ceiling_activations": 12,
+  "transcript": "/tmp/debate-14-independent_briefs/14-transcript.md",
+  "seat_telemetry": {
+    "n": 5,
+    "counts": {
+      "in_seat": 5,
+      "crosstalk": 0,
+      "drift": 0,
+      "other": 0
+    },
+    "in_seat_rate": 1.0,
+    "crosstalk_rate": 0.0,
+    "drift_rate": 0.0,
+    "other_rate": 0.0,
+    "per_post": [
+      {
+        "author": "01a2a62e-1855-709d-80f2-af70d6eec985",
+        "seat": "opposition",
+        "label": "opposition",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a2a62e-1879-755d-81e9-985f618122cc",
+        "seat": "experimental-reviewer",
+        "label": "experimental-reviewer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a2a62e-1879-755d-81e9-985f618122cc",
+        "seat": "experimental-reviewer",
+        "label": "experimental-reviewer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a2a62e-1879-755d-81e9-985f618122cc",
+        "seat": "experimental-reviewer",
+        "label": "experimental-reviewer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a2a62e-1832-7f64-8713-43bb2bf38ef2",
+        "seat": "affirmative",
+        "label": "affirmative",
+        "class": "in_seat"
+      }
+    ]
+  }
+}

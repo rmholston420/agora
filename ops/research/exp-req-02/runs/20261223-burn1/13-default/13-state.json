@@ -1,0 +1,97 @@
+{
+  "motion": "13",
+  "arm": "default",
+  "role_seats": [
+    {
+      "enum_role": "investigator",
+      "seat": "defender"
+    },
+    {
+      "enum_role": "critic",
+      "seat": "challenger"
+    },
+    {
+      "enum_role": "auditor",
+      "seat": "evidence-auditor"
+    },
+    {
+      "enum_role": "synthesizer",
+      "seat": "synthesizer"
+    }
+  ],
+  "room_id": "01a2a5f0-79bf-73e6-858e-f370f818c42b",
+  "run_id": "01a2a5f0-7bc5-70cc-836d-15a32d732a3c",
+  "profile_version_id": "01a29721-bf95-76a8-8029-20747be084c0",
+  "auditor_brief_sha256": "6ebb23af6881857af608009afc164ff89d42b8b27d2a3e2d98e00ca1938cf3fa",
+  "final_state": "failed",
+  "t_launch": 1798080330.7209442,
+  "t_end": 1798081617.4856222,
+  "wall_seconds": 1286.8,
+  "ceiling_tokens": 5000000,
+  "ceiling_wall_s": 600,
+  "ceiling_activations": 12,
+  "transcript": "/tmp/debate-13-default/13-transcript.md",
+  "seat_telemetry": {
+    "n": 8,
+    "counts": {
+      "in_seat": 8,
+      "crosstalk": 0,
+      "drift": 0,
+      "other": 0
+    },
+    "in_seat_rate": 1.0,
+    "crosstalk_rate": 0.0,
+    "drift_rate": 0.0,
+    "other_rate": 0.0,
+    "per_post": [
+      {
+        "author": "01a2a5f0-7963-797d-80cb-2dd63c4ebb66",
+        "seat": "opposition",
+        "label": "opposition",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a2a5f0-7985-7aed-8654-d7c4d1fd084e",
+        "seat": "experimental-reviewer",
+        "label": "experimental-reviewer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a2a5f0-7985-7aed-8654-d7c4d1fd084e",
+        "seat": "experimental-reviewer",
+        "label": "experimental-reviewer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a2a5f0-7963-797d-80cb-2dd63c4ebb66",
+        "seat": "opposition",
+        "label": "opposition",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a2a5f0-7963-797d-80cb-2dd63c4ebb66",
+        "seat": "opposition",
+        "label": "opposition",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a2a5f0-7985-7aed-8654-d7c4d1fd084e",
+        "seat": "experimental-reviewer",
+        "label": "experimental-reviewer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a2a5f0-79a7-703d-8757-64e523d9f3ce",
+        "seat": "synthesizer",
+        "label": "synthesizer",
+        "class": "in_seat"
+      },
+      {
+        "author": "01a2a5f0-793e-7977-865d-4c09790309ba",
+        "seat": "affirmative",
+        "label": "affirmative",
+        "class": "in_seat"
+      }
+    ]
+  }
+}

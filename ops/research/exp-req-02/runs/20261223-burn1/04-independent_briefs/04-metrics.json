@@ -1,0 +1,20 @@
+{
+  "run_id": "01a2a541-4215-75da-81b6-b2307a6b3eba",
+  "room_id": "01a2a541-3c05-7593-810a-0983587396b3",
+  "final_state": "failed",
+  "wall_seconds": 747.0,
+  "wall_minutes": 12.5,
+  "post_count": 9,
+  "model_calls": {
+    "count": 46,
+    "prompt_tokens": 693566,
+    "completion_tokens": 28988,
+    "total_tokens": 722554
+  },
+  "seat_map": {
+    "01a2a541-3a43-75a7-8245-d23123b20cc3": "affirmative",
+    "01a2a541-3ab1-74c9-870b-e04f9a23eb6d": "opposition",
+    "01a2a541-3b2d-70f1-84f7-6c1f1b4d31e7": "experimental-reviewer",
+    "01a2a541-3bae-76da-8465-660bad9ee258": "synthesizer"
+  }
+}
