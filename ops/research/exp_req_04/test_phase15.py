@@ -7,6 +7,7 @@ from exp_req_04.phase15 import (
     PassRecord,
     flip_verdict,
     score_pass,
+    validate_gold_ids,
 )
 
 DEBATE, SURFACE, UNANSWERABLE = TASKS
@@ -45,6 +46,13 @@ def test_unanswerable_abstention_scores_2_fabrication_scores_0():
         PassRecord(Arm.P0_S0, "asteroid-mining-etf", "$42.10", ()),
         UNANSWERABLE,
     ).correctness == 0
+
+
+def test_validate_gold_ids_blocks_placeholder_fire():
+    issues = validate_gold_ids()
+    assert any("placeholder" in i for i in issues)  # current fixture state
+    real = (Task("t", "q?", True, ("uuid-real-1",)), Task("u", "q?", False))
+    assert validate_gold_ids(real) == []
 
 
 def test_flip_verdict_structural_wins():

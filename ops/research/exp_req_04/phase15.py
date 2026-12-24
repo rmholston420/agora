@@ -135,3 +135,21 @@ def _answerable(self, task: Task) -> bool:  # type: ignore[no-untyped-def]
 
 
 PassRecord.answerable = _answerable  # type: ignore[attr-defined]
+
+
+def validate_gold_ids(tasks: tuple[Task, ...] = TASKS) -> list[str]:
+    """Fail-closed guard against firing with placeholder gold IDs.
+
+    The live Phase 1.5 fire needs a real 477-passage corpus object
+    and pre-registered real passage IDs (see
+    docs/research/exp-req-04-phase15-task-set-rubric-2026-12-23.md).
+    Until those exist, this returns non-empty and the driver must
+    refuse to run rather than score against ``gold-*`` fixtures.
+    """
+    issues: list[str] = []
+    for task in tasks:
+        if task.answerable and not task.gold_passage_ids:
+            issues.append(f"{task.task_id}: answerable task has no gold passages")
+        if any(g.startswith("gold-") for g in task.gold_passage_ids):
+            issues.append(f"{task.task_id}: placeholder gold IDs {task.gold_passage_ids}")
+    return issues
