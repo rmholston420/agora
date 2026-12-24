@@ -32,7 +32,7 @@
   --fg: #e8ecf2;
   --fg-2: #a8b1bd;
   --muted: #79828e;
-  --faint: #535c68;
+  --faint: #75808f; /* placeholders only; 4.88:1 on #0a0c10, 4.53:1 on #12161c (U16) */
 
   /* borders — semi-transparent white, not solid gray */
   --border: rgba(255, 255, 255, 0.08);
