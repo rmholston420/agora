@@ -8,8 +8,8 @@
  * here, sent only in the POST /api/session header, and never stored
  * (the session lives in the HttpOnly cookie).
  */
-import { useEffect, useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import { GlobalControls } from "../components/GlobalControls";
@@ -25,6 +25,14 @@ export function AppLayout() {
   const [attempt, setAttempt] = useState(0);
   const expertMode = useUiStore((s) => s.expertMode);
   const toggleExpertMode = useUiStore((s) => s.toggleExpertMode);
+  const mainRef = useRef<HTMLElement>(null);
+  const location = useLocation();
+
+  // U14: move keyboard focus to the main landmark on navigation so screen
+  // readers and keyboard users land on new content, not stale chrome.
+  useEffect(() => {
+    if (sessionState === "authenticated") mainRef.current?.focus({ preventScroll: true });
+  }, [location.pathname, sessionState]);
 
   useEffect(() => {
     let alive = true;
@@ -45,6 +53,9 @@ export function AppLayout() {
 
   return (
     <div>
+      <a href="#main" data-testid="skip-to-content">
+        Skip to content
+      </a>
       <nav className="nav" aria-label="main">
         <span className="nav-brand">Agora</span>
         <NavLink to="/" end data-testid="nav-rooms">
@@ -86,7 +97,9 @@ export function AppLayout() {
       ) : sessionState === "signed-out" ? (
         <SignInCard onSignedIn={() => setSessionState("authenticated")} />
       ) : (
-        <Outlet />
+        <main id="main" tabIndex={-1} ref={mainRef}>
+          <Outlet />
+        </main>
       )}
       <ToastHost />
     </div>

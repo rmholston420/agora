@@ -90,6 +90,17 @@ describe("AppLayout", () => {
     expect(ensure).toHaveBeenCalledTimes(2);
   });
 
+  it("U14: renders a skip-to-content link into the main landmark", async () => {
+    vi.spyOn(api, "ensureSession").mockResolvedValue(true);
+    vi.spyOn(api, "getGlobalState").mockResolvedValue(gs);
+    vi.spyOn(api, "gpuTelemetry").mockResolvedValue([] as never);
+    wrap();
+    await screen.findByTestId("outlet");
+    const skip = screen.getByTestId("skip-to-content");
+    expect(skip.getAttribute("href")).toBe("#main");
+    expect(document.getElementById("main")).toBeTruthy();
+  });
+
   it("signs in with the operator token (sent to createSession, never stored)", async () => {
     vi.spyOn(api, "ensureSession").mockResolvedValue(false);
     const createSession = vi.spyOn(api, "createSession").mockResolvedValue(undefined);

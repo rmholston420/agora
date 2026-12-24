@@ -6,7 +6,7 @@
  * disclaimer, spec §9.2).
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
@@ -83,6 +83,17 @@ function wrap() {
 }
 
 describe("SdxStanding (T5.1)", () => {
+  it("U14: standing detail opens from a named keyboard-operable expand button", async () => {
+    vi.spyOn(api, "getSdxStanding").mockResolvedValue(standingPage);
+    wrap();
+    const btn = await screen.findByTestId("sdx-standing-expand-a1");
+    expect(btn.tagName).toBe("BUTTON");
+    expect(btn).toHaveAttribute("aria-expanded", "false");
+    expect(btn).toHaveAccessibleName(/Show details for/);
+    fireEvent.click(btn);
+    expect(btn).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("renders one row per agent with axes as rate + count/total + sample size", async () => {
     vi.spyOn(api, "getSdxStanding").mockResolvedValue(standingPage);
     wrap();

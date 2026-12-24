@@ -204,14 +204,17 @@ export function SdxStanding({ roomId }: { roomId: string }) {
         </thead>
         <tbody>
           {page.agents.map((a) => (
-            <tr
-              key={a.agent_id}
-              data-testid={`sdx-standing-agent-${a.agent_id}`}
-              style={{ cursor: "pointer" }}
-              onClick={() => setExpandedAgent(expandedAgent === a.agent_id ? null : a.agent_id)}
-            >
+            <tr key={a.agent_id} data-testid={`sdx-standing-agent-${a.agent_id}`}>
               <td>
-                {a.agent_name || a.agent_id.slice(0, 8)}{" "}
+                <button
+                  type="button"
+                  data-testid={`sdx-standing-expand-${a.agent_id}`}
+                  aria-expanded={expandedAgent === a.agent_id}
+                  aria-label={`${expandedAgent === a.agent_id ? "Hide" : "Show"} details for ${a.agent_name || a.agent_id.slice(0, 8)}`}
+                  onClick={() => setExpandedAgent(expandedAgent === a.agent_id ? null : a.agent_id)}
+                >
+                  {a.agent_name || a.agent_id.slice(0, 8)}
+                </button>{" "}
                 <span className="muted" title={a.formula_version}>
                   ({a.formula_version})
                 </span>
