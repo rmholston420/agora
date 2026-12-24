@@ -72,6 +72,13 @@ describe("ControlRail — availability + disabled reasons (§17.3)", () => {
     wrap("completed");
     expect(screen.getByTestId("control-stop")).toBeDisabled();
   });
+  it("U09: plain-language labels and a visible disabled reason", () => {
+    wrap("idle", false);
+    expect(screen.getByTestId("control-pause")).toHaveTextContent("Pause discussion");
+    expect(screen.getByLabelText("Run one work unit")).toBe(screen.getByTestId("control-step"));
+    expect(screen.getByTestId("control-stop")).toBeDisabled();
+    expect(screen.getByTestId("control-reason-stop")).toHaveTextContent(/no active run/i);
+  });
 });
 
 describe("ControlRail — acknowledged server state (no optimistic flip)", () => {
@@ -81,7 +88,7 @@ describe("ControlRail — acknowledged server state (no optimistic flip)", () =>
     await userEvent.click(screen.getByTestId("control-pause"));
     // Busy indicator appears while in flight; ack reflects the SERVER response.
     const ack = await screen.findByTestId("control-ack");
-    expect(ack).toHaveTextContent("pause acknowledged: paused (epoch 4)");
+    expect(ack).toHaveTextContent("Pause discussion acknowledged: paused (control epoch 4)");
     expect(screen.queryByTestId("control-busy")).toBeNull(); // resolved by now
     expect(api.roomCommand).toHaveBeenCalledWith("r1", "pause");
   });
@@ -100,6 +107,6 @@ describe("ControlRail — acknowledged server state (no optimistic flip)", () =>
     wrap("running");
     await userEvent.click(screen.getByTestId("control-pause"));
     const ack = await screen.findByTestId("control-ack");
-    expect(ack).toHaveTextContent("pause acknowledged: running (epoch 0)");
+    expect(ack).toHaveTextContent("Pause discussion acknowledged: running (control epoch 0)");
   });
 });

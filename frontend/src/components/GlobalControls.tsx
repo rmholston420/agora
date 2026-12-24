@@ -99,8 +99,14 @@ export function GlobalControls() {
         }
         onClick={() => void act("kill")}
       >
-        Kill
+        Stop all discussions
       </button>
+      {busy !== null || unknown || held ? (
+        <span className="muted" data-testid="global-kill-reason">
+          {" "}
+          ({busy !== null ? "a global action is in flight" : unknown ? "waiting for server state" : "a hold is already active"})
+        </span>
+      ) : null}
       <button
         type="button"
         data-testid="global-clear-hold"
@@ -108,8 +114,14 @@ export function GlobalControls() {
         title={held ? "release the scheduling hold" : "no hold to release"}
         onClick={() => void act("clear")}
       >
-        Release
+        Release hold
       </button>
+      {busy !== null || unknown || !held ? (
+        <span className="muted" data-testid="global-clear-reason">
+          {" "}
+          ({busy !== null ? "a global action is in flight" : unknown ? "waiting for server state" : "no hold to release — releasing a hold does not restart stopped work"})
+        </span>
+      ) : null}
       {error !== null && (
         <span role="alert" data-testid="global-controls-error">
           {error}

@@ -28,6 +28,14 @@ interface Ack {
 
 const ORDER: ControlKind[] = ["pause", "step", "resume", "stop"];
 
+// U09: plain-language labels; the raw control kind stays the wire value.
+const LABELS: Record<ControlKind, string> = {
+  pause: "Pause discussion",
+  step: "Run one work unit",
+  resume: "Resume discussion",
+  stop: "Stop discussion",
+};
+
 export function ControlRail({ roomId, status, hasRun, held }: Props) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState<ControlKind | null>(null);
@@ -65,28 +73,37 @@ export function ControlRail({ roomId, status, hasRun, held }: Props) {
       {ORDER.map((kind) => {
         const c = avail[kind];
         const disabled = !c.enabled || busy !== null;
+        const reason = busy !== null ? "a command is in flight" : c.reason;
         return (
-          <button
-            key={kind}
-            type="button"
-            data-testid={`control-${kind}`}
-            disabled={disabled}
-            title={c.reason ?? undefined}
-            aria-disabled={disabled}
-            onClick={() => void send(kind)}
-          >
-            {kind}
-          </button>
+          <span key={kind}>
+            <button
+              type="button"
+              data-testid={`control-${kind}`}
+              disabled={disabled}
+              title={reason ?? undefined}
+              aria-disabled={disabled}
+              aria-label={LABELS[kind]}
+              onClick={() => void send(kind)}
+            >
+              {LABELS[kind]}
+            </button>
+            {disabled && reason !== null && (
+              <span className="muted" data-testid={`control-reason-${kind}`}>
+                {" "}
+                ({reason})
+              </span>
+            )}
+          </span>
         );
       })}
       {busy !== null && (
         <span className="muted" data-testid="control-busy" role="status">
-          {busy}…
+          {LABELS[busy]}…
         </span>
       )}
       {ack !== null && (
         <span className="muted" data-testid="control-ack">
-          {ack.command} acknowledged: {ack.status} (epoch {ack.epoch})
+          {LABELS[ack.command as ControlKind] ?? ack.command} acknowledged: {ack.status} (control epoch {ack.epoch})
         </span>
       )}
       {error !== null && (
