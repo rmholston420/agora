@@ -255,6 +255,15 @@ describe("RoomWizard", () => {
     await screen.findByTestId("start-run");
   });
 
+  it("U15: member fields and remove actions have row-context accessible names", async () => {
+    wrap();
+    await screen.findByTestId("member-agent-0");
+    expect(screen.getByLabelText("Agent for member 1")).toBeTruthy();
+    expect(screen.getByLabelText("Role for member 2")).toBeTruthy();
+    expect(screen.getByLabelText("Stance for member 3")).toBeTruthy();
+    expect(screen.getByLabelText("Remove member 1")).toBeTruthy();
+  });
+
   it("U02: a generic create failure stays visible and preserves input", async () => {
     wrap();
     vi.spyOn(api, "createRoom").mockRejectedValue(

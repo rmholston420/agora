@@ -357,6 +357,7 @@ function OperatorComposer({ roomId, hasRun }: { roomId: string; hasRun: boolean 
       <h2>Composer</h2>
       <textarea
         data-testid="composer-text"
+        aria-label="Message the room (operator note)"
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder="Message the room (operator note)…"

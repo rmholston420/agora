@@ -305,6 +305,7 @@ export function RoomWizard() {
                   <td>
                     <select
                       data-testid={`member-agent-${i}`}
+                      aria-label={`Agent for member ${i + 1}`}
                       value={m.agentId}
                       disabled={createdRoomId !== null}
                       onChange={(e) =>
@@ -322,6 +323,7 @@ export function RoomWizard() {
                   <td>
                     <select
                       data-testid={`member-role-${i}`}
+                      aria-label={`Role for member ${i + 1}`}
                       value={m.role}
                       disabled={createdRoomId !== null}
                       onChange={(e) =>
@@ -340,6 +342,7 @@ export function RoomWizard() {
                   <td>
                     <input
                       data-testid={`member-stance-${i}`}
+                      aria-label={`Stance for member ${i + 1}`}
                       value={m.stance ?? ""}
                       disabled={
                         createdRoomId !== null || m.role !== "investigator"
@@ -353,6 +356,7 @@ export function RoomWizard() {
                     <button
                       className="btn btn-danger"
                       data-testid={`member-remove-${i}`}
+                      aria-label={`Remove member ${i + 1}`}
                       disabled={createdRoomId !== null || members.length <= 1}
                       onClick={() => {
                         setServerIssues(null);

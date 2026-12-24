@@ -280,18 +280,18 @@ function CreateProposalForm({
       {open && (
         <div className="proposal-create-form" data-testid="proposal-create-form">
           <MemberSelect members={members} value={agentId} onChange={setAgentId} />
-          <input data-testid="create-title" placeholder="title" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input data-testid="create-title" aria-label="Proposal title" placeholder="title" value={title} onChange={(e) => setTitle(e.target.value)} />
           <textarea
-            data-testid="create-question"
+            data-testid="create-question" aria-label="Proposal question"
             placeholder="the question to resolve (min 20 chars)"
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
           />
-          <input data-testid="create-motivation" placeholder="motivation" value={motivation} onChange={(e) => setMotivation(e.target.value)} />
-          <input data-testid="create-expected" placeholder="expected value" value={expectedValue} onChange={(e) => setExpectedValue(e.target.value)} />
-          <input data-testid="create-scope" placeholder="scope" value={scope} onChange={(e) => setScope(e.target.value)} />
-          <input data-testid="create-method" placeholder="suggested method" value={method} onChange={(e) => setMethod(e.target.value)} />
-          <input data-testid="create-outcome" placeholder="requested outcome" value={outcome} onChange={(e) => setOutcome(e.target.value)} />
+          <input data-testid="create-motivation" aria-label="Proposal motivation" placeholder="motivation" value={motivation} onChange={(e) => setMotivation(e.target.value)} />
+          <input data-testid="create-expected" aria-label="Proposal expected value" placeholder="expected value" value={expectedValue} onChange={(e) => setExpectedValue(e.target.value)} />
+          <input data-testid="create-scope" aria-label="Proposal scope" placeholder="scope" value={scope} onChange={(e) => setScope(e.target.value)} />
+          <input data-testid="create-method" aria-label="Proposal suggested method" placeholder="suggested method" value={method} onChange={(e) => setMethod(e.target.value)} />
+          <input data-testid="create-outcome" aria-label="Proposal requested outcome" placeholder="requested outcome" value={outcome} onChange={(e) => setOutcome(e.target.value)} />
           <label>
             <span className="muted">requested mode</span>{" "}
             <select value={mode} onChange={(e) => setMode(e.target.value as "research" | "debate")}>
@@ -421,7 +421,7 @@ function ProposalCard({
         {(state === "draft" || state === "discussion") && (
           <>
             <input
-              data-testid="rationale-input"
+              data-testid="rationale-input" aria-label="Withdraw rationale"
               placeholder="withdraw rationale (min 10 chars)"
               value={rationale}
               onChange={(e) => setRationale(e.target.value)}
@@ -508,13 +508,13 @@ function ReviseProposalForm({
       </button>
       {open && (
         <div className="proposal-revise" data-testid="proposal-revise">
-          <input data-testid="revise-title" placeholder="title" value={title} onChange={(e) => setTitle(e.target.value)} />
-          <textarea data-testid="revise-question" placeholder="question (min 20 chars)" value={question} onChange={(e) => setQuestion(e.target.value)} />
-          <input data-testid="revise-motivation" placeholder="motivation" value={motivation} onChange={(e) => setMotivation(e.target.value)} />
-          <input data-testid="revise-expected" placeholder="expected value" value={expectedValue} onChange={(e) => setExpectedValue(e.target.value)} />
-          <input data-testid="revise-scope" placeholder="scope" value={scope} onChange={(e) => setScope(e.target.value)} />
-          <input data-testid="revise-method" placeholder="suggested method" value={method} onChange={(e) => setMethod(e.target.value)} />
-          <input data-testid="revise-outcome" placeholder="requested outcome" value={outcome} onChange={(e) => setOutcome(e.target.value)} />
+          <input data-testid="revise-title" aria-label="Revision title" placeholder="title" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <textarea data-testid="revise-question" aria-label="Revision question" placeholder="question (min 20 chars)" value={question} onChange={(e) => setQuestion(e.target.value)} />
+          <input data-testid="revise-motivation" aria-label="Revision motivation" placeholder="motivation" value={motivation} onChange={(e) => setMotivation(e.target.value)} />
+          <input data-testid="revise-expected" aria-label="Revision expected value" placeholder="expected value" value={expectedValue} onChange={(e) => setExpectedValue(e.target.value)} />
+          <input data-testid="revise-scope" aria-label="Revision scope" placeholder="scope" value={scope} onChange={(e) => setScope(e.target.value)} />
+          <input data-testid="revise-method" aria-label="Revision suggested method" placeholder="suggested method" value={method} onChange={(e) => setMethod(e.target.value)} />
+          <input data-testid="revise-outcome" aria-label="Revision requested outcome" placeholder="requested outcome" value={outcome} onChange={(e) => setOutcome(e.target.value)} />
           <label>
             <span className="muted">requested mode</span>{" "}
             <select value={mode} onChange={(e) => setMode(e.target.value as "research" | "debate")}>
@@ -523,7 +523,7 @@ function ReviseProposalForm({
             </select>
           </label>
           <input
-            data-testid="rationale-input"
+            data-testid="revise-rationale" aria-label="Revision rationale"
             placeholder="revision rationale (min 10 chars)"
             value={rationale}
             onChange={(e) => setRationale(e.target.value)}
@@ -644,7 +644,7 @@ function BallotTallyPanel({
             </select>
           </label>
           <input
-            data-testid="vote-rationale"
+            data-testid="vote-rationale" aria-label="Vote rationale"
             placeholder="vote rationale (min 10 chars)"
             value={rationale}
             onChange={(e) => setRationale(e.target.value)}
@@ -661,7 +661,7 @@ function BallotTallyPanel({
             close
           </button>
           <input
-            data-testid="cancel-ballot-rationale"
+            data-testid="cancel-ballot-rationale" aria-label="Rationale"
             placeholder="cancel ballot rationale (min 1 char)"
             value={cancelRationale}
             onChange={(e) => setCancelRationale(e.target.value)}
@@ -692,7 +692,7 @@ function BallotTallyPanel({
             </div>
           ))}
           <input
-            data-testid="withdraw-vote-rationale"
+            data-testid="withdraw-vote-rationale" aria-label="Rationale"
             placeholder="withdraw vote rationale (min 10 chars)"
             value={withdrawRationale}
             onChange={(e) => setWithdrawRationale(e.target.value)}
@@ -776,7 +776,7 @@ function ResearchPanel({ roomId, members }: { roomId: string; members: ForumMemb
           </p>
         )}
         <input
-          data-testid="challenge-brief"
+          data-testid="challenge-brief" aria-label="Challenge brief"
           placeholder="brief for the child run (min 1 char)"
           value={brief}
           onChange={(e) => setBrief(e.target.value)}
@@ -999,7 +999,7 @@ function PublicationsPanel({
       {pubs.data && pubs.data.length === 0 && <p className="muted">No publications for this launch.</p>}
       <div className="publication-approve" data-testid="publication-approve">
         <input
-          data-testid="artifact-id"
+          data-testid="artifact-id" aria-label="Child artifact id to publish"
           placeholder="child artifact id to publish"
           value={artifactId}
           onChange={(e) => setArtifactId(e.target.value)}
