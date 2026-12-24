@@ -21,3 +21,13 @@ designed from existing artifacts:**
 **Status: NOT RUN.** Next work is a harness build (lane-safe,
 CPU-only for 3 of 4 arms; model-trigger needs the :8090 slot),
 not a fire. Do not report pre-flight GREEN as Leg 2 progress.
+
+## Update 2026-12-24 (later)
+
+Two of four arms fired live (`one_shot`, `mechanical`) —
+see `exp-req-08-leg2-live-result-2026-12-24.md`. Remaining
+gaps for `free_form` / `model_trigger`: no live iteration
+protocol and no model-trigger prompt/budget freeze yet.
+Abstention is unscoreable on the frozen query set (no
+unanswerable queries). Gold anchor defect documented in
+`ops/research/exp_req_08/gold_materialize.py`.
