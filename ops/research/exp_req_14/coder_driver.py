@@ -32,9 +32,9 @@ def build_brief(feature, arm: str, workspace: Path) -> str:
     return (
         f"EXP REQ 14 C2, arm {arm}. Implement feature {feature.fid}: "
         f"{feature.name}. Workspace: {workspace}. "
-        "Implement only this feature. Do not modify the acceptance "
-        "tests. Run the acceptance tests and fix until they pass, "
-        "then stop and report tokens used."
+        f"Implement only this feature. Do not modify the acceptance "
+        f"tests at {workspace}/test_acceptance.py. Run the acceptance "
+        "tests and fix until they pass, then stop and report tokens used."
     )
 
 
