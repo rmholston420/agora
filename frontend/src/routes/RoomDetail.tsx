@@ -6,9 +6,8 @@
  * and the operator composer drives `message`/`nudge` commands (§15.6).
  */
 import { useState, useCallback, useRef, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "react-router-dom";
 import { api } from "../api/client";
 import { entityError } from "../lib/errors";
 import { useRoomStream } from "../api/useRoomStream";
@@ -33,6 +32,12 @@ import { MemberManager, MemberRemove } from "../components/MemberManager";
 
 export function RoomDetail() {
   const { roomId = "" } = useParams();
+  // U25: the view is derived from the URL suffix (forum/evidence/notebook/
+  // dynamics), so deep links select their promised content and the browser
+  // back button restores the prior view — no local view state to drift.
+  const location = useLocation();
+  const view = location.pathname.split("/").filter(Boolean).at(-1) ?? "";
+  const namedView = ["forum", "evidence", "notebook", "dynamics"].includes(view) ? view : null;
   const qc = useQueryClient();
   const room = useQuery({ queryKey: ["room", roomId], queryFn: ({ signal }) => api.getRoom(roomId, signal) });
 
@@ -133,7 +138,22 @@ export function RoomDetail() {
   }
 
   return (
-    <main className="card">
+    <main className="card" data-testid="room-view" data-view={namedView ?? "overview"}>
+      <nav className="row" aria-label="room views" data-testid="room-view-nav">
+        {(
+          [
+            ["overview", "Overview", `/rooms/${encodeURIComponent(roomId)}`],
+            ["forum", "Discussion", `/rooms/${encodeURIComponent(roomId)}/forum`],
+            ["evidence", "Evidence", `/rooms/${encodeURIComponent(roomId)}/evidence`],
+            ["notebook", "Results", `/rooms/${encodeURIComponent(roomId)}/notebook`],
+            ["dynamics", "Dynamics", `/rooms/${encodeURIComponent(roomId)}/dynamics`],
+          ] as const
+        ).map(([key, label, to]) => (
+          <Link key={key} to={to} data-testid={`room-view-link-${key}`} aria-current={namedView === key || (key === "overview" && namedView === null) ? "page" : undefined}>
+            {label}
+          </Link>
+        ))}
+      </nav>
       <header className="page-head">
         <div style={{ minWidth: 0 }}>
           <Link to="/rooms" data-testid="room-back" className="room-back">
@@ -215,9 +235,17 @@ export function RoomDetail() {
         </section>
       )}
 
-      {notebookRunId !== null && <SynthesisNotebook runId={notebookRunId} />}
+      {(notebookRunId !== null || namedView === "notebook") &&
+        (notebookRunId !== null ? (
+          <SynthesisNotebook runId={notebookRunId} />
+        ) : (
+          <section aria-label="notebook" className="card" data-testid="notebook-empty">
+            <h2>Results</h2>
+            <p className="muted">No run has produced a result yet.</p>
+          </section>
+        ))}
 
-      {expertMode && <ClaimLedger roomId={roomId} />}
+      {(expertMode || namedView === "evidence") && <ClaimLedger roomId={roomId} />}
 
       <Forum roomId={roomId} feed={{ events: latest }} />
 

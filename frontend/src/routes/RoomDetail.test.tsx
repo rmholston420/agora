@@ -106,6 +106,23 @@ function wrap() {
   return { qc, ...r };
 }
 
+function wrapAt(path: string, expert = false) {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => createElement(QueryClientProvider, { client: qc }, children);
+  useUiStore.getState().setExpertMode(expert);
+  const routes = createElement(
+    MemoryRouter,
+    { initialEntries: [path] },
+    createElement(
+      Routes,
+      null,
+      createElement(Route, { path: "/rooms/:roomId", element: createElement(RoomDetail) }),
+      createElement(Route, { path: "/rooms/:roomId/*", element: createElement(RoomDetail) }),
+    ),
+  );
+  return render(routes, { wrapper });
+}
+
 describe("RoomDetail", () => {
   it("renders the room header (title, mode, status, phase, run id)", async () => {
     mockPage();
@@ -203,5 +220,25 @@ describe("RoomDetail", () => {
     await waitFor(() => expect(screen.queryByTestId("event-log")).toBeNull());
     expect(screen.queryByTestId("room-frame")).toBeNull();
     expect(screen.queryByTestId("run-summary")).toBeNull();
+  });
+
+  it("U25: /evidence in plain mode exposes the claim ledger, and /notebook opens results", async () => {
+    mockPage();
+    vi.spyOn(api, "getRunSynthesis").mockResolvedValue({ partial: true, phase: "SYNTHESIS", stop_reason: "synthesis_fallback", report: { Question: ["q?"] } } as never);
+    wrapAt("/rooms/room-1/evidence"); // plain mode (expert=false)
+    expect(await screen.findByTestId("room-view")).toHaveAttribute("data-view", "evidence");
+    expect(await screen.findByTestId("claim-list")).toBeTruthy();
+    cleanup();
+    wrapAt("/rooms/room-1/notebook");
+    expect(await screen.findByTestId("room-view")).toHaveAttribute("data-view", "notebook");
+    expect(await screen.findByTestId("notebook")).toBeTruthy();
+  });
+
+  it("U25: plain overview keeps the ledger hidden (deep link is what reveals it)", async () => {
+    mockPage();
+    wrapAt("/rooms/room-1");
+    await screen.findByTestId("room-detail-status");
+    expect(screen.getByTestId("room-view")).toHaveAttribute("data-view", "overview");
+    expect(screen.queryByTestId("claim-list")).toBeNull();
   });
 });
