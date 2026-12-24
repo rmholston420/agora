@@ -108,7 +108,7 @@ async def _isolate(session_factory):
                 "UPDATE runs SET state = 'failed', stop_reason = 'test_isolation', ended_at = now() "
                 "WHERE state IN ('active','awaiting_operator') AND id IN ("
                 "  SELECT r.id FROM runs r JOIN rooms rm ON rm.id = r.room_id "
-                "  WHERE rm.id IN (SELECT id FROM rooms WHERE created_at >= :t0)"
+                "  WHERE rm.id IN (" + _tis.TEST_ROOM_IDS_SUBQUERY + ")"
                 "  AND rm.status IN ('idle','paused') "
                 "AND (rm.active_run_id IS NULL OR rm.active_run_id <> r.id))"
             ),
@@ -121,7 +121,7 @@ async def _isolate(session_factory):
                 "UPDATE runs SET state = 'failed', stop_reason = 'test_isolation', ended_at = now() "
                 "WHERE state IN ('active','awaiting_operator') AND id IN ("
                 "  SELECT r.id FROM runs r JOIN rooms rm ON rm.id = r.room_id "
-                "  WHERE rm.id IN (SELECT id FROM rooms WHERE created_at >= :t0)"
+                "  WHERE rm.id IN (" + _tis.TEST_ROOM_IDS_SUBQUERY + ")"
                 "  AND rm.archived_at IS NOT NULL)"
             ),
             _tis.t0_param(),
