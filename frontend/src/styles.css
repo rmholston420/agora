@@ -136,6 +136,19 @@ a:hover { color: var(--accent-hover); }
 @media (max-width: 900px) {
   .card { margin: 8px; padding: 16px; }
   .cap-page { max-width: none; }
+  /* U17: nav wraps instead of overflowing; links get touch-sized targets. */
+  .nav { flex-wrap: wrap; height: auto; min-height: 52px; padding: 8px 12px; row-gap: 6px; }
+  .nav a { min-height: 44px; display: inline-flex; align-items: center; }
+  .nav-status { display: none; }
+  /* Agents virtual-grid: 4 columns → 2, then stacked. */
+  .agents-grid { grid-template-columns: 1fr 1fr; }
+  .agents-grid-head { display: none; }
+  .page-head .page-tools { margin-left: 0; width: 100%; }
+}
+@media (max-width: 560px) {
+  .agents-grid { grid-template-columns: 1fr; }
+  .nav-version { display: none; }
+  .page-head .page-tools input { min-width: 0; width: 100%; }
 }
 
 /* --- page header (title + description left, tools right) ------------------ */
