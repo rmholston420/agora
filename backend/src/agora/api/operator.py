@@ -19,6 +19,7 @@ import os
 import signal
 import subprocess
 import sys
+from contextlib import suppress
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
@@ -134,6 +135,17 @@ def _spawn_debate_driver(request: operator_debate.LaunchRequest, ceilings: tuple
             "AGORA_DEBATE_SESSION_TOKENS": str(ceilings[2]),
         }
     )
+    if request.arm == "deep":
+        # The deep arm reads DEEP_* ceilings, not SESSION_* (see
+        # debate_session._ceilings). Export both namespaces so the
+        # accepted ceilings reach the driver for every arm.
+        env.update(
+            {
+                "AGORA_DEBATE_DEEP_WALL_S": str(ceilings[0]),
+                "AGORA_DEBATE_DEEP_ACTIVATIONS": str(ceilings[1]),
+                "AGORA_DEBATE_DEEP_TOKENS": str(ceilings[2]),
+            }
+        )
     if request.seat_enforce:
         env["AGORA_DEBATE_SEAT_ENFORCE"] = "1"
     if request.auditor_brief:
@@ -232,9 +244,7 @@ async def debate_stop(launch_id: str) -> Any:
     if record.status != "launched":
         raise HTTPException(status_code=409, detail=f"launch already {record.status}")
     if record.child_pid is not None:
-        try:
+        with suppress(ProcessLookupError):  # already gone; still mark stopped
             _kill_debate_driver(record.child_pid)
-        except ProcessLookupError:
-            pass  # already gone; still mark stopped
     record.status = "stopped"
     return {"launch_id": record.launch_id, "status": record.status}

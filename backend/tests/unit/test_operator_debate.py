@@ -1,3 +1,8 @@
+from types import SimpleNamespace
+
+import pytest
+
+from agora.api import operator as op_mod
 from agora.services import operator_debate as od
 
 
@@ -20,6 +25,34 @@ def _gates(**overrides: object) -> dict[str, object]:
     }
     base.update(overrides)
     return base
+
+
+def test_spawn_exports_accepted_ceilings_in_driver_namespaces(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Accepted (wall, activations, tokens) must reach debate_session.py:
+    SESSION_* for every arm, DEEP_* additionally for the deep arm."""
+    captured: dict[str, object] = {}
+
+    def fake_popen(argv, **kwargs):  # noqa: ANN001, ANN202
+        captured["argv"] = argv
+        captured["env"] = kwargs["env"]
+        return SimpleNamespace(pid=31337)
+
+    monkeypatch.setattr(op_mod.subprocess, "Popen", fake_popen)
+
+    pid = op_mod._spawn_debate_driver(_request(), (3600, 42, 123456))
+    assert pid == 31337
+    env = captured["env"]
+    assert env["AGORA_DEBATE_SESSION_WALL_S"] == "3600"
+    assert env["AGORA_DEBATE_SESSION_ACTIVATIONS"] == "42"
+    assert env["AGORA_DEBATE_SESSION_TOKENS"] == "123456"
+    assert "AGORA_DEBATE_DEEP_TOKENS" not in env
+
+    pid = op_mod._spawn_debate_driver(_request(arm="deep"), (25200, 200, 8_000_000))
+    assert pid == 31337
+    env = captured["env"]
+    assert env["AGORA_DEBATE_DEEP_WALL_S"] == "25200"
+    assert env["AGORA_DEBATE_DEEP_ACTIVATIONS"] == "200"
+    assert env["AGORA_DEBATE_DEEP_TOKENS"] == "8000000"
 
 
 def test_happy_path_records_ceilings_and_brief_hash() -> None:

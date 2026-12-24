@@ -110,7 +110,7 @@ NUDGES: list[str] = [
 #: when the operator sets it; orphan_ratio_trial.py short mode sets both it
 #: and the activation cap.
 SESSION_WALL_S = int(os.environ.get("AGORA_DEBATE_SESSION_WALL_S", "10800") or 10800)
-SESSION_TOKENS = 5_000_000
+SESSION_TOKENS = int(os.environ.get("AGORA_DEBATE_SESSION_TOKENS", "5000000") or 5000000)
 SESSION_ACTIVATIONS = int(os.environ.get("AGORA_DEBATE_SESSION_ACTIVATIONS", "100") or 100)
 
 #: 2026-12-12: the ``deep`` arm (6 seats x 6 rounds) out-runs the 4-seat x
