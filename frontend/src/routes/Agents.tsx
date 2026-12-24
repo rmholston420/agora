@@ -1,6 +1,6 @@
 /**
  * Agents (T4.2): list + create. Agent creation requires a model profile
- * version — the form lists existing profiles and defaults to the first.
+ * version — the operator picks a profile explicitly (U01).
  */
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -21,7 +21,10 @@ const HEIGHT = 480;
 export function Agents() {
   const qc = useQueryClient();
   const pushToast = useToastStore((s) => s.push);
-  const agents = useQuery({ queryKey: ["agents"], queryFn: ({ signal }) => api.listAgents(signal) });
+  const agents = useQuery({
+    queryKey: ["agents"],
+    queryFn: ({ signal }) => api.listAgents(signal),
+  });
   const profiles = useQuery({
     queryKey: ["model-profiles"],
     queryFn: ({ signal }) => api.listProfiles(signal),
@@ -31,6 +34,9 @@ export function Agents() {
   const [displayName, setDisplayName] = useState("");
   const [role, setRole] = useState<ProtocolRole>("investigator");
   const [instructions, setInstructions] = useState("");
+  // U01: the profile is an explicit operator choice, never an implicit
+  // "first in the list" default. "" = no selection yet.
+  const [selectedProfileId, setSelectedProfileId] = useState("");
   const [query, setQuery] = useState("");
 
   // Client-side filter: the backend returns the full list (already cached), so
@@ -47,8 +53,9 @@ export function Agents() {
 
   const profileId = useMemo(() => {
     const list = profiles.data ?? [];
-    return list[0]?.current_version_id ?? list[0]?.id ?? null;
-  }, [profiles.data]);
+    const chosen = list.find((p) => p.id === selectedProfileId);
+    return chosen ? (chosen.current_version_id ?? chosen.id) : null;
+  }, [profiles.data, selectedProfileId]);
 
   const createMut = useMutation({
     mutationFn: () =>
@@ -78,7 +85,8 @@ export function Agents() {
         <div>
           <h1>Participants</h1>
           <p className="page-desc">
-            The models that take part in your discussions — who's available, and what each can do.
+            The models that take part in your discussions — who's available, and
+            what each can do.
           </p>
         </div>
       </header>
@@ -96,7 +104,14 @@ export function Agents() {
             />
             <span className="muted" data-testid="agents-count">
               {filtered.length} of {agents.data.length} ·{" "}
-              {windowRowCount(computeWindow({ total: filtered.length, scrollTop: 0, viewportHeight: HEIGHT, rowHeight: ROW }))}{" "}
+              {windowRowCount(
+                computeWindow({
+                  total: filtered.length,
+                  scrollTop: 0,
+                  viewportHeight: HEIGHT,
+                  rowHeight: ROW,
+                }),
+              )}{" "}
               mounted
             </span>
           </div>
@@ -116,7 +131,10 @@ export function Agents() {
               renderRow={(a) => (
                 <div className="agents-grid agents-grid-row">
                   <span data-testid={`agent-${a.handle}`}>
-                    <Link to={`/agents/${a.id}`} data-testid={`agent-link-${a.handle}`}>
+                    <Link
+                      to={`/agents/${a.id}`}
+                      data-testid={`agent-link-${a.handle}`}
+                    >
                       {a.handle}
                     </Link>
                   </span>
@@ -134,9 +152,18 @@ export function Agents() {
         <p className="muted">No agents yet.</p>
       ) : (
         <div className="skeleton" aria-hidden="true">
-          <div className="skeleton-bar" style={{ width: "100%", marginBottom: 8 }} />
-          <div className="skeleton-bar" style={{ width: "95%", marginBottom: 8 }} />
-          <div className="skeleton-bar" style={{ width: "90%", marginBottom: 8 }} />
+          <div
+            className="skeleton-bar"
+            style={{ width: "100%", marginBottom: 8 }}
+          />
+          <div
+            className="skeleton-bar"
+            style={{ width: "95%", marginBottom: 8 }}
+          />
+          <div
+            className="skeleton-bar"
+            style={{ width: "90%", marginBottom: 8 }}
+          />
           <div className="skeleton-bar" style={{ width: "85%" }} />
         </div>
       )}
@@ -162,7 +189,11 @@ export function Agents() {
         </label>
         <label>
           Default role
-          <select data-testid="agent-role" value={role} onChange={(e) => setRole(e.target.value as ProtocolRole)}>
+          <select
+            data-testid="agent-role"
+            value={role}
+            onChange={(e) => setRole(e.target.value as ProtocolRole)}
+          >
             {ROLES.filter((r) => r !== "operator").map((r) => (
               <option key={r} value={r}>
                 {r}
@@ -179,9 +210,31 @@ export function Agents() {
             rows={2}
           />
         </label>
+        {profiles.data && (profiles.data as ProfileOut[]).length > 0 && (
+          <label>
+            Model profile
+            <select
+              data-testid="agent-profile"
+              aria-label="Model profile for agent"
+              value={selectedProfileId}
+              onChange={(e) => setSelectedProfileId(e.target.value)}
+            >
+              <option value="">Select a model profile…</option>
+              {(profiles.data as ProfileOut[]).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {profiles.data && (profiles.data as ProfileOut[]).length === 0 && (
           <p role="alert" className="muted">
-            No model profiles — create one via the API first (POST /api/model-profiles).
+            No model profiles yet —{" "}
+            <Link to="/models">
+              create the first profile on the Models page
+            </Link>
+            , then come back and choose it here.
           </p>
         )}
         <button

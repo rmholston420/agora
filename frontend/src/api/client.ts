@@ -24,12 +24,20 @@ export class ApiError extends Error {
 // --- stable error body: {code, message, details?} (wire contract) -------------
 // The server's machine `message` (e.g. "early closure is denied: …") is the
 // human-meaningful reason; surface it instead of a bare status string.
-async function _errorFromResponse(r: Response, method: string, path: string): Promise<ApiError> {
+async function _errorFromResponse(
+  r: Response,
+  method: string,
+  path: string,
+): Promise<ApiError> {
   let code: string | null = null;
   let message: string | null = null;
   let detail: string | null = null;
   try {
-    const body = (await r.json()) as { code?: string; message?: string; details?: unknown };
+    const body = (await r.json()) as {
+      code?: string;
+      message?: string;
+      details?: unknown;
+    };
     code = body.code ?? null;
     message = body.message ?? null;
     detail = body.details != null ? JSON.stringify(body.details) : null;
@@ -38,11 +46,18 @@ async function _errorFromResponse(r: Response, method: string, path: string): Pr
   }
   const serverMsg = message ? `: ${message}` : "";
   const detailSuffix = detail ? ` (${detail})` : "";
-  return new ApiError(r.status, code, `${method} ${path} -> ${r.status}${serverMsg}${detailSuffix}`);
+  return new ApiError(
+    r.status,
+    code,
+    `${method} ${path} -> ${r.status}${serverMsg}${detailSuffix}`,
+  );
 }
 
 async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const r = await fetch(path, { signal, headers: { accept: "application/json" } });
+  const r = await fetch(path, {
+    signal,
+    headers: { accept: "application/json" },
+  });
   if (!r.ok) throw await _errorFromResponse(r, "GET", path);
   return (await r.json()) as T;
 }
@@ -67,10 +82,17 @@ async function postJson<TReq, TRes>(
   return (await r.json()) as TRes;
 }
 
-async function delJson<TRes>(path: string, opts: { signal?: AbortSignal; idempotencyKey?: string } = {}): Promise<TRes> {
+async function delJson<TRes>(
+  path: string,
+  opts: { signal?: AbortSignal; idempotencyKey?: string } = {},
+): Promise<TRes> {
   const headers: Record<string, string> = { accept: "application/json" };
   if (opts.idempotencyKey) headers["Idempotency-Key"] = opts.idempotencyKey;
-  const r = await fetch(path, { method: "DELETE", signal: opts.signal, headers });
+  const r = await fetch(path, {
+    method: "DELETE",
+    signal: opts.signal,
+    headers,
+  });
   if (!r.ok) throw await _errorFromResponse(r, "DELETE", path);
   return (await r.json()) as TRes;
 }
@@ -95,7 +117,10 @@ async function patchJson<TReq, TRes>(
   return (await r.json()) as TRes;
 }
 
-function query(path: string, params: Record<string, string | number | undefined>): string {
+function query(
+  path: string,
+  params: Record<string, string | number | undefined>,
+): string {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined) qs.set(k, String(v));
@@ -555,7 +580,12 @@ export interface SdxModerationCase {
   finding: Record<string, unknown> | null;
   sanction_level: string | null;
   appeal_id: string | null;
-  target_preview: { kind: string; id: string; author: string | null; body: string | null };
+  target_preview: {
+    kind: string;
+    id: string;
+    author: string | null;
+    body: string | null;
+  };
   signals: SdxSignal[];
   flagger_families: string[];
   content_state: SdxContentState | null;
@@ -843,7 +873,13 @@ export interface InspectorEvent {
 
 export interface ActivationDetail {
   activation: ActivationOut;
-  run: { id: string; state: string; phase: string | null; phase_generation: number | null; round: number | null } | null;
+  run: {
+    id: string;
+    state: string;
+    phase: string | null;
+    phase_generation: number | null;
+    round: number | null;
+  } | null;
   context_bundles: InspectorContextBundle[];
   model_calls: InspectorModelCall[];
   tool_calls: InspectorToolCall[];
@@ -882,7 +918,10 @@ export interface ScopeReportEntry {
   scope_id: string;
   key: string;
   window: [string | null, string | null];
-  report: Record<string, { spent: number; reserved: number; uncertain: number }>;
+  report: Record<
+    string,
+    { spent: number; reserved: number; uncertain: number }
+  >;
 }
 
 export interface ForumScopeReport {
@@ -1096,10 +1135,15 @@ export interface PublicationApproveIn {
 
 export const api = {
   health: (signal?: AbortSignal) => getJson<HealthStatus>("/health", signal),
-  version: (signal?: AbortSignal) => getJson<VersionInfo>("/api/version", signal),
+  version: (signal?: AbortSignal) =>
+    getJson<VersionInfo>("/api/version", signal),
 
   // --- session (§16.2: dev loopback auto-login sets the HttpOnly cookie) ---
-  inspectSession: (signal?: AbortSignal) => getJson<{ session: boolean; authenticated: boolean }>("/api/session", signal),
+  inspectSession: (signal?: AbortSignal) =>
+    getJson<{ session: boolean; authenticated: boolean }>(
+      "/api/session",
+      signal,
+    ),
   /**
    * POST /api/session: dev loopback auto-login (no bearer) or explicit
    * operator token (§16.1: bearer API clients + HttpOnly browser session
@@ -1107,11 +1151,18 @@ export const api = {
    * stored — the resulting session lives in the HttpOnly cookie).
    * Idempotency-exempt.
    */
-  createSession: async (opts: { token?: string; signal?: AbortSignal } = {}): Promise<void> => {
+  createSession: async (
+    opts: { token?: string; signal?: AbortSignal } = {},
+  ): Promise<void> => {
     const headers: Record<string, string> = { accept: "application/json" };
     if (opts.token) headers.authorization = `Bearer ${opts.token}`;
-    const r = await fetch("/api/session", { method: "POST", signal: opts.signal, headers });
-    if (!r.ok) throw new ApiError(r.status, null, `POST /api/session -> ${r.status}`);
+    const r = await fetch("/api/session", {
+      method: "POST",
+      signal: opts.signal,
+      headers,
+    });
+    if (!r.ok)
+      throw new ApiError(r.status, null, `POST /api/session -> ${r.status}`);
   },
   /**
    * Boot a browser session once per page load: try the existing cookie; on a
@@ -1130,33 +1181,61 @@ export const api = {
   },
 
   // --- agents ---
-  listAgents: (signal?: AbortSignal) => getJson<Schemas["AgentOut"][]>("/api/agents", signal),
+  listAgents: (signal?: AbortSignal) =>
+    getJson<Schemas["AgentOut"][]>("/api/agents", signal),
   createAgent: (body: Schemas["AgentCreate"], signal?: AbortSignal) =>
     postJson<Schemas["AgentCreate"], Schemas["AgentOut"]>("/api/agents", body, {
       signal,
       idempotencyKey: newIdempotencyKey(),
     }),
   getAgent: (agentId: string, signal?: AbortSignal) =>
-    getJson<Schemas["AgentOut"]>(`/api/agents/${encodeURIComponent(agentId)}`, signal),
-  patchAgent: (agentId: string, body: Schemas["AgentPatch"], signal?: AbortSignal) =>
-    patchJson<Schemas["AgentPatch"], Schemas["AgentOut"]>(`/api/agents/${encodeURIComponent(agentId)}`, body, {
+    getJson<Schemas["AgentOut"]>(
+      `/api/agents/${encodeURIComponent(agentId)}`,
       signal,
-      idempotencyKey: newIdempotencyKey(),
-    }),
+    ),
+  patchAgent: (
+    agentId: string,
+    body: Schemas["AgentPatch"],
+    signal?: AbortSignal,
+  ) =>
+    patchJson<Schemas["AgentPatch"], Schemas["AgentOut"]>(
+      `/api/agents/${encodeURIComponent(agentId)}`,
+      body,
+      {
+        signal,
+        idempotencyKey: newIdempotencyKey(),
+      },
+    ),
 
   // --- model profiles ---
-  listProfiles: (signal?: AbortSignal) => getJson<Schemas["ModelProfileOut"][]>("/api/model-profiles", signal),
+  listProfiles: (signal?: AbortSignal) =>
+    getJson<Schemas["ModelProfileOut"][]>("/api/model-profiles", signal),
+  createModelProfile: (body: Schemas["ModelProfileCreate"]) =>
+    postJson<Schemas["ModelProfileCreate"], Schemas["ModelProfileOut"]>(
+      "/api/model-profiles",
+      body,
+      {
+        idempotencyKey: newIdempotencyKey(),
+      },
+    ),
 
   // --- capability reports (T7.1, §21.5) ---
   // The routes return untyped (202 receipt / report dict) payloads, so the
   // wire shapes live here.
   runCapabilityTest: (profileId: string, opts: { signal?: AbortSignal } = {}) =>
-    postJson<null, CapabilityTestAccepted>(`/api/model-profiles/${encodeURIComponent(profileId)}/capability-test`, null, {
-      signal: opts.signal,
-      idempotencyKey: newIdempotencyKey(),
-    }),
+    postJson<null, CapabilityTestAccepted>(
+      `/api/model-profiles/${encodeURIComponent(profileId)}/capability-test`,
+      null,
+      {
+        signal: opts.signal,
+        idempotencyKey: newIdempotencyKey(),
+      },
+    ),
   getCapabilityReport: (reportId: string, signal?: AbortSignal) =>
-    getJson<CapabilityReport>(`/api/capability-reports/${encodeURIComponent(reportId)}`, signal),
+    getJson<CapabilityReport>(
+      `/api/capability-reports/${encodeURIComponent(reportId)}`,
+      signal,
+    ),
 
   // --- sampling-control verification records (ADR-0079) ---
   // Wire shapes live here (house pattern): the routes return plain dicts. A
@@ -1181,18 +1260,35 @@ export const api = {
     ),
 
   // --- rooms ---
-  listRooms: (q?: string, opts?: { includeArchived?: boolean; cursor?: string; limit?: number; signal?: AbortSignal }) => {
+  listRooms: (
+    q?: string,
+    opts?: {
+      includeArchived?: boolean;
+      cursor?: string;
+      limit?: number;
+      signal?: AbortSignal;
+    },
+  ) => {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
     if (opts?.includeArchived) params.set("include_archived", "true");
     if (opts?.cursor) params.set("cursor", opts.cursor);
     if (opts?.limit) params.set("limit", String(opts.limit));
     const qs = params.toString();
-    return getJson<RoomsPage>("/api/rooms" + (qs ? `?${qs}` : ""), opts?.signal);
+    return getJson<RoomsPage>(
+      "/api/rooms" + (qs ? `?${qs}` : ""),
+      opts?.signal,
+    );
   },
   getRoom: (roomId: string, signal?: AbortSignal) =>
-    getJson<Schemas["RoomDetail"]>(`/api/rooms/${encodeURIComponent(roomId)}`, signal),
-  createRoom: (body: Schemas["RoomCreate"], opts: { signal?: AbortSignal } = {}) =>
+    getJson<Schemas["RoomDetail"]>(
+      `/api/rooms/${encodeURIComponent(roomId)}`,
+      signal,
+    ),
+  createRoom: (
+    body: Schemas["RoomCreate"],
+    opts: { signal?: AbortSignal } = {},
+  ) =>
     postJson<Schemas["RoomCreate"], Schemas["RoomDetail"]>("/api/rooms", body, {
       signal: opts.signal,
       idempotencyKey: newIdempotencyKey(),
@@ -1204,30 +1300,51 @@ export const api = {
     signal?: AbortSignal,
     autoPhaseExit: boolean = false,
   ) =>
-    postJson<Schemas["RunStart"], Schemas["RunOut"]>(`/api/rooms/${encodeURIComponent(roomId)}/runs`, {
-      budget,
-      phase_caps: phaseCaps,
-      // T4.6: per-run opt-in for the §14.5 phase-exit driver (off by default —
-      // parking runs stay put, preserving the T4.5 pause/step/kill acceptance).
-      auto_phase_exit: autoPhaseExit,
-    }, { signal, idempotencyKey: newIdempotencyKey() }),
+    postJson<Schemas["RunStart"], Schemas["RunOut"]>(
+      `/api/rooms/${encodeURIComponent(roomId)}/runs`,
+      {
+        budget,
+        phase_caps: phaseCaps,
+        // T4.6: per-run opt-in for the §14.5 phase-exit driver (off by default —
+        // parking runs stay put, preserving the T4.5 pause/step/kill acceptance).
+        auto_phase_exit: autoPhaseExit,
+      },
+      { signal, idempotencyKey: newIdempotencyKey() },
+    ),
   /** Operator structured framing (§16.2: frame = {objective, scope, deliverable, constraints}). */
   submitFrame: (roomId: string, frame: RoomFrame, signal?: AbortSignal) =>
-    postJson<{ frame: RoomFrame }, unknown>(`/api/rooms/${encodeURIComponent(roomId)}/frame`, { frame }, {
-      signal,
-      idempotencyKey: newIdempotencyKey(),
-    }),
-  addMember: (roomId: string, body: Schemas["RoomMemberIn"], signal?: AbortSignal) =>
-    postJson<Schemas["RoomMemberIn"], unknown>(`/api/rooms/${encodeURIComponent(roomId)}/members`, body, {
-      signal,
-      idempotencyKey: newIdempotencyKey(),
-    }),
+    postJson<{ frame: RoomFrame }, unknown>(
+      `/api/rooms/${encodeURIComponent(roomId)}/frame`,
+      { frame },
+      {
+        signal,
+        idempotencyKey: newIdempotencyKey(),
+      },
+    ),
+  addMember: (
+    roomId: string,
+    body: Schemas["RoomMemberIn"],
+    signal?: AbortSignal,
+  ) =>
+    postJson<Schemas["RoomMemberIn"], unknown>(
+      `/api/rooms/${encodeURIComponent(roomId)}/members`,
+      body,
+      {
+        signal,
+        idempotencyKey: newIdempotencyKey(),
+      },
+    ),
   removeMember: (roomId: string, agentId: string, signal?: AbortSignal) =>
     delJson<unknown>(
       `/api/rooms/${encodeURIComponent(roomId)}/members?agent_id=${encodeURIComponent(agentId)}`,
       { signal, idempotencyKey: newIdempotencyKey() },
     ),
-  roomCommand: (roomId: string, command: string, body: unknown = null, signal?: AbortSignal) =>
+  roomCommand: (
+    roomId: string,
+    command: string,
+    body: unknown = null,
+    signal?: AbortSignal,
+  ) =>
     postJson<unknown, unknown>(
       `/api/rooms/${encodeURIComponent(roomId)}/commands/${encodeURIComponent(command)}`,
       body,
@@ -1248,7 +1365,10 @@ export const api = {
 
   // --- forum (T4.3, §16.2) ---
   listThreads: (roomId: string, signal?: AbortSignal) =>
-    getJson<ThreadsPage>(`/api/rooms/${encodeURIComponent(roomId)}/threads`, signal),
+    getJson<ThreadsPage>(
+      `/api/rooms/${encodeURIComponent(roomId)}/threads`,
+      signal,
+    ),
   threadPosts: (
     threadId: string,
     opts: { cursor?: string; limit?: number; signal?: AbortSignal },
@@ -1261,18 +1381,33 @@ export const api = {
       opts.signal,
     ),
   getPassage: (passageId: string, signal?: AbortSignal) =>
-    getJson<PassageDetail>(`/api/passages/${encodeURIComponent(passageId)}`, signal),
+    getJson<PassageDetail>(
+      `/api/passages/${encodeURIComponent(passageId)}`,
+      signal,
+    ),
 
   // --- SOC-10 social: forum reads (10a) ---
   forumSummary: (roomId: string, signal?: AbortSignal) =>
-    getJson<ForumRoomSummary>(`/api/rooms/${encodeURIComponent(roomId)}/forum`, signal),
+    getJson<ForumRoomSummary>(
+      `/api/rooms/${encodeURIComponent(roomId)}/forum`,
+      signal,
+    ),
   forumRenewal: (roomId: string, signal?: AbortSignal) =>
-    getJson<ForumRenewal>(`/api/rooms/${encodeURIComponent(roomId)}/forum/renewal`, signal),
+    getJson<ForumRenewal>(
+      `/api/rooms/${encodeURIComponent(roomId)}/forum/renewal`,
+      signal,
+    ),
   forumScopeReport: (roomId: string, signal?: AbortSignal) =>
-    getJson<ForumScopeReport>(`/api/rooms/${encodeURIComponent(roomId)}/scope-report`, signal),
+    getJson<ForumScopeReport>(
+      `/api/rooms/${encodeURIComponent(roomId)}/scope-report`,
+      signal,
+    ),
 
   // --- SOC-10 social: proposals + ballots (10b) ---
-  listProposals: (roomId: string, opts: { state?: string; authorId?: string; signal?: AbortSignal } = {}) =>
+  listProposals: (
+    roomId: string,
+    opts: { state?: string; authorId?: string; signal?: AbortSignal } = {},
+  ) =>
     getJson<ProposalListItem[]>(
       query(`/api/rooms/${encodeURIComponent(roomId)}/proposals`, {
         state: opts.state,
@@ -1285,38 +1420,74 @@ export const api = {
       `/api/rooms/${encodeURIComponent(roomId)}/proposals/${encodeURIComponent(proposalId)}`,
       signal,
     ),
-  createProposal: (roomId: string, body: ProposalCreateIn, signal?: AbortSignal) =>
-    postJson<ProposalCreateIn, ProposalDetail>(`/api/rooms/${encodeURIComponent(roomId)}/proposals`, body, {
-      signal,
-      idempotencyKey: newIdempotencyKey(),
-    }),
-  submitProposal: (roomId: string, proposalId: string, body: ProposalSubmitIn, signal?: AbortSignal) =>
+  createProposal: (
+    roomId: string,
+    body: ProposalCreateIn,
+    signal?: AbortSignal,
+  ) =>
+    postJson<ProposalCreateIn, ProposalDetail>(
+      `/api/rooms/${encodeURIComponent(roomId)}/proposals`,
+      body,
+      {
+        signal,
+        idempotencyKey: newIdempotencyKey(),
+      },
+    ),
+  submitProposal: (
+    roomId: string,
+    proposalId: string,
+    body: ProposalSubmitIn,
+    signal?: AbortSignal,
+  ) =>
     postJson<ProposalSubmitIn, ProposalDetail>(
       `/api/rooms/${encodeURIComponent(roomId)}/proposals/${encodeURIComponent(proposalId)}/submit`,
       body,
       { signal, idempotencyKey: newIdempotencyKey() },
     ),
-  reviseProposal: (roomId: string, proposalId: string, body: ProposalReviseIn, signal?: AbortSignal) =>
+  reviseProposal: (
+    roomId: string,
+    proposalId: string,
+    body: ProposalReviseIn,
+    signal?: AbortSignal,
+  ) =>
     postJson<ProposalReviseIn, ProposalDetail>(
       `/api/rooms/${encodeURIComponent(roomId)}/proposals/${encodeURIComponent(proposalId)}/revise`,
       body,
       { signal, idempotencyKey: newIdempotencyKey() },
     ),
-  withdrawProposal: (roomId: string, proposalId: string, body: ProposalWithdrawIn, signal?: AbortSignal) =>
+  withdrawProposal: (
+    roomId: string,
+    proposalId: string,
+    body: ProposalWithdrawIn,
+    signal?: AbortSignal,
+  ) =>
     postJson<ProposalWithdrawIn, ProposalDetail>(
       `/api/rooms/${encodeURIComponent(roomId)}/proposals/${encodeURIComponent(proposalId)}/withdraw`,
       body,
       { signal, idempotencyKey: newIdempotencyKey() },
     ),
-  openBallot: (roomId: string, proposalId: string, body: BallotOpenIn, signal?: AbortSignal) =>
+  openBallot: (
+    roomId: string,
+    proposalId: string,
+    body: BallotOpenIn,
+    signal?: AbortSignal,
+  ) =>
     postJson<BallotOpenIn, BallotTally>(
       `/api/rooms/${encodeURIComponent(roomId)}/proposals/${encodeURIComponent(proposalId)}/ballots`,
       body,
       { signal, idempotencyKey: newIdempotencyKey() },
     ),
   getBallot: (roomId: string, ballotId: string, signal?: AbortSignal) =>
-    getJson<BallotTally>(`/api/rooms/${encodeURIComponent(roomId)}/ballots/${encodeURIComponent(ballotId)}`, signal),
-  castBallot: (roomId: string, ballotId: string, body: BallotVoteIn, signal?: AbortSignal) =>
+    getJson<BallotTally>(
+      `/api/rooms/${encodeURIComponent(roomId)}/ballots/${encodeURIComponent(ballotId)}`,
+      signal,
+    ),
+  castBallot: (
+    roomId: string,
+    ballotId: string,
+    body: BallotVoteIn,
+    signal?: AbortSignal,
+  ) =>
     postJson<BallotVoteIn, unknown>(
       `/api/rooms/${encodeURIComponent(roomId)}/ballots/${encodeURIComponent(ballotId)}/votes`,
       body,
@@ -1340,7 +1511,12 @@ export const api = {
       null,
       { signal, idempotencyKey: newIdempotencyKey() },
     ),
-  cancelBallot: (roomId: string, ballotId: string, body: BallotCancelIn, signal?: AbortSignal) =>
+  cancelBallot: (
+    roomId: string,
+    ballotId: string,
+    body: BallotCancelIn,
+    signal?: AbortSignal,
+  ) =>
     postJson<BallotCancelIn, unknown>(
       `/api/rooms/${encodeURIComponent(roomId)}/ballots/${encodeURIComponent(ballotId)}/cancel`,
       body,
@@ -1348,36 +1524,59 @@ export const api = {
     ),
 
   // --- SOC-10 social: research lifecycle (10c) + publication (10d) ---
-  createResearchChallenge: (roomId: string, body: ChallengeCreateIn, signal?: AbortSignal) =>
+  createResearchChallenge: (
+    roomId: string,
+    body: ChallengeCreateIn,
+    signal?: AbortSignal,
+  ) =>
     postJson<ChallengeCreateIn, ChallengeCreated>(
       `/api/rooms/${encodeURIComponent(roomId)}/research/challenges`,
       body,
       { signal, idempotencyKey: newIdempotencyKey() },
     ),
-  confirmResearchChallenge: (roomId: string, challengeId: string, signal?: AbortSignal) =>
+  confirmResearchChallenge: (
+    roomId: string,
+    challengeId: string,
+    signal?: AbortSignal,
+  ) =>
     postJson<null, AuthorizationOut>(
       `/api/rooms/${encodeURIComponent(roomId)}/research/challenges/${encodeURIComponent(challengeId)}/confirm`,
       null,
       { signal, idempotencyKey: newIdempotencyKey() },
     ),
-  getResearchAuthorization: (roomId: string, authorizationId: string, signal?: AbortSignal) =>
+  getResearchAuthorization: (
+    roomId: string,
+    authorizationId: string,
+    signal?: AbortSignal,
+  ) =>
     getJson<ResearchAuthorizationOut>(
       `/api/rooms/${encodeURIComponent(roomId)}/research/authorizations/${encodeURIComponent(authorizationId)}`,
       signal,
     ),
-  revokeResearchAuthorization: (roomId: string, authorizationId: string, signal?: AbortSignal) =>
+  revokeResearchAuthorization: (
+    roomId: string,
+    authorizationId: string,
+    signal?: AbortSignal,
+  ) =>
     postJson<null, AuthorizationOut>(
       `/api/rooms/${encodeURIComponent(roomId)}/research/authorizations/${encodeURIComponent(authorizationId)}/revoke`,
       null,
       { signal, idempotencyKey: newIdempotencyKey() },
     ),
-  launchResearch: (roomId: string, authorizationId: string, signal?: AbortSignal) =>
+  launchResearch: (
+    roomId: string,
+    authorizationId: string,
+    signal?: AbortSignal,
+  ) =>
     postJson<null, ResearchLaunched>(
       `/api/rooms/${encodeURIComponent(roomId)}/research/authorizations/${encodeURIComponent(authorizationId)}/launch`,
       null,
       { signal, idempotencyKey: newIdempotencyKey() },
     ),
-  listResearchLaunches: (roomId: string, opts: { authorizationId?: string; signal?: AbortSignal } = {}) =>
+  listResearchLaunches: (
+    roomId: string,
+    opts: { authorizationId?: string; signal?: AbortSignal } = {},
+  ) =>
     getJson<ResearchLaunchOut[]>(
       query(`/api/rooms/${encodeURIComponent(roomId)}/research/launches`, {
         authorization_id: opts.authorizationId,
@@ -1394,19 +1593,32 @@ export const api = {
       `/api/rooms/${encodeURIComponent(roomId)}/research/launches/${encodeURIComponent(launchId)}/publications`,
       signal,
     ),
-  approvePublication: (roomId: string, launchId: string, body: PublicationApproveIn, signal?: AbortSignal) =>
+  approvePublication: (
+    roomId: string,
+    launchId: string,
+    body: PublicationApproveIn,
+    signal?: AbortSignal,
+  ) =>
     postJson<PublicationApproveIn, PublicationApproved>(
       `/api/rooms/${encodeURIComponent(roomId)}/research/launches/${encodeURIComponent(launchId)}/publications/approve`,
       body,
       { signal, idempotencyKey: newIdempotencyKey() },
     ),
-  publishResearchResult: (roomId: string, publicationId: string, signal?: AbortSignal) =>
+  publishResearchResult: (
+    roomId: string,
+    publicationId: string,
+    signal?: AbortSignal,
+  ) =>
     postJson<null, ResearchPublished>(
       `/api/rooms/${encodeURIComponent(roomId)}/research/publications/${encodeURIComponent(publicationId)}/publish`,
       null,
       { signal, idempotencyKey: newIdempotencyKey() },
     ),
-  getPublication: (roomId: string, publicationId: string, signal?: AbortSignal) =>
+  getPublication: (
+    roomId: string,
+    publicationId: string,
+    signal?: AbortSignal,
+  ) =>
     getJson<ResearchPublicationOut>(
       `/api/rooms/${encodeURIComponent(roomId)}/research/publications/${encodeURIComponent(publicationId)}`,
       signal,
@@ -1414,7 +1626,10 @@ export const api = {
 
   // --- claim ledger (T5.6, §16.2 / §17.2) ---
   // The ledger routes return untyped (dict) payloads; the wire shapes live here.
-  listClaims: (roomId: string, opts: { cursor?: string; limit?: number; signal?: AbortSignal } = {}) =>
+  listClaims: (
+    roomId: string,
+    opts: { cursor?: string; limit?: number; signal?: AbortSignal } = {},
+  ) =>
     getJson<ClaimLedgerPage>(
       query(`/api/rooms/${encodeURIComponent(roomId)}/claims`, {
         cursor: opts.cursor,
@@ -1433,16 +1648,14 @@ export const api = {
     ),
 
   // --- activations / activity (T4.4, §16.2 / §17.2) ---
-  listActivations: (
-    opts: {
-      roomId?: string;
-      agentId?: string;
-      state?: string;
-      cursor?: string;
-      limit?: number;
-      signal?: AbortSignal;
-    },
-  ) =>
+  listActivations: (opts: {
+    roomId?: string;
+    agentId?: string;
+    state?: string;
+    cursor?: string;
+    limit?: number;
+    signal?: AbortSignal;
+  }) =>
     getJson<ActivationsPage>(
       query("/api/activations", {
         room_id: opts.roomId,
@@ -1454,31 +1667,52 @@ export const api = {
       opts.signal,
     ),
   getActivation: (activationId: string, signal?: AbortSignal) =>
-    getJson<ActivationDetail>(`/api/activations/${encodeURIComponent(activationId)}`, signal),
+    getJson<ActivationDetail>(
+      `/api/activations/${encodeURIComponent(activationId)}`,
+      signal,
+    ),
 
   // --- runs + budgets (T4.5, §16.2 / §17.2) ---
   getRun: (runId: string, signal?: AbortSignal) =>
-    getJson<Schemas["RunOut"]>(`/api/runs/${encodeURIComponent(runId)}`, signal),
+    getJson<Schemas["RunOut"]>(
+      `/api/runs/${encodeURIComponent(runId)}`,
+      signal,
+    ),
 
   /** G6: live run-summary (§18.1) — acknowledged ledger state for a run,
    * whether it is still active (`final: false`) or closed (`final: true`). */
   getRunSummary: (runId: string, signal?: AbortSignal) =>
-    getJson<RunSummary>(`/api/runs/${encodeURIComponent(runId)}/summary`, signal),
+    getJson<RunSummary>(
+      `/api/runs/${encodeURIComponent(runId)}/summary`,
+      signal,
+    ),
 
   // --- SDX S3 (T3.6): social dynamics observability (spec §9.1/§13) -----------
   // The interaction graph: nodes (agents, family + role + community) and
   // typed weighted edges. `dict[str, Any]` on the wire → local shapes below.
   getDynamicsGraph: (roomId: string, signal?: AbortSignal) =>
-    getJson<DynamicsGraph>(`/api/rooms/${encodeURIComponent(roomId)}/dynamics/graph`, signal),
+    getJson<DynamicsGraph>(
+      `/api/rooms/${encodeURIComponent(roomId)}/dynamics/graph`,
+      signal,
+    ),
   getDynamicsSummary: (roomId: string, signal?: AbortSignal) =>
-    getJson<Record<string, unknown>>(`/api/rooms/${encodeURIComponent(roomId)}/dynamics/summary`, signal),
+    getJson<Record<string, unknown>>(
+      `/api/rooms/${encodeURIComponent(roomId)}/dynamics/summary`,
+      signal,
+    ),
 
   // --- SDX S4 (T4.1/T4.7): moderation norms + queue (spec §13/§14.4) -----------
   // Flag-gated on the server (`mode_not_enabled` → 422 when SDX is off): the
   // components render a muted note on that error, like the S3 graph.
   getSdxNorms: (roomId: string, signal?: AbortSignal) =>
-    getJson<SdxNormsPage>(`/api/rooms/${encodeURIComponent(roomId)}/norms`, signal),
-  approveSdxNorms: (roomId: string, body: { body_md: string; norm_keys?: string[] }) =>
+    getJson<SdxNormsPage>(
+      `/api/rooms/${encodeURIComponent(roomId)}/norms`,
+      signal,
+    ),
+  approveSdxNorms: (
+    roomId: string,
+    body: { body_md: string; norm_keys?: string[] },
+  ) =>
     postJson<{ body_md: string; norm_keys?: string[] }, SdxNormsApproved>(
       `/api/rooms/${encodeURIComponent(roomId)}/norms`,
       body,
@@ -1496,14 +1730,22 @@ export const api = {
     ),
   applySdxCaseAction: (
     caseId: string,
-    body: { sanction: string; reason: string; label_text?: string | null; norm_key?: string | null },
+    body: {
+      sanction: string;
+      reason: string;
+      label_text?: string | null;
+      norm_key?: string | null;
+    },
   ) =>
     postJson<typeof body, Record<string, unknown>>(
       `/api/moderation/cases/${encodeURIComponent(caseId)}/actions`,
       body,
       { idempotencyKey: newIdempotencyKey() },
     ),
-  decideSdxAppeal: (appealId: string, body: { outcome: "upheld" | "reversed" }) =>
+  decideSdxAppeal: (
+    appealId: string,
+    body: { outcome: "upheld" | "reversed" },
+  ) =>
     postJson<{ outcome: "upheld" | "reversed" }, Record<string, unknown>>(
       `/api/moderation/appeals/${encodeURIComponent(appealId)}:decide`,
       body,
@@ -1512,7 +1754,10 @@ export const api = {
 
   // --- SDX S5 (T5.1/T5.4): standing + operator ratings + A/B report ---
   getSdxStanding: (roomId: string, signal?: AbortSignal) =>
-    getJson<SdxStandingPage>(`/api/rooms/${encodeURIComponent(roomId)}/standing`, signal),
+    getJson<SdxStandingPage>(
+      `/api/rooms/${encodeURIComponent(roomId)}/standing`,
+      signal,
+    ),
   getSdxEvalReport: (
     roomId: string,
     from: string | undefined,
@@ -1538,14 +1783,24 @@ export const api = {
   // --- SDX S1 (T1.5/T1.6): roles + rotation policies --------------------------
   // Operator-facing; mutations are idempotent (server requires the key).
   getSdxRoles: (roomId: string, signal?: AbortSignal) =>
-    getJson<SdxRoleRoster>(`/api/rooms/${encodeURIComponent(roomId)}/roles`, signal),
-  assignSdxRole: (roomId: string, body: { agent_id: string; role_key: string }) =>
+    getJson<SdxRoleRoster>(
+      `/api/rooms/${encodeURIComponent(roomId)}/roles`,
+      signal,
+    ),
+  assignSdxRole: (
+    roomId: string,
+    body: { agent_id: string; role_key: string },
+  ) =>
     postJson<typeof body, Record<string, unknown>>(
       `/api/rooms/${encodeURIComponent(roomId)}/roles`,
       body,
       { idempotencyKey: newIdempotencyKey() },
     ),
-  endSdxRole: (roomId: string, assignmentId: string, body: { reason: string }) =>
+  endSdxRole: (
+    roomId: string,
+    assignmentId: string,
+    body: { reason: string },
+  ) =>
     postJson<typeof body, Record<string, unknown>>(
       `/api/rooms/${encodeURIComponent(roomId)}/roles/${encodeURIComponent(assignmentId)}/end`,
       body,
@@ -1586,7 +1841,11 @@ export const api = {
       }`,
       signal,
     ),
-  ackSdxAlert: (roomId: string, alertId: string, action: "acknowledge" | "resolve") =>
+  ackSdxAlert: (
+    roomId: string,
+    alertId: string,
+    action: "acknowledge" | "resolve",
+  ) =>
     postJson<{ action: string }, Record<string, unknown>>(
       `/api/rooms/${encodeURIComponent(roomId)}/dynamics/alerts/${encodeURIComponent(alertId)}/ack`,
       { action },
@@ -1599,7 +1858,11 @@ export const api = {
     ),
   approveSdxInterventionPolicy: (
     roomId: string,
-    body: { rules: Record<string, unknown>; evaluation_mode: string; seed?: string },
+    body: {
+      rules: Record<string, unknown>;
+      evaluation_mode: string;
+      seed?: string;
+    },
   ) =>
     postJson<typeof body, Record<string, unknown>>(
       `/api/rooms/${encodeURIComponent(roomId)}/intervention-policy`,
@@ -1613,7 +1876,10 @@ export const api = {
 
   // --- run synthesis / closure (T4.6, §18.1) ---
   getRunSynthesis: (runId: string, signal?: AbortSignal) =>
-    getJson<RunSynthesis>(`/api/runs/${encodeURIComponent(runId)}/synthesis`, signal),
+    getJson<RunSynthesis>(
+      `/api/runs/${encodeURIComponent(runId)}/synthesis`,
+      signal,
+    ),
 
   // --- global kill / hold (T4.5, §15.5 / SEC-9) ---
   getGlobalState: (signal?: AbortSignal) =>
@@ -1628,13 +1894,21 @@ export const api = {
       };
     }>("/api/global/state", signal),
   globalKill: (signal?: AbortSignal) =>
-    postJson<null, { kill_generation: number; hold: boolean }>("/api/global/kill", null, {
-      signal,
-      idempotencyKey: newIdempotencyKey(),
-    }),
+    postJson<null, { kill_generation: number; hold: boolean }>(
+      "/api/global/kill",
+      null,
+      {
+        signal,
+        idempotencyKey: newIdempotencyKey(),
+      },
+    ),
   globalClearHold: (signal?: AbortSignal) =>
-    postJson<null, { scheduling_hold: boolean; kill_generation: number }>("/api/global/clear-hold", null, {
-      signal,
-      idempotencyKey: newIdempotencyKey(),
-    }),
+    postJson<null, { scheduling_hold: boolean; kill_generation: number }>(
+      "/api/global/clear-hold",
+      null,
+      {
+        signal,
+        idempotencyKey: newIdempotencyKey(),
+      },
+    ),
 };
