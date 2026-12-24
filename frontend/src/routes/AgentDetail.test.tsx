@@ -43,7 +43,7 @@ const AGENT = {
   display_name: "Inv One",
   default_role: "investigator",
   enabled: true,
-  current_instruction_version: 3,
+  current_instruction_version: "3",
   instruction_sha256: "abcdef0123456789",
   profile_version_id: "pv-old",
   tool_permissions: { search: true, read: true },
@@ -162,7 +162,7 @@ describe("AgentDetail", () => {
     // agent), and a 409 renders actionable conflict guidance, not raw text.
     expect(patch).toHaveBeenCalledWith(
       "a1",
-      expect.objectContaining({ instructions: "my edit", expected_version: AGENT.current_instruction_version }),
+      expect.objectContaining({ instructions: "my edit", expected_version: "3" }),
     );
     const conflict = await screen.findByTestId("agent-version-conflict");
     expect(conflict.textContent).toMatch(/changed by someone else/);
