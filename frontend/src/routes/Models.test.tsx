@@ -250,6 +250,14 @@ describe("Models", () => {
     ).toHaveTextContent("No verification records");
   });
 
+  it("U19: a failed verification fetch is an error, never the empty gate claim", async () => {
+    vi.spyOn(api, "listVerifications").mockRejectedValue(new Error("503 down"));
+    wrap([blockedProfile]);
+    await screen.findByTestId("profile-p1");
+    expect(await screen.findByTestId("verifications-error-p1")).toBeTruthy();
+    expect(screen.queryByTestId("verifications-empty-p1")).toBeNull();
+  });
+
   it("lists verification records with verdict, lane relevance, and the gate-open badge", async () => {
     vi.spyOn(api, "listVerifications").mockResolvedValue([
       {

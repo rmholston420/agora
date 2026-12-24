@@ -363,7 +363,12 @@ function Verifications({ profile }: { profile: ProfileOut }) {
         for audit with
         <strong> lane ✗</strong>.
       </p>
-      {records.isLoading ? (
+      {records.isError ? (
+        <p role="alert" data-testid={`verifications-error-${profile.id}`}>
+          Couldn't load verification records for this profile. The gate state
+          below is unknown — not "no records".
+        </p>
+      ) : records.isLoading ? (
         <p className="muted">loading…</p>
       ) : (
         rows.length > 0 && (
@@ -412,7 +417,7 @@ function Verifications({ profile }: { profile: ProfileOut }) {
           </table>
         )
       )}
-      {rows.length === 0 && !records.isLoading && (
+      {rows.length === 0 && !records.isLoading && !records.isError && (
         <p className="muted" data-testid={`verifications-empty-${profile.id}`}>
           No verification records — the ADR-0078 gate stays fail-closed for
           required controls.
