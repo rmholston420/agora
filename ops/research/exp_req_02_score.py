@@ -147,3 +147,30 @@ def summarize(scores: Iterable[CellScore]) -> dict[str, dict]:
         }
         for arm, rows in sorted(by_arm.items())
     }
+
+
+def main() -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="EXP REQ 02 burn scorer (zero-GPU)")
+    parser.add_argument("run_dir", type=Path, help="e.g. ops/research/exp-req-02/runs/20261223-burn1")
+    parser.add_argument("--briefs-dir", type=Path, default=Path("ops/research/exp-req-02/briefs"))
+    parser.add_argument("--json", action="store_true")
+    args = parser.parse_args()
+    cells = sorted(p for p in args.run_dir.iterdir() if p.is_dir() and (p / f"{p.name.split('-')[0]}-transcript.md").exists())
+    scores = [score_cell(c, args.briefs_dir) for c in cells]
+    summary = summarize(scores)
+    if args.json:
+        print(json.dumps({
+            "cells": [s.__dict__ for s in scores],
+            "summary": summary,
+        }, indent=2))
+        return
+    for s in scores:
+        print(f"{s.motion} {s.arm}: survived={s.survived} synthesis={s.synthesis_found} posts={s.post_count} hits={len(s.hits)}")
+    for arm, row in summary.items():
+        print(f"MES {arm}: {row['survived']}/{row['scored']} = {row['rate']:.1%}")
+
+
+if __name__ == "__main__":
+    main()
