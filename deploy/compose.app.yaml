@@ -99,7 +99,7 @@ services:
       # ADR-0088: exception-only fallbacks (OpenSERP, Degoog) — empty by
       # default; set in .env.deploy to e.g. "openserp,degoog" to enable.
       # Loopback ports inside the worker netns (network_mode: service:worker).
-      AGORA_SEARCH_FALLBACKS: "${AGORA_SEARCH_FALLBACKS:-}"
+      AGORA_SEARCH_FALLBACKS: "${AGORA_SEARCH_FALLBACKS:-degoog,openserp}"
       AGORA_OPENSERP_URL: http://127.0.0.1:7001
       AGORA_DEGOOG_URL: http://127.0.0.1:4444
       # ADR-0089: browser-rendered general-web leg of the merged primary.
@@ -188,7 +188,7 @@ services:
       # valid leading objects of a truncated/malformed batch. Default "false"
       # keeps every normal run byte-identical to pre-038; the attempt-12
       # launcher exports "true" (the round's single lever).
-      AGORA_FORUM_PREFIX_SALVAGE: ${AGORA_FORUM_PREFIX_SALVAGE:-false}
+      AGORA_FORUM_PREFIX_SALVAGE: ${AGORA_FORUM_PREFIX_SALVAGE:-true}
       # ADR-0015 (Motion 03-F6): code-reconciliation feature flag. Default
       # "false" keeps every normal recreate byte-identical to the pre-F6
       # baseline; ops/research/f6_live_burn.py exports "true" at fire time
@@ -214,7 +214,7 @@ services:
       # fabricates content. Default "false" keeps every normal run
       # byte-identical to pre-039; the attempt-13 boundary exports "true"
       # (the round's single lever) alongside the r12 prefix salvage.
-      AGORA_FORUM_SCHEMA_SALVAGE: ${AGORA_FORUM_SCHEMA_SALVAGE:-false}
+      AGORA_FORUM_SCHEMA_SALVAGE: ${AGORA_FORUM_SCHEMA_SALVAGE:-true}
       # ADR-SDX-039 (attempt-15): truncation salvage for the pure over-cap
       # floor — a COMPLETE batch whose every Pydantic error is
       # string_too_long has the over-cap fields truncated to their caps
@@ -225,7 +225,7 @@ services:
       # dropping the only action empties the kept-set). Default "false"
       # keeps every normal run byte-identical to pre-039; the attempt-15
       # boundary exports "true" (the round's single lever).
-      AGORA_FORUM_TRUNCATE_SALVAGE: ${AGORA_FORUM_TRUNCATE_SALVAGE:-false}
+      AGORA_FORUM_TRUNCATE_SALVAGE: ${AGORA_FORUM_TRUNCATE_SALVAGE:-true}
       # ADR-0038 (P9.3) / ADR-0082: operator-gated document fetching for the
       # web-extraction fetcher (fetch_url + inject-evidence + the evidence
       # injection processor share this admission). A standing capability, not
@@ -279,7 +279,7 @@ services:
       # ADR-0088: exception-only fallbacks (OpenSERP, Degoog) — empty by
       # default; set in .env.deploy to e.g. "openserp,degoog" to enable.
       # Loopback ports inside the worker netns (network_mode: service:worker).
-      AGORA_SEARCH_FALLBACKS: "${AGORA_SEARCH_FALLBACKS:-}"
+      AGORA_SEARCH_FALLBACKS: "${AGORA_SEARCH_FALLBACKS:-degoog,openserp}"
       AGORA_OPENSERP_URL: http://127.0.0.1:7001
       AGORA_DEGOOG_URL: http://127.0.0.1:4444
       # ADR-0089: browser-rendered general-web leg of the merged primary.
