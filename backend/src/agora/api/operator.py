@@ -16,6 +16,7 @@ gate on the body, not the status. Authenticated by the auth+CSRF middleware
 from __future__ import annotations
 
 import os
+import signal
 import subprocess
 import sys
 from typing import Any
@@ -108,24 +109,35 @@ class DebateRequest(BaseModel):
 _LAUNCHES = operator_debate.LaunchRegistry()
 
 
+def _write_if_set(path: str, content: str | None) -> None:
+    if content is not None:
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(content)
+
+
 def _spawn_debate_driver(request: operator_debate.LaunchRequest, ceilings: tuple[int, int, int]) -> int:
     """Spawn the debate driver detached (ADR-0084 policy enforced by supervisor)."""
+    motion_path = f"/tmp/debate-{request.motion}.md"
+    brief_path = f"/tmp/debate-{request.motion}-brief.md"
+    _write_if_set(motion_path, request.motion_text)
+    _write_if_set(brief_path, request.auditor_brief)
     env = dict(os.environ)
     env.update(
         {
-            "AGORA_DEBATE_MOTION_PATH": f"/tmp/debate-{request.motion}.md",
+            "AGORA_DEBATE_MOTION": request.motion,
+            "AGORA_DEBATE_MOTION_PATH": motion_path,
+            "AGORA_DEBATE_OUT": f"/tmp/debate-{request.motion}",
             "AGORA_DEBATE_ARM": request.arm,
             "AGORA_DEBATE_PROFILE_VERSION_ID": request.profile_version_id,
             "AGORA_DEBATE_SESSION_WALL_S": str(ceilings[0]),
             "AGORA_DEBATE_SESSION_ACTIVATIONS": str(ceilings[1]),
             "AGORA_DEBATE_SESSION_TOKENS": str(ceilings[2]),
-            "AGORA_DEBATE_DETACHED": "1" if request.detached else "0",
         }
     )
     if request.seat_enforce:
         env["AGORA_DEBATE_SEAT_ENFORCE"] = "1"
     if request.auditor_brief:
-        env["AGORA_DEBATE_AUDITOR_BRIEF_FILE"] = f"/tmp/debate-{request.motion}-brief.md"
+        env["AGORA_DEBATE_AUDITOR_BRIEF_FILE"] = brief_path
     proc = subprocess.Popen(
         [sys.executable, "/tmp/debate_session.py"],
         env=env,
@@ -134,6 +146,11 @@ def _spawn_debate_driver(request: operator_debate.LaunchRequest, ceilings: tuple
         stderr=subprocess.DEVNULL,
     )
     return proc.pid
+
+
+def _kill_debate_driver(child_pid: int) -> None:
+    """Kill the driver's process group (start_new_session => pid == pgid)."""
+    os.killpg(child_pid, signal.SIGTERM)
 
 
 @router.post("/api/operator/debate", status_code=202)
@@ -203,3 +220,21 @@ async def debate_status(launch_id: str) -> Any:
         "child_pid": record.child_pid,
         "auditor_brief_sha256": record.auditor_brief_sha256,
     }
+
+
+@router.post("/api/operator/debate/{launch_id}/stop")
+async def debate_stop(launch_id: str) -> Any:
+    """Operator kill switch: terminate the driver's process group (ADR-0084
+    stop-on-disconnect, on demand)."""
+    record = _LAUNCHES.get(launch_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail=f"unknown launch {launch_id}")
+    if record.status != "launched":
+        raise HTTPException(status_code=409, detail=f"launch already {record.status}")
+    if record.child_pid is not None:
+        try:
+            _kill_debate_driver(record.child_pid)
+        except ProcessLookupError:
+            pass  # already gone; still mark stopped
+    record.status = "stopped"
+    return {"launch_id": record.launch_id, "status": record.status}

@@ -78,6 +78,9 @@ COPY --from=backend /src/backend/migrations /app/migrations
 COPY --from=backend /src/backend/alembic.ini /app/alembic.ini
 # Frontend production build (served from the API, §20.3).
 COPY --from=frontend /src/frontend/dist /app/frontend/dist
+# Debate driver (ops/research): baked into /tmp so POST /api/operator/debate
+# can spawn it without the host-side `docker cp` in launch_debate.sh.
+COPY ops/research/debate_session.py ops/research/debate_arms.py ops/research/seat_telemetry.py /tmp/
 # Entrypoint.
 COPY deploy/entrypoint.sh /app/entrypoint.sh
 RUN chmod +x /app/entrypoint.sh

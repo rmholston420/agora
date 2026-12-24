@@ -135,5 +135,21 @@ def test_launch_rejects_brief_without_seat_enforce(client, session_factory) -> N
     assert r.json()["detail"]["gate"] == "seat_enforce"
 
 
+def test_stop_kills_driver_and_is_idempotent_guarded(client, session_factory, monkeypatch) -> None:
+    killed: list[int] = []
+    monkeypatch.setattr(op_mod, "_spawn_debate_driver", lambda req, ceilings: 4242)
+    monkeypatch.setattr(op_mod, "_kill_debate_driver", killed.append)
+    vid = _green_version(client, session_factory)
+    body = client.post("/api/operator/debate", json=_payload(vid)).json()
+    r = client.post(f"/api/operator/debate/{body['launch_id']}/stop")
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "stopped"
+    assert killed == [4242]
+    # Second stop: already stopped -> 409.
+    assert client.post(f"/api/operator/debate/{body['launch_id']}/stop").status_code == 409
+    # Unknown launch -> 404.
+    assert client.post("/api/operator/debate/nope/stop").status_code == 404
+
+
 def test_unknown_launch_404(client) -> None:
     assert client.get("/api/operator/debate/nope").status_code == 404
