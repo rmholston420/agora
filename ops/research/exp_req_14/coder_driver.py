@@ -39,9 +39,13 @@ def build_brief(feature, arm: str, workspace: Path) -> str:
 
 
 def _tokens_from_usage(payload: object, brief: str, transcript: str) -> int:
-    """Prefer the CLI's own usage block; fall back to chars/4."""
+    """Prefer the CLI's own usage block; fall back to chars/4.
+
+    Accepts either a nested ``usage``/``token_usage`` block or a flat
+    ``--usage-file`` payload (top-level ``total_tokens``).
+    """
     if isinstance(payload, dict):
-        usage = payload.get("usage") or payload.get("token_usage") or {}
+        usage = payload.get("usage") or payload.get("token_usage") or payload
         if isinstance(usage, dict) and usage:
             total = usage.get("total_tokens") or (
                 int(usage.get("prompt_tokens", 0)) + int(usage.get("completion_tokens", 0))
@@ -68,8 +72,9 @@ def make_coder_driver(
         env.pop("AGORA_LIVE", None)
         if extra_env:
             env.update(extra_env)
+        usage_path = workspace / f".usage-{feature.fid}.json"
         proc = subprocess.run(
-            [cmd, "-p", "coder", "-z", brief],
+            [cmd, "-p", "coder", "-z", brief, "--usage-file", str(usage_path)],
             cwd=str(workspace), capture_output=True, text=True,
             timeout=timeout_s, env=env,
         )
@@ -80,9 +85,9 @@ def make_coder_driver(
             )
         payload = None
         try:
-            payload = json.loads(proc.stdout)
-        except (json.JSONDecodeError, ValueError):
-            pass  # plain-text transcript: fall back to chars/4 estimate
+            payload = json.loads(usage_path.read_text())
+        except (OSError, json.JSONDecodeError, ValueError):
+            pass  # no usage file: fall back to chars/4 estimate
         return _tokens_from_usage(payload, brief, proc.stdout)
 
     return coder_driver
