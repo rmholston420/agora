@@ -108,6 +108,20 @@ describe("SdxRoles (T1.5)", () => {
     expect(note.textContent).toContain("SDX is not enabled");
   });
 
+  it("U21: with members, assignment is a picker, not an ID text field", async () => {
+    const user = userEvent.setup();
+    const assignSpy = vi.spyOn(api, "assignSdxRole").mockResolvedValue({ ok: true } as never);
+    vi.spyOn(api, "getSdxRoles").mockResolvedValue(roster);
+    vi.spyOn(api, "getSdxRotationPolicies").mockResolvedValue(policies);
+    wrap(<SdxRoles roomId="r1" members={[{ agent_id: "a-9", handle: "scout-9" }]} />);
+    const picker = await screen.findByTestId("sdx-role-agent");
+    expect(picker.tagName).toBe("SELECT");
+    expect(screen.getByTestId("sdx-role-assign").textContent).toMatch(/operator intervention/);
+    await user.selectOptions(picker, "a-9");
+    await user.click(screen.getByTestId("action-assign-role"));
+    expect(assignSpy).toHaveBeenCalledWith("r1", expect.objectContaining({ agent_id: "a-9" }));
+  });
+
   it("assigns a role: gated on agent_id, sends agent_id + role_key", async () => {
     const user = userEvent.setup();
     const assignSpy = vi.spyOn(api, "assignSdxRole").mockResolvedValue({ ok: true } as never);

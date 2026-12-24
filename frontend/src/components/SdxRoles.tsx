@@ -89,7 +89,7 @@ function RoleRow({
   );
 }
 
-export function SdxRoles({ roomId }: { roomId: string }) {
+export function SdxRoles({ roomId, members }: { roomId: string; members?: { agent_id: string; handle?: string | null }[] }) {
   const qc = useQueryClient();
   const roster = useQuery({
     queryKey: ["social", roomId, "roles"],
@@ -179,13 +179,33 @@ export function SdxRoles({ roomId }: { roomId: string }) {
       )}
 
       <div className="row sdx-role-assign" data-testid="sdx-role-assign">
-        <span className="muted">assign (effect at next session boundary):</span>
-        <input
-          data-testid="sdx-role-agent"
-          placeholder="agent_id"
-          value={agentId}
-          onChange={(e) => setAgentId(e.target.value)}
-        />
+        <span className="muted">
+          assign (effect at next session boundary) — recorded as an operator intervention on behalf of the chosen
+          agent, not as that agent's own action:
+        </span>
+        {members && members.length > 0 ? (
+          <select
+            data-testid="sdx-role-agent"
+            aria-label="Agent to assign"
+            value={agentId}
+            onChange={(e) => setAgentId(e.target.value)}
+          >
+            <option value="">Choose an agent…</option>
+            {members.map((m) => (
+              <option key={m.agent_id} value={m.agent_id}>
+                {m.handle ?? m.agent_id}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <input
+            data-testid="sdx-role-agent"
+            aria-label="Agent id"
+            placeholder="agent_id"
+            value={agentId}
+            onChange={(e) => setAgentId(e.target.value)}
+          />
+        )}
         <select data-testid="sdx-role-key" value={roleKey} onChange={(e) => setRoleKey(e.target.value)}>
           {ROLE_KEYS.map((k) => (
             <option key={k} value={k}>

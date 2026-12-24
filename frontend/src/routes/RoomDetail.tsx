@@ -310,7 +310,12 @@ export function RoomDetail() {
       {room.data?.mode === "open_forum" && <SdxStanding roomId={roomId} />}
       {/* SDX S1/S3: role roster + rotation policies, dynamics alerts + intervention policy.
        * Same server-side flag-gating pattern (422 → muted note). */}
-      {room.data?.mode === "open_forum" && <SdxRoles roomId={roomId} />}
+      {room.data?.mode === "open_forum" && (
+        <SdxRoles
+          roomId={roomId}
+          members={(room.data?.members ?? []).map((m) => ({ agent_id: m.agent_id, handle: m.handle ?? null }))}
+        />
+      )}
           <SdxDynamics roomId={roomId} />
         </>
       )}
