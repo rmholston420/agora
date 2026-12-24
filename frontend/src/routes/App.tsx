@@ -18,17 +18,24 @@ import { ToastHost } from "../components/ToastHost";
 import { useUiStore } from "../stores/ui";
 
 export function AppLayout() {
-  const [authed, setAuthed] = useState<boolean | null>(null); // null = booting
+  // Session/connection state model (U10): a transport/server failure at
+  // bootstrap is "unreachable", never a credential rejection — offline boot
+  // must show connection recovery, not the sign-in card.
+  const [sessionState, setSessionState] = useState<"booting" | "authenticated" | "signed-out" | "unreachable">("booting");
+  const [attempt, setAttempt] = useState(0);
   const expertMode = useUiStore((s) => s.expertMode);
   const toggleExpertMode = useUiStore((s) => s.toggleExpertMode);
 
   useEffect(() => {
     let alive = true;
-    api.ensureSession().then((ok) => alive && setAuthed(ok)).catch(() => alive && setAuthed(false));
+    api
+      .ensureSession()
+      .then((ok) => alive && setSessionState(ok ? "authenticated" : "signed-out"))
+      .catch(() => alive && setSessionState("unreachable"));
     return () => {
       alive = false;
     };
-  }, []);
+  }, [attempt]);
 
   const version = useQuery({
     queryKey: ["app-version"],
@@ -67,20 +74,38 @@ export function AppLayout() {
             {version.data.name} {version.data.version}
           </span>
         )}
-        {authed && <GpuStrip />}
-        {authed && <GlobalControls />}
+        {sessionState === "authenticated" && <GpuStrip />}
+        {sessionState === "authenticated" && <GlobalControls />}
       </nav>
-      {authed === null ? (
+      {sessionState === "booting" ? (
         <p className="card muted" data-testid="booting">
           connecting…
         </p>
-      ) : !authed ? (
-        <SignInCard onSignedIn={() => setAuthed(true)} />
+      ) : sessionState === "unreachable" ? (
+        <ConnectionCard onRetry={() => setAttempt((n) => n + 1)} />
+      ) : sessionState === "signed-out" ? (
+        <SignInCard onSignedIn={() => setSessionState("authenticated")} />
       ) : (
         <Outlet />
       )}
       <ToastHost />
     </div>
+  );
+}
+
+function ConnectionCard({ onRetry }: { onRetry: () => void }) {
+  return (
+    <section className="card" data-testid="connection-error" role="alert">
+      <h1>Cannot reach the server</h1>
+      <p className="muted">
+        The connection failed, so this is not a sign-in problem — no token was rejected. Check that
+        the server is running and reachable, then retry. Any work already in progress is preserved
+        on the server.
+      </p>
+      <button type="button" data-testid="connection-retry" onClick={onRetry}>
+        Retry connection
+      </button>
+    </section>
   );
 }
 

@@ -68,6 +68,28 @@ describe("AppLayout", () => {
     expect(screen.getByTestId("sign-in-submit")).toBeDisabled();
   });
 
+  it("U10: a bootstrap connection failure shows connection recovery, not sign-in", async () => {
+    vi.spyOn(api, "ensureSession").mockRejectedValue(new TypeError("fetch failed"));
+    wrap();
+    const card = await screen.findByTestId("connection-error");
+    expect(card).toHaveTextContent("Cannot reach the server");
+    expect(screen.queryByTestId("sign-in")).toBeNull();
+  });
+
+  it("U10: retrying the connection recovers into the outlet", async () => {
+    const ensure = vi
+      .spyOn(api, "ensureSession")
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockResolvedValue(true);
+    vi.spyOn(api, "getGlobalState").mockResolvedValue(gs);
+    vi.spyOn(api, "gpuTelemetry").mockResolvedValue([] as never);
+    wrap();
+    await screen.findByTestId("connection-error");
+    fireEvent.click(screen.getByTestId("connection-retry"));
+    await screen.findByTestId("outlet");
+    expect(ensure).toHaveBeenCalledTimes(2);
+  });
+
   it("signs in with the operator token (sent to createSession, never stored)", async () => {
     vi.spyOn(api, "ensureSession").mockResolvedValue(false);
     const createSession = vi.spyOn(api, "createSession").mockResolvedValue(undefined);
