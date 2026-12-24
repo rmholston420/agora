@@ -97,6 +97,45 @@ def score_retrieval(retrieved: list[str], gold: dict, by_id: dict[str, dict]) ->
     }
 
 
+def free_form(
+    query: str, qvec: np.ndarray, vecs: np.ndarray, ids: list[str], by_id: dict[str, dict],
+    *, decide_fn, embed_fn, max_rounds: int = 5, k: int = TOP_K,
+) -> dict:
+    """Model-guided iteration: round 1 top-k, then the model
+    proposes a follow-up query or STOPs (frozen spec)."""
+    retrieved = one_shot(qvec, vecs, ids, k)
+    rounds = 1
+    for round_no in range(2, max_rounds + 1):
+        decision = decide_fn(follow_up_prompt(query, [by_id[pid] for pid in retrieved], round_no - 1))
+        if decision.strip().upper() == "STOP":
+            break
+        batch = top_k(embed_fn(decision), vecs, ids, k)
+        retrieved.extend(pid for pid in batch if pid not in retrieved)
+        rounds = round_no
+    return {"retrieved": retrieved, "rounds": rounds}
+
+
+def model_trigger(
+    query: str, qvec: np.ndarray, vecs: np.ndarray, ids: list[str], by_id: dict[str, dict],
+    *, decide_fn, ks: tuple[int, ...] = MECHANICAL_K, ceiling_tokens: int = 5_000_000,
+) -> dict:
+    """Bounded model-trigger: same 5->10->15 ladder as
+    mechanical, but the model decides CONTINUE/STOP."""
+    retrieved: list[str] = []
+    rounds = 0
+    for round_no, k in enumerate(ks, start=1):
+        rounds = round_no
+        batch = top_k(qvec, vecs, ids, k)
+        retrieved.extend(pid for pid in batch if pid not in retrieved)
+        if round_no == len(ks):
+            break
+        decision = decide_fn(model_trigger_prompt(
+            query, [by_id[pid] for pid in retrieved], round_no, ceiling_tokens))
+        if decision.strip().upper().startswith("STOP"):
+            break
+    return {"retrieved": retrieved, "rounds": rounds}
+
+
 def follow_up_prompt(query: str, retrieved: list[dict], round_no: int) -> str:
     cites = ", ".join(f"{p['id']} ({p['year']})" for p in retrieved)
     return (

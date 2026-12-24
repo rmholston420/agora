@@ -4,8 +4,10 @@ from exp_req_08.gold_materialize import materialize
 from exp_req_08.leg2_retrieval import (
     dedup_by_source,
     follow_up_prompt,
+    free_form,
     load_corpus,
     mechanical,
+    model_trigger,
     model_trigger_prompt,
     one_shot,
     score_retrieval,
@@ -57,6 +59,35 @@ def test_score_retrieval_counts_both_sides():
     score = score_retrieval(first_pair, gold, by_id)
     assert score["contradiction_pairs_both_sides"] == 1
     assert score["contradiction_pairs_total"] == 15
+
+
+def test_free_form_stops_and_expands():
+    passages, vecs, ids, qvecs = load_corpus()
+    by_id = {p["id"]: p for p in passages}
+    calls = {"n": 0}
+    def decide(prompt):
+        calls["n"] += 1
+        return "STOP" if calls["n"] >= 2 else "surface code threshold"
+    result = free_form("q", qvecs[0], vecs, ids, by_id,
+                       decide_fn=decide, embed_fn=lambda text: qvecs[0])
+    assert result["rounds"] == 2 and len(result["retrieved"]) == 5  # same vec -> no new ids
+
+
+def test_model_trigger_continue_then_stop():
+    passages, vecs, ids, qvecs = load_corpus()
+    by_id = {p["id"]: p for p in passages}
+    decisions = iter(["CONTINUE", "STOP"])
+    result = model_trigger("q", qvecs[0], vecs, ids, by_id,
+                           decide_fn=lambda prompt: next(decisions))
+    assert result["rounds"] == 2 and len(result["retrieved"]) == 10
+
+
+def test_model_trigger_stop_first_round():
+    passages, vecs, ids, qvecs = load_corpus()
+    by_id = {p["id"]: p for p in passages}
+    result = model_trigger("q", qvecs[0], vecs, ids, by_id,
+                           decide_fn=lambda prompt: "STOP")
+    assert result["rounds"] == 1 and len(result["retrieved"]) == 5
 
 
 def test_prompt_builders_name_round_and_budget():
