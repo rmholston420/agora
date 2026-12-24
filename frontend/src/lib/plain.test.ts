@@ -95,6 +95,12 @@ describe("stanceTone", () => {
     expect(stanceTone("neutral")).toBe("neutral");
     expect(stanceTone("abstain")).toBe("neutral");
   });
+  it("never inverts negated stances", () => {
+    expect(stanceTone("disagree")).toBe("against");
+    expect(stanceTone("I disagree with the framing")).toBe("against");
+    expect(stanceTone("unsupported")).toBe("against");
+    expect(stanceTone("pro")).toBe("default");
+  });
   it("null/empty reads as neutral; unrecognized as default", () => {
     expect(stanceTone(null)).toBe("neutral");
     expect(stanceTone("")).toBe("neutral");

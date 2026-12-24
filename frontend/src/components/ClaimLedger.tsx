@@ -166,12 +166,45 @@ function ClaimBody({ claimId, d }: { claimId: string; d: import("../api/client")
   );
 }
 
-/** Map an arbitrary status string onto a badge kind (green/blue/red/gray). */
-function statusKind(s: string | null): string {
+/** Map a status string onto a badge kind (green/blue/red/gray).
+ *
+ * Exact token membership only — substring matching inverted meaning:
+ * "unsupported" contains "support" and "unverified" contains "verified",
+ * so the old regexes painted negative states green. Unknown strings stay
+ * unchecked (gray), never a positive tone.
+ */
+const STATUS_VERIFIED = new Set(["supported", "verified", "upheld", "accepted", "confirmed", "sustained"]);
+const STATUS_UNVERIFIED = new Set([
+  "unsupported",
+  "not_verified",
+  "unverified",
+  "withdrawn",
+  "rejected",
+  "refuted",
+  "reversed",
+  "dead",
+]);
+const STATUS_NORMALIZED = new Set([
+  "proposed",
+  "contested",
+  "open",
+  "normalized",
+  "revised",
+  "challenged",
+  "pending",
+  "stale",
+]);
+export function statusKind(s: string | null): string {
   if (!s) return "unchecked";
-  const v = s.toLowerCase();
-  if (/(support|verified|upheld|confirmed|accepted|sustained)/.test(v)) return "verified";
-  if (/(challenge|object|disputed|normalized|revised)/.test(v)) return "normalized";
-  if (/(withdrawn|rejected|refuted|unsupported|dead)/.test(v)) return "unverified";
+  const v = s.toLowerCase().trim();
+  if (STATUS_VERIFIED.has(v)) return "verified";
+  if (STATUS_UNVERIFIED.has(v)) return "unverified";
+  if (STATUS_NORMALIZED.has(v)) return "normalized";
+  // Tolerate multi-word/compound forms by token, still exact per token.
+  const tokens = v.split(/[^a-z0-9_]+/).filter(Boolean);
+  if (tokens.some((t) => STATUS_UNVERIFIED.has(t))) return "unverified";
+  if (tokens.includes("not") && tokens.some((t) => STATUS_VERIFIED.has(t))) return "unverified";
+  if (tokens.some((t) => STATUS_VERIFIED.has(t))) return "verified";
+  if (tokens.some((t) => STATUS_NORMALIZED.has(t))) return "normalized";
   return "unchecked";
 }

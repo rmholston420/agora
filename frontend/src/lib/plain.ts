@@ -133,8 +133,12 @@ export function kindTone(kind: string): string {
 export function stanceTone(stance: string | null | undefined): string {
   if (!stance) return "neutral";
   const s = stance.toLowerCase();
-  if (/(support|agree|for\b|endorse|affirm|back)/.test(s)) return "for";
-  if (/(oppose|against|reject|disagree|no\b|deny|refute)/.test(s)) return "against";
+  // Negative/against first, word-boundary only: "disagree" contains "agree"
+  // and "unsupported" contains "support", so substring order inverted
+  // meaning. Negated forms (un-/dis-/non-) read as against.
+  if (/(disagree|oppose[sd]?|against|reject(?:s|ed)?|refut(?:e|es|ed)|deny|denies|denied|\bunsupport\w*|\bdisagree\w*|\bnon-?support\w*)/.test(s))
+    return "against";
+  if (/(agree[sd]?|support(?:s|ed)?|endorse[sd]?|affirm(?:s|ed)?|\bback(?:s|ed)?\b|\bfor\b)/.test(s)) return "for";
   if (/(neutr|abstain|wait|hold|uncommitted|undecided)/.test(s)) return "neutral";
   return "default";
 }
