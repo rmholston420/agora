@@ -59,6 +59,23 @@ group.)
 - Regression: `pytest tests/unit/test_statistics.py tests/integration/test_statistics.py tests/integration/test_statistics_dbos_e2e.py tests/unit/test_statistics_p5.py tests/integration/test_statistics_p5.py -q` → **17 passed**.
 - `ruff check src/ tests/` → all passed; `ruff format --check` on the 6 touched files → clean; `mypy src/` → no issues (163 files).
 
+## Operator approval (2026-12-25)
+
+Operator gave approval and sign-off for `p5-hierarchical-beta-binomial`
+1.0.0. The dev DB was upgraded `seatbrief1` → `ev0093` (ADR-0090/91/92
++ GAL layer, additive only), and the definition was registered with
+`approval_status="approved"` (id `01a2ac8d-2fb7-751e-8624-59356ebf24c7`,
+verified by re-read). Packaged-stack approval requires the same
+registration in its own DB at deploy time — definitions are per-DB.
+
+## Launched-DBOS E2E (follow-up, 2026-12-25)
+
+`tests/integration/test_statistics_p5_dbos_e2e.py` proves the real
+dispatch path: `DBOS.launch()` → `enqueue_model_run` → durable
+execution → persisted `ok` result with manifest seed 42, zero
+divergences, R-hat ≤ 1.01, bulk ESS ≥ 400, replay-safe re-enqueue.
+Result: **1 passed in 7.76s**.
+
 ## Limitations
 
 - Test fixtures use 4 synthetic studies at the production sampler
@@ -66,5 +83,6 @@ group.)
 - First divergence at 400 draws was fixed by the non-centered
   parameterization; gate calibration on real heterogeneity remains
   to be observed.
-- The definition is `unapproved` — no production run is possible
-  until a human operator approves it.
+- The definition was `unapproved` at build time; operator approval
+  was applied 2026-12-25 (dev DB only — packaged stack needs its own
+  registration at deploy time).
