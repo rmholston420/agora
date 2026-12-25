@@ -3,8 +3,8 @@
 The authoritative build contract is docs/spec/AGORA_SPEC.md.
 
 ## Roles
-- Hermes supervises, plans, reviews, verifies, and maintains docs/STATUS.md.
-- OpenHands implements exactly one task packet per branch.
+- Hermes plans, implements, reviews, verifies, and maintains docs/STATUS.md.
+- One task packet per branch; Hermes implements the packet, then runs the verification pass (a separate Hermes pass is verification, not independent human review — record that limitation in handoffs).
 
 ## Workflow
 - Branch: task/<TASK-ID>-<slug>.

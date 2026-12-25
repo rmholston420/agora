@@ -1,8 +1,7 @@
 # ADR-0093: GAL evidence governance as a layer on Agora's evidence store (executor correction + INT-EV-01)
 
-- **Status**: Proposed — awaiting operator approval. **No edits applied
-  to `AGENTS.md` or `docs/spec/AGORA_SPEC.md` by this ADR.** The exact
-  amendment text is in §1 and is applied only on approval.
+- **Status**: Accepted 2026-12-25 (operator approved; §1 amendment applied to
+  `AGENTS.md` and `docs/spec/AGORA_SPEC.md`).
 - **Date**: 2026-12-25
 - **Relates**: ADR-0090 (experiments), ADR-0091 (gathering), ADR-0092
   (watch); spec §§3.8, 6.3, 6.5, 11, 13; GAL Evidence Implementation

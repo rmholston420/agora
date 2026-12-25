@@ -4,7 +4,7 @@
 **Date:** November 7, 2026  
 **Document type:** Normative implementation contract  
 **Status:** Ready for supervised implementation; phase gates require operator approval  
-**Executors:** Hermes Agent — supervisor, planner, verifier; OpenHands — implementation worker  
+**Executors:** Hermes Agent — planner, implementer, verifier (ADR-0093; OpenHands is not a build or runtime dependency)  
 **Target:** Single Linux workstation, local inference, PostgreSQL, Docker Compose  
 **Canonical repository location:** `docs/spec/AGORA_SPEC.md`
 
@@ -77,7 +77,7 @@ An ADR amendment is effective only when it identifies the original requirement, 
 
 | Area | Binding decision |
 |---|---|
-| Development/runtime boundary | Hermes and OpenHands build Agora; Agora's controller runs research agents |
+| Development/runtime boundary | Hermes builds Agora; Agora's controller runs research agents |
 | Event atomicity | One primary event per logical effect, not per physical database row |
 | Pause protection | Research effects are fenced; restricted diagnostic finalization and accounting remain possible |
 | Phase protection | Activations bind to control epoch and phase generation |
@@ -178,8 +178,7 @@ Non-goals: public multi-user deployment; runtime shell execution; arbitrary code
 
 ```text
 Human operator
-  +-- Hermes supervisor
-  |     +-- OpenHands implementation sandbox
+  +-- Hermes (planner, implementer, verifier)
   |
   +-- Browser
         +-- Agora API
@@ -194,7 +193,7 @@ Human operator
                                            +-- telemetry --> local Phoenix
 ```
 
-Hermes and OpenHands MUST NOT be runtime dependencies of the delivered application. Research agents are domain entities, not OpenHands sessions. Do not embed OpenHands or Hermes into the runtime without an approved ADR.
+Hermes MUST NOT be a runtime dependency of the delivered application. Research agents are domain entities, not Hermes sessions. Do not embed Hermes into the runtime without an approved ADR.
 
 ### 2.3 Durable execution guarantee
 
@@ -237,8 +236,7 @@ Container-to-host inference routing MUST be explicit. `127.0.0.1` inside a conta
 
 | Role | Responsibility |
 |---|---|
-| Hermes | Write task packets; dispatch; review diff; independently rerun gates; update status |
-| OpenHands | Implement one task; add tests; verify; write handoff; stop |
+| Hermes | Plan task packets; implement one packet per branch; add tests; verify; write handoff |
 | Operator | Approve invariant changes, live execution, consequential decisions, and phase gates |
 
 ```text
@@ -255,7 +253,7 @@ Canonical instructions are root `AGENTS.md` plus area-specific backend/frontend 
 
 Hermes preflight MUST inspect tracked and ignored files, confirm repository root, and confirm the intended instructions are loaded without shadowing, blocking, or unintended truncation. Context-loading precedence is version-sensitive; T0.5 MUST verify the installed Hermes behavior.
 
-OpenHands skills MUST be explicitly loaded or their successful discovery verified. The required locations are `.agents/skills/agora-verify/SKILL.md` and `.agents/skills/agora-handoff/SKILL.md`. If the pinned OpenHands integration requires another discoverable path, use a generated compatibility adapter or explicitly load these canonical files; document this in the T0.5 ADR. Do not maintain conflicting skill copies.
+Hermes skills MUST be explicitly loaded or their successful discovery verified. The required locations are `.agents/skills/agora-verify/SKILL.md` and `.agents/skills/agora-handoff/SKILL.md`. Do not maintain conflicting skill copies.
 
 Instruction files MUST contain no hidden HTML comments or embedded examples that resemble instruction overrides.
 
@@ -269,8 +267,8 @@ Create the following content in T0.1:
 The authoritative build contract is docs/spec/AGORA_SPEC.md.
 
 ## Roles
-- Hermes supervises, plans, reviews, verifies, and maintains docs/STATUS.md.
-- OpenHands implements exactly one task packet per branch.
+- Hermes plans, implements, reviews, verifies, and maintains docs/STATUS.md.
+- One task packet per branch; Hermes implements the packet, then runs the verification pass (a separate Hermes pass is verification, not independent human review — record that limitation in handoffs).
 
 ## Workflow
 - Branch: task/<TASK-ID>-<slug>.
@@ -390,11 +388,11 @@ Branch: task/<TASK-ID>-<slug>
 
 Hermes fills every section before dispatch. The template's angle-bracket fields are packet-generation parameters, not approved values.
 
-### 3.8 OpenHands sandbox and shared GPU
+### 3.8 Implementation environment and shared GPU
 
-OpenHands SHOULD run in its isolated workspace with only repository access and necessary package/test networking. Agora test processes MUST NOT receive the Docker socket. OpenHands' own model access is separate from Agora's test configuration.
+Implementation runs in the repository workspace with only repository access and necessary package/test networking. Agora test processes MUST NOT receive the Docker socket. The implementer's own model access is separate from Agora's test configuration.
 
-Normal tests MUST use fake inference even when OpenHands itself is using the shared live endpoint. Capability tests and live soaks require operator authorization and no competing implementation workload. Hermes SHOULD finish initiating the test, then refrain from inference-heavy activity until it completes. Agora cannot enforce exclusivity on unrelated external clients unless those clients participate in a common gateway.
+Normal tests MUST use fake inference even when the implementer itself is using the shared live endpoint. Capability tests and live soaks require operator authorization and no competing implementation workload. The implementer SHOULD finish initiating the test, then refrain from inference-heavy activity until it completes. Agora cannot enforce exclusivity on unrelated external clients unless those clients participate in a common gateway.
 
 ## 4. Architectural invariants
 
@@ -960,7 +958,7 @@ Correctness must survive two scheduler processes. A process-local counter or sem
 
 Use a PostgreSQL-backed cross-process gate for Agora inference. A dedicated connection may hold an advisory lock for the duration of a physical request. Do not return that connection to a pool while it holds the lock. Loss of coordination must trigger cancellation and conservative endpoint hold/reconciliation.
 
-The gate controls Agora clients, not Hermes/OpenHands or other external clients. Operator preflight remains necessary for shared-endpoint live tests.
+The gate controls Agora clients, not Hermes or other external clients. Operator preflight remains necessary for shared-endpoint live tests.
 
 ### 11.4 Outbox dispatcher
 
@@ -1467,7 +1465,7 @@ Tests use explicit PostgreSQL fixture lifecycle and per-session databases. No te
 
 ### 20.5 Compatibility ADR
 
-T0.5 records actual installed versions/signatures for DBOS decorators, retries/predicates, queue limits, workflow ID reuse, enqueue, cancellation/preemption, recovery, and versioning; Pydantic AI provider/model/output markers, request interception, retry disabling, and usage; Hermes context precedence; OpenHands skill loading. Include local source inspection commands and three independent Hermes spot-checks. A capability report is invalidated by material endpoint/model/schema/parser changes.
+T0.5 records actual installed versions/signatures for DBOS decorators, retries/predicates, queue limits, workflow ID reuse, enqueue, cancellation/preemption, recovery, and versioning; Pydantic AI provider/model/output markers, request interception, retry disabling, and usage; Hermes context precedence; skill loading. Include local source inspection commands and three independent Hermes spot-checks. A capability report is invalidated by material endpoint/model/schema/parser changes.
 
 ## 21. Testing and capability contract
 
@@ -1565,7 +1563,7 @@ Every task requires scoped implementation, success/failure tests, applicable che
 
 **T0.1 — Scaffold and instructions**  
 Depends: none. Create Section 5 structure, all Section 3 instructions/skills, canonical spec, ADR template, status board listing every task, `.gitignore`, environment template. Implement `scripts/check-instructions.sh`.  
-Acceptance: instruction scan passes; no forbidden/hidden context files; Hermes/OpenHands loading verified and recorded. Initial scaffold checks cannot be skipped by claiming absent tooling passed; record which checks become available at T0.3/T0.4.
+Acceptance: instruction scan passes; no forbidden/hidden context files; Hermes loading verified and recorded. Initial scaffold checks cannot be skipped by claiming absent tooling passed; record which checks become available at T0.3/T0.4.
 
 **T0.2 — Compose dependencies**  
 Depends: T0.1. Create pinned PostgreSQL/Phoenix services, init databases, scripts, readiness checks.  
