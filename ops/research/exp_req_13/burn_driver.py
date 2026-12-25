@@ -30,7 +30,47 @@ from pathlib import Path
 
 from exp_req_13.capture import capture, import_transcript
 from exp_req_13.harness_contract import validate_transcript
-from exp_req_13.navigation_log import load_log, measure_anchor
+from exp_req_13.judge import TaskRecord, judge
+from exp_req_13.navigation_log import NavEvent, NavKind, load_log, measure_anchor
+
+_ARM_BY_KIND = {NavKind.EXACT: "exact", NavKind.SEMANTIC: "semantic", NavKind.FUSED: "fused"}
+
+
+def build_task_records(
+    events: list[NavEvent],
+    outcomes: dict[str, tuple[bool, bool]] | None = None,
+) -> list[TaskRecord]:
+    """Group NavEvents into TaskRecords keyed by (arm, condition, session_id).
+
+    `outcomes` maps session_id -> (localized, patch_success). When a session
+    has no recorded outcome, `localized` defaults to "any successful event"
+    and `patch_success` defaults to False — callers with ground truth must
+    pass outcomes explicitly; the judge stays INCOMPLETE until the grid is
+    complete, so defaults never fabricate a verdict on a partial battery.
+    """
+    outcomes = outcomes or {}
+    sessions: dict[tuple[str, str, str], list[NavEvent]] = {}
+    for e in events:
+        arm = _ARM_BY_KIND.get(e.kind)
+        if arm is None:
+            continue
+        sessions.setdefault((arm, e.condition, e.session_id), []).append(e)
+    records: list[TaskRecord] = []
+    for (arm, condition, session_id), evs in sessions.items():
+        localized, patch_success = outcomes.get(
+            session_id, (any(e.success for e in evs), False)
+        )
+        records.append(
+            TaskRecord(
+                arm=arm,
+                condition=condition,
+                localized=localized,
+                patch_success=patch_success,
+                index_cost_units=0.0,  # measured separately by the battery; driver has no cost model
+                events=tuple(evs),
+            )
+        )
+    return records
 
 # Fixed task set: small, deterministic, navigation-heavy.
 TASKS: tuple[dict, ...] = (
@@ -87,7 +127,17 @@ def burn(*, live: bool = False, harness_cmd: list[str] | None = None, out_dir: s
             run_fixture_task(task, log_path, session_id=f"fixture-{task['task_id']}")
     events = load_log(log_path)
     anchor = measure_anchor(events, synthetic=not live)
-    return {"events": len(events), "log_path": log_path, "anchor": anchor.to_dict()}
+    report = judge(build_task_records(events), anchor)
+    judge_path = str(out / "judge_report.json")
+    with open(judge_path, "w", encoding="utf-8") as fh:
+        json.dump(report.to_dict(), fh, indent=2)
+    return {
+        "events": len(events),
+        "log_path": log_path,
+        "anchor": anchor.to_dict(),
+        "judge": report.to_dict(),
+        "judge_report_path": judge_path,
+    }
 
 
 def main() -> None:
