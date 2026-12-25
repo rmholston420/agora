@@ -125,6 +125,21 @@ async def approve_and_freeze(session: AsyncSession, proposal_id: str) -> Experim
     return row
 
 
+async def launch_experiment(session: AsyncSession, proposal_id: str) -> ExperimentPlan:
+    """Operator launch: require a frozen, feasible proposal and return
+    its plan so the caller can enqueue execution on the queue matching
+    ``plan.gpu_exclusive``. Launching never mutates the proposal —
+    ``run_experiment`` is replay-safe on the frozen plan hash."""
+    row = await get_proposal(session, proposal_id)
+    if row.state != ExperimentProposalState.frozen or not row.plan_hash:
+        raise DomainError(
+            ErrorCode.validation_error,
+            f"proposal in state {row.state.value} has no frozen plan to launch",
+            details={"state": row.state.value},
+        )
+    return plan_from_payload(row.plan)
+
+
 async def record_result(
     session: AsyncSession,
     proposal_id: str,

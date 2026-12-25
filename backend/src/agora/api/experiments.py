@@ -79,12 +79,16 @@ async def list_runs(request: Request, proposal_id: str) -> Any:
     async with session_scope(request.app.state.session_factory) as session:
         await exp_svc.get_proposal(session, proposal_id)
         rows = (
-            await session.execute(
-                select(ExperimentRun)
-                .where(ExperimentRun.proposal_id == proposal_id)
-                .order_by(ExperimentRun.created_at, ExperimentRun.id)
+            (
+                await session.execute(
+                    select(ExperimentRun)
+                    .where(ExperimentRun.proposal_id == proposal_id)
+                    .order_by(ExperimentRun.created_at, ExperimentRun.id)
+                )
             )
-        ).scalars().all()
+            .scalars()
+            .all()
+        )
         return [_run_out(r) for r in rows]
 
 
@@ -92,6 +96,30 @@ async def list_runs(request: Request, proposal_id: str) -> Any:
 async def approve_experiment(request: Request, proposal_id: str) -> Any:
     async with session_scope(request.app.state.session_factory) as session:
         return _proposal_out(await exp_svc.approve_and_freeze(session, proposal_id))
+
+
+@router.post("/api/experiments/{proposal_id}/launch", status_code=202)
+async def launch_experiment(request: Request, proposal_id: str) -> Any:
+    """Enqueue sandboxed DBOS execution of a frozen proposal. The
+    enqueue target is the GPU queue iff the frozen plan is
+    gpu_exclusive (ADR-0090 GPU scheduling). Re-launching is safe:
+    deterministic workflow id + run_experiment's existing-run check."""
+    async with session_scope(request.app.state.session_factory) as session:
+        plan = await exp_svc.launch_experiment(session, proposal_id)
+        row = await exp_svc.get_proposal(session, proposal_id)
+    enqueuer = getattr(request.app.state, "experiment_enqueuer", None)
+    if enqueuer is None:
+        from agora.runtime.experiment_workflow import enqueue_experiment
+
+        enqueuer = enqueue_experiment
+    await enqueuer(proposal_id, gpu_exclusive=plan.gpu_exclusive)
+    return {
+        "proposal_id": proposal_id,
+        "plan_hash": row.plan_hash,
+        "state": row.state.value,
+        "queued": True,
+        "gpu_exclusive": plan.gpu_exclusive,
+    }
 
 
 @router.post("/api/experiments/{proposal_id}/result", status_code=201)

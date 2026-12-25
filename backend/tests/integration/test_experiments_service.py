@@ -71,14 +71,31 @@ def _plan_payload(claim_id: str, **overrides):
 async def _seed(client: TestClient) -> tuple[str, str, str, str]:
     rid, aid, cid, runid = (str(uuid.uuid4()) for _ in range(4))
     async with session_scope(client.app.state.session_factory) as session:
-        session.add(Agent(id=aid, handle=f"exp-{rid}", display_name=f"exp-{rid}",
-                          default_role="investigator", tool_permissions={}, enabled=True))
+        session.add(
+            Agent(
+                id=aid,
+                handle=f"exp-{rid}",
+                display_name=f"exp-{rid}",
+                default_role="investigator",
+                tool_permissions={},
+                enabled=True,
+            )
+        )
         await session.flush()
-        session.add(Room(id=rid, title=f"exp-{rid}", mode=RoomMode.research,
-                         status=RoomStatus.idle, control_epoch=0, last_seq=1))
+        session.add(
+            Room(
+                id=rid,
+                title=f"exp-{rid}",
+                mode=RoomMode.research,
+                status=RoomStatus.idle,
+                control_epoch=0,
+                last_seq=1,
+            )
+        )
         await session.flush()
-        session.add(Run(id=runid, room_id=rid, state=RunState.active, phase="FRAMING",
-                        config_snapshot={}, budget={}))
+        session.add(
+            Run(id=runid, room_id=rid, state=RunState.active, phase="FRAMING", config_snapshot={}, budget={})
+        )
         await session.flush()
         session.add(Claim(id=cid, room_id=rid, run_id=runid, author="op", current_version="1"))
         await session.flush()
@@ -93,7 +110,11 @@ def test_propose_freeze_record_lifecycle(client: TestClient) -> None:
     async def _propose():
         async with session_scope(client.app.state.session_factory) as session:
             return await exp_svc.propose_experiment(
-                session, room_id=rid, run_id=runid, claim_id=cid, author=aid,
+                session,
+                room_id=rid,
+                run_id=runid,
+                claim_id=cid,
+                author=aid,
                 payload=_plan_payload(cid),
             )
 
@@ -120,6 +141,50 @@ def test_propose_freeze_record_lifecycle(client: TestClient) -> None:
     assert len(runs) == 1 and runs[0]["status"] == "completed"
 
 
+def test_launch_enqueues_frozen_proposal_only(client: TestClient) -> None:
+    import anyio
+
+    rid, aid, cid, runid = anyio.run(_seed, client)
+
+    async def _propose(payload):
+        async with session_scope(client.app.state.session_factory) as session:
+            return await exp_svc.propose_experiment(
+                session, room_id=rid, run_id=runid, claim_id=cid, author=aid, payload=payload
+            )
+
+    queued: list[tuple[str, bool]] = []
+
+    async def fake_enqueuer(proposal_id, *, gpu_exclusive):
+        queued.append((proposal_id, gpu_exclusive))
+
+    client.app.state.experiment_enqueuer = fake_enqueuer
+    try:
+        # Proposed (unfrozen) proposals cannot launch.
+        row = anyio.run(_propose, _plan_payload(cid))
+        assert client.post(f"/api/experiments/{row.id}/launch").status_code == 422
+        assert queued == []
+
+        # Frozen proposals enqueue, carrying the plan's gpu_exclusive flag.
+        assert client.post(f"/api/experiments/{row.id}/approve").status_code == 200
+        r = client.post(f"/api/experiments/{row.id}/launch")
+        assert r.status_code == 202, r.text
+        assert r.json() == {
+            "proposal_id": row.id,
+            "plan_hash": r.json()["plan_hash"],
+            "state": "frozen",
+            "queued": True,
+            "gpu_exclusive": False,
+        }
+        assert queued == [(row.id, False)]
+
+        gpu_row = anyio.run(_propose, _plan_payload(cid, gpu_exclusive=True))
+        assert client.post(f"/api/experiments/{gpu_row.id}/approve").status_code == 200
+        assert client.post(f"/api/experiments/{gpu_row.id}/launch").status_code == 202
+        assert queued[-1] == (gpu_row.id, True)
+    finally:
+        del client.app.state.experiment_enqueuer
+
+
 def test_infeasible_proposal_recorded_not_rejected(client: TestClient) -> None:
     import anyio
 
@@ -128,7 +193,11 @@ def test_infeasible_proposal_recorded_not_rejected(client: TestClient) -> None:
     async def _propose():
         async with session_scope(client.app.state.session_factory) as session:
             return await exp_svc.propose_experiment(
-                session, room_id=rid, run_id=runid, claim_id=cid, author=aid,
+                session,
+                room_id=rid,
+                run_id=runid,
+                claim_id=cid,
+                author=aid,
                 payload=_plan_payload(cid, prediction=""),
             )
 
@@ -137,6 +206,7 @@ def test_infeasible_proposal_recorded_not_rejected(client: TestClient) -> None:
     assert "prediction_missing" in row.feasibility["denials"]
 
     with pytest.raises(DomainError):
+
         async def _approve():
             async with session_scope(client.app.state.session_factory) as session:
                 await exp_svc.approve_and_freeze(session, row.id)
@@ -152,7 +222,11 @@ def test_result_rejects_undeclared_metric(client: TestClient) -> None:
     async def _propose():
         async with session_scope(client.app.state.session_factory) as session:
             row = await exp_svc.propose_experiment(
-                session, room_id=rid, run_id=runid, claim_id=cid, author=aid,
+                session,
+                room_id=rid,
+                run_id=runid,
+                claim_id=cid,
+                author=aid,
                 payload=_plan_payload(cid),
             )
             await exp_svc.approve_and_freeze(session, row.id)
@@ -161,7 +235,10 @@ def test_result_rejects_undeclared_metric(client: TestClient) -> None:
     pid = anyio.run(_propose)
     r = client.post(
         f"/api/experiments/{pid}/result",
-        json={"status": "completed", "measurements": {"pairs_detected": 3.0, "invented": 1.0},
-              "evidence_refs": ["ev-1"]},
+        json={
+            "status": "completed",
+            "measurements": {"pairs_detected": 3.0, "invented": 1.0},
+            "evidence_refs": ["ev-1"],
+        },
     )
     assert r.status_code == 422, r.text
