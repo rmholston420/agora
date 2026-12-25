@@ -1,10 +1,12 @@
 import numpy as np
+import pytest
 
 from exp_req_08.gold_materialize import materialize
 from exp_req_08.leg2_retrieval import (
     dedup_by_source,
     follow_up_prompt,
     free_form,
+    is_stop,
     load_corpus,
     mechanical,
     model_trigger,
@@ -102,3 +104,13 @@ def test_free_form_prompt_offers_stop():
     prompt = follow_up_prompt("q", [{"id": "p-0001", "year": 2015}], 1)
     assert "STOP" in prompt
     assert "Prefer STOP" in prompt
+
+
+@pytest.mark.parametrize("reply,expected", [
+    ("STOP", True), ("stop.", True), ("STOP — evidence sufficient", True),
+    ("No more searches needed", True), ("Sufficient evidence", True),
+    ("What about 2019+ studies?", False), ("STOPPED clock", True),  # first-word rule, documented
+    ("", False),
+])
+def test_is_stop_tolerant_parse(reply, expected):
+    assert is_stop(reply) == expected

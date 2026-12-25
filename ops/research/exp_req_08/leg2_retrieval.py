@@ -97,6 +97,21 @@ def score_retrieval(retrieved: list[str], gold: dict, by_id: dict[str, dict]) ->
     }
 
 
+def is_stop(decision: str) -> bool:
+    """Tolerant STOP recognition shared by free_form and model_trigger.
+
+    Live ff-mt run (2026-12-24) hit the 5-round cap on every query:
+    exact-match parsing rejected near-STOP replies ("STOP.", "stop",
+    "No more searches"). Accept any reply whose first word is STOP or
+    that explicitly declines further searching. Follow-up queries
+    never start with these tokens, so false positives are nil.
+    """
+    text = decision.strip()
+    if text.upper().startswith("STOP"):
+        return True
+    return text.lower().startswith(("no more searches", "no more queries", "sufficient", "enough"))
+
+
 def free_form(
     query: str, qvec: np.ndarray, vecs: np.ndarray, ids: list[str], by_id: dict[str, dict],
     *, decide_fn, embed_fn, max_rounds: int = 5, k: int = TOP_K,
@@ -107,7 +122,7 @@ def free_form(
     rounds = 1
     for round_no in range(2, max_rounds + 1):
         decision = decide_fn(follow_up_prompt(query, [by_id[pid] for pid in retrieved], round_no - 1))
-        if decision.strip().upper() == "STOP":
+        if is_stop(decision):
             break
         batch = top_k(embed_fn(decision), vecs, ids, k)
         retrieved.extend(pid for pid in batch if pid not in retrieved)
@@ -131,7 +146,7 @@ def model_trigger(
             break
         decision = decide_fn(model_trigger_prompt(
             query, [by_id[pid] for pid in retrieved], round_no, ceiling_tokens))
-        if decision.strip().upper().startswith("STOP"):
+        if is_stop(decision):
             break
     return {"retrieved": retrieved, "rounds": rounds}
 
