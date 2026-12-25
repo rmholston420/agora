@@ -73,7 +73,6 @@ def test_service_register_and_execute(client: TestClient) -> None:
                     title=f"stats-{room_id}",
                     mode=RoomMode.research,
                     status=RoomStatus.idle,
-                    control_epoch=0,
                     last_seq=1,
                 )
             )
@@ -82,8 +81,9 @@ def test_service_register_and_execute(client: TestClient) -> None:
                     id=run_id,
                     room_id=room_id,
                     state=RunState.active,
-                    control_epoch=0,
-                    last_seq=1,
+                    phase="framing",
+                    config_snapshot={},
+                    budget={},
                 )
             )
             await session.flush()
@@ -112,7 +112,6 @@ def test_workflow_core_executes_queued_run(client: TestClient) -> None:
                     title=f"stats-wf-{room_id}",
                     mode=RoomMode.research,
                     status=RoomStatus.idle,
-                    control_epoch=0,
                     last_seq=1,
                 )
             )
@@ -121,8 +120,9 @@ def test_workflow_core_executes_queued_run(client: TestClient) -> None:
                     id=run_id,
                     room_id=room_id,
                     state=RunState.active,
-                    control_epoch=0,
-                    last_seq=1,
+                    phase="framing",
+                    config_snapshot={},
+                    budget={},
                 )
             )
             definition = await svc.register_definition(session, plugin_id="p2-beta-binomial", version="1.0.0")
