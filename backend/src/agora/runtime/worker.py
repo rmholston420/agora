@@ -62,6 +62,7 @@ from agora.runtime.consequential_dispatcher import (
 from agora.runtime.dispatcher import ActivationDispatcher, DispatchReport
 from agora.runtime.experiment_workflow import run_experiment  # noqa: F401  (DBOS registration)
 from agora.runtime.gate import InferenceGate
+from agora.runtime.gather_workflow import GATHER_QUEUE_NAME, run_gather  # noqa: F401  (DBOS registration)
 from agora.runtime.phase_exit import PhaseExitDriver
 from agora.runtime.reconcile_code_version import reconcile_on_recovery
 from agora.runtime.reconcile_dangling_budgets import reconcile_dangling_budgets
@@ -206,6 +207,9 @@ class Worker:
         self._queue = await DBOS.register_queue_async(
             QUEUE_NAME, concurrency=int(self._settings.AGORA_GLOBAL_ACTIVATION_SLOTS)
         )
+        # ADR-0091: uncapped gathers — one at a time (fetch-heavy, shared
+        # transport/evidence store); the sync API stays 300s-capped.
+        await DBOS.register_queue_async(GATHER_QUEUE_NAME, concurrency=1)
         self._started = True
         return report
 
@@ -1081,12 +1085,13 @@ async def _worker_main() -> None:
 
             try:
                 _sfn, _ffn = build_production_adapters(settings)
-                for _alert in await _watch.scan_due_watches(
-                    session_factory, search_fn=_sfn, fetch_fn=_ffn
-                ):
+                for _alert in await _watch.scan_due_watches(session_factory, search_fn=_sfn, fetch_fn=_ffn):
                     log.info(
                         "evidence-watch: alert watch=%s new_unique=%d total=%d stopped=%s",
-                        _alert.watch_id, _alert.new_unique, _alert.total_unique, _alert.stopped_reason,
+                        _alert.watch_id,
+                        _alert.new_unique,
+                        _alert.total_unique,
+                        _alert.stopped_reason,
                     )
             except Exception:  # noqa: BLE001 — watch pass must never kill the worker loop
                 log.exception("evidence-watch pass failed")

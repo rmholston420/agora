@@ -1,10 +1,12 @@
 """ADR-0091 operator surface: exhaustive evidence gathering.
 
-POST /api/evidence-gather creates a job and runs it in-request with
-production adapters. The synchronous endpoint is wall-capped at 300s
-(server-side) so a thousands-of-sources gather cannot hang an HTTP
-request; longer gathers go through the DBOS workflow (follow-up).
-GET returns the persisted report (the measured exhaustiveness claim).
+POST /api/evidence-gather creates a job. With ``async_mode=false``
+(default) it runs in-request, wall-capped at 300s (server-side) so a
+thousands-of-sources gather cannot hang an HTTP request. With
+``async_mode=true`` it enqueues the durable DBOS gather workflow
+(``runtime/gather_workflow``) and returns 202 — uncapped up to 24h
+wall time, surviving worker restarts. GET returns the persisted
+report (the measured exhaustiveness claim).
 """
 
 from __future__ import annotations
@@ -12,6 +14,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -23,6 +26,7 @@ from agora.services import evidence_gathering as gather_svc
 router = APIRouter(tags=["evidence-gathering"])
 
 _SYNC_WALL_CAP_S = 300
+_ASYNC_WALL_CAP_S = 86_400
 _MAX_SOURCES_CAP = 5_000
 
 
@@ -36,7 +40,8 @@ class GatherBody(BaseModel):
     per_domain_cap: int = Field(default=20, ge=1, le=200)
     saturation_threshold: float = Field(default=0.05, gt=0.0, lt=1.0)
     saturation_k: int = Field(default=3, ge=1, le=20)
-    max_wall_seconds: int = Field(default=300, ge=1, le=_SYNC_WALL_CAP_S)
+    max_wall_seconds: int = Field(default=300, ge=1, le=_ASYNC_WALL_CAP_S)
+    async_mode: bool = False
 
 
 def _job_out(row: EvidenceGatherJob) -> dict[str, Any]:
@@ -52,8 +57,9 @@ def _job_out(row: EvidenceGatherJob) -> dict[str, Any]:
     }
 
 
-@router.post("/api/evidence-gather", status_code=201)
+@router.post("/api/evidence-gather")
 async def start_gather(request: Request, body: GatherBody) -> Any:
+    wall_cap = _ASYNC_WALL_CAP_S if body.async_mode else _SYNC_WALL_CAP_S
     plan = GatherPlan(
         claim_id=body.claim_id,
         seed_queries=tuple(body.seed_queries),
@@ -62,7 +68,7 @@ async def start_gather(request: Request, body: GatherBody) -> Any:
         per_domain_cap=body.per_domain_cap,
         saturation_threshold=body.saturation_threshold,
         saturation_k=body.saturation_k,
-        max_wall_seconds=min(body.max_wall_seconds, _SYNC_WALL_CAP_S),
+        max_wall_seconds=min(body.max_wall_seconds, wall_cap),
     )
     denials = plan.validate()
     if denials:
@@ -73,6 +79,18 @@ async def start_gather(request: Request, body: GatherBody) -> Any:
     async with session_scope(factory) as session:
         job = await gather_svc.create_job(session, room_id=body.room_id, run_id=body.run_id, plan=plan)
         job_id = job.id
+    if body.async_mode:
+        enqueuer = getattr(request.app.state, "gather_enqueuer", None)
+        if enqueuer is None:
+            from agora.runtime.gather_workflow import enqueue_gather
+
+            enqueuer = enqueue_gather
+        await enqueuer(job_id)
+        async with session_scope(factory) as session:
+            row = (
+                await session.execute(select(EvidenceGatherJob).where(EvidenceGatherJob.id == job_id))
+            ).scalar_one()
+            return JSONResponse(status_code=202, content=_job_out(row))
     search_fn, fetch_fn = gather_svc.build_production_adapters(request.app.state.settings)
     await gather_svc.gather(
         factory,
@@ -87,7 +105,7 @@ async def start_gather(request: Request, body: GatherBody) -> Any:
         row = (
             await session.execute(select(EvidenceGatherJob).where(EvidenceGatherJob.id == job_id))
         ).scalar_one()
-        return _job_out(row)
+        return JSONResponse(status_code=201, content=_job_out(row))
 
 
 @router.get("/api/evidence-gather/{job_id}")
