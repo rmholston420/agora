@@ -1,6 +1,6 @@
 # ADR-0090: Debate-triggered experiments — plan, construct, implement, run
 
-- **Status**: Accepted (design + pure-core slice); execution backend gated on operator GO
+- **Status**: Accepted — all phases landed 2026-12-24 (pure core, `ProposeExperiment` + persistence/freeze/record, sandboxed DBOS execution). Remaining follow-ups: agent-side script construction guidance; GPU-exclusive arm scheduling.
 - **Date**: 2026-12-24
 - **Supersedes**: none. Amends spec §1.4 (new room capability) and §12 (new tool family) on acceptance of the execution slice.
 

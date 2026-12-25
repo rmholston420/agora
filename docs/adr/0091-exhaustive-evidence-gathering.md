@@ -1,6 +1,6 @@
 # ADR-0091: Exhaustive evidence gathering at scale
 
-- **Status**: Accepted (design + pure-core slice); gather driver gated on operator GO
+- **Status**: Accepted — pure core + gather driver landed 2026-12-24 (mechanical frontier, hash dedup, saturation-measured reports, sync operator API capped at 300s/5000 sources). Remaining follow-up: DBOS workflow for uncapped long gathers.
 - **Date**: 2026-12-24
 - **Relates**: ADR-0090 (experiments); spec §12 (research tools), §15 (evidence)
 
