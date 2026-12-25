@@ -67,6 +67,10 @@ from agora.runtime.experiment_workflow import (
 )
 from agora.runtime.gate import InferenceGate
 from agora.runtime.gather_workflow import GATHER_QUEUE_NAME, run_gather  # noqa: F401  (DBOS registration)
+from agora.runtime.statistics_workflow import (  # noqa: F401  (DBOS registration)
+    STATISTICS_QUEUE_NAME,
+    run_model,
+)
 from agora.runtime.phase_exit import PhaseExitDriver
 from agora.runtime.reconcile_code_version import reconcile_on_recovery
 from agora.runtime.reconcile_dangling_budgets import reconcile_dangling_budgets
@@ -218,6 +222,8 @@ class Worker:
         # parallel; GPU-exclusive ones serialize on one queue.
         await DBOS.register_queue_async(EXPERIMENT_QUEUE_NAME, concurrency=2)
         await DBOS.register_queue_async(EXPERIMENT_GPU_QUEUE_NAME, concurrency=1)
+        # ADR-0093: statistics runs — allowlisted plugins, one at a time.
+        await DBOS.register_queue_async(STATISTICS_QUEUE_NAME, concurrency=1)
         self._started = True
         return report
 
