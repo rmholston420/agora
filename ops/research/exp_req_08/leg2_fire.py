@@ -119,13 +119,13 @@ def score_answer(answer: str, retrieved: list[str], gold: dict, rounds: int = 1)
 
 
 def run_arm(arm: str, passages, vecs, ids, qvecs, queries, gold, answer_fn, draws: int = 1,
-            decide_fn=None, embed_fn=None) -> list[dict]:
+            draw_offset: int = 0, decide_fn=None, embed_fn=None) -> list[dict]:
     by_id = {p["id"]: p for p in passages}
     decide_fn = decide_fn or decide
     embed_fn = embed_fn or embed
     records = []
     for qi, query in enumerate(queries):
-        for draw in range(draws):
+        for draw in range(draw_offset, draw_offset + draws):
             if arm == "one_shot":
                 retrieved = one_shot(qvecs[qi], vecs, ids)
                 rounds = 1
@@ -154,6 +154,8 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--live", action="store_true", required=True)
     parser.add_argument("--draws", type=int, default=1)
+    parser.add_argument("--draw-offset", type=int, default=0,
+                        help="first draw index (replication: 1 fires draws 1..1+draws-1, new salts)")
     parser.add_argument("--out", required=True)
     parser.add_argument("--arms", default="one_shot,mechanical")
     args = parser.parse_args(argv)
@@ -164,7 +166,8 @@ def main(argv: list[str]) -> int:
     for arm in args.arms.split(","):
         if arm not in ARMS:
             raise SystemExit(f"unknown arm {arm!r} (live arms: {ARMS})")
-        results.extend(run_arm(arm, passages, vecs, ids, qvecs, queries, gold, live_answer, args.draws))
+        results.extend(run_arm(arm, passages, vecs, ids, qvecs, queries, gold, live_answer,
+                               args.draws, draw_offset=args.draw_offset))
     Path(args.out).write_text(json.dumps(results, indent=2), encoding="utf-8")
     print(f"wrote {len(results)} records to {args.out}")
     return 0
