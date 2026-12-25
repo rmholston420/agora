@@ -44,7 +44,15 @@ def parse_packs(path: Path = PACKS) -> dict:
     for i, match in enumerate(sections):
         key = match.group(1)
         body = text[match.end():sections[i + 1].start() if i + 1 < len(sections) else len(text)]
-        tasks = [m.group(2).strip() for m in _TASK.finditer(body)]
+        # Tasks may wrap onto indented continuation lines; join them so the
+        # handout shows the full task text, not the first line only.
+        tasks: list[str] = []
+        for line in body.splitlines():
+            m = _TASK.match(line)
+            if m:
+                tasks.append(m.group(2).strip())
+            elif tasks and line.startswith(" ") and line.strip():
+                tasks[-1] = f"{tasks[-1]} {line.strip()}"
         metrics = _METRICS.search(body)
         flip = _FLIP.search(body)
         if not metrics or not flip:
@@ -96,7 +104,7 @@ def render_handout(packs: dict | None = None) -> str:
 
 
 if __name__ == "__main__":
-    out_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("ops/research/exp_req_09_11_12/panel_export")
+    out_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "ops/research/exp_req_09_11_12/panel_export"
     out_dir.mkdir(parents=True, exist_ok=True)
     export_json(out=out_dir / "packs.json")
     (out_dir / "handout.md").write_text(render_handout(), encoding="utf-8")

@@ -4,8 +4,8 @@
     "tasks": [
       "Find the claim with no supporting evidence.",
       "Identify the claim whose evidence was retracted after grading.",
-      "Decide whether a dissenting grade is a claim error or a",
-      "Write a one-paragraph oversight summary naming the top risk."
+      "Decide whether a dissenting grade is a claim error or a framing error; record the reasoning.",
+      "Write a one-paragraph oversight summary naming the top risk. missed-claim rate (missed / present), schema-completion rate. and missed-claim rate in \u22653 of 4 tasks, proceed to panel; otherwise redesign before recruiting."
     ],
     "metrics": "completion time (s/task),",
     "flip_rule": "if A beats B on both time",
@@ -15,9 +15,9 @@
     "title": "CMCU-B usability battery",
     "tasks": [
       "From a room list, open the most recent completed run.",
-      "From the run, reach its synthesis without scrolling past",
+      "From the run, reach its synthesis without scrolling past 3 screens.",
       "Find the budget-exhaustion event for a run.",
-      "Switch to expert view and locate the raw activation log."
+      "Switch to expert view and locate the raw activation log. events (count), time to first relevant content. at n=1; losses go to a redesign list before panel."
     ],
     "metrics": "task success rate, disclosure-level confusion",
     "flip_rule": "disclosure arm must not lose any task vs flat arm",
@@ -28,7 +28,7 @@
     "tasks": [
       "Set \"prefer concise syntheses\" for one room only.",
       "Change the default model for new rooms.",
-      "Undo the change from task 1 without losing task 2."
+      "Undo the change from task 1 without losing task 2. first attempt), undo usage rate, undo success rate. otherwise the undo-first-class claim is not supported at pilot scale."
     ],
     "metrics": "preference override rate (correct scope on",
     "flip_rule": "arm 1 must show undo success = 3/3 at n=1;",
