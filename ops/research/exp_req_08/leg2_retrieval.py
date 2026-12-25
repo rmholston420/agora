@@ -140,8 +140,10 @@ def follow_up_prompt(query: str, retrieved: list[dict], round_no: int) -> str:
     cites = ", ".join(f"{p['id']} ({p['year']})" for p in retrieved)
     return (
         f"Query: {query}\nRetrieved so far (round {round_no}): {cites}\n"
-        "What single follow-up query would best fill the gap? "
-        "Reply with ONLY the query text."
+        "If the retrieved passages already answer the query, reply with "
+        "ONLY the single word STOP. Otherwise reply with ONLY the single "
+        "follow-up query text that would best fill the gap. Prefer STOP "
+        "when in doubt: more rounds only help if the gap is real."
     )
 
 

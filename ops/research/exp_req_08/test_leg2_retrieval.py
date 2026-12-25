@@ -94,3 +94,11 @@ def test_prompt_builders_name_round_and_budget():
     p = [{"id": "p-0001", "year": 2015}]
     assert "round 2" in follow_up_prompt("q", p, 2)
     assert "Budget remaining: 1000" in model_trigger_prompt("q", p, 1, 1000)
+
+
+def test_free_form_prompt_offers_stop():
+    # Regression: the pre-fix prompt never mentioned STOP, so the
+    # free_form arm hit the round cap on every query by construction.
+    prompt = follow_up_prompt("q", [{"id": "p-0001", "year": 2015}], 1)
+    assert "STOP" in prompt
+    assert "Prefer STOP" in prompt
