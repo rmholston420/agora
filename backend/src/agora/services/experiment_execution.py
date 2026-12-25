@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from agora.core.errors import DomainError, ErrorCode
 from agora.db.models import ExperimentRun
+from agora.db.session import session_scope
 from agora.runtime.experiment_executor import aggregate_measurements, execute_plan
 from agora.services import experiments as exp_svc
 
@@ -21,7 +22,10 @@ from agora.services import experiments as exp_svc
 async def execute_frozen_proposal(
     session_factory: async_sessionmaker[AsyncSession], proposal_id: str
 ) -> ExperimentRun:
-    async with session_factory() as session:
+    # session_scope commits on success: bare `async with session_factory()`
+    # rolls back on close, so record_result inserts would silently vanish
+    # (found by the launched-DBOS E2E, ADR-0090 phase 3).
+    async with session_scope(session_factory) as session:
         row = await exp_svc.get_proposal(session, proposal_id)
         if row.state.value != "frozen" or not row.plan_hash:
             raise DomainError(
@@ -32,7 +36,7 @@ async def execute_frozen_proposal(
         plan = exp_svc.plan_from_payload(row.plan)
 
     per_arm = execute_plan(plan)
-    async with session_factory() as session:
+    async with session_scope(session_factory) as session:
         if per_arm is None:
             return await exp_svc.record_result(session, proposal_id, status="infra_failure", measurements={})
         measurements = aggregate_measurements(plan, per_arm)
