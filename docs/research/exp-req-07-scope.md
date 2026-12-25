@@ -1,8 +1,17 @@
 # EXP REQ 07 — calibration-anchor scoping (2026-12-22)
 
-Status: **protocol specified, two blockers — not fire-ready.**
-The anchor is the cheapest decisive measurement in Appendix A
-when it works; the blockers are provenance, not method.
+Status: **RESOLVED 2026-12-24 — anchor measured, decision (c) with narrow
+triggers (strata 3–4 only).** Tooling: `ops/research/exp_req_07/`
+(`snapshot.py`, `anchor.py`, `graphrag_arm.py`, 10 tests). Result:
+`ops/research/exp_req_07/anchor-2026-12-24/` — corpus = Agora `passages`
+table (9,154 passages, ~339,558 tokens text-only; far above 120K), query
+mix n=200 from session-history reconstruction (bias declared):
+precise-lookup 3.0%, relational 18.0%, corpus-wide 15.5% → <35% relational
+→ (c) with narrow triggers. The two blockers below are historical; the
+remaining work is a GraphRAG-vs-dense stratified comparison only for
+strata 3–4 triggers, and re-measuring the anchor against a real query
+log when one accumulates. Frozen protocol:
+`docs/research/exp-req-07-frozen-protocol-2026-12-24.md`.
 
 ## Row
 
