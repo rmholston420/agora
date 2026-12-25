@@ -1,6 +1,19 @@
 # Agora Build Status
 
-## Current state — 2026-12-24 evening EST
+## Current state — 2026-12-25
+
+GAL evidence layer (ADR-0093) fully landed: INT-EV-00 audit → INT-EV-07
+validation, commits `ce1d5f0` → `42e3cd4`. Additive schema `ev0093`
+(appraisal on `Assessment`, dependency/model tables), appraisal engine,
+dependency/circularity core, statistics P1–P4 (pure Python, approval-gated,
+durable `agora-statistics` queue), flag-gated operator API, and an
+appraisal gate in synthesis validation. Full backend suite green:
+3384 passed, 24 deselected. P5/PyMC optional/blocked (spec: disabled
+until a reviewed sampler model is approved). Hermes-only executor
+correction applied to `AGENTS.md` and `AGORA_SPEC.md`. Record:
+`docs/handoffs/int-ev-07-validation.md`.
+
+## Previous state — 2026-12-24 evening EST
 
 Leg 2 deterministic arms fired live (one-shot 0/25 contradiction
 pairs vs mechanical 2/25, at 3× stale exposure); `free_form` +

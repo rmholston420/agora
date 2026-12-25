@@ -1,7 +1,11 @@
 # ADR-0093: GAL evidence governance as a layer on Agora's evidence store (executor correction + INT-EV-01)
 
 - **Status**: Accepted 2026-12-25 (operator approved; §1 amendment applied to
-  `AGENTS.md` and `docs/spec/AGORA_SPEC.md`).
+  `AGENTS.md` and `docs/spec/AGORA_SPEC.md`). INT-EV-02 through INT-EV-07
+  landed 2026-12-25 (`16d23b9` → `42e3cd4`); full backend validation green
+  (3384 passed) — see `docs/handoffs/int-ev-07-validation.md`. P5/PyMC
+  remains optional/blocked pending lockfile review (spec: disabled until a
+  specific model is implemented and approved).
 - **Date**: 2026-12-25
 - **Relates**: ADR-0090 (experiments), ADR-0091 (gathering), ADR-0092
   (watch); spec §§3.8, 6.3, 6.5, 11, 13; GAL Evidence Implementation
