@@ -26,9 +26,9 @@ from exp_req_14.battery import FEATURES
 
 
 def build_brief(feature, arm: str, workspace: Path) -> str:
-    """Frozen feature brief: implement exactly this feature in
-    `workspace`, then stop. The acceptance suite in
-    `exp_req_14/acceptance/` is the contract.
+    """Frozen feature brief: implement this feature in `workspace`, then
+    stop. The acceptance suite at `{workspace}/test_acceptance.py` is the
+    contract.
 
     Arm A (unconstrained): any order, any batching within the
     session. Arm B (sliced): one feature per session, stop at the
@@ -58,7 +58,7 @@ def build_brief(feature, arm: str, workspace: Path) -> str:
         f"EXP REQ 14 C2, arm {arm}. Implement feature {feature.fid}: "
         f"{feature.name}. Workspace: {workspace}. "
         f"{slicing}"
-        f"Implement only this feature. Do not modify the acceptance "
+        f"Implement this feature. Do not modify the acceptance "
         f"tests at {workspace}/test_acceptance.py. Run the acceptance "
         "tests and fix until they pass, then stop and report tokens used."
     )

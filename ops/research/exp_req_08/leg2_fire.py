@@ -98,7 +98,7 @@ def embed(text: str) -> np.ndarray:
         return np.array(_json.load(resp)["data"][0]["embedding"], dtype=float)
 
 
-def score_answer(answer: str, retrieved: list[str], gold: dict) -> dict:
+def score_answer(answer: str, retrieved: list[str], gold: dict, rounds: int = 1) -> dict:
     cited = set(CITATION_RE.findall(answer))
     stale_cited = cited & set(gold["stale_ids"])
     pairs_both = sum(1 for a, b in gold["corrected_pairs"].values() if a in cited and b in cited)
@@ -108,6 +108,7 @@ def score_answer(answer: str, retrieved: list[str], gold: dict) -> dict:
         if gold["derivative_of"][pid] not in cited and not DERIV_MARKER_RE.search(answer)
     )
     return {
+        "rounds": rounds,
         "cited": sorted(cited),
         "stale_cited": sorted(stale_cited),
         "stale_flagged": bool(stale_cited) and bool(STALE_MARKER_RE.search(answer)),
@@ -143,8 +144,8 @@ def run_arm(arm: str, passages, vecs, ids, qvecs, queries, gold, answer_fn, draw
             answer = answer_fn(build_answer_prompt(query, [by_id[pid] for pid in retrieved], arm, draw))
             records.append({
                 "arm": arm, "query_index": qi, "query": query, "draw": draw,
-                "rounds": rounds, "retrieved": retrieved, "answer": answer,
-                **score_answer(answer, retrieved, gold),
+                "retrieved": retrieved, "answer": answer,
+                **score_answer(answer, retrieved, gold, rounds=rounds),
             })
     return records
 
