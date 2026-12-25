@@ -79,11 +79,10 @@ def assess_feasibility(plan: ExperimentPlan) -> Feasibility:
         d.append("null_missing")
     if not plan.metrics:
         d.append("no_metrics_declared")
-    if len(plan.arms) < 2:
-        # Single-arm plans need a control condition via the null;
-        # require the null to be explicitly distinguishable.
-        if len(plan.arms) != 1 or not plan.null.strip():
-            d.append("need_two_arms_or_control")
+    # Single-arm plans need a control condition via the null; require
+    # the null to be explicitly distinguishable.
+    if len(plan.arms) < 2 and (len(plan.arms) != 1 or not plan.null.strip()):
+        d.append("need_two_arms_or_control")
     if len(set(a.name for a in plan.arms)) != len(plan.arms):
         d.append("duplicate_arm_names")
     if not plan.seeds:

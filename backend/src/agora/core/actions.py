@@ -9,7 +9,7 @@ actions; the whole batch parses before any action executes (§8.3).
 from __future__ import annotations
 
 import json
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Discriminator, Field, model_validator
 
@@ -142,6 +142,7 @@ class Assess(_Action):
         "not_supported",
         "upheld",
         "dismissed",
+        "experiment_required",  # ADR-0090: claim only; evidence cannot settle it
     ]
     rationale: str = Field(min_length=10, max_length=3000)
 
@@ -151,8 +152,11 @@ class Assess(_Action):
             "supported",
             "partially_supported",
             "not_supported",
+            "experiment_required",
         ):
             raise ValueError(f"verdict {self.verdict!r} invalid for target_type {self.target_type!r}")
+        if self.verdict == "experiment_required" and self.target_type != "claim":
+            raise ValueError("experiment_required is valid only for claims (ADR-0090)")
         if self.target_type == "objection" and self.verdict not in ("upheld", "dismissed"):
             raise ValueError(f"verdict {self.verdict!r} invalid for target_type {self.target_type!r}")
         # T-VER-1 (revision cannot inherit prior assessment authority) is
@@ -229,6 +233,38 @@ class SubmitSynthesis(_Action):
     synthesis: SynthesisRef
 
 
+class ExperimentArmArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    name: str = Field(min_length=1, max_length=64)
+    params: dict[str, Any] = Field(default_factory=dict)
+
+
+class ProposeExperiment(_Action):
+    """ADR-0090: propose a pre-registered experiment against a claim.
+
+    Persistence only at apply time (state=proposed + feasibility
+    denials); approval + freeze happen via the experiments service
+    (operator), execution is the GO-gated phase 3 backend.
+    """
+
+    type: Literal["propose_experiment"] = "propose_experiment"
+    claim_id: str = Field(min_length=36, max_length=36)
+    kind: Literal["code", "simulation", "analysis"]
+    hypothesis: str = Field(min_length=10, max_length=2000)
+    prediction: str = Field(min_length=10, max_length=2000)
+    null: str = Field(min_length=10, max_length=2000)
+    arms: list[ExperimentArmArgs] = Field(min_length=1, max_length=8)
+    metrics: list[str] = Field(min_length=1, max_length=16)
+    threshold: float = Field(ge=0.0)
+    seeds: list[int] = Field(min_length=1)
+    budget_tokens: int = Field(ge=1)
+    max_wall_seconds: int = Field(ge=1)
+    egress_allowlist: list[str] = Field(default_factory=list, max_length=32)
+    gpu_exclusive: bool = False
+    sandbox_only: bool = True
+
+
 class Yield(_Action):
     type: Literal["yield"] = "yield"
     reason: str | None = Field(default=None, max_length=500)
@@ -249,13 +285,14 @@ _ActionUnion = (
     | ConsequentialAction
     | WriteNote
     | SubmitSynthesis
+    | ProposeExperiment
     | Yield
 )
 
 
 Action = Annotated[_ActionUnion, Discriminator("type")]
 
-#: The 12 valid action discriminator values, in union order (§8.2). Each
+#: The 13 valid action discriminator values, in union order (§8.2). Each
 #: action class sets `type: Literal["..."]` with a matching default, so the
 #: discriminator string is the field default (the class attribute itself is
 #: not exposed on Pydantic models).

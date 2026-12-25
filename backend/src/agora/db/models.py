@@ -2869,3 +2869,70 @@ class CodeCheckpoint(Base):
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class ExperimentProposalState(enum.StrEnum):
+    """ADR-0090 proposal lifecycle: proposed -> approved/frozen -> run recorded."""
+
+    proposed = "proposed"
+    infeasible = "infeasible"
+    frozen = "frozen"
+    rejected = "rejected"
+
+
+class ExperimentRunStatus(enum.StrEnum):
+    """Explicit result status — never inferred (ADR-0090 §3)."""
+
+    completed = "completed"
+    infra_failure = "infra_failure"
+    infeasible = "infeasible"
+
+
+class ExperimentProposal(Base):
+    """ADR-0090: a pre-registered experiment proposal against a claim.
+
+    `plan` is the canonical plan payload (the `ExperimentPlan` fields);
+    `plan_hash` is set only at freeze time (approval), and any later
+    edit to `plan` invalidates the run by hash mismatch. `feasibility`
+    carries the typed denials from `assess_feasibility` at proposal time.
+    """
+
+    __tablename__ = "experiment_proposals"
+
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), nullable=False)
+    claim_id: Mapped[str] = mapped_column(ForeignKey("claims.id", ondelete="CASCADE"), nullable=False)
+    author: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"), nullable=False)
+    state: Mapped[ExperimentProposalState] = mapped_column(
+        SAEnum(ExperimentProposalState, name="experiment_proposal_state"),
+        nullable=False,
+        default=ExperimentProposalState.proposed,
+    )
+    plan: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    feasibility: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    plan_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class ExperimentRun(Base):
+    """ADR-0090: one validated execution of a frozen proposal."""
+
+    __tablename__ = "experiment_runs"
+
+    id: Mapped[str] = _uuid()
+    proposal_id: Mapped[str] = mapped_column(
+        ForeignKey("experiment_proposals.id", ondelete="CASCADE"), nullable=False
+    )
+    plan_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[ExperimentRunStatus] = mapped_column(
+        SAEnum(ExperimentRunStatus, name="experiment_run_status"), nullable=False
+    )
+    measurements: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, default=dict)
+    evidence_refs: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    decision: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
