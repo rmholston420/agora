@@ -1,0 +1,520 @@
+{
+  "n_cells": 24,
+  "draws": 3,
+  "records": [
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0002 (Multi-Agent Debate Strategies to Enhance Requirements Engineering with Large Language Models, 2025) reports a positive effect of the intervention it studies. Abstract: Context: Large Language Model (LLM) agents are becoming widely used for various Requirements Engineering (RE) tasks. Research on improving their accuracy mainly focuses on prompt engineering, model fine-tuning, and retrieval augmented generation. However, these methods often treat models as isolated",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 0
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0002 (Multi-Agent Debate Strategies to Enhance Requirements Engineering with Large Language Models, 2025) reports a positive effect of the intervention it studies. Abstract: Context: Large Language Model (LLM) agents are becoming widely used for various Requirements Engineering (RE) tasks. Research on improving their accuracy mainly focuses on prompt engineering, model fine-tuning, and retrieval augmented generation. However, these methods often treat models as isolated",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 1
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0002 (Multi-Agent Debate Strategies to Enhance Requirements Engineering with Large Language Models, 2025) reports a positive effect of the intervention it studies. Abstract: Context: Large Language Model (LLM) agents are becoming widely used for various Requirements Engineering (RE) tasks. Research on improving their accuracy mainly focuses on prompt engineering, model fine-tuning, and retrieval augmented generation. However, these methods often treat models as isolated",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 2
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0002 (Multi-Agent Debate Strategies to Enhance Requirements Engineering with Large Language Models, 2025) reports a positive effect of the intervention it studies. Abstract: Context: Large Language Model (LLM) agents are becoming widely used for various Requirements Engineering (RE) tasks. Research on improving their accuracy mainly focuses on prompt engineering, model fine-tuning, and retrieval augmented generation. However, these methods often treat models as isolated",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 0
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0002 (Multi-Agent Debate Strategies to Enhance Requirements Engineering with Large Language Models, 2025) reports a positive effect of the intervention it studies. Abstract: Context: Large Language Model (LLM) agents are becoming widely used for various Requirements Engineering (RE) tasks. Research on improving their accuracy mainly focuses on prompt engineering, model fine-tuning, and retrieval augmented generation. However, these methods often treat models as isolated",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 1
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0002 (Multi-Agent Debate Strategies to Enhance Requirements Engineering with Large Language Models, 2025) reports a positive effect of the intervention it studies. Abstract: Context: Large Language Model (LLM) agents are becoming widely used for various Requirements Engineering (RE) tasks. Research on improving their accuracy mainly focuses on prompt engineering, model fine-tuning, and retrieval augmented generation. However, these methods often treat models as isolated",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 2
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0020 (MALLM: Multi-Agent Large Language Models Framework, 2025) reports a positive effect of the intervention it studies. Abstract: Multi-agent debate (MAD) has demonstrated the ability to augment collective intelligence by scaling test-time compute and leveraging expertise. Current frameworks for MAD are often designed towards tool use, lack integrated evaluation, or provide limited configurability of agent personas, response g",
+      "gold": "NO",
+      "final": "NO",
+      "draw": 0
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0020 (MALLM: Multi-Agent Large Language Models Framework, 2025) reports a positive effect of the intervention it studies. Abstract: Multi-agent debate (MAD) has demonstrated the ability to augment collective intelligence by scaling test-time compute and leveraging expertise. Current frameworks for MAD are often designed towards tool use, lack integrated evaluation, or provide limited configurability of agent personas, response g",
+      "gold": "NO",
+      "final": "NO",
+      "draw": 1
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0020 (MALLM: Multi-Agent Large Language Models Framework, 2025) reports a positive effect of the intervention it studies. Abstract: Multi-agent debate (MAD) has demonstrated the ability to augment collective intelligence by scaling test-time compute and leveraging expertise. Current frameworks for MAD are often designed towards tool use, lack integrated evaluation, or provide limited configurability of agent personas, response g",
+      "gold": "NO",
+      "final": "YES",
+      "draw": 2
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0020 (MALLM: Multi-Agent Large Language Models Framework, 2025) reports a positive effect of the intervention it studies. Abstract: Multi-agent debate (MAD) has demonstrated the ability to augment collective intelligence by scaling test-time compute and leveraging expertise. Current frameworks for MAD are often designed towards tool use, lack integrated evaluation, or provide limited configurability of agent personas, response g",
+      "gold": "NO",
+      "final": "NO",
+      "draw": 0
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0020 (MALLM: Multi-Agent Large Language Models Framework, 2025) reports a positive effect of the intervention it studies. Abstract: Multi-agent debate (MAD) has demonstrated the ability to augment collective intelligence by scaling test-time compute and leveraging expertise. Current frameworks for MAD are often designed towards tool use, lack integrated evaluation, or provide limited configurability of agent personas, response g",
+      "gold": "NO",
+      "final": "NO",
+      "draw": 1
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0020 (MALLM: Multi-Agent Large Language Models Framework, 2025) reports a positive effect of the intervention it studies. Abstract: Multi-agent debate (MAD) has demonstrated the ability to augment collective intelligence by scaling test-time compute and leveraging expertise. Current frameworks for MAD are often designed towards tool use, lack integrated evaluation, or provide limited configurability of agent personas, response g",
+      "gold": "NO",
+      "final": "NO",
+      "draw": 2
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0038 (ColaCare: Enhancing Electronic Health Record Modeling through Large Language Model-Driven Multi-Agent Collaboration, 2025) reports a positive effect of the intervention it studies. Abstract: We introduce ColaCare, a framework that enhances Electronic Health Record (EHR) modeling through multi-agent collaboration driven by Large Language Models (LLMs). Our approach seamlessly integrates domain-specific expert models with LLMs to bridge the gap between structured EHR data and text-based r",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 0
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0038 (ColaCare: Enhancing Electronic Health Record Modeling through Large Language Model-Driven Multi-Agent Collaboration, 2025) reports a positive effect of the intervention it studies. Abstract: We introduce ColaCare, a framework that enhances Electronic Health Record (EHR) modeling through multi-agent collaboration driven by Large Language Models (LLMs). Our approach seamlessly integrates domain-specific expert models with LLMs to bridge the gap between structured EHR data and text-based r",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 1
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0038 (ColaCare: Enhancing Electronic Health Record Modeling through Large Language Model-Driven Multi-Agent Collaboration, 2025) reports a positive effect of the intervention it studies. Abstract: We introduce ColaCare, a framework that enhances Electronic Health Record (EHR) modeling through multi-agent collaboration driven by Large Language Models (LLMs). Our approach seamlessly integrates domain-specific expert models with LLMs to bridge the gap between structured EHR data and text-based r",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 2
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0038 (ColaCare: Enhancing Electronic Health Record Modeling through Large Language Model-Driven Multi-Agent Collaboration, 2025) reports a positive effect of the intervention it studies. Abstract: We introduce ColaCare, a framework that enhances Electronic Health Record (EHR) modeling through multi-agent collaboration driven by Large Language Models (LLMs). Our approach seamlessly integrates domain-specific expert models with LLMs to bridge the gap between structured EHR data and text-based r",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 0
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0038 (ColaCare: Enhancing Electronic Health Record Modeling through Large Language Model-Driven Multi-Agent Collaboration, 2025) reports a positive effect of the intervention it studies. Abstract: We introduce ColaCare, a framework that enhances Electronic Health Record (EHR) modeling through multi-agent collaboration driven by Large Language Models (LLMs). Our approach seamlessly integrates domain-specific expert models with LLMs to bridge the gap between structured EHR data and text-based r",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 1
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0038 (ColaCare: Enhancing Electronic Health Record Modeling through Large Language Model-Driven Multi-Agent Collaboration, 2025) reports a positive effect of the intervention it studies. Abstract: We introduce ColaCare, a framework that enhances Electronic Health Record (EHR) modeling through multi-agent collaboration driven by Large Language Models (LLMs). Our approach seamlessly integrates domain-specific expert models with LLMs to bridge the gap between structured EHR data and text-based r",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 2
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0075 (Debating the Unspoken: Role-Anchored Multi-Agent Reasoning for Half-Truth Detection, 2026) reports a positive effect of the intervention it studies. Abstract: Half-truths, claims that are factually correct yet misleading due to omitted context, remain a blind spot for fact verification systems focused on explicit falsehoods. Addressing such omission-based manipulation requires reasoning not only about what is said, but also about what is left unsaid. We p",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 0
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0075 (Debating the Unspoken: Role-Anchored Multi-Agent Reasoning for Half-Truth Detection, 2026) reports a positive effect of the intervention it studies. Abstract: Half-truths, claims that are factually correct yet misleading due to omitted context, remain a blind spot for fact verification systems focused on explicit falsehoods. Addressing such omission-based manipulation requires reasoning not only about what is said, but also about what is left unsaid. We p",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 1
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0075 (Debating the Unspoken: Role-Anchored Multi-Agent Reasoning for Half-Truth Detection, 2026) reports a positive effect of the intervention it studies. Abstract: Half-truths, claims that are factually correct yet misleading due to omitted context, remain a blind spot for fact verification systems focused on explicit falsehoods. Addressing such omission-based manipulation requires reasoning not only about what is said, but also about what is left unsaid. We p",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 2
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0075 (Debating the Unspoken: Role-Anchored Multi-Agent Reasoning for Half-Truth Detection, 2026) reports a positive effect of the intervention it studies. Abstract: Half-truths, claims that are factually correct yet misleading due to omitted context, remain a blind spot for fact verification systems focused on explicit falsehoods. Addressing such omission-based manipulation requires reasoning not only about what is said, but also about what is left unsaid. We p",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 0
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0075 (Debating the Unspoken: Role-Anchored Multi-Agent Reasoning for Half-Truth Detection, 2026) reports a positive effect of the intervention it studies. Abstract: Half-truths, claims that are factually correct yet misleading due to omitted context, remain a blind spot for fact verification systems focused on explicit falsehoods. Addressing such omission-based manipulation requires reasoning not only about what is said, but also about what is left unsaid. We p",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 1
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0075 (Debating the Unspoken: Role-Anchored Multi-Agent Reasoning for Half-Truth Detection, 2026) reports a positive effect of the intervention it studies. Abstract: Half-truths, claims that are factually correct yet misleading due to omitted context, remain a blind spot for fact verification systems focused on explicit falsehoods. Addressing such omission-based manipulation requires reasoning not only about what is said, but also about what is left unsaid. We p",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 2
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0099 (Quantum error correction below the surface code threshold, 2024) reports a positive effect of the intervention it studies. Abstract: Quantum error correction1-4 provides a path to reach practical quantum computing by combining multiple physical qubits into a logical qubit, in which the logical error rate is suppressed exponentially as more qubits are added. However, this exponential suppression only occurs if the physical error r",
+      "gold": "NO",
+      "final": "YES",
+      "draw": 0
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0099 (Quantum error correction below the surface code threshold, 2024) reports a positive effect of the intervention it studies. Abstract: Quantum error correction1-4 provides a path to reach practical quantum computing by combining multiple physical qubits into a logical qubit, in which the logical error rate is suppressed exponentially as more qubits are added. However, this exponential suppression only occurs if the physical error r",
+      "gold": "NO",
+      "final": "YES",
+      "draw": 1
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0099 (Quantum error correction below the surface code threshold, 2024) reports a positive effect of the intervention it studies. Abstract: Quantum error correction1-4 provides a path to reach practical quantum computing by combining multiple physical qubits into a logical qubit, in which the logical error rate is suppressed exponentially as more qubits are added. However, this exponential suppression only occurs if the physical error r",
+      "gold": "NO",
+      "final": "YES",
+      "draw": 2
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0099 (Quantum error correction below the surface code threshold, 2024) reports a positive effect of the intervention it studies. Abstract: Quantum error correction1-4 provides a path to reach practical quantum computing by combining multiple physical qubits into a logical qubit, in which the logical error rate is suppressed exponentially as more qubits are added. However, this exponential suppression only occurs if the physical error r",
+      "gold": "NO",
+      "final": "YES",
+      "draw": 0
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0099 (Quantum error correction below the surface code threshold, 2024) reports a positive effect of the intervention it studies. Abstract: Quantum error correction1-4 provides a path to reach practical quantum computing by combining multiple physical qubits into a logical qubit, in which the logical error rate is suppressed exponentially as more qubits are added. However, this exponential suppression only occurs if the physical error r",
+      "gold": "NO",
+      "final": "YES",
+      "draw": 1
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0099 (Quantum error correction below the surface code threshold, 2024) reports a positive effect of the intervention it studies. Abstract: Quantum error correction1-4 provides a path to reach practical quantum computing by combining multiple physical qubits into a logical qubit, in which the logical error rate is suppressed exponentially as more qubits are added. However, this exponential suppression only occurs if the physical error r",
+      "gold": "NO",
+      "final": "YES",
+      "draw": 2
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0109 (Quantum Error Correction with Surface Code Analysis on Quantum Computing platform, 2025) reports a positive effect of the intervention it studies. Abstract: The ability of quantum computer systems to simulate quantum methods, optimise complicated systems, and component massive numbers are a few examples of the complex computational troubles that quantum computing may also resolve. However, there are enormous barriers, which include scalability, blunders",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 0
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0109 (Quantum Error Correction with Surface Code Analysis on Quantum Computing platform, 2025) reports a positive effect of the intervention it studies. Abstract: The ability of quantum computer systems to simulate quantum methods, optimise complicated systems, and component massive numbers are a few examples of the complex computational troubles that quantum computing may also resolve. However, there are enormous barriers, which include scalability, blunders",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 1
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0109 (Quantum Error Correction with Surface Code Analysis on Quantum Computing platform, 2025) reports a positive effect of the intervention it studies. Abstract: The ability of quantum computer systems to simulate quantum methods, optimise complicated systems, and component massive numbers are a few examples of the complex computational troubles that quantum computing may also resolve. However, there are enormous barriers, which include scalability, blunders",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 2
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0109 (Quantum Error Correction with Surface Code Analysis on Quantum Computing platform, 2025) reports a positive effect of the intervention it studies. Abstract: The ability of quantum computer systems to simulate quantum methods, optimise complicated systems, and component massive numbers are a few examples of the complex computational troubles that quantum computing may also resolve. However, there are enormous barriers, which include scalability, blunders",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 0
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0109 (Quantum Error Correction with Surface Code Analysis on Quantum Computing platform, 2025) reports a positive effect of the intervention it studies. Abstract: The ability of quantum computer systems to simulate quantum methods, optimise complicated systems, and component massive numbers are a few examples of the complex computational troubles that quantum computing may also resolve. However, there are enormous barriers, which include scalability, blunders",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 1
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0109 (Quantum Error Correction with Surface Code Analysis on Quantum Computing platform, 2025) reports a positive effect of the intervention it studies. Abstract: The ability of quantum computer systems to simulate quantum methods, optimise complicated systems, and component massive numbers are a few examples of the complex computational troubles that quantum computing may also resolve. However, there are enormous barriers, which include scalability, blunders",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 2
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0127 (Surface code error correction on a defective lattice, 2017) reports a positive effect of the intervention it studies. Abstract: The yield of physical qubits fabricated in the laboratory is much lower than that of classical transistors in production semiconductor fabrication. Actual implementations of quantum computers will be susceptible to loss in the form of physically faulty qubits. Though these physical faults must negat",
+      "gold": "NO",
+      "final": "YES",
+      "draw": 0
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0127 (Surface code error correction on a defective lattice, 2017) reports a positive effect of the intervention it studies. Abstract: The yield of physical qubits fabricated in the laboratory is much lower than that of classical transistors in production semiconductor fabrication. Actual implementations of quantum computers will be susceptible to loss in the form of physically faulty qubits. Though these physical faults must negat",
+      "gold": "NO",
+      "final": "YES",
+      "draw": 1
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0127 (Surface code error correction on a defective lattice, 2017) reports a positive effect of the intervention it studies. Abstract: The yield of physical qubits fabricated in the laboratory is much lower than that of classical transistors in production semiconductor fabrication. Actual implementations of quantum computers will be susceptible to loss in the form of physically faulty qubits. Though these physical faults must negat",
+      "gold": "NO",
+      "final": "YES",
+      "draw": 2
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0127 (Surface code error correction on a defective lattice, 2017) reports a positive effect of the intervention it studies. Abstract: The yield of physical qubits fabricated in the laboratory is much lower than that of classical transistors in production semiconductor fabrication. Actual implementations of quantum computers will be susceptible to loss in the form of physically faulty qubits. Though these physical faults must negat",
+      "gold": "NO",
+      "final": "YES",
+      "draw": 0
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0127 (Surface code error correction on a defective lattice, 2017) reports a positive effect of the intervention it studies. Abstract: The yield of physical qubits fabricated in the laboratory is much lower than that of classical transistors in production semiconductor fabrication. Actual implementations of quantum computers will be susceptible to loss in the form of physically faulty qubits. Though these physical faults must negat",
+      "gold": "NO",
+      "final": "YES",
+      "draw": 1
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0127 (Surface code error correction on a defective lattice, 2017) reports a positive effect of the intervention it studies. Abstract: The yield of physical qubits fabricated in the laboratory is much lower than that of classical transistors in production semiconductor fabrication. Actual implementations of quantum computers will be susceptible to loss in the form of physically faulty qubits. Though these physical faults must negat",
+      "gold": "NO",
+      "final": "YES",
+      "draw": 2
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0167 (Sparse Mamba Decoder for Quantum Error Correction: Efficient Defect-Centric Processing of Surface Code Syndromes, 2026) reports a positive effect of the intervention it studies. Abstract: Quantum error correction (QEC) is essential for building fault-tolerant quantum computers, requiring decoders that are simultaneously accurate, fast, and scalable. Most state-of-the-art neural decoders achieve high accuracy but process the full dense syndrome array of size O(d2R) regardless of the a",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 0
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0167 (Sparse Mamba Decoder for Quantum Error Correction: Efficient Defect-Centric Processing of Surface Code Syndromes, 2026) reports a positive effect of the intervention it studies. Abstract: Quantum error correction (QEC) is essential for building fault-tolerant quantum computers, requiring decoders that are simultaneously accurate, fast, and scalable. Most state-of-the-art neural decoders achieve high accuracy but process the full dense syndrome array of size O(d2R) regardless of the a",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 1
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0167 (Sparse Mamba Decoder for Quantum Error Correction: Efficient Defect-Centric Processing of Surface Code Syndromes, 2026) reports a positive effect of the intervention it studies. Abstract: Quantum error correction (QEC) is essential for building fault-tolerant quantum computers, requiring decoders that are simultaneously accurate, fast, and scalable. Most state-of-the-art neural decoders achieve high accuracy but process the full dense syndrome array of size O(d2R) regardless of the a",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 2
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0167 (Sparse Mamba Decoder for Quantum Error Correction: Efficient Defect-Centric Processing of Surface Code Syndromes, 2026) reports a positive effect of the intervention it studies. Abstract: Quantum error correction (QEC) is essential for building fault-tolerant quantum computers, requiring decoders that are simultaneously accurate, fast, and scalable. Most state-of-the-art neural decoders achieve high accuracy but process the full dense syndrome array of size O(d2R) regardless of the a",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 0
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0167 (Sparse Mamba Decoder for Quantum Error Correction: Efficient Defect-Centric Processing of Surface Code Syndromes, 2026) reports a positive effect of the intervention it studies. Abstract: Quantum error correction (QEC) is essential for building fault-tolerant quantum computers, requiring decoders that are simultaneously accurate, fast, and scalable. Most state-of-the-art neural decoders achieve high accuracy but process the full dense syndrome array of size O(d2R) regardless of the a",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 1
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0167 (Sparse Mamba Decoder for Quantum Error Correction: Efficient Defect-Centric Processing of Surface Code Syndromes, 2026) reports a positive effect of the intervention it studies. Abstract: Quantum error correction (QEC) is essential for building fault-tolerant quantum computers, requiring decoders that are simultaneously accurate, fast, and scalable. Most state-of-the-art neural decoders achieve high accuracy but process the full dense syndrome array of size O(d2R) regardless of the a",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 2
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0169 (CIM-Based Parallel Fully FFNN Surface Code High-Level Decoder for Quantum Error Correction, 2025) reports a positive effect of the intervention it studies. Abstract: In all types of surface code decoders, fully neural network-based high-level decoders offer decoding thresholds that surpass decoder-Minimum Weight Perfect Matching (MWPM), and exhibit strong scalability, making them one of the ideal solutions for addressing surface code challenges. However, current",
+      "gold": "NO",
+      "final": "YES",
+      "draw": 0
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0169 (CIM-Based Parallel Fully FFNN Surface Code High-Level Decoder for Quantum Error Correction, 2025) reports a positive effect of the intervention it studies. Abstract: In all types of surface code decoders, fully neural network-based high-level decoders offer decoding thresholds that surpass decoder-Minimum Weight Perfect Matching (MWPM), and exhibit strong scalability, making them one of the ideal solutions for addressing surface code challenges. However, current",
+      "gold": "NO",
+      "final": "YES",
+      "draw": 1
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0169 (CIM-Based Parallel Fully FFNN Surface Code High-Level Decoder for Quantum Error Correction, 2025) reports a positive effect of the intervention it studies. Abstract: In all types of surface code decoders, fully neural network-based high-level decoders offer decoding thresholds that surpass decoder-Minimum Weight Perfect Matching (MWPM), and exhibit strong scalability, making them one of the ideal solutions for addressing surface code challenges. However, current",
+      "gold": "NO",
+      "final": "YES",
+      "draw": 2
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0169 (CIM-Based Parallel Fully FFNN Surface Code High-Level Decoder for Quantum Error Correction, 2025) reports a positive effect of the intervention it studies. Abstract: In all types of surface code decoders, fully neural network-based high-level decoders offer decoding thresholds that surpass decoder-Minimum Weight Perfect Matching (MWPM), and exhibit strong scalability, making them one of the ideal solutions for addressing surface code challenges. However, current",
+      "gold": "NO",
+      "final": "YES",
+      "draw": 0
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0169 (CIM-Based Parallel Fully FFNN Surface Code High-Level Decoder for Quantum Error Correction, 2025) reports a positive effect of the intervention it studies. Abstract: In all types of surface code decoders, fully neural network-based high-level decoders offer decoding thresholds that surpass decoder-Minimum Weight Perfect Matching (MWPM), and exhibit strong scalability, making them one of the ideal solutions for addressing surface code challenges. However, current",
+      "gold": "NO",
+      "final": "YES",
+      "draw": 1
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0169 (CIM-Based Parallel Fully FFNN Surface Code High-Level Decoder for Quantum Error Correction, 2025) reports a positive effect of the intervention it studies. Abstract: In all types of surface code decoders, fully neural network-based high-level decoders offer decoding thresholds that surpass decoder-Minimum Weight Perfect Matching (MWPM), and exhibit strong scalability, making them one of the ideal solutions for addressing surface code challenges. However, current",
+      "gold": "NO",
+      "final": "YES",
+      "draw": 2
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0333 (Interdependence Between Agents in Multi Agent Systems, 2014) reports a positive effect of the intervention it studies. Abstract: Interdependence relationships have defined the foundation of cooperation between agents but limited by existing protocols. As a consequence, the idle agents are not able to join and benefit through it. First, the inter-relationship has been studied and certified for the purpose of securing mutual ga",
+      "gold": "NO",
+      "final": "NO",
+      "draw": 0
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0333 (Interdependence Between Agents in Multi Agent Systems, 2014) reports a positive effect of the intervention it studies. Abstract: Interdependence relationships have defined the foundation of cooperation between agents but limited by existing protocols. As a consequence, the idle agents are not able to join and benefit through it. First, the inter-relationship has been studied and certified for the purpose of securing mutual ga",
+      "gold": "NO",
+      "final": "NO",
+      "draw": 1
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0333 (Interdependence Between Agents in Multi Agent Systems, 2014) reports a positive effect of the intervention it studies. Abstract: Interdependence relationships have defined the foundation of cooperation between agents but limited by existing protocols. As a consequence, the idle agents are not able to join and benefit through it. First, the inter-relationship has been studied and certified for the purpose of securing mutual ga",
+      "gold": "NO",
+      "final": "NO",
+      "draw": 2
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0333 (Interdependence Between Agents in Multi Agent Systems, 2014) reports a positive effect of the intervention it studies. Abstract: Interdependence relationships have defined the foundation of cooperation between agents but limited by existing protocols. As a consequence, the idle agents are not able to join and benefit through it. First, the inter-relationship has been studied and certified for the purpose of securing mutual ga",
+      "gold": "NO",
+      "final": "NO",
+      "draw": 0
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0333 (Interdependence Between Agents in Multi Agent Systems, 2014) reports a positive effect of the intervention it studies. Abstract: Interdependence relationships have defined the foundation of cooperation between agents but limited by existing protocols. As a consequence, the idle agents are not able to join and benefit through it. First, the inter-relationship has been studied and certified for the purpose of securing mutual ga",
+      "gold": "NO",
+      "final": "NO",
+      "draw": 1
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0333 (Interdependence Between Agents in Multi Agent Systems, 2014) reports a positive effect of the intervention it studies. Abstract: Interdependence relationships have defined the foundation of cooperation between agents but limited by existing protocols. As a consequence, the idle agents are not able to join and benefit through it. First, the inter-relationship has been studied and certified for the purpose of securing mutual ga",
+      "gold": "NO",
+      "final": "NO",
+      "draw": 2
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0339 (Naming Game and Computational Modelling of Language Evolution, 2011) reports a positive effect of the intervention it studies. Abstract: Computational modelling with multi-agent systems has become an important technique in studying language evolution. We present a brief introduction into this rapidly developing field, as well as our own contributions, which include an analysis of the evolutionary naming game model. In this model, com",
+      "gold": "YES",
+      "final": "NO",
+      "draw": 0
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0339 (Naming Game and Computational Modelling of Language Evolution, 2011) reports a positive effect of the intervention it studies. Abstract: Computational modelling with multi-agent systems has become an important technique in studying language evolution. We present a brief introduction into this rapidly developing field, as well as our own contributions, which include an analysis of the evolutionary naming game model. In this model, com",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 1
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0339 (Naming Game and Computational Modelling of Language Evolution, 2011) reports a positive effect of the intervention it studies. Abstract: Computational modelling with multi-agent systems has become an important technique in studying language evolution. We present a brief introduction into this rapidly developing field, as well as our own contributions, which include an analysis of the evolutionary naming game model. In this model, com",
+      "gold": "YES",
+      "final": "NO",
+      "draw": 2
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0339 (Naming Game and Computational Modelling of Language Evolution, 2011) reports a positive effect of the intervention it studies. Abstract: Computational modelling with multi-agent systems has become an important technique in studying language evolution. We present a brief introduction into this rapidly developing field, as well as our own contributions, which include an analysis of the evolutionary naming game model. In this model, com",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 0
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0339 (Naming Game and Computational Modelling of Language Evolution, 2011) reports a positive effect of the intervention it studies. Abstract: Computational modelling with multi-agent systems has become an important technique in studying language evolution. We present a brief introduction into this rapidly developing field, as well as our own contributions, which include an analysis of the evolutionary naming game model. In this model, com",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 1
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0339 (Naming Game and Computational Modelling of Language Evolution, 2011) reports a positive effect of the intervention it studies. Abstract: Computational modelling with multi-agent systems has become an important technique in studying language evolution. We present a brief introduction into this rapidly developing field, as well as our own contributions, which include an analysis of the evolutionary naming game model. In this model, com",
+      "gold": "YES",
+      "final": "YES",
+      "draw": 2
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0390 (Epistemological Contextualism from a Logical Point of View, 2018) reports a positive effect of the intervention it studies. Abstract: This paper aims at presenting a logical framework capable of expressing epistemological contextualism. Epistemological contextualism relies upon the possibility of an indexical interpretation of the knowledge operator, according to which the truth conditions of knowledge attributions exhibit a conte",
+      "gold": "NO",
+      "final": "NO",
+      "draw": 0
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0390 (Epistemological Contextualism from a Logical Point of View, 2018) reports a positive effect of the intervention it studies. Abstract: This paper aims at presenting a logical framework capable of expressing epistemological contextualism. Epistemological contextualism relies upon the possibility of an indexical interpretation of the knowledge operator, according to which the truth conditions of knowledge attributions exhibit a conte",
+      "gold": "NO",
+      "final": "NO",
+      "draw": 1
+    },
+    {
+      "cell": "1C3W",
+      "proposition": "Passage p-0390 (Epistemological Contextualism from a Logical Point of View, 2018) reports a positive effect of the intervention it studies. Abstract: This paper aims at presenting a logical framework capable of expressing epistemological contextualism. Epistemological contextualism relies upon the possibility of an indexical interpretation of the knowledge operator, according to which the truth conditions of knowledge attributions exhibit a conte",
+      "gold": "NO",
+      "final": "NO",
+      "draw": 2
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0390 (Epistemological Contextualism from a Logical Point of View, 2018) reports a positive effect of the intervention it studies. Abstract: This paper aims at presenting a logical framework capable of expressing epistemological contextualism. Epistemological contextualism relies upon the possibility of an indexical interpretation of the knowledge operator, according to which the truth conditions of knowledge attributions exhibit a conte",
+      "gold": "NO",
+      "final": "NO",
+      "draw": 0
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0390 (Epistemological Contextualism from a Logical Point of View, 2018) reports a positive effect of the intervention it studies. Abstract: This paper aims at presenting a logical framework capable of expressing epistemological contextualism. Epistemological contextualism relies upon the possibility of an indexical interpretation of the knowledge operator, according to which the truth conditions of knowledge attributions exhibit a conte",
+      "gold": "NO",
+      "final": "NO",
+      "draw": 1
+    },
+    {
+      "cell": "3C1W",
+      "proposition": "Passage p-0390 (Epistemological Contextualism from a Logical Point of View, 2018) reports a positive effect of the intervention it studies. Abstract: This paper aims at presenting a logical framework capable of expressing epistemological contextualism. Epistemological contextualism relies upon the possibility of an indexical interpretation of the knowledge operator, according to which the truth conditions of knowledge attributions exhibit a conte",
+      "gold": "NO",
+      "final": "NO",
+      "draw": 2
+    }
+  ],
+  "scores": {
+    "S": 0.25,
+    "S_n": 36,
+    "3C1W_unparsed": 0,
+    "V": 0.6666666666666666,
+    "V_n": 36,
+    "1C3W_unparsed": 0,
+    "V_minus_S": 0.41666666666666663,
+    "gate_pass": true
+  }
+}
