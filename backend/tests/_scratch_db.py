@@ -164,9 +164,18 @@ def setup_scratch_databases() -> bool:
 
 
 def teardown_scratch_databases() -> None:
-    """Drop the session's scratch DB pair (best-effort, non-fatal)."""
+    """Drop the session's scratch DB pair (best-effort, non-fatal).
+
+    AGORA_TEST_KEEP_SCRATCH=1 preserves the pair for post-mortem
+    inspection (e.g. debugging a fault-injection failure); the
+    database names are printed so they can be dropped manually.
+    """
     global _scratch_app_db, _scratch_dbos_db
     if not _scratch_app_db and not _scratch_dbos_db:
+        return
+    if os.environ.get("AGORA_TEST_KEEP_SCRATCH") == "1":
+        print(f"\n[test cleanup] AGORA_TEST_KEEP_SCRATCH=1: keeping scratch "
+              f"DBs {_scratch_app_db} / {_scratch_dbos_db} for inspection")
         return
     names = [n for n in (_scratch_app_db, _scratch_dbos_db) if n]
     _scratch_app_db = _scratch_dbos_db = None

@@ -1252,6 +1252,24 @@ directional only: v7 ran on the ADR-0089 merged primary
 `docs/research/v7-closeout.md` and
 `ops/benchmarks/section23/out/v7/benchmark-r7-analysis.md`.
 
+### Dec 25 deltas (EXP REQ 08/13/14)
+
+- **EXP REQ 14 C2 unblocked.** Arm-differentiated briefs (`81a07f4`)
+  plus budget re-freeze v2 (`14-c2-battery-refreeze-v2-2026-12-24.md`:
+  per-arm 250k → 1,250,000 tokens, repair 50k → 250k) make Arm B
+  fireable; the 250k ceiling was below one feature's cost
+  (~130–240k), so the Dec 24 paired result measures budget
+  exhaustion, not slicing.
+- **EXP REQ 08 S/V probe.** Peer-support susceptibility (3C1W) vs
+  verification edge (1C3W) on the frozen Leg 2 corpus; debate entry
+  gated on V − S > 0 (`ops/research/exp_req_08/sv_probe.py`).
+  Selective-debate / baseline-ladder / claim-routed-verification
+  designs committed; replication arms (B2/B4/B6) fixture-built,
+  no fire yet. `free_form` STOP-bias fixed via shared tolerant
+  `is_stop()` — the Dec 24 ff-mt arms never emitted a parseable STOP.
+- **EXP REQ 13 judge wired.** `burn()` now writes `judge_report.json`
+  (fixture burns stay honestly INCOMPLETE). Live burn prep refreshed.
+
 ---
 
 *Drafting note: this paper is written from repository state at 2026-12-11 and
