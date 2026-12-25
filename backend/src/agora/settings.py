@@ -282,6 +282,12 @@ class AgoraSettings(BaseSettings):
     #: unused. Default false (G0 accepted → S1 builds; enabling a room's SDX
     #: surface happens per G1, not by this global flag alone).
     AGORA_FEATURE_SOCIAL_DYNAMICS: bool = Field(default=False)
+    #: ADR-0093 GAL evidence appraisal layer. Off by default: tables exist
+    #: but no appraisal routes/engine run until enabled.
+    AGORA_FEATURE_EVIDENCE_APPRAISAL: bool = Field(default=False)
+    #: ADR-0093 statistics registry. Off by default: no statistics steps
+    #: run until enabled.
+    AGORA_FEATURE_STATISTICS: bool = Field(default=False)
     #: SDX §7.4: capped standing ranking in dashboard construction. Off for
     #: the first release; enabled only after the G5 evaluation (ADR-SDX-007).
     AGORA_SDX_PREFER_UNEXPOSED: bool = Field(default=True)

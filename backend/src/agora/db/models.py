@@ -125,11 +125,20 @@ class PostKind(enum.StrEnum):
 
 
 class EvidenceRelation(enum.StrEnum):
-    """evidence_links.relation (§6.3)."""
+    """evidence_links.relation (§6.3).
+
+    ADR-0093: `contradicts`, `nondiagnostic`, `mixed`, `unclear` are
+    additive GAL values; `challenges` is retained as a legacy value
+    (display-mapped to `contradicts`) — existing rows are not rewritten.
+    """
 
     supports = "supports"
     challenges = "challenges"
     context = "context"
+    contradicts = "contradicts"
+    nondiagnostic = "nondiagnostic"
+    mixed = "mixed"
+    unclear = "unclear"
 
 
 class Confidence(enum.StrEnum):
@@ -812,6 +821,15 @@ class Assessment(Base):
     verdict: Mapped[str] = mapped_column(String(32), nullable=False)
     rationale: Mapped[str | None] = mapped_column(Text, nullable=True)
     superseded_by: Mapped[str | None] = mapped_column(ForeignKey("assessments.id"), nullable=True)
+    # ADR-0093 / GAL appraisal extension (additive; NULL = legacy verdict).
+    # `profile` holds the rubric-versioned dimension profile; the finer
+    # GAL claim-confidence ladder lives there, not on ClaimVersion.
+    rubric_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    profile: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    scope_claim_ids: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
+    critical_flags: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
+    blind: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    adjudication: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[str] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
@@ -2999,5 +3017,85 @@ class EvidenceWatchAlert(Base):
     stopped_reason: Mapped[str] = mapped_column(String(32), nullable=False)
     acknowledged: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     scanned_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class RubricVersion(Base):
+    """ADR-0093: an immutable appraisal rubric version (S/E profiles)."""
+
+    __tablename__ = "rubric_versions"
+    __table_args__ = (UniqueConstraint("name", "version", name="uq_rubric_version"),)
+
+    id: Mapped[str] = _uuid()
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    version: Mapped[str] = mapped_column(String(64), nullable=False)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)  # source | evidence
+    definition: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="draft")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class DependencyEdge(Base):
+    """ADR-0093: typed directed dependency between evidence/claim nodes.
+
+    Generic typed endpoints (source_type/source_id, target_type/target_id)
+    so sample, calibration, claim, and reanalysis edges share one table;
+    endpoint-type validation lives in the service layer. `verified`
+    distinguishes confirmed dependencies from suggestions; unknown
+    dependency is never treated as independence.
+    """
+
+    __tablename__ = "dependency_edges"
+
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    edge_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    source_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    source_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    target_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    target_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    basis: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    assessor: Mapped[str] = mapped_column(String(64), nullable=False, default="operator")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class ModelDefinition(Base):
+    """ADR-0093: an allowlisted statistics plugin definition (immutable)."""
+
+    __tablename__ = "model_definitions"
+    __table_args__ = (UniqueConstraint("plugin_id", "version", name="uq_model_definition"),)
+
+    id: Mapped[str] = _uuid()
+    plugin_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    version: Mapped[str] = mapped_column(String(64), nullable=False)
+    approval_status: Mapped[str] = mapped_column(String(32), nullable=False, default="unapproved")
+    input_schema: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    output_schema: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class ModelRun(Base):
+    """ADR-0093: one execution of a model definition, with frozen manifest."""
+
+    __tablename__ = "model_runs"
+
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), nullable=False)
+    definition_id: Mapped[str] = mapped_column(ForeignKey("model_definitions.id"), nullable=False)
+    manifest: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="queued")
+    seed: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    results: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    diagnostics: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
