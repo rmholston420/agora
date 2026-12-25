@@ -103,7 +103,8 @@ async def test_all_42_tables_present() -> None:
     # surface that opens the ADR-0078 fail-closed gate, migration sdx_0013).
     # 96 (ADR-0015 F6-config-c: +1 code_checkpoints — the widened
     # code-version checkpoint store, migration f6cons).
-    assert len(expected) == 96
+    # 105 ORM tables at ev0093 head (prior head + 4 GAL tables).
+    assert len(expected) == 105
 
 
 @pytest.mark.parametrize(
@@ -210,7 +211,8 @@ def test_disposable_downgrade_upgrade() -> None:
             "AND table_name <> 'alembic_version'",
             db=dbname,
         )
-        assert tables == "96", f"disposable db table count {tables}"
+        # 105 at ev0093 head (ORM tables; agora_persist_probe excluded).
+        assert tables == "105", f"disposable db table count {tables}"
         _alembic("downgrade", "base", env=env)
         tables = _psql(
             "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'agora' "
@@ -290,7 +292,7 @@ def test_make_migrate_idempotent() -> None:
     same commit."""
     _alembic("upgrade", "head")
     cur = _alembic("current")
-    assert "seatbrief1" in cur  # current head: EXP REQ 02 seat brief
+    assert "ev0093" in cur  # current head: ADR-0093 GAL evidence layer
     assert "head" in cur
 
 

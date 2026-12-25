@@ -67,10 +67,6 @@ from agora.runtime.experiment_workflow import (
 )
 from agora.runtime.gate import InferenceGate
 from agora.runtime.gather_workflow import GATHER_QUEUE_NAME, run_gather  # noqa: F401  (DBOS registration)
-from agora.runtime.statistics_workflow import (  # noqa: F401  (DBOS registration)
-    STATISTICS_QUEUE_NAME,
-    run_model,
-)
 from agora.runtime.phase_exit import PhaseExitDriver
 from agora.runtime.reconcile_code_version import reconcile_on_recovery
 from agora.runtime.reconcile_dangling_budgets import reconcile_dangling_budgets
@@ -81,6 +77,10 @@ from agora.runtime.reconcile_detached import (
 )
 from agora.runtime.reconcile_missing_closures import reconcile_missing_closures
 from agora.runtime.scheduler import Scheduler
+from agora.runtime.statistics_workflow import (  # noqa: F401  (DBOS registration)
+    STATISTICS_QUEUE_NAME,
+    run_model,
+)
 from agora.runtime.tools import tool_gate_for
 from agora.runtime.workflow import WORKFLOW_VERSION, run_activation
 from agora.services.budgets import BudgetLedger

@@ -106,7 +106,7 @@ def test_gal_schema_tables_and_appraisal_profile(client: TestClient) -> None:
             rubric = RubricVersion(
                 id=str(uuid.uuid4()),
                 name="gal-source",
-                version="1.0.0",
+                version=f"schema-{rid[:8]}",
                 kind="source",
                 definition={"dimensions": ["S1", "S2"]},
                 status="active",
@@ -130,7 +130,7 @@ def test_gal_schema_tables_and_appraisal_profile(client: TestClient) -> None:
             definition = ModelDefinition(
                 id=str(uuid.uuid4()),
                 plugin_id="p1-finite-exact",
-                version="1.0.0",
+                version=f"schema-{rid[:8]}",
                 input_schema={"counts": "list[int]"},
                 output_schema={"posterior": "list[float]"},
             )

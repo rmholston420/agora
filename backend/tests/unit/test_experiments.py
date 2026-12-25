@@ -40,17 +40,20 @@ def test_feasible_plan_passes():
     assert f.feasible and f.denials == ()
 
 
-@pytest.mark.parametrize("overrides,code", [
-    ({"prediction": ""}, "prediction_missing"),
-    ({"null": ""}, "null_missing"),
-    ({"metrics": ()}, "no_metrics_declared"),
-    ({"arms": ()}, "need_two_arms_or_control"),
-    ({"seeds": ()}, "no_seeds_declared"),
-    ({"budget_tokens": 0}, "budget_not_positive"),
-    ({"sandbox_only": False}, "sandbox_only_required"),
-    ({"arms": (Arm("A"), Arm("A"))}, "duplicate_arm_names"),
-    ({"kind": ExperimentKind.code, "egress_allowlist": ()}, "egress_allowlist_undeclared"),
-])
+@pytest.mark.parametrize(
+    "overrides,code",
+    [
+        ({"prediction": ""}, "prediction_missing"),
+        ({"null": ""}, "null_missing"),
+        ({"metrics": ()}, "no_metrics_declared"),
+        ({"arms": ()}, "need_two_arms_or_control"),
+        ({"seeds": ()}, "no_seeds_declared"),
+        ({"budget_tokens": 0}, "budget_not_positive"),
+        ({"sandbox_only": False}, "sandbox_only_required"),
+        ({"arms": (Arm("A"), Arm("A"))}, "duplicate_arm_names"),
+        ({"kind": ExperimentKind.code, "egress_allowlist": ()}, "egress_allowlist_undeclared"),
+    ],
+)
 def test_feasibility_denials(overrides, code):
     f = assess_feasibility(make_plan(**overrides))
     assert not f.feasible and code in f.denials
@@ -107,8 +110,7 @@ def test_freeze_detects_post_freeze_edit():
 
 def test_result_validation_rejects_undeclared_metric():
     plan = make_plan()
-    r = ExperimentResult(freeze_plan(plan), "completed",
-                         {"pairs_detected": 4.0, "invented": 1.0}, ("ev-1",))
+    r = ExperimentResult(freeze_plan(plan), "completed", {"pairs_detected": 4.0, "invented": 1.0}, ("ev-1",))
     with pytest.raises(ResultError, match="undeclared_metrics"):
         validate_result(r, plan)
 
@@ -116,19 +118,15 @@ def test_result_validation_rejects_undeclared_metric():
 def test_result_validation_rejects_wrong_hash_and_missing_evidence():
     plan = make_plan()
     with pytest.raises(ResultError, match="plan_hash_mismatch"):
-        validate_result(ExperimentResult("0" * 64, "completed",
-                                         {"pairs_detected": 4.0}, ("ev-1",)), plan)
+        validate_result(ExperimentResult("0" * 64, "completed", {"pairs_detected": 4.0}, ("ev-1",)), plan)
     with pytest.raises(ResultError, match="evidence_refs_required"):
-        validate_result(ExperimentResult(freeze_plan(plan), "completed",
-                                         {"pairs_detected": 4.0}, ()), plan)
+        validate_result(ExperimentResult(freeze_plan(plan), "completed", {"pairs_detected": 4.0}, ()), plan)
 
 
 def test_decision_uses_pre_registered_threshold():
     plan = make_plan()
-    good = ExperimentResult(freeze_plan(plan), "completed",
-                            {"pairs_detected": 3.0}, ("ev-1",))
-    bad = ExperimentResult(freeze_plan(plan), "completed",
-                           {"pairs_detected": 1.0}, ("ev-1",))
+    good = ExperimentResult(freeze_plan(plan), "completed", {"pairs_detected": 3.0}, ("ev-1",))
+    bad = ExperimentResult(freeze_plan(plan), "completed", {"pairs_detected": 1.0}, ("ev-1",))
     assert result_decision(good, plan) == "supports"
     assert result_decision(bad, plan) == "refutes"
 

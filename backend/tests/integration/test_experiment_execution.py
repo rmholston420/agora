@@ -49,14 +49,31 @@ def client():
 async def _seed_frozen(client: TestClient) -> str:
     rid, aid, cid, runid = (str(uuid.uuid4()) for _ in range(4))
     async with session_scope(client.app.state.session_factory) as session:
-        session.add(Agent(id=aid, handle=f"exe-{rid}", display_name=f"exe-{rid}",
-                          default_role="investigator", tool_permissions={}, enabled=True))
+        session.add(
+            Agent(
+                id=aid,
+                handle=f"exe-{rid}",
+                display_name=f"exe-{rid}",
+                default_role="investigator",
+                tool_permissions={},
+                enabled=True,
+            )
+        )
         await session.flush()
-        session.add(Room(id=rid, title=f"exe-{rid}", mode=RoomMode.research,
-                         status=RoomStatus.idle, control_epoch=0, last_seq=1))
+        session.add(
+            Room(
+                id=rid,
+                title=f"exe-{rid}",
+                mode=RoomMode.research,
+                status=RoomStatus.idle,
+                control_epoch=0,
+                last_seq=1,
+            )
+        )
         await session.flush()
-        session.add(Run(id=runid, room_id=rid, state=RunState.active, phase="FRAMING",
-                        config_snapshot={}, budget={}))
+        session.add(
+            Run(id=runid, room_id=rid, state=RunState.active, phase="FRAMING", config_snapshot={}, budget={})
+        )
         await session.flush()
         session.add(Claim(id=cid, room_id=rid, run_id=runid, author="op", current_version="1"))
         await session.flush()
@@ -102,16 +119,41 @@ def test_execute_unfrozen_proposal_rejected(client: TestClient) -> None:
     from agora.core.errors import DomainError
 
     rid, aid, cid, runid = (str(uuid.uuid4()) for _ in range(4))
+
     async def _seed_unfrozen() -> str:
         async with session_scope(client.app.state.session_factory) as session:
-            session.add(Agent(id=aid, handle=f"unf-{rid}", display_name=f"unf-{rid}",
-                              default_role="investigator", tool_permissions={}, enabled=True))
+            session.add(
+                Agent(
+                    id=aid,
+                    handle=f"unf-{rid}",
+                    display_name=f"unf-{rid}",
+                    default_role="investigator",
+                    tool_permissions={},
+                    enabled=True,
+                )
+            )
             await session.flush()
-            session.add(Room(id=rid, title=f"unf-{rid}", mode=RoomMode.research,
-                             status=RoomStatus.idle, control_epoch=0, last_seq=1))
+            session.add(
+                Room(
+                    id=rid,
+                    title=f"unf-{rid}",
+                    mode=RoomMode.research,
+                    status=RoomStatus.idle,
+                    control_epoch=0,
+                    last_seq=1,
+                )
+            )
             await session.flush()
-            session.add(Run(id=runid, room_id=rid, state=RunState.active, phase="FRAMING",
-                            config_snapshot={}, budget={}))
+            session.add(
+                Run(
+                    id=runid,
+                    room_id=rid,
+                    state=RunState.active,
+                    phase="FRAMING",
+                    config_snapshot={},
+                    budget={},
+                )
+            )
             await session.flush()
             session.add(Claim(id=cid, room_id=rid, run_id=runid, author="op", current_version="1"))
             await session.flush()
@@ -121,14 +163,20 @@ def test_execute_unfrozen_proposal_rejected(client: TestClient) -> None:
 
     async def _propose() -> str:
         payload = {
-            "kind": "simulation", "claim_id": cid,
+            "kind": "simulation",
+            "claim_id": cid,
             "hypothesis": "Retrieval rounds raise contradiction detection.",
             "prediction": "Arm A detects >= 2x the pairs of Arm B.",
             "null": "Round count has no effect on pairs detected.",
             "arms": [{"name": "A", "params": {"rounds": 5}}, {"name": "B", "params": {"rounds": 1}}],
-            "metrics": ["pairs_detected", "stale_cited"], "threshold": 2.0,
-            "seeds": [1], "budget_tokens": 1000, "max_wall_seconds": 60,
-            "egress_allowlist": [], "gpu_exclusive": False, "sandbox_only": True,
+            "metrics": ["pairs_detected", "stale_cited"],
+            "threshold": 2.0,
+            "seeds": [1],
+            "budget_tokens": 1000,
+            "max_wall_seconds": 60,
+            "egress_allowlist": [],
+            "gpu_exclusive": False,
+            "sandbox_only": True,
         }
         async with session_scope(client.app.state.session_factory) as session:
             row = await exp_svc.propose_experiment(

@@ -34,9 +34,7 @@ async def execute_frozen_proposal(
     per_arm = execute_plan(plan)
     async with session_factory() as session:
         if per_arm is None:
-            return await exp_svc.record_result(
-                session, proposal_id, status="infra_failure", measurements={}
-            )
+            return await exp_svc.record_result(session, proposal_id, status="infra_failure", measurements={})
         measurements = aggregate_measurements(plan, per_arm)
         return await exp_svc.record_result(
             session,

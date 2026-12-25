@@ -155,7 +155,7 @@ def is_saturated(recent: tuple[BatchStats, ...], plan: GatherPlan) -> bool:
     """Saturated iff the last k batches each fell below the new-unique threshold."""
     if len(recent) < plan.saturation_k:
         return False
-    return all(s.new_rate < plan.saturation_threshold for s in recent[-plan.saturation_k:])
+    return all(s.new_rate < plan.saturation_threshold for s in recent[-plan.saturation_k :])
 
 
 @dataclass(frozen=True)
@@ -170,9 +170,7 @@ class GatherReport:
 
     def validate(self) -> tuple[str, ...]:
         d: list[str] = []
-        if self.stopped_reason not in (
-            "saturated", "max_sources", "wall_time", "frontier_empty", "budget"
-        ):
+        if self.stopped_reason not in ("saturated", "max_sources", "wall_time", "frontier_empty", "budget"):
             d.append("unknown_stopped_reason")
         if self.fetched < self.unique:
             d.append("fetched_below_unique")

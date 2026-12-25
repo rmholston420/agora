@@ -274,6 +274,27 @@ ALLOWED_EXTRA: set[tuple[str, str]] = {
     ("GET", "/api/operator/debate/{id}"),
     ("POST", "/api/operator/debate/{id}/stop"),
     ("POST", "/api/operator/drain"),
+    # ADR-0093 GAL evidence layer (flag-gated operator surface).
+    ("POST", "/api/appraisals"),
+    ("GET", "/api/appraisals"),
+    ("POST", "/api/dependency-edges"),
+    ("GET", "/api/dependency-edges"),
+    ("POST", "/api/model-definitions"),
+    ("POST", "/api/model-runs"),
+    ("GET", "/api/model-runs"),
+    # ADR-0090/0091/0092 operator surfaces landed without allowlist entries.
+    ("POST", "/api/evidence-gather"),
+    ("GET", "/api/evidence-gather/{id}"),
+    ("POST", "/api/evidence-watch"),
+    ("GET", "/api/evidence-watch"),
+    ("POST", "/api/evidence-watch/{id}/scan"),
+    ("GET", "/api/evidence-watch/{id}/alerts"),
+    ("GET", "/api/experiments"),
+    ("GET", "/api/experiments/{id}"),
+    ("POST", "/api/experiments/{id}/approve"),
+    ("POST", "/api/experiments/{id}/launch"),
+    ("POST", "/api/experiments/{id}/result"),
+    ("GET", "/api/experiments/{id}/runs"),
 }
 
 

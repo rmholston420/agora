@@ -21,11 +21,25 @@ from agora.db.models import ModelDefinition, ModelRun
 async def register_definition(
     session: AsyncSession, *, plugin_id: str, version: str, approval_status: str = "unapproved"
 ) -> ModelDefinition:
-    """Register an allowlisted plugin definition; unknown plugins denied."""
+    """Register an allowlisted plugin definition; unknown plugins denied.
+
+    Idempotent on (plugin_id, version): re-registering returns the
+    existing row (definitions are immutable once registered).
+    """
     entry = PLUGINS.get(plugin_id)
     if entry is None:
         raise validation_error(f"plugin {plugin_id!r} is not allowlisted")
     _, input_schema, output_schema = entry
+    existing = (
+        await session.execute(
+            select(ModelDefinition).where(
+                ModelDefinition.plugin_id == plugin_id,
+                ModelDefinition.version == version,
+            )
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        return existing
     row = ModelDefinition(
         id=new_id(),
         plugin_id=plugin_id,

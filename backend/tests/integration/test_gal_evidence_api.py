@@ -131,7 +131,7 @@ def test_statistics_api_register_and_execute(client: TestClient) -> None:
         client.app.state._gal_run_id = run_id
 
     anyio.run(_seed)
-    resp = client.post("/api/model-definitions", json={"plugin_id": "p1-finite-exact", "version": "1.0.0"})
+    resp = client.post("/api/model-definitions", json={"plugin_id": "p1-finite-exact", "version": "api-test-1"})
     assert resp.status_code == 201, resp.text
     definition_id = resp.json()["id"]
     assert resp.json()["approval_status"] == "unapproved"
