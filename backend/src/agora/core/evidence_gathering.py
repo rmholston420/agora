@@ -117,6 +117,12 @@ class CoverageLedger:
     def unique_count(self) -> int:
         return len(self.unique_hashes)
 
+    @property
+    def duplicates(self) -> int:
+        """Content-duplicates among fetched items (repeat-URL hits are
+        dropped before counting, so they are not included here)."""
+        return self.fetched - self.unique_count - sum(self.rejected.values())
+
 
 def plan_batch(
     hits: tuple[SearchHit, ...], plan: GatherPlan, ledger: CoverageLedger
