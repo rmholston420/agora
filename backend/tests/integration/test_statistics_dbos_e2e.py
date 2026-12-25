@@ -20,7 +20,8 @@ from sqlalchemy import select
 from agora.core.ids import new_id
 from agora.db.models import ModelRun, Room, RoomMode, RoomStatus, Run, RunState
 from agora.db.session import make_engine, make_session_factory, session_scope
-from agora.runtime.statistics_workflow import STATISTICS_QUEUE_NAME, enqueue_model_run, queue_model_run
+from agora.runtime import statistics_workflow as wf
+from agora.runtime.statistics_workflow import enqueue_model_run, queue_model_run
 from agora.services import statistics as svc
 from agora.services.mutations import MutationService
 from agora.settings import load_settings
@@ -97,33 +98,42 @@ def test_statistics_queue_launched_dbos_e2e() -> None:
                 settings=settings,
             )
             _, _, model_run_id = await _seed(factory)
-            DBOS(
-                config={
-                    "name": "agora-statistics-e2e",
-                    "system_database_url": settings.DBOS_SYSTEM_DATABASE_URL,
-                    "application_version": "agora-statistics-e2e",
-                    "executor_id": f"agora-statistics-e2e-{uuid.uuid4().hex[:8]}",
-                    "log_level": "ERROR",
-                }
-            )
+            # DBOS queue names must be unique across applications sharing
+            # one system database (the hermetic scratch pair). Worker
+            # tests register STATISTICS_QUEUE_NAME under app "agora"
+            # first, so this app registers under a distinct queue name;
+            # enqueue_model_run reads the module global at call time.
+            wf.STATISTICS_QUEUE_NAME = "agora-statistics-e2e"
             try:
-                DBOS.launch()
-                await DBOS.register_queue_async(STATISTICS_QUEUE_NAME, concurrency=1)
-                await enqueue_model_run(model_run_id)
-                row = await _wait_completed(factory, model_run_id)
-                assert row.status == "completed", row.results
-                assert row.results["posterior"] == pytest.approx([2 / 3, 1 / 3])
-                assert row.results["alpha"] == [4.0, 2.0]
-                assert row.manifest["seed"] == 7
+                DBOS(
+                    config={
+                        "name": "agora-statistics-e2e",
+                        "system_database_url": settings.DBOS_SYSTEM_DATABASE_URL,
+                        "application_version": "agora-statistics-e2e",
+                        "executor_id": f"agora-statistics-e2e-{uuid.uuid4().hex[:8]}",
+                        "log_level": "ERROR",
+                    }
+                )
+                try:
+                    DBOS.launch()
+                    await DBOS.register_queue_async(wf.STATISTICS_QUEUE_NAME, concurrency=1)
+                    await enqueue_model_run(model_run_id)
+                    row = await _wait_completed(factory, model_run_id)
+                    assert row.status == "completed", row.results
+                    assert row.results["posterior"] == pytest.approx([2 / 3, 1 / 3])
+                    assert row.results["alpha"] == [4.0, 2.0]
+                    assert row.manifest["seed"] == 7
 
-                # Replay: enqueueing the same run id again must not
-                # re-execute or corrupt the completed result.
-                await enqueue_model_run(model_run_id)
-                replayed = await _wait_completed(factory, model_run_id, timeout_s=30.0)
-                assert replayed.status == "completed"
-                assert replayed.results["posterior"] == pytest.approx([2 / 3, 1 / 3])
+                    # Replay: enqueueing the same run id again must not
+                    # re-execute or corrupt the completed result.
+                    await enqueue_model_run(model_run_id)
+                    replayed = await _wait_completed(factory, model_run_id, timeout_s=30.0)
+                    assert replayed.status == "completed"
+                    assert replayed.results["posterior"] == pytest.approx([2 / 3, 1 / 3])
+                finally:
+                    DBOS.destroy()
             finally:
-                DBOS.destroy()
+                wf.STATISTICS_QUEUE_NAME = "agora-statistics"
         finally:
             await engine.dispose()
 

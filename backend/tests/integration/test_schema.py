@@ -292,7 +292,7 @@ def test_make_migrate_idempotent() -> None:
     same commit."""
     _alembic("upgrade", "head")
     cur = _alembic("current")
-    assert "ev0093" in cur  # current head: ADR-0093 GAL evidence layer
+    assert "ev0094" in cur  # current head: ev0094 (evidence_watch_alerts.created_at)
     assert "head" in cur
 
 

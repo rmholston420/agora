@@ -307,8 +307,8 @@ async def test_reproducibility_envelope_in_report(session_factory, engine, tmp_p
     assert repro["workflow_version"] == run_module._workflow_version()
     assert repro["workflow_version"] != ""
     # Migration head advanced past f6cons (code_checkpoints) to
-    # ev0093 (ADR-0093 GAL evidence layer).
-    assert repro["migration_head"] == "ev0093"
+    # ev0094 (ev0093 ADR-0093 GAL evidence layer + ev0094 created_at).
+    assert repro["migration_head"] == "ev0094"
     # nonsecret config present, and NO secret material leaked
     assert repro["model_fake"] in ("True", "False")
     assert repro["search_provider"] in ("fake", "searxng", "tavily")
@@ -324,7 +324,7 @@ async def test_reproducibility_envelope_in_report(session_factory, engine, tmp_p
     text = md_p.read_text(encoding="utf-8")
     assert "Workflow version" in text
     assert repro["workflow_version"] in text
-    assert "ev0093" in text  # migration head rendered
+    assert "ev0094" in text  # migration head rendered
     assert "Model mode (fake)" in text
     assert repro["search_provider"] in text
     # the forum kind is in the report (via the row) and the caveats survive
