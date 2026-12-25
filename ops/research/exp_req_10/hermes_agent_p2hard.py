@@ -32,8 +32,8 @@ def install_hardened_wording() -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    argv = sys.argv[1:] if argv is None else argv
-    if len(argv) != 4:
+    argv = sys.argv if argv is None else argv
+    if len(argv) != 5:  # program name + task_id, policy, draw, attempts_path
         print("usage: hermes_agent_p2hard.py <task_id> <policy> <draw> <attempts_path>",
               file=sys.stderr)
         return 2

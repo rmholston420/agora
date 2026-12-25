@@ -23,7 +23,7 @@ def test_p2_hard_addition_present_and_frozen_wording_unchanged():
 
 
 def test_main_rejects_bad_argc():
-    assert hermes_agent_p2hard.main(["only-one"]) == 2
+    assert hermes_agent_p2hard.main(["p2hard", "only-one"]) == 2
 
 
 def test_main_sends_hardened_prompt(monkeypatch, tmp_path):
