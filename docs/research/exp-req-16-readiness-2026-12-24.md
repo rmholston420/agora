@@ -18,3 +18,18 @@ fire not ready:
 wrapper, patched globals) and smoke it on a single instance before
 any 30-instance fire. Fire-gated: exclusive :8090, seal verify
 GREEN, runner smoke recorded.
+
+## Runner reality check (2026-12-24 evening)
+
+Tuning instances are SWE-bench entries (`repo`, `base_commit`,
+`version`, e.g. `pydata__xarray-7233`) — not tournament build
+tasks. The mcl-lab engines (`OpenHandsEngine`/`MiniSweEngine`) run
+build tasks; no in-tree SWE-bench eval harness (test patch, FAIL_TO_PASS
+selection, Docker eval script) exists in either repo. A live runner
+therefore needs the SWE-bench harness acquired/integrated (or an
+equivalent eval driver), then: clone repo at base_commit → agent
+container (patched globals) → apply model patch → run harness eval
+→ exit 0/1 by FAIL_TO_PASS. Until that integration exists, `--live`
+stays blocked by construction; the dry-run plumbing is the complete
+CPU-safe deliverable. Estimated runner build: 1–2 days, not a
+wrapper. Do not substitute a fixture-style "pass" runner.
