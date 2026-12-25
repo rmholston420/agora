@@ -13,6 +13,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Discriminator, Field, model_validator
 
+from agora.core.experiments import experiment_guidance_text
 from agora.core.tools import tool_args_contract_text
 
 WIRE_SCHEMA_VERSION = 1
@@ -409,7 +410,8 @@ def action_schema_text() -> str:
         "in 'contested_or_unresolved'. 'supported_findings' may be EMPTY when no claim "
         "computed status 'supported' — that is the correct synthesis for such a run, not "
         "a failure. "
-        "Do not emit bare-string claim refs or ids you cannot find in your context."
+        "Do not emit bare-string claim refs or ids you cannot find in your context. "
+        f"{experiment_guidance_text()}"
     )
 
 

@@ -79,6 +79,18 @@ def assess_feasibility(plan: ExperimentPlan) -> Feasibility:
         d.append("null_missing")
     if not plan.metrics:
         d.append("no_metrics_declared")
+    # Arm-param shape per kind — the same contract the executor enforces;
+    # a proposal missing it is infeasible, not a wasted execution.
+    if plan.kind == ExperimentKind.code:
+        for arm in plan.arms:
+            script = arm.params.get("script")
+            if not isinstance(script, str) or not script.strip():
+                d.append(f"code_arm_script_missing:{arm.name}")
+    elif plan.kind == ExperimentKind.analysis:
+        for arm in plan.arms:
+            values = arm.params.get("values")
+            if not isinstance(values, list) or not values:
+                d.append(f"analysis_arm_values_missing:{arm.name}")
     # Single-arm plans need a control condition via the null; require
     # the null to be explicitly distinguishable.
     if len(plan.arms) < 2 and (len(plan.arms) != 1 or not plan.null.strip()):
@@ -165,3 +177,50 @@ def result_decision(result: ExperimentResult, plan: ExperimentPlan) -> str:
     if value >= plan.threshold:
         return "supports"
     return "refutes"
+
+
+def experiment_guidance_text() -> str:
+    """Agent-side guidance for authoring ``propose_experiment`` actions.
+
+    Single source for what seats are told when they propose an
+    experiment: embedded by :func:`agora.core.actions.action_schema_text`
+    so the capability probe and production dispatch carry identical
+    guidance (T7.4 lockstep). Mirrors the executor's actual contract
+    (``runtime/experiment_executor``) and the mechanical feasibility
+    gate above — guidance that diverges from either is a defect.
+    """
+    return (
+        "For 'propose_experiment' (ADR-0090): propose only when evidence "
+        "cannot settle the claim and a mechanical check can. The plan is "
+        "pre-registered: hypothesis, a falsifiable prediction, and a "
+        "null; at least two arms or one arm plus an explicit null; "
+        "declared metrics (the FIRST metric is primary — the decision "
+        "threshold applies to it); at least one seed; positive budget "
+        "and wall time. Feasibility is mechanical — an infeasible "
+        "proposal is recorded with typed denial reasons, not rejected. "
+        "Kinds and their arm params (EXACT): "
+        "'simulation' — each arm's params may set 'rounds' (int >= 1, "
+        "default 1) and 'base_rate' (0..1, default 0.2); the executor "
+        "runs a seeded simulator emitting 'pairs_detected' and "
+        "'stale_cited', so declare exactly those metrics. "
+        "'analysis' — each arm REQUIRES 'values': a non-empty list of "
+        "numbers; the executor emits mean, median, min, max, count, std "
+        "— declare only metrics you will use. "
+        "'code' — each arm REQUIRES 'script': self-contained Python "
+        "source, stdlib only (runs under python -I -S: no site "
+        "packages, no imports from agora). The script receives "
+        "sys.argv[1] = arm params as JSON and sys.argv[2] = the seed "
+        "as a string; it MUST print exactly one JSON object as its "
+        "last stdout line containing EVERY declared metric as a "
+        "number. No network access unless the host is in the plan's "
+        "egress_allowlist (declared even if empty); no file writes "
+        "outside the temp workspace; keep runtime well under "
+        "max_wall_seconds (hard cap 3600s per arm-seed). A script "
+        "that exits nonzero, times out, or omits a declared metric "
+        "records infra_failure for the whole run — never a partial "
+        "result. Set gpu_exclusive=true when any arm needs the GPU "
+        "(VRAM-heavy inference/training): GPU-exclusive arms run "
+        "serially and never share the device with another experiment. "
+        "Never set sandbox_only=false. The operator approves and "
+        "freezes the plan (hash); post-freeze edits are invalid."
+    )

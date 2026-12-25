@@ -60,6 +60,37 @@ def test_single_arm_with_null_is_feasible():
     assert assess_feasibility(make_plan(arms=(Arm("only"),))).feasible
 
 
+def test_code_arm_without_script_is_infeasible():
+    plan = make_plan(kind=ExperimentKind.code, arms=(Arm("A", {}), Arm("B", {"script": "print(1)"})))
+    f = assess_feasibility(plan)
+    assert not f.feasible and "code_arm_script_missing:A" in f.denials
+
+
+def test_code_arms_with_scripts_are_feasible():
+    plan = make_plan(
+        kind=ExperimentKind.code,
+        arms=(Arm("A", {"script": "print('{}')"}), Arm("B", {"script": "print('{}')"})),
+        metrics=("score",),
+    )
+    assert assess_feasibility(plan).feasible
+
+
+def test_analysis_arm_without_values_is_infeasible():
+    plan = make_plan(kind=ExperimentKind.analysis, arms=(Arm("A", {}), Arm("B", {"values": [1, 2]})))
+    f = assess_feasibility(plan)
+    assert not f.feasible and "analysis_arm_values_missing:A" in f.denials
+
+
+def test_guidance_is_single_source_in_action_schema():
+    from agora.core.actions import action_schema_text
+    from agora.core.experiments import experiment_guidance_text
+
+    text = action_schema_text()
+    assert experiment_guidance_text() in text
+    for needle in ("sys.argv[1]", "sys.argv[2]", "gpu_exclusive", "infra_failure", "'values'", "'rounds'"):
+        assert needle in experiment_guidance_text()
+
+
 def test_freeze_detects_post_freeze_edit():
     plan = make_plan()
     h = freeze_plan(plan)
