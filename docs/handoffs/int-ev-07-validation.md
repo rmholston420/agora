@@ -47,9 +47,14 @@ affected-contract set 47 passed.
 
 - P5 / PyMC statistics remain **blocked** pending dependency/lockfile
   review (ADR-0093). P1–P4 are pure Python.
-- DBOS queue dispatch under a launched worker (gather, experiments,
-  statistics) is verified at the plain-core + enqueue-seam level only;
-  no test launches DBOS.
+- Lockfile review completed 2026-12-25: `uv add scipy>=1.14 pymc>=5.20
+  arviz>=0.19` resolves against the current lock with +23 packages and
+  0 existing versions changed (numpy already 2.5.5). The addition was
+  reverted — adoption stays gated on a reviewed P5 model, per spec.
+- DBOS queue dispatch under a launched worker is now verified for the
+  `agora-statistics` queue (`test_statistics_dbos_e2e.py`): real
+  `DBOS.launch()` dispatch, persisted result, replay-safe re-enqueue.
+  Gather/experiment queues remain plain-core + enqueue-seam verified only.
 - A separate Hermes verification pass is not independent human
   scientific review (ADR-0093 §1). Human scientific review and
   operator approval gates for rubric/model definitions are unchanged;

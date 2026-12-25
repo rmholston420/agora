@@ -5,7 +5,14 @@
   landed 2026-12-25 (`16d23b9` → `42e3cd4`); full backend validation green
   (3384 passed) — see `docs/handoffs/int-ev-07-validation.md`. P5/PyMC
   remains optional/blocked pending lockfile review (spec: disabled until a
-  specific model is implemented and approved).
+  specific model is implemented and approved). Lockfile review completed
+  2026-12-25 (`1d909b6` follow-up): `uv add scipy>=1.14 pymc>=5.20
+  arviz>=0.19` resolves cleanly against the current lock — +23 packages,
+  0 existing versions changed, numpy already 2.5.5 (no bump). Dependency
+  addition reverted; adoption still gated on a reviewed P5 model.
+  Launched-DBOS E2E for the `agora-statistics` queue now verified
+  (`test_statistics_dbos_e2e.py`): real dispatch, persisted result,
+  replay-safe re-enqueue.
 - **Date**: 2026-12-25
 - **Relates**: ADR-0090 (experiments), ADR-0091 (gathering), ADR-0092
   (watch); spec §§3.8, 6.3, 6.5, 11, 13; GAL Evidence Implementation
@@ -155,3 +162,15 @@ history; existing source/claim APIs backward compatible.
   §4's accounting decision (already made: JSONB keys, no migration).
 - Release C (domain joint historical models) remains out of scope and
   visibly disabled.
+
+## INT-EV-08 (2026-12-25) — first reviewed P5 model
+
+`p5-hierarchical-beta-binomial` (PyMC NUTS, non-centered logit-normal
+random effects; priors μ ~ N(0, 2.5), τ ~ HalfNormal(1); 4 chains,
+1000/1000, target_accept 0.95, manifest seed) ships `unapproved`
+with diagnostics gates (R-hat ≤ 1.01, bulk/tail ESS ≥ 400, zero
+divergences → else `diagnostic_failure`) and prior/posterior
+predictive summaries. The deferred PyMC/scipy/ArviZ lockfile addition
+was adopted with it (PyMC 6.5.1 / scipy 1.18.1 / arviz 1.4.0).
+Verified: 6 P5 tests + 17-test regression green, ruff/mypy clean;
+record `docs/handoffs/int-ev-08-p5-hierarchical-beta-binomial.md`.
