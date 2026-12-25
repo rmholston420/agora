@@ -81,6 +81,12 @@ def test_analysis_arm_without_values_is_infeasible():
     assert not f.feasible and "analysis_arm_values_missing:A" in f.denials
 
 
+def test_analysis_with_gpu_exclusive_is_infeasible():
+    plan = make_plan(kind=ExperimentKind.analysis, gpu_exclusive=True)
+    f = assess_feasibility(plan)
+    assert not f.feasible and "gpu_exclusive_requires_gpu_kind" in f.denials
+
+
 def test_guidance_is_single_source_in_action_schema():
     from agora.core.actions import action_schema_text
     from agora.core.experiments import experiment_guidance_text

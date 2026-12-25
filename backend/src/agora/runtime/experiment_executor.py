@@ -37,6 +37,7 @@ import tempfile
 from dataclasses import dataclass, field
 
 from agora.core.experiments import Arm, ExperimentKind, ExperimentPlan
+from agora.runtime.gpu_lock import gpu_exclusive_lock
 
 _MEMORY_LIMIT_BYTES = 1 << 30  # 1 GiB address space per arm-seed run
 _MAX_RUN_SECONDS = 3600
@@ -53,7 +54,7 @@ class ArmOutcome:
 
 def _socket_prelude(allowlist: tuple[str, ...]) -> str:
     hosts = sorted({entry.rsplit(":", 1)[0] for entry in allowlist if entry})
-    return f'''
+    return f"""
 import socket as _socket
 _ALLOWED = {hosts!r}
 _real_socket = _socket.socket
@@ -67,10 +68,10 @@ class _GuardedSocket(_real_socket):
         self.connect(address)
         return 0
 _socket.socket = _GuardedSocket
-'''
+"""
 
 
-_SIMULATOR = r'''
+_SIMULATOR = r"""
 import json, random, sys
 params = json.loads(sys.argv[1])
 seed = int(sys.argv[2])
@@ -83,11 +84,11 @@ for _ in range(rounds):
         pairs += 1.0
 out = {"pairs_detected": pairs, "stale_cited": float(sum(1 for _ in range(rounds) if rng.random() < 0.1))}
 print(json.dumps(out))
-'''
+"""
 
 
 def _analysis_runner() -> str:
-    return r'''
+    return r"""
 import json, statistics, sys
 params = json.loads(sys.argv[1])
 values = [float(v) for v in params.get("values", [])]
@@ -102,7 +103,7 @@ out = {
     "std": statistics.pstdev(values) if len(values) > 1 else 0.0,
 }
 print(json.dumps(out))
-'''
+"""
 
 
 def _runner_source(plan: ExperimentPlan, arm: Arm) -> str:
@@ -152,7 +153,9 @@ def run_arm(plan: ExperimentPlan, arm: Arm, seed: int, *, timeout_s: int | None 
             return ArmOutcome(arm.name, seed, "infra_failure", error=f"timeout after {cap}s")
         if proc.returncode != 0:
             return ArmOutcome(
-                arm.name, seed, "infra_failure",
+                arm.name,
+                seed,
+                "infra_failure",
                 error=f"exit {proc.returncode}: {proc.stderr.strip()[-200:]}",
             )
         try:
@@ -170,7 +173,19 @@ def run_arm(plan: ExperimentPlan, arm: Arm, seed: int, *, timeout_s: int | None 
 
 def execute_plan(plan: ExperimentPlan) -> dict[str, dict[str, float]] | None:
     """Run all arms x seeds; aggregate per metric. Returns None on any
-    infra_failure (a partial result is not a result)."""
+    infra_failure (a partial result is not a result).
+
+    ``gpu_exclusive`` plans hold the process-wide GPU lock for the
+    whole plan, so GPU arm-seeds never overlap with another GPU
+    experiment in this process (ADR-0090 GPU scheduling).
+    """
+    if plan.gpu_exclusive:
+        with gpu_exclusive_lock():
+            return _execute_plan_locked(plan)
+    return _execute_plan_locked(plan)
+
+
+def _execute_plan_locked(plan: ExperimentPlan) -> dict[str, dict[str, float]] | None:
     per_arm: dict[str, dict[str, list[float]]] = {}
     for arm in plan.arms:
         per_arm[arm.name] = {m: [] for m in plan.metrics}

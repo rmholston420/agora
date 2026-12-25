@@ -1,6 +1,6 @@
 # ADR-0090: Debate-triggered experiments — plan, construct, implement, run
 
-- **Status**: Accepted — all phases landed 2026-12-24 (pure core, `ProposeExperiment` + persistence/freeze/record, sandboxed DBOS execution). Remaining follow-ups: agent-side script construction guidance; GPU-exclusive arm scheduling.
+- **Status**: Accepted — all phases + follow-ups landed 2026-12-24/25 (pure core, `ProposeExperiment` + persistence/freeze/record, sandboxed DBOS execution, agent-side script-construction guidance, GPU-exclusive scheduling: process-wide GPU lock in the executor + single-concurrency `agora-experiments-gpu` DBOS queue via `enqueue_experiment`).
 - **Date**: 2026-12-24
 - **Supersedes**: none. Amends spec §1.4 (new room capability) and §12 (new tool family) on acceptance of the execution slice.
 

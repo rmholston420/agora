@@ -1,12 +1,14 @@
 """ADR-0090 phase 3: sandboxed executor unit tests (no DB, no :8090)."""
 
-
 from agora.core.experiments import Arm, ExperimentKind, ExperimentPlan
+from agora.runtime import experiment_executor
 from agora.runtime.experiment_executor import (
+    ArmOutcome,
     aggregate_measurements,
     execute_plan,
     run_arm,
 )
+from agora.runtime.gpu_lock import GPU_LOCK
 
 
 def _plan(kind=ExperimentKind.simulation, arms=None, metrics=("pairs_detected", "stale_cited"), **kw):
@@ -107,3 +109,30 @@ def test_timeout_is_infra_failure():
     )
     outcome = run_arm(plan, plan.arms[0], 1, timeout_s=1)
     assert outcome.status == "infra_failure" and "timeout" in (outcome.error or "")
+
+
+def test_gpu_exclusive_holds_gpu_lock_for_whole_plan(monkeypatch):
+    seen_locked: list[bool] = []
+
+    def fake_run_arm(plan, arm, seed, **_kw):
+        seen_locked.append(GPU_LOCK.locked())
+        return ArmOutcome(arm.name, seed, "completed", measurements={m: 1.0 for m in plan.metrics})
+
+    monkeypatch.setattr(experiment_executor, "run_arm", fake_run_arm)
+    plan = _plan(gpu_exclusive=True, seeds=(1, 2))
+    assert execute_plan(plan) is not None
+    assert seen_locked and all(seen_locked)  # lock held during every arm-seed
+    assert not GPU_LOCK.locked()
+
+
+def test_non_gpu_plan_does_not_take_gpu_lock(monkeypatch):
+    seen_locked: list[bool] = []
+
+    def fake_run_arm(plan, arm, seed, **_kw):
+        seen_locked.append(GPU_LOCK.locked())
+        return ArmOutcome(arm.name, seed, "completed", measurements={m: 1.0 for m in plan.metrics})
+
+    monkeypatch.setattr(experiment_executor, "run_arm", fake_run_arm)
+    plan = _plan(seeds=(1,))
+    assert execute_plan(plan) is not None
+    assert seen_locked and not any(seen_locked)

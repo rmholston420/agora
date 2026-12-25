@@ -16,11 +16,27 @@ from __future__ import annotations
 
 from typing import Any
 
-from dbos import DBOS
+from dbos import DBOS, SetWorkflowID
 from sqlalchemy import select
 
 from agora.db.models import ExperimentRun
 from agora.services.experiment_execution import execute_frozen_proposal
+
+EXPERIMENT_QUEUE_NAME = "agora-experiments"
+EXPERIMENT_GPU_QUEUE_NAME = "agora-experiments-gpu"
+
+
+async def enqueue_experiment(proposal_id: str, *, gpu_exclusive: bool) -> None:
+    """Enqueue ``run_experiment`` as ``exp:<proposal_id>``.
+
+    GPU-exclusive plans go on the single-concurrency
+    ``agora-experiments-gpu`` queue so two GPU experiments can never
+    overlap across worker processes; other plans use the general
+    queue. Callers decide ``gpu_exclusive`` from the frozen plan.
+    """
+    queue = EXPERIMENT_GPU_QUEUE_NAME if gpu_exclusive else EXPERIMENT_QUEUE_NAME
+    with SetWorkflowID(f"exp:{proposal_id}"):
+        await DBOS.enqueue_workflow_async(queue, run_experiment, proposal_id)
 
 
 def _require(key: str) -> Any:

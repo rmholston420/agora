@@ -105,6 +105,9 @@ def assess_feasibility(plan: ExperimentPlan) -> Feasibility:
         d.append("wall_time_not_positive")
     if not plan.sandbox_only:
         d.append("sandbox_only_required")
+    if plan.kind == ExperimentKind.analysis and plan.gpu_exclusive:
+        # Analysis runs over declared values only; it never touches a GPU.
+        d.append("gpu_exclusive_requires_gpu_kind")
     if plan.kind == ExperimentKind.code and not plan.egress_allowlist:
         # Code experiments need an explicit egress decision, even if empty.
         d.append("egress_allowlist_undeclared")

@@ -60,7 +60,11 @@ from agora.runtime.consequential_dispatcher import (
     ConsequentialDispatchReport,
 )
 from agora.runtime.dispatcher import ActivationDispatcher, DispatchReport
-from agora.runtime.experiment_workflow import run_experiment  # noqa: F401  (DBOS registration)
+from agora.runtime.experiment_workflow import (
+    EXPERIMENT_GPU_QUEUE_NAME,
+    EXPERIMENT_QUEUE_NAME,
+    run_experiment,  # noqa: F401  (DBOS registration)
+)
 from agora.runtime.gate import InferenceGate
 from agora.runtime.gather_workflow import GATHER_QUEUE_NAME, run_gather  # noqa: F401  (DBOS registration)
 from agora.runtime.phase_exit import PhaseExitDriver
@@ -210,6 +214,10 @@ class Worker:
         # ADR-0091: uncapped gathers — one at a time (fetch-heavy, shared
         # transport/evidence store); the sync API stays 300s-capped.
         await DBOS.register_queue_async(GATHER_QUEUE_NAME, concurrency=1)
+        # ADR-0090 GPU scheduling: general experiments may run in
+        # parallel; GPU-exclusive ones serialize on one queue.
+        await DBOS.register_queue_async(EXPERIMENT_QUEUE_NAME, concurrency=2)
+        await DBOS.register_queue_async(EXPERIMENT_GPU_QUEUE_NAME, concurrency=1)
         self._started = True
         return report
 
