@@ -47,6 +47,7 @@ from agora.core.actions import (
     ChallengeClaim,
     ConsequentialAction,
     ProposeClaim,
+    ProposeExperiment,
     PublishPost,
     RequestObjectionResolution,
     ReviseClaim,
@@ -365,6 +366,10 @@ class ActionController:
             for citation in action.citations:
                 if await self._granted_passage(session, principal, citation.passage_id) is None:
                     raise not_found("passage")
+        elif isinstance(action, ProposeExperiment):
+            # ADR-0090: the experiment must target a claim in this run.
+            if await self._same_run_claim(session, action.claim_id) is None:
+                raise not_found("claim")
         elif isinstance(action, (ProposeClaim, ReviseClaim, ChallengeClaim)):
             for ref in action.evidence:
                 if await self._granted_passage(session, principal, ref.passage_id) is None:
@@ -836,6 +841,7 @@ _EVENT_MAP: dict[str, tuple[str, Callable[..., dict[str, Any]]]] = {
     "request_objection_resolution": ("objection.resolution_requested", lambda **_: {}),
     "write_note": ("note.written", lambda **_: {}),
     "submit_synthesis": ("synthesis.completed", lambda **_: {}),
+    "propose_experiment": ("experiment.proposed", lambda **_: {}),
     "yield": ("action.accepted", lambda **_: {}),
     "tool_request": ("action.accepted", lambda **_: {}),
 }
@@ -1605,9 +1611,52 @@ _APPLIERS: dict[str, Any] = {
     "request_objection_resolution": _apply_objection_resolution,
     "write_note": _apply_note,
     "submit_synthesis": _apply_synthesis,
+    "propose_experiment": _apply_propose_experiment,
     "yield": _apply_yield,
     "tool_request": _apply_tool_request,
 }
+
+
+async def _apply_propose_experiment(
+    c: ActionController, a: Action, key: str, payload: dict[str, Any], et: str
+) -> None:
+    """ADR-0090: persist the proposal + mechanical feasibility only.
+
+    Approval/freeze and result recording are operator-side service
+    calls; execution is the phase-3 sandbox backend. Infeasibility is
+    recorded on the row, never a rejection (the debate sees why)."""
+    assert isinstance(a, ProposeExperiment)
+    from agora.services.experiments import plan_payload_from_action, propose_experiment
+
+    ids: dict[str, str] = {}
+
+    async def apply(session: AsyncSession) -> None:
+        row = await propose_experiment(
+            session,
+            room_id=c.room_id,
+            run_id=c.run_id,
+            claim_id=a.claim_id,
+            author=c.agent_id,
+            payload=plan_payload_from_action(a),
+        )
+        ids["proposal_id"] = row.id
+
+    result = await c._svc.execute(
+        MutationRequest(
+            room_id=c.room_id,
+            effect_key=key,
+            input=a.model_dump(mode="json"),
+            actor_type="agent",
+            actor_id=c.agent_id,
+            event_type=et,
+            payload={"claim_id": a.claim_id, "kind": a.kind, "author": c.agent_id},
+            apply=apply,
+            run_id=c.run_id,
+            activation_id=c.activation_id,
+        )
+    )
+    _require_success(key, result)
+    payload.update(ids)
 
 
 def _require_success(key: str, result: Any) -> None:
