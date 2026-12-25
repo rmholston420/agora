@@ -35,7 +35,7 @@ class AppraisalBody(BaseModel):
     target_version: str | None = None
     reviewer: str
     kind: str = Field(pattern=r"^(source|evidence)$")
-    profile: dict[str, str]
+    profile: dict[str, Any]
     rubric_version: str = "1.0.0"
     rationale: str | None = None
     blind: bool = False
