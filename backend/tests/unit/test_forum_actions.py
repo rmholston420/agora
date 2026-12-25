@@ -188,8 +188,8 @@ def test_forum_union_member_count_and_order() -> None:
         assert t in fa.FORUM_ACTION_TYPES
     # Every forum discriminator is exactly the §6.1 policy set.
     assert set(fa.FORUM_ACTION_TYPES) == soc.FORUM_ACTIONS
-    # The research union is UNCHANGED by the SOC-4 salvage refactor.
-    assert len(RESEARCH_ACTION_TYPES) == 13
+    # The research union grew by one with ADR-0090 (propose_experiment).
+    assert len(RESEARCH_ACTION_TYPES) == 14
     # The forum-only families do not leak into the research union.
     assert "set_reaction" not in RESEARCH_ACTION_TYPES
     assert "cast_ballot" not in RESEARCH_ACTION_TYPES

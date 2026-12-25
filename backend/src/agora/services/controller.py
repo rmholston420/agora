@@ -1600,23 +1600,6 @@ async def _apply_tool_request(
     payload.update({"tool": a.tool})
 
 
-_APPLIERS: dict[str, Any] = {
-    "submit_frame": _apply_frame,
-    "publish_post": _apply_post,
-    "propose_claim": _apply_propose_claim,
-    "challenge_claim": _apply_challenge_claim,
-    "revise_claim": _apply_revise_claim,
-    "withdraw_claim": _apply_withdraw_claim,
-    "assess": _apply_assess,
-    "request_objection_resolution": _apply_objection_resolution,
-    "write_note": _apply_note,
-    "submit_synthesis": _apply_synthesis,
-    "propose_experiment": _apply_propose_experiment,
-    "yield": _apply_yield,
-    "tool_request": _apply_tool_request,
-}
-
-
 async def _apply_propose_experiment(
     c: ActionController, a: Action, key: str, payload: dict[str, Any], et: str
 ) -> None:
@@ -1657,6 +1640,23 @@ async def _apply_propose_experiment(
     )
     _require_success(key, result)
     payload.update(ids)
+
+
+_APPLIERS: dict[str, Any] = {
+    "submit_frame": _apply_frame,
+    "publish_post": _apply_post,
+    "propose_claim": _apply_propose_claim,
+    "challenge_claim": _apply_challenge_claim,
+    "revise_claim": _apply_revise_claim,
+    "withdraw_claim": _apply_withdraw_claim,
+    "assess": _apply_assess,
+    "request_objection_resolution": _apply_objection_resolution,
+    "write_note": _apply_note,
+    "submit_synthesis": _apply_synthesis,
+    "propose_experiment": _apply_propose_experiment,
+    "yield": _apply_yield,
+    "tool_request": _apply_tool_request,
+}
 
 
 def _require_success(key: str, result: Any) -> None:

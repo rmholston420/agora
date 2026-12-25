@@ -292,7 +292,7 @@ _ActionUnion = (
 
 Action = Annotated[_ActionUnion, Discriminator("type")]
 
-#: The 13 valid action discriminator values, in union order (§8.2). Each
+#: The 14 valid action discriminator values, in union order (§8.2). Each
 #: action class sets `type: Literal["..."]` with a matching default, so the
 #: discriminator string is the field default (the class attribute itself is
 #: not exposed on Pydantic models).

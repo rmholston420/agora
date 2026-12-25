@@ -2936,3 +2936,26 @@ class ExperimentRun(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class EvidenceGatherJob(Base):
+    """ADR-0091: one exhaustive-gathering run for a claim.
+
+    `plan` is the GatherPlan payload; `report` is written at completion
+    (explicit stopped reason + coverage stats). Sources ingested by the
+    driver land in the normal evidence store via `record_fetch_result`;
+    this row is the audit record of *how exhaustive* the gather was.
+    """
+
+    __tablename__ = "evidence_gather_jobs"
+
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    run_id: Mapped[str] = mapped_column(ForeignKey("runs.id", ondelete="CASCADE"), nullable=False)
+    claim_id: Mapped[str] = mapped_column(ForeignKey("claims.id", ondelete="CASCADE"), nullable=False)
+    state: Mapped[str] = mapped_column(String(32), nullable=False, default="pending")
+    plan: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+    report: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

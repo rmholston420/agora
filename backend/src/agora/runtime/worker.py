@@ -60,6 +60,7 @@ from agora.runtime.consequential_dispatcher import (
     ConsequentialDispatchReport,
 )
 from agora.runtime.dispatcher import ActivationDispatcher, DispatchReport
+from agora.runtime.experiment_workflow import run_experiment  # noqa: F401  (DBOS registration)
 from agora.runtime.gate import InferenceGate
 from agora.runtime.phase_exit import PhaseExitDriver
 from agora.runtime.reconcile_code_version import reconcile_on_recovery
