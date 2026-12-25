@@ -59,8 +59,10 @@ def test_drive_arm_detects_death_and_repairs(tmp_path):
 
 
 def test_drive_arm_budget_guard_records_exhaustion(tmp_path):
+    from exp_req_14.battery import TOKEN_BUDGET_PER_ARM
+
     def greedy(feature, arm, workspace):
-        return 1_000_000
+        return TOKEN_BUDGET_PER_ARM + 1
 
     record = drive_arm(arm="A", workspace=_make_workspace(tmp_path), driver_fn=greedy)
     assert record["budget_exceeded"] is True

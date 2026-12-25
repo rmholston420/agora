@@ -24,13 +24,17 @@ def test_randomized_order_is_deterministic_and_complete():
 
 
 def test_budget_guard_enforces_pinned_limits():
+    # Limits are re-frozen in battery.py (v2: 1_250_000 / 250_000);
+    # this test tracks the constants, not the v1 numbers.
+    from exp_req_14.battery import REPAIR_BUDGET_TOKENS, TOKEN_BUDGET_PER_ARM
+
     g = BudgetGuard()
-    g.charge(249_999)
+    g.charge(TOKEN_BUDGET_PER_ARM - 1)
     with pytest.raises(PermissionError):
         g.charge(2)
     repair = BudgetGuard(repair=True)
     with pytest.raises(PermissionError):
-        repair.charge(50_001)
+        repair.charge(REPAIR_BUDGET_TOKENS + 1)
 
 
 def test_checkpoint_harness_parses_pass_and_fail(tmp_path: Path):

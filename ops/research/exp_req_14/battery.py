@@ -26,8 +26,8 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
-TOKEN_BUDGET_PER_ARM = 250_000
-REPAIR_BUDGET_TOKENS = 50_000
+TOKEN_BUDGET_PER_ARM = 1_250_000  # re-freeze v2 2026-12-24 (was 250_000)
+REPAIR_BUDGET_TOKENS = 250_000    # re-freeze v2 2026-12-24 (was 50_000)
 
 
 @dataclass(frozen=True)
