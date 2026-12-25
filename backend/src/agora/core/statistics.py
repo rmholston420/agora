@@ -1,4 +1,4 @@
-"""ADR-0093 statistics registry (pure-Python, P1-P4).
+"""ADR-0093 statistics registry (pure-Python, P1-P4; P5 sampler).
 
 Plugins are trusted, allowlisted functions over frozen inputs — never
 model-supplied code. Every result carries diagnostics; insufficient
@@ -13,6 +13,9 @@ P3 temporal order probability for uniform intervals (exact, via
    P(B > a) is linear in a, so the trapezoid integral is exact).
 P4 grouped sensitivity (per-group P1 posterior vs pooled, flagging
    heterogeneity above a fixed threshold).
+P5 hierarchical beta-binomial (PyMC/NUTS, partial pooling across
+   studies; see ``agora.core.statistics_p5`` — lazy imports, worker
+   only, definitions ship unapproved).
 """
 
 from __future__ import annotations
@@ -20,6 +23,8 @@ from __future__ import annotations
 import math
 from collections.abc import Callable
 from typing import Any
+
+from agora.core.statistics_p5 import fit_hierarchical_beta_binomial
 
 HETEROGENEITY_THRESHOLD = 0.2
 
@@ -188,18 +193,42 @@ PLUGINS: dict[str, tuple[PluginFn, dict[str, str], dict[str, str]]] = {
         {"groups": "dict[str, list[int]]"},
         {"per_group": "dict[str, list[float]]", "pooled": "list[float]", "sensitive": "bool"},
     ),
+    "p5-hierarchical-beta-binomial": (
+        fit_hierarchical_beta_binomial,
+        {
+            "studies": "list[{detections: int, trials: int}] (>= 2)",
+            "sampler": "dict (optional: draws/tune/chains/target_accept)",
+            "seed": "int (optional)",
+        },
+        {
+            "mu": "dict (mean, hdi_94_lo/hi)",
+            "tau": "dict (mean, hdi_94_lo/hi)",
+            "population_mean_p": "dict (mean, hdi_94_lo/hi)",
+            "per_study_p": "dict[str, dict]",
+            "prior_predictive": "dict",
+            "posterior_predictive": "dict",
+            "sampler_diagnostics": "dict",
+        },
+    ),
 }
 
 
-def run_plugin(plugin_id: str, inputs: dict[str, Any]) -> dict[str, Any]:
-    """Run an allowlisted plugin; unknown ids are denied, never executed."""
+def run_plugin(plugin_id: str, inputs: dict[str, Any], *, seed: int | None = None) -> dict[str, Any]:
+    """Run an allowlisted plugin; unknown ids are denied, never executed.
+
+    ``seed`` (from the frozen manifest) is passed through to plugins
+    that accept it — currently P5 only — so sampler runs are
+    reproducible. Plugin-supplied ``diagnostics`` are merged, never
+    overwritten.
+    """
     entry = PLUGINS.get(plugin_id)
     if entry is None:
         return {"status": "denied", "reason": f"plugin {plugin_id!r} is not allowlisted"}
     fn = entry[0]
+    if seed is not None and "seed" not in inputs and plugin_id == "p5-hierarchical-beta-binomial":
+        inputs = {**inputs, "seed": seed}
     result = fn(inputs)
-    result["diagnostics"] = {
-        "plugin_id": plugin_id,
-        "input_keys": sorted(inputs),
-    }
+    diagnostics = dict(result.get("diagnostics") or {})
+    diagnostics.update({"plugin_id": plugin_id, "input_keys": sorted(inputs)})
+    result["diagnostics"] = diagnostics
     return result

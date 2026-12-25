@@ -73,7 +73,7 @@ async def execute_model_run_job(model_run_id: str) -> dict[str, Any]:
         ).scalar_one_or_none()
         if row is None:
             raise LookupError(f"model run {model_run_id} not found")
-        if row.status in ("completed", "not_quantifiable", "denied"):
+        if row.status in ("completed", "not_quantifiable", "denied", "diagnostic_failure"):
             return {"model_run_id": row.id, "status": row.status, "results": row.results}
         definition_id = row.definition_id
         definition = (
@@ -91,7 +91,7 @@ async def execute_model_run_job(model_run_id: str) -> dict[str, Any]:
             return {"model_run_id": row.id, "status": "denied", "results": row.results}
         plugin_id = definition.plugin_id
         manifest = dict(row.manifest or {})
-    result = run_plugin(plugin_id, manifest.get("inputs", {}))
+    result = run_plugin(plugin_id, manifest.get("inputs", {}), seed=manifest.get("seed"))
     async with session_scope(factory) as session:
         row = (await session.execute(select(ModelRun).where(ModelRun.id == model_run_id))).scalar_one()
         row.results = result

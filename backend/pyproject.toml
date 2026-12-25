@@ -29,6 +29,9 @@ dependencies = [
     # cross-cluster exposure, lineage homophily) — networkx needs numpy.
     "networkx>=3.3",
     "numpy>=2.0",
+    "scipy>=1.14",
+    "pymc>=5.20",
+    "arviz>=0.19",
 ]
 
 [dependency-groups]
