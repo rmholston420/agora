@@ -3,8 +3,11 @@
 Prep only; the live burn is GPU-serialized (#12 in the queue) and
 needs the ≥1h pre-flight before firing. Verified lane-safe state:
 
-- Unit suite: 33 passed (`python3 -m pytest exp_req_13/test_*.py`
-  from `ops/research/`).
+- Unit suite: 35 passed (`python3 -m pytest exp_req_13/test_*.py`
+  from `ops/research/`; whole `ops/research` tree: 238 passed).
+- Judge wired (2026-12-25): `burn()` writes `judge_report.json` via
+  `build_task_records()` + `judge()`; fixture burns stay honestly
+  `INCOMPLETE` (missing cells), full 3×4 grid judges live.
 - Harness path built and verified 2026-12-24: `hermes -p coder -z`
   + `--usage-file` (carries `session_id`) → `hermes -p coder
   sessions export --format trace --session-id <id>` →
