@@ -33,6 +33,11 @@ Submission-ready draft of:
   accepted-in-part, correcting the stale "3" in both the paper and the
   calibration-log narrative); `main.html` rebuilt rendered via
   `build_paper.py` (previous copy was raw markdown, Dec 12 status).
+- **Submittability pass 2026-12-25:** motion-08 row corrected against
+  the run files — mechanical 2/25 is *retrieval-level* (answer-level
+  1/25, matching the ff/mt arms), and replication draws 1–2 died on a
+  300s subprocess timeout (no replication result; draw 0 only).
+  `main.html` rebuilt via `build_paper.py` (1-line diff).
 - No file outside `docs/research/paper/` was touched by the draft.
 
 ## Provenance discipline
