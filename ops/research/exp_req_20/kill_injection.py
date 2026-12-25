@@ -15,6 +15,20 @@ What this module proves, deterministically:
 F1 (kill mid-claim) and F4 (DB failover mid-write) remain
 NOT RUN: they need the DBOS/Postgres boundary, not a journal.
 
+## F1/F4 real-boundary build (scoped 2026-12-24, not built)
+
+F1: SIGKILL between `wake_item` claim and `dbos.workflow_status`
+insert against the hermetic scratch DB pair; oracle = no
+double-owner, orphan claim recovered or activation requeued.
+F4: restart Postgres mid-transaction; oracle = exactly one
+`workflow_status` row per activation. Both need the scratch
+pair + real worker process injection — the 80 h/arm long pole,
+fire-last. Journal-level models of F1/F4 would prove a
+different protocol than the design's, so they are not
+substitutes; keep F1/F4 NOT RUN until the boundary harness
+lands. Current bar (2026-12-24): F2/F3/F5/F6 pass ×3
+consecutive; F1/F4 NOT RUN.
+
 The worker is a subprocess driven by a step-boundary barrier
 (a "go" file), never wall-clock timing. Kill = SIGKILL.
 """

@@ -3,7 +3,9 @@
 Filled instance of `exp-req-02-fire-charter-template.md`.
 Motion set: `exp-req-02-motion-set.md` (frozen, 10 motions,
 registry rows 1–10). **Status: NOT FIRED** — gates 5 and 6
-depend on retry4/:8092 and the ≥1 h pre-flight.
+reviewed 2026-12-24: gate 5 clears (retry5 banked, :8092 Bolt
+healthy); gate 6 is fire-time only (needs the chosen PVID +
+worker URL for `preflight.py`, plus the brief-grep check).
 
 ## Gates as filled
 
@@ -18,11 +20,14 @@ depend on retry4/:8092 and the ≥1 h pre-flight.
 4. Compute budget: ±10% token matching for MES/SC runs; CR on
    separate natural-budget runs. Ceiling: recorded at fire
    time (see gate 6).
-5. **Blocked on retry4:** :8092 Bolt lane is paused by the
-   cbbench burn; no live :8090 contention beyond the run.
-6. **Pre-flight (≥1 h burn):** `ops/research/preflight.py`
-   must pass with boundary FAIL aborting; run after retry4
-   completes and :8092 is restored.
+5. **Cleared 2026-12-24:** cbbench retry5 banked (DONE 07:16,
+   exit 0); :8092 Bolt healthy; no live :8090 contention beyond
+   the run itself.
+6. **Pre-flight (≥1 h burn), fire-time only:** `ops/research/preflight.py`
+   (read-only transport checks; boundary FAIL aborts) with the
+   chosen `--pvid` + `--worker-url` recorded in the run log,
+   plus the brief-grep check (minority fact *F* in exactly one
+   brief file). Run immediately before launch, exclusive :8090.
 
 ## Brief construction (binding)
 
