@@ -32,6 +32,7 @@ from agora.api.claims import router as claims_router
 from agora.api.commands import router as commands_router
 from agora.api.evidence_gathering import router as evidence_gathering_router
 from agora.api.evidence_watch import router as evidence_watch_router
+from agora.api.gal_evidence import router as gal_evidence_router
 from agora.api.experiments import router as experiments_router
 from agora.api.model_profiles import capability_reports_router, model_lineages_router
 from agora.api.model_profiles import router as model_profiles_router
@@ -309,6 +310,7 @@ def create_app(settings: AgoraSettings | None = None) -> FastAPI:
     app.include_router(experiments_router)
     app.include_router(evidence_gathering_router)
     app.include_router(evidence_watch_router)
+    app.include_router(gal_evidence_router)
 
     @app.delete("/api/session")
     async def logout(request: Request) -> JSONResponse:

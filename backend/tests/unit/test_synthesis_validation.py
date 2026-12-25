@@ -61,6 +61,37 @@ def _finding(
     )
 
 
+# --- INT-EV-06: ADR-0093 appraisal gate ------------------------------------
+
+
+def test_appraised_unsupported_blocks_supported_finding() -> None:
+    v = validate_synthesis(
+        _ref(supported_findings=[_finding()]),
+        room_id=ROOM,
+        run_id=RUN,
+        claims=_claims(),
+        appraisal_verdicts={"c-1": "unsupported"},
+    )
+    assert not v.ok
+    assert "appraised_unsupported" in v.reasons
+
+
+def test_appraised_qualified_passes() -> None:
+    v = validate_synthesis(
+        _ref(supported_findings=[_finding()]),
+        room_id=ROOM,
+        run_id=RUN,
+        claims=_claims(),
+        appraisal_verdicts={"c-1": "qualified"},
+    )
+    assert v.ok, v.reasons
+
+
+def test_no_appraisal_verdicts_preserves_prior_behavior() -> None:
+    v = validate_synthesis(_ref(supported_findings=[_finding()]), room_id=ROOM, run_id=RUN, claims=_claims())
+    assert v.ok, v.reasons
+
+
 # --- happy path ---------------------------------------------------------------
 
 

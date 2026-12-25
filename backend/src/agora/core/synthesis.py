@@ -43,7 +43,7 @@ It NEVER reorders or "fixes" the synthesis — validation is verdict-only, per
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from agora.core.actions import SynthesisRef
@@ -223,11 +223,17 @@ def validate_synthesis(
     room_id: str,
     run_id: str,
     claims: dict[str, ClaimFact],
+    appraisal_verdicts: Mapping[str, str] | None = None,
 ) -> SynthesisVerdict:
     """Pure §18.2 validation of a structured synthesis against the claim
     snapshot. ``claims`` maps ``claim_id -> ClaimFact`` for the run's claims;
     a ref whose id is absent from ``claims`` is a missing-reference
-    rejection. Returns a verdict; empty reasons = acceptable."""
+    rejection. Returns a verdict; empty reasons = acceptable.
+
+    ADR-0093: ``appraisal_verdicts`` (claim_id -> latest appraisal verdict)
+    gates supported findings — a claim appraised ``critical`` or
+    ``unsupported`` may not back a supported finding.
+    """
     reasons: list[str] = []
 
     # 1. Structural bounds (§18.1 unbounded-output guard).
@@ -264,6 +270,11 @@ def validate_synthesis(
         # T-SYN-1: a supported finding must be backed by a SUPPORTED claim.
         if not any(f.status in _SUPPORTED_OK_STATUSES for f in resolved):
             reasons.append("contested_in_supported")
+        # ADR-0093 appraisal gate: critical/unsupported appraisal blocks.
+        if appraisal_verdicts and any(
+            appraisal_verdicts.get(f.claim_id) in ("critical", "unsupported") for f in resolved
+        ):
+            reasons.append("appraised_unsupported")
         # §18.2 material-objection representation: every material objection on
         # a referenced supported version must be in the finding's
         # objection_ids (a supported finding must carry its live objections).
