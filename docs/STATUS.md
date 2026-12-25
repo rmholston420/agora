@@ -7,17 +7,31 @@ validation, commits `ce1d5f0` → `42e3cd4`. Additive schema `ev0093`
 (appraisal on `Assessment`, dependency/model tables), appraisal engine,
 dependency/circularity core, statistics P1–P4 (pure Python, approval-gated,
 durable `agora-statistics` queue), flag-gated operator API, and an
-appraisal gate in synthesis validation. Full backend suite green:
-3384 passed, 24 deselected. P5/PyMC optional/blocked (spec: disabled
-until a reviewed sampler model is approved). Hermes-only executor
-correction applied to `AGENTS.md` and `AGORA_SPEC.md`. Record:
-`docs/handoffs/int-ev-07-validation.md`.
+appraisal gate in synthesis validation. INT-EV-08 P5 hierarchical
+beta-binomial (PyMC NUTS, non-centered logit-normal, diagnostics gates)
+landed and operator-approved 2026-12-25 (dev DB head `ev0094`; packaged
+stack needs its own registration at deploy). Full backend suite green:
+3392 passed, 0 failed (5:01). Launched-DBOS E2Es now cover all five
+queues (`agora-activations`, `agora-gather`, `agora-experiments`,
+`agora-experiments-gpu`, `agora-statistics`); the gather/experiment E2Es
+caught and fixed a `record_result` rollback in `execute_frozen_proposal`
+(`21ea369`). Hermes-only executor correction applied to `AGENTS.md` and
+`AGORA_SPEC.md`. Records: `docs/handoffs/int-ev-07-validation.md`,
+`docs/handoffs/int-ev-08-p5-hierarchical-beta-binomial.md`.
+
+Leg 2 ff/mt fire LANDED (2026-12-24, `runs/leg2-ff-mt-20261224.json`):
+free_form 25 draws (11 abstained, 1 answer-level contradiction pair, 2
+stale-flagged) vs model_trigger 25 (10 abstained, 1 pair, 7
+stale-flagged / 14 stale cites) — every iterative arm surfaces exactly
+1/25 answer-level contradiction pairs (mechanical retrieval coverage
+2/25 does not reach the answer); stale detection is the differentiator,
+not contradiction surfacing.
 
 ## Previous state — 2026-12-24 evening EST
 
 Leg 2 deterministic arms fired live (one-shot 0/25 contradiction
 pairs vs mechanical 2/25, at 3× stale exposure); `free_form` +
-`model_trigger` fire in progress (~2 h, `proc_6028231744c2`).
+`model_trigger` LANDED 2026-12-25 (see Current state above).
 EXP REQ 14 C2 re-frozen v2 (1.25M/arm — v1 ceiling died at feature
 2 under real accounting, both arms 2/5). EXP REQ 13 real harness
 built (`hermes -p coder -z` + usage-file session_id + coder-profile
