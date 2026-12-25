@@ -1,19 +1,26 @@
 # Agora Build Status
 
-## Current state — 2026-12-24 14:48 EST (Top 20 #1–#10 done; #17–#20 excluded)
+## Current state — 2026-12-24 evening EST
 
-All lane-safe increments are committed and gated; gated fires remain
-**NOT RUN** until their gates clear. Lane: `cpubench-retry5` **banked**
-(DONE 07:16, 5.5 h, exit 0), `:8090` 200, `:8092` **restored**
-(Bolt healthy, native build), `:8097` 200. `leg2_preflight.py` exits
-**0** (all 9 GREEN) — Leg 2 burn unblocked.
+Leg 2 deterministic arms fired live (one-shot 0/25 contradiction
+pairs vs mechanical 2/25, at 3× stale exposure); `free_form` +
+`model_trigger` fire in progress (~2 h, `proc_6028231744c2`).
+EXP REQ 14 C2 re-frozen v2 (1.25M/arm — v1 ceiling died at feature
+2 under real accounting, both arms 2/5). EXP REQ 13 real harness
+built (`hermes -p coder -z` + usage-file session_id + coder-profile
+trace export). EXP REQ 10 live: P1 0.000 / P2 0.418 / P3 0.000.
+EXP REQ 04 Phase 0 + 1.5 fired; Phase 0 0.00 reading was a parse
+bug, corrected. EXP REQ 20 Arm B: 12/12 pass (contract module
+existed at `backend/src/agora/contracts/lifecycle.py`).
 
-| # | Item | Status / evidence |
-|---|---|---|
-| 1 | STATUS refresh | DONE — this header |
-| 2 | retry5 triage + :8092 verification | DONE `docs/research/retry5-bank-8092-verification-2026-12-24.md` — gemma-4-12b-it__Q4_0 recommended fallback; Bolt healthy |
-| 3–10 | GraphRAG k-sweep, EXP REQ 14 coder driver, EXP REQ 13 harness contract, EXP REQ 10 live template, EXP REQ 16 live adapter, panel export, Tavily probe, paper pass | in progress (lane-safe) |
-| 11–16 | Leg 2 burn, EXP REQ 04/13/14/10 fires, §23 v7 | GATED — pre-flight GREEN; fires sequenced after #3–#10 |
+| Lane | State |
+|---|---|
+| :8090 mu_d | healthy, owned by Leg 2 ff/mt fire |
+| :8092 Bolt | healthy (native build) |
+| :8097 LFM3 | healthy |
+| Tavily | HTTP 432 — reset 2027-01-01 |
+| §23 v7 | closed |
+| a-1 D-arm (#20) | HELD — explicit GO only (~30 h exclusive :8090) |
 
 Previous batch (all done): EXP REQ 13 judge, EXP REQ 14 acceptance
 tests, EXP REQ 20 barrier hook, EXP REQ 07 GraphRAG arm, EXP REQ 16
