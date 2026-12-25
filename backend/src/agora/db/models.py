@@ -2959,3 +2959,45 @@ class EvidenceGatherJob(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class EvidenceWatch(Base):
+    """ADR-0092: periodic re-gather for a room's debate.
+
+    `seed_queries` are operator-supplied and auditable. A scan is due
+    when `last_scan_at` is NULL or older than `interval_days` days.
+    Newness across scans is content-hash based (see ADR-0092 §2).
+    """
+
+    __tablename__ = "evidence_watches"
+
+    id: Mapped[str] = _uuid()
+    room_id: Mapped[str] = mapped_column(ForeignKey("rooms.id", ondelete="CASCADE"), nullable=False)
+    seed_queries: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+    interval_days: Mapped[int] = mapped_column(Integer, nullable=False, default=7)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    last_scan_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(64), nullable=False, default="operator")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class EvidenceWatchAlert(Base):
+    """ADR-0092: one scan's outcome. An alert records how much NEW
+    evidence arrived; it never reopens a room or revises a verdict."""
+
+    __tablename__ = "evidence_watch_alerts"
+
+    id: Mapped[str] = _uuid()
+    watch_id: Mapped[str] = mapped_column(
+        ForeignKey("evidence_watches.id", ondelete="CASCADE"), nullable=False
+    )
+    job_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    new_unique: Mapped[int] = mapped_column(Integer, nullable=False)
+    total_unique: Mapped[int] = mapped_column(Integer, nullable=False)
+    stopped_reason: Mapped[str] = mapped_column(String(32), nullable=False)
+    acknowledged: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    scanned_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

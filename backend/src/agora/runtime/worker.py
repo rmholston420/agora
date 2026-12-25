@@ -1072,6 +1072,24 @@ async def _worker_main() -> None:
             log.info(
                 "injection: processed=%d completed=%d failed=%d", inj.processed, inj.completed, inj.failed
             )
+        # ADR-0092: weekly evidence watch — at most one due watch per tick
+        # (oldest scan first); no-op when no watches are due. Alerts only;
+        # never reopens a room or revises a verdict.
+        if getattr(settings, "AGORA_EVIDENCE_WATCH_ENABLED", True):
+            from agora.services import evidence_watch as _watch
+            from agora.services.evidence_gathering import build_production_adapters
+
+            try:
+                _sfn, _ffn = build_production_adapters(settings)
+                for _alert in await _watch.scan_due_watches(
+                    session_factory, search_fn=_sfn, fetch_fn=_ffn
+                ):
+                    log.info(
+                        "evidence-watch: alert watch=%s new_unique=%d total=%d stopped=%s",
+                        _alert.watch_id, _alert.new_unique, _alert.total_unique, _alert.stopped_reason,
+                    )
+            except Exception:  # noqa: BLE001 — watch pass must never kill the worker loop
+                log.exception("evidence-watch pass failed")
         # T7.1 / §21.5: process due authorized capability-test jobs. The
         # suite saturates the single :8090 slot, so at most one runs per
         # tick; a no-op when nothing is due (like the other passes).

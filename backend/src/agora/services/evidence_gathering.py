@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from typing import Any
 from urllib.parse import urlparse
 
@@ -38,7 +38,9 @@ from agora.core.evidence_gathering import (
     plan_batch,
 )
 from agora.db.models import EvidenceGatherJob
+from agora.db.session import session_scope
 from agora.services import evidence as evidence_svc
+from agora.tools.extract import extract_document, hash_normalized, normalize_text
 from agora.tools.transport import FetchResult
 
 SearchFn = Callable[[str], Any]  # async: query -> Sequence[SearchHit]
@@ -87,6 +89,23 @@ def _domain(url: str) -> str:
     return urlparse(url).netloc.lower() or url
 
 
+def _content_digest(fetch: FetchResult) -> str:
+    """Dedup key on the SAME basis as the evidence store: the
+    ``normalized_hash`` of the extracted text for text classes, raw-body
+    SHA-256 for binary/document classes (whose normalized hash is only
+    computed inside ``record_fetch_result``). Using the raw body hash for
+    text would never match a ``seen_hashes`` entry — revisions of an
+    existing source must dedup on normalized content, not bytes."""
+    ct = (fetch.content_type or "").split(";", 1)[0].strip().lower()
+    if ct in {"text/html", "application/xhtml+xml", "text/plain"}:
+        extraction = extract_document(fetch.body.decode("utf-8", errors="replace"))
+        if extraction is not None:
+            normalized = normalize_text(extraction.text)
+            if normalized:
+                return hash_normalized(normalized)
+    return hashlib.sha256(fetch.body).hexdigest()
+
+
 async def gather(
     session_factory: async_sessionmaker[AsyncSession],
     *,
@@ -98,10 +117,17 @@ async def gather(
     run_id: str,
     granted_by: str,
     now: Callable[[], float] = time.monotonic,
+    seen_hashes: Collection[str] | None = None,
 ) -> GatherReport:
     """Run one gather job to completion (saturation / cap / deadline /
-    frontier empty) and persist the report on the job row."""
-    async with session_factory() as session:
+    frontier empty) and persist the report on the job row.
+
+    `seen_hashes` (ADR-0092): content already ingested for the room.
+    Pre-seeded into the ledger so re-fetched known content is a
+    duplicate (never re-ingested) and `plan.max_sources` counts only
+    NEW uniques. `report.unique` includes the pre-seeded set; callers
+    wanting new-only use `report.unique - len(seen_hashes)`."""
+    async with session_scope(session_factory) as session:
         row = (
             await session.execute(select(EvidenceGatherJob).where(EvidenceGatherJob.id == job_id))
         ).scalar_one_or_none()
@@ -111,13 +137,16 @@ async def gather(
         row.state = "running"
         await session.flush()
 
+    prior = len(seen_hashes) if seen_hashes else 0
     frontier = Frontier(plan.seed_queries)
     ledger = CoverageLedger()
+    if seen_hashes:
+        ledger.unique_hashes.update(seen_hashes)
     history: list[BatchStats] = []
     deadline = now() + plan.max_wall_seconds
     stopped_reason = "frontier_empty"
 
-    while len(frontier) > 0 and ledger.unique_count < plan.max_sources:
+    while len(frontier) > 0 and ledger.unique_count - prior < plan.max_sources:
         if now() >= deadline:
             stopped_reason = "wall_time"
             break
@@ -126,17 +155,18 @@ async def gather(
         batch = plan_batch(hits, plan, ledger)
         fetched = 0
         for hit in batch:
-            if ledger.unique_count >= plan.max_sources:
+            if ledger.unique_count - prior >= plan.max_sources:
                 break
             fetch = await fetch_fn(hit.url)
             fetched += 1
             if not fetch.ok:
                 ledger.record_fetch(hit, None, rejection=fetch.outcome.value)
                 continue
-            digest = hashlib.sha256(fetch.body).hexdigest()
+            digest = _content_digest(fetch)
             verdict = ledger.record_fetch(hit, digest)
             if verdict == "unique":
-                async with session_factory() as session:
+                # session_scope: record_fetch_result commits with the caller.
+                async with session_scope(session_factory) as session:
                     await evidence_svc.record_fetch_result(
                         session,
                         fetch=fetch,
@@ -149,11 +179,11 @@ async def gather(
             BatchStats(fetched=fetched, unique=ledger.unique_count - sum(h.unique for h in history))
         )
         if judge_fn is not None:
-            frontier.expand(judge_fn(batch, ledger))
-        if is_saturated(history, plan):
+            frontier.expand(tuple(judge_fn(batch, ledger)))
+        if is_saturated(tuple(history), plan):
             stopped_reason = "saturated"
             break
-        if ledger.unique_count >= plan.max_sources:
+        if ledger.unique_count - prior >= plan.max_sources:
             stopped_reason = "max_sources"
             break
 
@@ -166,7 +196,7 @@ async def gather(
         saturated=stopped_reason == "saturated",
         stopped_reason=stopped_reason,
     )
-    async with session_factory() as session:
+    async with session_scope(session_factory) as session:
         row = (
             await session.execute(select(EvidenceGatherJob).where(EvidenceGatherJob.id == job_id))
         ).scalar_one()
