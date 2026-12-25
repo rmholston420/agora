@@ -1,5 +1,26 @@
 # Agora Build Status
 
+## Current state — 2026-12-25 (Dec 25 top-20 batch II)
+
+Lane-safe batch #1–#10 executed (see `git log` after `e83ae8d`):
+EXP REQ 08 replication scorer (`score_replication.py`) and
+claim-routed verification fixture (`claim_routed.py`, B7) built;
+EXP REQ 13 fail-closed 9-check preflight added; EXP REQ 14
+preflight 12 → 14 checks (arm-brief differentiation, C2 budget
+freeze v2); EXP REQ 10 P2-hard fire plan frozen (3×3, seed
+20261225, success < 0.418 baseline); EXP REQ 16 Blocker 1 narrowed
+(mini-swe-agent 2.4.6 engine exists — only instance adapter +
+FAIL_TO_PASS harness missing); EXP REQ 04 Phase 0 fixed-parser
+re-fire prep frozen; paper "Dec 25 deltas II" addendum appended;
+skill reference `dec25-sv-pass-preflights.md` banked. S/V gate
+PASS (S=0.25, V=0.667, V−S=+0.417, 0 unparsed). GPU queue
+serialized behind the running EXP REQ 08 replication fire:
+score replication → EXP REQ 13 burn → EXP REQ 14 Arm B →
+EXP REQ 10 P2-hard → claim-routed fire (gated on replication)
+→ EXP REQ 16 (blocked on Blocker 1). Human-gated: panels
+(09/11/12), EXP REQ 02 GO; held: EXP REQ 20 live DBOS fire,
+a-1 D-arm / Motion 18 30-trial.
+
 ## Current state — 2026-12-25
 
 GAL evidence layer (ADR-0093) fully landed: INT-EV-00 audit → INT-EV-07

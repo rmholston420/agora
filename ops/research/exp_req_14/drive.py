@@ -25,11 +25,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from exp_req_14.coder_driver import make_coder_driver
+from exp_req_14.coder_driver import build_brief, make_coder_driver
 from exp_req_14.battery import (
     FEATURES,
     BudgetGuard,
     CheckpointHarness,
+    REPAIR_BUDGET_TOKENS,
+    TOKEN_BUDGET_PER_ARM,
     randomized_order,
 )
 
@@ -95,6 +97,18 @@ def preflight() -> list[PreflightCheck]:
         ["git", "status", "--porcelain"], capture_output=True, text=True, timeout=10
     ).stdout.strip() == "", "no dirty files"))
     checks.append(PreflightCheck("no AGORA_LIVE flags leaked", not __import__("os").environ.get("AGORA_LIVE_DISPATCH"), "live flags unset"))
+    # Arm-differentiation + budget freeze (gate RESOLVED 2026-12-25):
+    try:
+        brief_a = build_brief(FEATURES[0], "A", Path("/tmp/_pf"))
+        brief_b = build_brief(FEATURES[0], "B", Path("/tmp/_pf"))
+        checks.append(PreflightCheck("arm briefs differentiated",
+                                     brief_a != brief_b and "SLICED" in brief_b,
+                                     "B sliced / A unconstrained"))
+    except Exception as exc:
+        checks.append(PreflightCheck("arm briefs differentiated", False, str(exc)))
+    checks.append(PreflightCheck("C2 budget freeze v2",
+                                 TOKEN_BUDGET_PER_ARM == 1_250_000 and REPAIR_BUDGET_TOKENS == 250_000,
+                                 f"per-arm={TOKEN_BUDGET_PER_ARM}, repair={REPAIR_BUDGET_TOKENS}"))
     return checks
 
 

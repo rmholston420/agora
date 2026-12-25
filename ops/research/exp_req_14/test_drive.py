@@ -15,10 +15,13 @@ def _make_workspace(tmp_path):
     return tmp_path
 
 
-def test_preflight_has_twelve_checks():
+def test_preflight_has_fourteen_checks():
     checks = preflight()
-    assert len(checks) == 12
+    assert len(checks) == 14
     assert all(isinstance(c.ok, bool) for c in checks)
+    by_name = {c.name: c for c in checks}
+    assert by_name["arm briefs differentiated"].ok is True
+    assert by_name["C2 budget freeze v2"].ok is True
 
 
 def test_preflight_ok_requires_all(tmp_path):

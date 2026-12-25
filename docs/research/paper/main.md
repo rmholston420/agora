@@ -1270,6 +1270,31 @@ directional only: v7 ran on the ADR-0089 merged primary
 - **EXP REQ 13 judge wired.** `burn()` now writes `judge_report.json`
   (fixture burns stay honestly INCOMPLETE). Live burn prep refreshed.
 
+### Dec 25 deltas II (S/V verdict, claim-routed, pre-flights)
+
+- **S/V gate PASS.** 72 draws (12 single-polarity propositions ×
+  3C1W/1C3W × 3 draws): susceptibility S = 0.25, verification edge
+  V = 0.667, V − S = +0.417, zero unparsed finals. `selective_debate`
+  (B6) is authorized for the replication fire; the gate is
+  corpus/model-specific and does not license debate entry elsewhere
+  without re-probing. Replication fire (first 8 queries, 3 arms ×
+  3 draws) running; scoring via `exp_req_08/score_replication.py`.
+- **Claim-routed verification (B7)** fixture-built: deterministic
+  conflict detection, ordinal priority, verification only to
+  contested claims, one evidence-linked revision max, unverified
+  conflicts preserved (`exp_req_08/claim_routed.py`). Fire gated on
+  the replication verdict.
+- **Pre-flights fail-closed.** EXP REQ 13 now has a 9-check
+  preflight (slot exclusivity, judge wiring, day-budget reset);
+  EXP REQ 14's preflight grew 12 → 14 checks (arm-brief
+  differentiation, C2 budget freeze v2).
+- **EXP REQ 16 Blocker 1 narrowed.** mcl-lab has a mini-swe-agent
+  2.4.6 engine on the frozen ExternalEngine contract; the missing
+  pieces are only the SWE-bench instance adapter and the
+  FAIL_TO_PASS evaluation harness (~1 day, CPU-only).
+- **EXP REQ 10 P2-hard fire frozen**: 3×3, seed 20261225, success
+  = mean overshoot < 0.418 baseline (`exp-req-10-p2-hard-fire-plan-2026-12-25.md`).
+
 ---
 
 *Drafting note: this paper is written from repository state at 2026-12-11 and
