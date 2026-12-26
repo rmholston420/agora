@@ -71,6 +71,19 @@ _UV_PY311 = (Path.home() / ".local/share/uv/python"
 
 _UV_PY39 = (Path.home() / ".local/share/uv/python"
             / "cpython-3.9.25-linux-x86_64-gnu/bin/python3.9")
+# Shared by the sphinx presets below: Jinja2 3.1 removed
+# contextfunction/environmentfilter; docutils 0.17 breaks the era
+# code; 2023 sphinxcontrib releases gate on Sphinx >= 5.0, and
+# alabaster 0.7.13+ gates on Sphinx >= 3.4 — pin the 2020-era set.
+_SPHINX_PINS = ("Jinja2>=2.11,<3.1", "docutils>=0.12,<0.17",
+                "MarkupSafe<2.1", "alabaster==0.7.12",
+                "sphinxcontrib-applehelp==1.0.2",
+                "sphinxcontrib-devhelp==1.0.2",
+                "sphinxcontrib-htmlhelp==1.0.3",
+                "sphinxcontrib-jsmath==1.0.1",
+                "sphinxcontrib-qthelp==1.0.3",
+                "sphinxcontrib-serializinghtml==1.1.4")
+
 ENV_PRESETS: dict[str, dict] = {
     "pallets__flask-5014": {
         "python": str(_UV_PY311),
@@ -86,10 +99,7 @@ ENV_PRESETS: dict[str, dict] = {
         "pytest_flags": (),
     },
     "sphinx-doc__sphinx-8593": {
-        # Sphinx 3.5 era (2021). Jinja2 3.1 removed contextfunction /
-        # environmentfilter used here; docutils 0.17 breaks the era
-        # code; sphinxcontrib 1.0.3+ (2023) gates on Sphinx >= 5.0 —
-        # pin the 2020-02-29 release set.
+        # Sphinx 3.5 era (2021).
         "python": str(_UV_PY39),
         "pins": ("Jinja2>=2.11,<3.1", "docutils>=0.12,<0.17",
                  "MarkupSafe<2.1",
@@ -99,6 +109,19 @@ ENV_PRESETS: dict[str, dict] = {
                  "sphinxcontrib-jsmath==1.0.1",
                  "sphinxcontrib-qthelp==1.0.3",
                  "sphinxcontrib-serializinghtml==1.1.4"),
+        "test_deps": ("pytest>=7,<9",),
+    },
+    "sphinx-doc__sphinx-7590": {
+        # Sphinx 3.1 era (2020-05). Adds alabaster==0.7.12: newer
+        # 0.7.x gates on Sphinx >= 3.4.
+        "python": str(_UV_PY39),
+        "pins": _SPHINX_PINS,
+        "test_deps": ("pytest>=7,<9",),
+    },
+    "sphinx-doc__sphinx-9367": {
+        # Sphinx 4.1 era (2021-06); same pin set validates as-is.
+        "python": str(_UV_PY39),
+        "pins": _SPHINX_PINS,
         "test_deps": ("pytest>=7,<9",),
     },
 }
