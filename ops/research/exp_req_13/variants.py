@@ -197,10 +197,15 @@ def burn_variants(*, repo_root: Path, out_dir: Path, harness_cmd: list[str],
                 transcript_path = str(out_dir / f"{task['task_id']}.{condition}.{arm}.transcript.jsonl")
                 task_file = Path(transcript_path).with_suffix(".task.txt")
                 task_file.write_text(prompt, encoding="utf-8")
-                env = {**_os.environ, "EXP13_CONDITION": condition}
-                subprocess.run(
-                    [*harness_cmd, str(task_file), transcript_path],
-                    cwd=workspace, env=env, check=True, capture_output=True, text=True)
+                if not (Path(transcript_path).is_file() and Path(transcript_path).stat().st_size > 0):
+                    env = {**_os.environ, "EXP13_CONDITION": condition}
+                    subprocess.run(
+                        [*harness_cmd, str(task_file), transcript_path],
+                        cwd=workspace, env=env, check=True, capture_output=True, text=True)
+                if not Path(transcript_path).is_file() or Path(transcript_path).stat().st_size == 0:
+                    # Zero-tool-call session (agent answered from memory):
+                    # a recorded miss — no events — not a crash.
+                    continue
                 validate_transcript(transcript_path)
                 records = [_json.loads(line) for line in Path(transcript_path).read_text(encoding="utf-8").splitlines() if line.strip()]
                 capture(records, log_path)

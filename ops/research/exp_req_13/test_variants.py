@@ -93,3 +93,39 @@ def test_prepare_workspace_plants_index(repo, tmp_path):
         {"session_id": "s2", "tool": "terminal", "success": True},
     ]
     assert _outcomes_from_records(recs) == {"s1": (True, True), "s2": (False, False)}
+
+
+def test_burn_variants_empty_transcript_is_miss_and_resume_skips(repo, tmp_path):
+    """Zero-tool-call session (empty transcript) is a recorded miss,
+    not a crash; a re-run reuses completed transcripts."""
+    from exp_req_13.variants import burn_variants
+
+    counter = tmp_path / "calls.txt"
+    script = tmp_path / "fake_harness.py"
+    script.write_text(
+        "import json, sys\n"
+        "from pathlib import Path\n"
+        f"counter = Path({str(counter)!r})\n"
+        "counter.write_text((counter.read_text() if counter.exists() else '') + 'x\\n')\n"
+        "task_file, out = sys.argv[1], sys.argv[2]\n"
+        "prompt = Path(task_file).read_text()\n"
+        "if 'without knowing' in prompt:\n"
+        "    Path(out).write_text('')  # agent answered from memory: no tool calls\n"
+        "else:\n"
+        "    Path(out).write_text(json.dumps({'tool': 'read_file', 'arguments': {'path': 'x.py'}, 'duration_ms': 10.0, 'success': True, 'session_id': 's1'}) + '\\n')\n",
+        encoding="utf-8")
+    out_dir = tmp_path / "grid"
+    result = burn_variants(repo_root=repo, out_dir=out_dir,
+                           harness_cmd=[sys.executable, str(script)],
+                           require_preflight=False)
+    assert (out_dir / "judge_report.json").is_file()
+    # 2 tasks x 4 conditions x 3 arms = 24 cells; the semantic-lookup
+    # semantic prompt ("without knowing the file") misses in all 4 conditions.
+    assert result["events"] == 24 - 4
+    calls_after_first = len(counter.read_text().splitlines())
+    result2 = burn_variants(repo_root=repo, out_dir=out_dir,
+                            harness_cmd=[sys.executable, str(script)],
+                            require_preflight=False)
+    assert result2["events"] == result["events"]
+    # resume: only the 4 empty cells re-run (they stay empty -> miss)
+    assert len(counter.read_text().splitlines()) == calls_after_first + 4
