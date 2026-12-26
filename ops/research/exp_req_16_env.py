@@ -152,6 +152,34 @@ ENV_PRESETS: dict[str, dict] = {
         "pins": (),
         "test_deps": ("pytest>=7,<9",),
     },
+    "pydata__xarray-3151": {
+        # 2019-07; pandas 1.1 / numpy 1.19 pins validate.
+        "python": str(_UV_PY39),
+        "pins": ("numpy>=1.19,<1.20", "pandas>=1.1,<1.2"),
+        "test_deps": ("pytest>=7,<9",),
+    },
+    "pydata__xarray-4629": {
+        # 2020-12; same numpy/pandas era as 3151.
+        "python": str(_UV_PY39),
+        "pins": ("numpy>=1.19,<1.20", "pandas>=1.1,<1.2"),
+        "test_deps": ("pytest>=7,<9",),
+    },
+    "pydata__xarray-6599": {
+        # 2022-05; numpy 1.23 / pandas 1.4 era. dask is an
+        # optional dep whose parametrizations are in PASS_TO_PASS.
+        "python": str(_UV_PY39),
+        "pins": ("numpy>=1.23,<1.24", "pandas>=1.4,<1.5",
+                 "dask>=2022.5,<2023.1"),
+        "test_deps": ("pytest>=7,<9",),
+    },
+    "pydata__xarray-7233": {
+        # 2022-10; numpy 1.23 / pandas 1.4 era, plus dask and
+        # cftime (both optional deps with P2P parametrizations).
+        "python": str(_UV_PY39),
+        "pins": ("numpy>=1.23,<1.24", "pandas>=1.4,<1.5",
+                 "dask>=2022.9,<2023.1", "cftime<2"),
+        "test_deps": ("pytest>=7,<9",),
+    },
 }
 
 
