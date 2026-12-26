@@ -53,3 +53,20 @@ def test_inconclusive_stays_unresolved():
     result = route(claims, lambda c: "inconclusive")
     assert result.verified[0]["outcome"] == "inconclusive"
     assert len(result.unresolved) == 1
+
+
+def test_synthetic_conflict_corpus_detects_four():
+    from exp_req_08.conflict_corpus import load_synthetic_corpus
+    conflicts = detect_conflicts(load_synthetic_corpus())
+    assert sorted((c.kind, c.priority) for c in conflicts) == [
+        ("polarity", 5), ("polarity", 5), ("polarity", 5), ("shared_source", 3)]
+    assert {c.fingerprint for c in conflicts} == {
+        "f-dosing", "f-duration", "f-combo", "f-adherence"}
+
+
+def test_synthetic_corpus_routes_with_stub_verifier():
+    from exp_req_08.conflict_corpus import load_synthetic_corpus
+    result = route(load_synthetic_corpus(),
+                   lambda claim: "supported", threshold=3)
+    assert result.verification_calls == 4
+    assert not result.unresolved
