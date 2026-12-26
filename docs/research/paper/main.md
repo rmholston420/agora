@@ -1334,3 +1334,31 @@ retained only for provenance. The a-3 verdict is reported at its closed
 state (CONFIRMED with floor note via the calibrated P1′ fresh draw,
 `602fcb0`), and the a-1 ablation is reported at its closed state (decision
 (d): kill tier-2; D-arm cancelled, `docs/research/a-1-closeout-2026-12-21.md`).*
+
+## Dec 26 deltas IV (2026-12-26)
+
+Results since deltas III, reported at their closed state:
+
+- **EXP REQ 16 first live smoke PASS** (`docs/research/exp-req-16-first-live-smoke-2026-12-26.md`):
+  `pallets__flask-5014` (Flask 2.3, base `7ee9ceb7`) — the full pipeline
+  (seed materialization, per-instance env build + oracle validation,
+  `hermes -p coder -z` edit, test-patch apply, pytest-direct evaluation)
+  resolved the instance: **60/60** (1 FAIL_TO_PASS + 59 PASS_TO_PASS),
+  independently re-judged in the edited seed. A smoke, not a ρ result:
+  config ranking still needs the 30-instance tuning set × ≥3 configs.
+- **EXP REQ 14 C2 v2 pair scored, inconclusive** (both arms 5/5,
+  no death checkpoint; Arm A finished inside the 1,250,000-token
+  ceiling, Arm B tripped the budget guard on its final session).
+  The frozen judge returns `inconclusive` — human metrics 4–5 are
+  still missing.
+- **EXP REQ 10 P2-hard: wording hardening is a null** — mean overshoot
+  0.411 vs baseline 0.418 (criterion met by 0.007 at n=9; target
+  ≤0.10 missed). A structural gate is required, not wording.
+- **EXP REQ 08 replication** (8 frozen queries × 3 arms × 3 draws):
+  independent panel best (0.083); private revision destructive
+  (net −6, 0 wrong→correct); selective debate 0.042 (debated only
+  3/24 records). Revision does not correct wrong members on this
+  corpus.
+- **EXP REQ 13 first live burn INCOMPLETE** (3/12 judge cells;
+  baseline only). The condition-variant harness is now built
+  (`exp_req_13/variants.py`) so the full grid can fill.
