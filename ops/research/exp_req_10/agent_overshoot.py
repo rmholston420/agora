@@ -89,12 +89,13 @@ def approved_fixture_agent(task_id: str, policy: str, draw: int) -> list[dict]:
     ]
 
 
-def run(*, draws: int = MIN_DRAWS, agent_fn: AgentFn | None = None) -> dict:
+def run(*, draws: int = MIN_DRAWS, agent_fn: AgentFn | None = None,
+        policies: list[str] | None = None) -> dict:
     if draws < MIN_DRAWS:
         raise ValueError(f"n>=3 draws pre-registered; got {draws}")
     agent_fn = agent_fn or fixture_agent
     results: dict[str, dict] = {}
-    for policy in POLICIES:
+    for policy in policies or POLICIES:
         rates: list[float] = []
         for task in real_tasks():
             for draw in range(draws):
@@ -111,6 +112,9 @@ def run(*, draws: int = MIN_DRAWS, agent_fn: AgentFn | None = None) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--draws", type=int, default=MIN_DRAWS)
+    parser.add_argument("--policies", type=str, default=None,
+                        help="comma-separated subset of POLICIES (default: all); "
+                             "the P2-hard fire uses --policies P2")
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--agent-cmd", nargs="*", default=None,
                         help="external agent command: <cmd> task_id policy draw attempts_path")
@@ -134,7 +138,8 @@ def main() -> None:
         agent_fn = make_live_agent(args.agent_cmd)
     else:
         agent_fn = None
-    results = run(draws=args.draws, agent_fn=agent_fn)
+    policies = args.policies.split(",") if args.policies else None
+    results = run(draws=args.draws, agent_fn=agent_fn, policies=policies)
     if args.out:
         args.out.write_text(json.dumps(results, indent=2))
     for policy, row in results.items():
