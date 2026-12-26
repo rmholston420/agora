@@ -1,6 +1,33 @@
 # Agora Build Status
 
-## Current state — 2026-12-26 (HEAD `6319468`, batch running)
+## Current state — 2026-12-26 afternoon (HEAD `955aaf0`)
+
+EXP REQ 16 batch **complete and scored** (re-fire after the
+infra-misclassification fix `cee43b7`): config_a first-attempt
+19/29 (0.655) > config_c 17/27 (0.630) > config_b 17/29 (0.586);
+multi-attempt a 19, b 18, c 17. **Verdict: no winner** — best
+leads by 1 instance, below the frozen ≥3-instance bar.
+ρ = 0.1034 over 29 eligible instances (low config sensitivity).
+Infra clean: `requests-2317` in all three (no preset by design);
+1724/1766 only in config_c at P2P 78/79 (live-httpbin flake).
+No `--usage-file` token capture — compute gate cannot run on
+this batch (driver fix next). EXP REQ 13 full 2×4 grid burn
+**firing** (`proc_e21817fc0f47`, preflight 9/9 GREEN) after the
+first live burn proved the path but judged INCOMPLETE (3/12
+cells; driver only, variants grid not yet run). EXP REQ 04
+Phase 0 re-fire verdict banked — persona claim unresolved;
+S0-only fidelity failures. EXP REQ 14 C2 v2 pair scored —
+both arms 5/5, verdict **inconclusive** pending human metrics
+4–5. EXP REQ 10 P2-hard: overshoot 0.411 vs 0.418 baseline
+(criterion met by 0.007, target ≤0.10 missed). EXP REQ 08
+replication: independent panel best (0.083), private revision
+destructive (0/24), selective debate 0.042. Agora uses
+**Hermes Agent only** — no OpenHands, no mini-swe. Human-gated:
+EXP REQ 09/11/12 panel, EXP REQ 02 GO, EXP REQ 14 human
+metrics. Held: EXP REQ 20 live DBOS fire, a-1 D-arm / Motion 18
+30-trial (both >8h, explicit GO only).
+
+## Current state — 2026-12-26 (HEAD `6319468`, batch running; superseded)
 
 EXP REQ 16 tuning batch **live**: 29/30 era presets earned
 (`psf__requests-2317` uncodified — 131/133 P2P, live-network

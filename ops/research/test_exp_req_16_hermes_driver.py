@@ -56,6 +56,39 @@ def _fake_hermes_fail(argv, *, cwd, timeout_s):
     return subprocess.CompletedProcess(argv, 1, stdout="", stderr="boom")
 
 
+def test_factory_usage_dir_per_attempt(monkeypatch, tmp_path):
+    import exp_req_16_tuning_run as tr
+
+    seen = []
+
+    class FakeProc:
+        returncode, stdout, stderr = 1, "", ""
+
+    def fake_run(*a, **k):
+        seen.append(a[0])
+        return FakeProc()
+
+    monkeypatch.setattr(tr.subprocess, "run", fake_run)
+    run = tr.live_runner_factory("cmd", usage_dir=tmp_path)
+    assert run({"instance_id": "a/b"}) == ("task-failure", False)
+    assert run({"instance_id": "a/b"}) == ("task-failure", False)
+    assert seen[0][-3:] == ["--usage-file", str(tmp_path / "a_b.1.json"), "a/b"]
+    assert seen[1][-3:] == ["--usage-file", str(tmp_path / "a_b.2.json"), "a/b"]
+
+
+def test_run_hermes_usage_file_argv():
+    captured = {}
+
+    def fake_runner(argv, *, cwd, timeout_s):
+        captured["argv"] = argv
+        return type("P", (), {"returncode": 0, "stderr": ""})()
+
+    run_hermes("prompt", cwd="/tmp", runner=fake_runner,
+               usage_file="/tmp/u.json")
+    assert captured["argv"] == [
+        "hermes", "-p", "coder", "--usage-file", "/tmp/u.json", "-z", "prompt"]
+
+
 def test_run_hermes_nonzero_is_infra(seeded):
     _, seed = seeded
     with pytest.raises(HermesRunError, match="exited 1"):

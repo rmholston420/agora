@@ -77,15 +77,28 @@ def fixture_runner(instance: dict) -> tuple[str, bool]:
     return "valid", hashlib.sha256(instance["instance_id"].encode()).hexdigest()[-1] in "02468"
 
 
-def live_runner_factory(command: str) -> Callable[[dict], tuple[str, bool]]:
+def live_runner_factory(command: str, *, usage_dir: str | Path | None = None) -> Callable[[dict], tuple[str, bool]]:
     """Map the live runner's exit contract: 0=pass, 1=judged fail,
     anything else=infra. Exit 1 MUST be 'task-failure' (retryable),
     not 'valid' with passed=False — the old mapping made every
-    judged failure retry into a FileExistsError infra."""
+    judged failure retry into a FileExistsError infra. When
+    `usage_dir` is set, each attempt appends `--usage-file
+    <usage_dir>/<instance_id>.<attempt>.json` so token capture
+    lands per attempt (a retry must not overwrite attempt 1)."""
+    attempts: dict[str, int] = {}
+
     def run(instance: dict) -> tuple[str, bool]:
+        argv = command.split()
+        if usage_dir is not None:
+            attempts[instance["instance_id"]] = attempts.get(instance["instance_id"], 0) + 1
+            usage_path = Path(usage_dir).expanduser() / (
+                f"{instance['instance_id'].replace('/', '_')}"
+                f".{attempts[instance['instance_id']]}.json")
+            usage_path.parent.mkdir(parents=True, exist_ok=True)
+            argv += ["--usage-file", str(usage_path)]
         try:
             proc = subprocess.run(
-                command.split() + [instance["instance_id"]],
+                argv + [instance["instance_id"]],
                 capture_output=True, text=True, timeout=3600, check=False,
             )
         except subprocess.TimeoutExpired:
@@ -150,6 +163,8 @@ def main() -> int:
                         help="JSON artifact path; rewritten after each instance so a killed run keeps progress")
     parser.add_argument("--config", default="",
                         help="config name recorded in the --out artifact")
+    parser.add_argument("--usage-dir", default="",
+                        help="per-attempt hermes --usage-file JSONs land here as <instance>.<attempt>.json")
     args = parser.parse_args()
     problems = verify()
     if problems:
@@ -159,7 +174,7 @@ def main() -> int:
         if not args.runner:
             print("--live requires --runner <command>", file=sys.stderr)
             return 2
-        runner = live_runner_factory(args.runner)
+        runner = live_runner_factory(args.runner, usage_dir=args.usage_dir or None)
     else:
         runner = fixture_runner
     collected: list[InstanceResult] = []

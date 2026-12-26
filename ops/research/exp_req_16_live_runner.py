@@ -60,6 +60,7 @@ def run_instance(instance_id: str, *, engine: Engine = _unwired_engine,
                  live: bool = False, hermes_runner=None,
                  config: str | None = None,
                  seed_root: str | Path | None = None,
+                 usage_file: str | Path | None = None,
                  url: str | None = None,
                  manifest_path: Path = MANIFEST,
                  dataset_path: str | Path | None = DEFAULT_DATASET) -> tuple[str, bool]:
@@ -121,7 +122,7 @@ def run_instance(instance_id: str, *, engine: Engine = _unwired_engine,
                 record, hermes_runner=hermes_runner,
                 run_tests=run_tests_default, python=str(venv_python),
                 pytest_flags=preset.get("pytest_flags"),
-                extra_argv=extra_argv)
+                extra_argv=extra_argv, usage_file=usage_file)
         outcomes = engine(task)
         return "valid", evaluate(record, outcomes).resolved
     except Exception as exc:  # noqa: BLE001 -- fail-closed infra, diagnostic printed below
@@ -152,12 +153,20 @@ def main(argv: Iterable[str] = sys.argv[1:]) -> int:
                   file=sys.stderr)
             return 2
         seed_root, args = Path(args[idx + 1]).expanduser(), args[:idx] + args[idx + 2:]
+    usage_file = None
+    if "--usage-file" in args:
+        idx = args.index("--usage-file")
+        if idx + 1 >= len(args):
+            print("usage: exp_req_16_live_runner [--live] [--config NAME] [--seed-root DIR] [--usage-file PATH] <instance_id>",
+                  file=sys.stderr)
+            return 2
+        usage_file, args = Path(args[idx + 1]).expanduser(), args[:idx] + args[idx + 2:]
     if len(args) != 1:
-        print("usage: exp_req_16_live_runner [--live] [--config NAME] [--seed-root DIR] <instance_id>",
+        print("usage: exp_req_16_live_runner [--live] [--config NAME] [--seed-root DIR] [--usage-file PATH] <instance_id>",
               file=sys.stderr)
         return 2
     bucket, passed = run_instance(args[0], live=live, config=config,
-                                  seed_root=seed_root)
+                                  seed_root=seed_root, usage_file=usage_file)
     if bucket == "infra":
         return 2
     return 0 if passed else 1
