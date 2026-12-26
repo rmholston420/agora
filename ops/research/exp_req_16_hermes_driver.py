@@ -143,8 +143,24 @@ def run_tests_pytest_direct(seed_dir: str, instance: Instance, *,
                             timeout_s: int = 1800,
                             python: str | None = None,
                             pytest_flags: tuple[str, ...] = ("--no-header",)) -> dict:
-    """Run FAIL_TO_PASS + PASS_TO_PASS node IDs directly with pytest.
+    """... (see run_tests_pytest_direct_with_presence) ..."""
+    outcomes, _present = run_tests_pytest_direct_with_presence(
+        seed_dir, instance, runner=runner, timeout_s=timeout_s,
+        python=python, pytest_flags=pytest_flags)
+    return outcomes
 
+
+def run_tests_pytest_direct_with_presence(seed_dir: str, instance: Instance, *,
+                            runner: Callable[..., "subprocess.CompletedProcess"] | None = None,
+                            timeout_s: int = 1800,
+                            python: str | None = None,
+                            pytest_flags: tuple[str, ...] = ("--no-header",)) -> tuple[dict, set]:
+    """Like run_tests_pytest_direct, plus the set of required IDs
+    actually collected at run time. `validate_env` uses presence to
+    tell a test that *failed* from one that the test patch *adds*
+    (absent at base_commit, judged only after the patch lands).
+
+    Run FAIL_TO_PASS + PASS_TO_PASS node IDs directly with pytest.
     This is the path for real SWE-bench records, which no longer
     carry an `eval_script` (the harness generates it at eval time).
     `python` selects the interpreter — at fire time this is the
@@ -188,14 +204,18 @@ def run_tests_pytest_direct(seed_dir: str, instance: Instance, *,
             if m:
                 parsed[m.group(1)] = m.group(2) == "PASSED"
     out: dict[str, bool] = {}
+    present: set[str] = set()
     for name in required:
         if name in parsed:
             out[name] = parsed[name]
+            present.add(name)
             continue
         matches = [parsed[k] for k in parsed
                    if k.startswith(name + " ")]
+        if matches:
+            present.add(name)
         out[name] = bool(matches) and all(matches)
-    return out
+    return out, present
 
 
 def run_tests_default(seed_dir: str, instance: Instance, **kwargs) -> dict:

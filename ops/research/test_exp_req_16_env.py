@@ -104,6 +104,39 @@ def test_validate_env_extension_style_f2p_passing_at_base_is_ok(tmp_path):
     assert report["fail_to_pass_unexpectedly_passing"] == []
 
 
+def test_validate_env_p2p_added_by_test_patch_absent_at_base_is_ok(tmp_path):
+    # P2P test is entirely NEW (added by the test patch), so it is
+    # absent at base_commit and judged only after the patch lands
+    # (pylint-8898's test_csv_regex_comma_in_quantifier).
+    from dataclasses import replace
+    inst = replace(_inst(), test_patch=(
+        "diff --git a/tests/test_b.py b/tests/test_b.py\n"
+        "@@ -1 +1 @@\n-old\n+new\n"))
+    vp = venv_python(tmp_path)
+    vp.parent.mkdir(parents=True)
+    vp.write_text("x")
+    def fake(argv, *, cwd, timeout_s):
+        # test_b never collected at base; test_a fails as required.
+        return _ok("tests/test_a.py::test_new FAILED\n")
+    report = validate_env(tmp_path, inst, runner=fake)
+    assert report["valid"] is True
+    assert report["pass_to_pass_failing"] == []
+    assert report["pass_to_pass_added_by_test_patch"] == ["tests/test_b.py::test_old"]
+
+
+def test_validate_env_p2p_absent_with_untouched_file_is_bad(tmp_path):
+    vp = venv_python(tmp_path)
+    vp.parent.mkdir(parents=True)
+    vp.write_text("x")
+    def fake(argv, *, cwd, timeout_s):
+        # test_b absent but the test patch does not touch it:
+        # a real env/collection failure, not a patch-added test.
+        return _ok("tests/test_a.py::test_new FAILED\n")
+    report = validate_env(tmp_path, _inst(), runner=fake)
+    assert report["valid"] is False
+    assert report["pass_to_pass_failing"] == ["tests/test_b.py::test_old"]
+
+
 def test_validate_env_missing_venv_is_infra(tmp_path):
     def fake(argv, *, cwd, timeout_s):
         raise AssertionError("must not run")

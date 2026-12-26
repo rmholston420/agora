@@ -27,7 +27,7 @@ import subprocess
 from pathlib import Path
 from typing import Callable
 
-from exp_req_16_hermes_driver import run_tests_pytest_direct
+from exp_req_16_hermes_driver import run_tests_pytest_direct_with_presence
 from exp_req_16_instance_adapter import Instance
 
 Runner = Callable[..., "subprocess.CompletedProcess"]
@@ -66,6 +66,9 @@ def _step(runner: Runner, argv: list[str], cwd: str, timeout_s: int,
 # interpreter the instance's era supports; `pins` constrain the
 # editable install's deps. Unknown instances get the bare default
 # (python3.12, no pins) and validate_env is the gate that decides.
+_UV_PY310 = (Path.home() / ".local/share/uv/python"
+             / "cpython-3.10.20-linux-x86_64-gnu" / "bin" / "python3.10")
+
 _UV_PY311 = (Path.home() / ".local/share/uv/python"
              / "cpython-3.11.15-linux-x86_64-gnu" / "bin" / "python3.11")
 
@@ -122,6 +125,31 @@ ENV_PRESETS: dict[str, dict] = {
         # Sphinx 4.1 era (2021-06); same pin set validates as-is.
         "python": str(_UV_PY39),
         "pins": _SPHINX_PINS,
+        "test_deps": ("pytest>=7,<9",),
+    },
+    "pylint-dev__pylint-8898": {
+        # Pylint 3.0 dev era (2023-07). pyproject caps astroid
+        # (<=3.1.0-dev0), so no extra pins needed; Python 3.10.
+        "python": str(_UV_PY310),
+        "pins": (),
+        "test_deps": ("pytest>=7,<9",),
+    },
+    "pylint-dev__pylint-7080": {
+        # 2022-06; setup.cfg caps astroid (<=2.12.0-dev0).
+        "python": str(_UV_PY310),
+        "pins": (),
+        "test_deps": ("pytest>=7,<9",),
+    },
+    "pylint-dev__pylint-6528": {
+        # 2022-05; same shape as 7080.
+        "python": str(_UV_PY310),
+        "pins": (),
+        "test_deps": ("pytest>=7,<9",),
+    },
+    "pylint-dev__pylint-4551": {
+        # 2021-06; 10 F2P / 0 P2P — oracle is F2P-only by dataset.
+        "python": str(_UV_PY310),
+        "pins": (),
         "test_deps": ("pytest>=7,<9",),
     },
 }
@@ -194,12 +222,12 @@ def validate_env(seed_dir: str | Path, instance: Instance, *,
         pytest_flags = env_preset_for(instance.instance_id).get(
             "pytest_flags", ("--no-header",))
     from dataclasses import replace
-    p2p = run_tests_pytest_direct(
+    p2p, p2p_present = run_tests_pytest_direct_with_presence(
         str(seed_dir), replace(instance, fail_to_pass=()), runner=runner,
-        timeout_s=timeout_s, python=str(vp), pytest_flags=pytest_flags) if instance.pass_to_pass else {}
-    f2p = run_tests_pytest_direct(
+        timeout_s=timeout_s, python=str(vp), pytest_flags=pytest_flags) if instance.pass_to_pass else ({}, set())
+    f2p, _f2p_present = run_tests_pytest_direct_with_presence(
         str(seed_dir), replace(instance, pass_to_pass=()), runner=runner,
-        timeout_s=timeout_s, python=str(vp), pytest_flags=pytest_flags) if instance.fail_to_pass else {}
+        timeout_s=timeout_s, python=str(vp), pytest_flags=pytest_flags) if instance.fail_to_pass else ({}, set())
     outcomes = {**f2p, **p2p}
     # A base-passing F2P test indicts the environment ONLY when the
     # test patch does not touch its file. Extension-style patches
@@ -213,7 +241,17 @@ def validate_env(seed_dir: str | Path, instance: Instance, *,
                             _re.MULTILINE)}
     f2p_bad = [t for t in instance.fail_to_pass
                if outcomes.get(t) and t.split("::", 1)[0] not in touched]
-    p2p_bad = [t for t in instance.pass_to_pass if not outcomes.get(t)]
+    # A failing P2P test indicts the environment only when it was
+    # actually collected at base_commit. Tests the test patch ADDS
+    # (e.g. pylint-8898's test_csv_regex_comma_in_quantifier) are
+    # absent at base and judged only after the patch lands; an
+    # absent test whose file the patch does not touch is a real
+    # env/collection failure.
+    p2p_bad = [t for t in instance.pass_to_pass
+               if not outcomes.get(t) and (t in p2p_present
+                                            or t.split("::", 1)[0] not in touched)]
+    p2p_added = [t for t in instance.pass_to_pass
+                 if not outcomes.get(t) and t not in p2p_bad]
     return {
         "instance_id": instance.instance_id,
         "python": str(vp),
@@ -224,4 +262,5 @@ def validate_env(seed_dir: str | Path, instance: Instance, *,
         "pass_to_pass_passing": len(instance.pass_to_pass) - len(p2p_bad),
         "pass_to_pass_total": len(instance.pass_to_pass),
         "pass_to_pass_failing": p2p_bad,
+        "pass_to_pass_added_by_test_patch": p2p_added,
     }
