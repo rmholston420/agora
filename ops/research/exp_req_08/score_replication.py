@@ -11,6 +11,7 @@ gate-off fire can never masquerade as a debate result.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+import sys
 
 ARMS = ("independent_panel", "private_revision", "selective_debate")
 

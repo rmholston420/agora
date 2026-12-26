@@ -1,0 +1,47 @@
+{
+  "n_records": 72,
+  "queries": 8,
+  "draws": 3,
+  "gate_pass": true,
+  "per_arm": {
+    "independent_panel": {
+      "n": 24,
+      "good_rate": 0.08333333333333333,
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0,
+      "gate_failed_panel_only": 0,
+      "debate_rounds": {
+        "n_with_rounds": 0,
+        "mean": null
+      }
+    },
+    "private_revision": {
+      "n": 24,
+      "good_rate": 0.0,
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 6,
+      "destructive": 6,
+      "net_corrected": -6,
+      "gate_failed_panel_only": 0,
+      "debate_rounds": {
+        "n_with_rounds": 0,
+        "mean": null
+      }
+    },
+    "selective_debate": {
+      "n": 24,
+      "good_rate": 0.041666666666666664,
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 5,
+      "destructive": 5,
+      "net_corrected": -5,
+      "gate_failed_panel_only": 0,
+      "debate_rounds": {
+        "n_with_rounds": 24,
+        "mean": 0.125
+      }
+    }
+  }
+}
