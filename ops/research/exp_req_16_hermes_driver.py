@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 from typing import Callable
@@ -133,6 +134,49 @@ def run_tests_from_eval_script(seed_dir: str, instance: Instance, *,
             parsed[m.group(1)] = m.group(2) == "PASSED"
     return {name: parsed.get(name, False)
             for name in (*instance.fail_to_pass, *instance.pass_to_pass)}
+
+
+def run_tests_pytest_direct(seed_dir: str, instance: Instance, *,
+                            runner: Callable[..., "subprocess.CompletedProcess"] | None = None,
+                            timeout_s: int = 1800) -> dict:
+    """Run FAIL_TO_PASS + PASS_TO_PASS node IDs directly with pytest.
+
+    This is the path for real SWE-bench records, which no longer
+    carry an `eval_script` (the harness generates it at eval time).
+    Caller responsibility: `sys.executable` must be a Python with the
+    repo's dependencies installed (run inside the repo venv at fire
+    time). Fail-closed: empty required set, spawn failure, or timeout
+    are infra — never a manufactured pass.
+    """
+    required = (*instance.fail_to_pass, *instance.pass_to_pass)
+    if not required:
+        raise TestExecutionError(
+            f"instance {instance.instance_id} has no FAIL_TO_PASS or "
+            "PASS_TO_PASS tests; refusing to judge vacuously")
+    argv = [sys.executable, "-m", "pytest", "-v", "--no-header",
+            *required]
+    try:
+        proc = (runner or _default_hermes_runner)(
+            argv, cwd=str(seed_dir), timeout_s=timeout_s)
+    except subprocess.TimeoutExpired as exc:
+        raise TestExecutionError(
+            f"pytest run timed out after {timeout_s}s") from exc
+    except OSError as exc:
+        raise TestExecutionError(f"pytest spawn failed: {exc}") from exc
+    parsed: dict[str, bool] = {}
+    for line in (proc.stdout or "").splitlines():
+        m = _PYTEST_RESULT_RE.match(line.strip())
+        if m:
+            parsed[m.group(1)] = m.group(2) == "PASSED"
+    return {name: parsed.get(name, False) for name in required}
+
+
+def run_tests_default(seed_dir: str, instance: Instance, **kwargs) -> dict:
+    """Dispatch: eval_script when the record carries one, else
+    pytest-direct. One entry point for the live runner."""
+    if instance.eval_script.strip():
+        return run_tests_from_eval_script(seed_dir, instance, **kwargs)
+    return run_tests_pytest_direct(seed_dir, instance, **kwargs)
 
 
 def make_engine(instance: Instance, *, hermes_runner: HermesRunner | None = None,

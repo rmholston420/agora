@@ -72,11 +72,10 @@ def run_instance(instance_id: str, *, engine: Engine = _unwired_engine,
         task = prepare_task(record, seed_root or Path("/tmp/exp-req-16-seeds"),
                             url=url)
         if live:
-            from exp_req_16_hermes_driver import (
-                make_engine, run_tests_from_eval_script)
+            from exp_req_16_hermes_driver import make_engine, run_tests_default
 
             engine = make_engine(record, hermes_runner=hermes_runner,
-                                 run_tests=run_tests_from_eval_script)
+                                 run_tests=run_tests_default)
         outcomes = engine(task)
         return "valid", evaluate(record, outcomes).resolved
     except Exception:

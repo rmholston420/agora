@@ -107,7 +107,7 @@ def test_live_plumbing_uses_hermes_driver(manifest, dataset, monkeypatch):
         lambda instance, seed_root, url=None: {
             "task_id": instance.instance_id, "source_path": "/tmp/seed",
             "prompt": "Fix it."})
-    monkeypatch.setattr(hd, "run_tests_from_eval_script",
+    monkeypatch.setattr(hd, "run_tests_default",
                         lambda d, i: {"t_pass": True, "t_keep": True})
     seen = {}
 

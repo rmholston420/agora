@@ -169,3 +169,53 @@ def test_run_tests_timeout_is_infra():
     with pytest.raises(TestExecutionError, match="timed out"):
         run_tests_from_eval_script("/tmp", _inst_with_eval("pytest -v"),
                                    runner=boom, timeout_s=1)
+
+
+def _bare_inst(**kw):
+    base = {"instance_id": "psf__requests-1", "repo": "psf/requests",
+            "base_commit": "abc", "problem_statement": "Fix it.",
+            "FAIL_TO_PASS": ["tests/test_a.py::test_new"],
+            "PASS_TO_PASS": ["tests/test_a.py::test_old"]}
+    base.update(kw)
+    return load_instance(base)
+
+
+def test_pytest_direct_parses_and_passes_node_ids():
+    from exp_req_16_hermes_driver import run_tests_pytest_direct
+    seen = {}
+
+    def fake_runner(argv, *, cwd, timeout_s):
+        seen["argv"] = argv
+        out = ("tests/test_a.py::test_old PASSED [ 50%]\n"
+               "tests/test_a.py::test_new PASSED [100%]\n")
+        return subprocess.CompletedProcess(argv, 0, stdout=out, stderr="")
+
+    outcomes = run_tests_pytest_direct("/tmp", _bare_inst(), runner=fake_runner)
+    assert outcomes == {"tests/test_a.py::test_new": True,
+                        "tests/test_a.py::test_old": True}
+    assert seen["argv"][1:3] == ["-m", "pytest"]
+    assert "tests/test_a.py::test_new" in seen["argv"]
+
+
+def test_pytest_direct_empty_required_set_is_infra():
+    from exp_req_16_hermes_driver import run_tests_pytest_direct
+    with pytest.raises(TestExecutionError, match="no FAIL_TO_PASS"):
+        run_tests_pytest_direct("/tmp", _bare_inst(FAIL_TO_PASS=[], PASS_TO_PASS=[]))
+
+
+def test_run_tests_default_prefers_eval_script():
+    from exp_req_16_hermes_driver import run_tests_default
+    calls = []
+
+    def fake_eval(d, i, **k):
+        calls.append("eval")
+        return {"x": True}
+
+    import exp_req_16_hermes_driver as hd
+    orig = hd.run_tests_from_eval_script
+    hd.run_tests_from_eval_script = fake_eval
+    try:
+        assert run_tests_default("/tmp", _bare_inst(eval_script="pytest -v")) == {"x": True}
+        assert calls == ["eval"]
+    finally:
+        hd.run_tests_from_eval_script = orig
