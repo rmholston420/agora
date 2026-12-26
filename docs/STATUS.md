@@ -1,26 +1,32 @@
 # Agora Build Status
 
-## Current state — 2026-12-26 (HEAD `ab34a93`, tree clean)
+## Current state — 2026-12-26 (HEAD `6319468`, batch running)
 
-EXP REQ 16 live pipeline **proven end-to-end on a real instance**:
-`pallets__flask-5014` — seed → era env (Python 3.11 + pins) →
-`validate_env` oracle (P2P 59/59, F2P 1/1 failing at base) →
-`hermes -p coder -z` edit → test patch → **60/60 pass**, independently
-re-judged. Suite 58 passed. Next: materialize the 30-record tuning
-dataset, add era presets per repo, run config 1. EXP REQ 14 C2 v2
-pair fired and scored — both arms 5/5, no death checkpoint, verdict
-**inconclusive** pending human metrics 4–5 (Arm B hit the budget
-guard on F5; Arm A finished inside budget). EXP REQ 10 P2-hard fired
-and scored — mean overshoot 0.411 vs baseline 0.418 (criterion met
-by 0.007, target ≤0.10 missed; wording is not the fix). EXP REQ 08
-replication scored — independent panel best (0.083), private
-revision destructive (0/24, net −6), selective debate 0.042
-(3/24 debated). EXP REQ 13 first live burn: path proven, judge
-INCOMPLETE (3/12 cells; variant harness still to build). Agora
-uses **Hermes Agent only** — no OpenHands, no mini-swe (corrected
-2026-12-26). Human-gated: EXP REQ 09/11/12 panel, EXP REQ 02 GO,
-EXP REQ 14 human metrics. Held: EXP REQ 20 live DBOS fire, a-1
-D-arm / Motion 18 30-trial.
+EXP REQ 16 tuning batch **live**: 29/30 era presets earned
+(`psf__requests-2317` uncodified — 131/133 P2P, live-network
+artifacts). Sequential `config_a` → `config_b` → `config_c` over
+the frozen 30-instance tuning set, Hermes `coder` on `mu_d`
+(:8090), max 3 attempts, infra never retried. Verdict criteria
+frozen before any results read (first-attempt primary; ranking
+multi-attempt → first-attempt → infra; ρ = first-attempt
+sensitivity). Scorer (`exp_req_16_score.py`) parses both the
+incremental `--out` JSON and printed log lines. Known limits:
+no `--usage-file` token capture (compute gate cannot run on
+this batch); config_a log prints end-of-run only. EXP REQ 14
+C2 v2 pair fired and scored — both arms 5/5, no death
+checkpoint, verdict **inconclusive** pending human metrics 4–5
+(Arm B hit the budget guard on F5; Arm A finished inside
+budget). EXP REQ 10 P2-hard fired and scored — mean overshoot
+0.411 vs baseline 0.418 (criterion met by 0.007, target ≤0.10
+missed; wording is not the fix). EXP REQ 08 replication scored —
+independent panel best (0.083), private revision destructive
+(0/24, net −6), selective debate 0.042 (3/24 debated). EXP REQ
+13 first live burn: path proven, judge INCOMPLETE (3/12 cells;
+variant harness still to build). Agora uses **Hermes Agent
+only** — no OpenHands, no mini-swe (corrected 2026-12-26).
+Human-gated: EXP REQ 09/11/12 panel, EXP REQ 02 GO, EXP REQ 14
+human metrics. Held: EXP REQ 20 live DBOS fire, a-1 D-arm /
+Motion 18 30-trial (both >8h, explicit GO only).
 
 ## Current state — 2026-12-25 (Dec 25 top-20 batch II, superseded)
 
