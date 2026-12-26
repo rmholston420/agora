@@ -42,15 +42,18 @@ def venv_python(seed_dir: str | Path) -> Path:
     return Path(seed_dir) / ".venv" / "bin" / "python"
 
 
-def _default_runner(argv: list[str], *, cwd: str, timeout_s: int):
+def _default_runner(argv: list[str], *, cwd: str, timeout_s: int, env=None):
+    import os
     return subprocess.run(argv, cwd=cwd, capture_output=True, text=True,
-                          timeout=timeout_s)
+                          timeout=timeout_s,
+                          env={**os.environ, **env} if env else None)
 
 
 def _step(runner: Runner, argv: list[str], cwd: str, timeout_s: int,
-          what: str) -> None:
+          what: str, env: dict | None = None) -> None:
     try:
-        proc = runner(argv, cwd=cwd, timeout_s=timeout_s)
+        proc = runner(argv, cwd=cwd, timeout_s=timeout_s,
+                      **({"env": env} if env else {}))
     except subprocess.TimeoutExpired as exc:
         raise EnvError(f"{what} timed out after {timeout_s}s") from exc
     except OSError as exc:
@@ -198,6 +201,142 @@ ENV_PRESETS: dict[str, dict] = {
                  "statsmodels>=0.13,<0.14"),
         "test_deps": ("pytest>=7,<9",),
     },
+    "pytest-dev__pytest-5787": {
+        # 2019-08; the repo is pytest itself — editable install is
+        # the test runner. Same shape as pytest-7324.
+        "python": str(_UV_PY39),
+        "test_deps": (),
+        "pytest_flags": (),
+    },
+    "pytest-dev__pytest-7490": {
+        # 2020-07; same shape as pytest-5787.
+        "python": str(_UV_PY39),
+        "test_deps": (),
+        "pytest_flags": (),
+    },
+    "psf__requests-1142": {
+        # 2013-01; vendored urllib3, no external deps.
+        "python": str(_UV_PY39),
+        "pins": (),
+        "test_deps": ("pytest>=7,<9",),
+    },
+    "psf__requests-1724": {
+        # 2013-11; live-httpbin tests need the bundled CA bundle
+        # refreshed from the host trust store (2013 roots rotated).
+        "python": str(_UV_PY39),
+        "pins": (),
+        "test_deps": ("pytest>=7,<9",),
+        "refresh_ca_bundle": True,
+    },
+    "psf__requests-1766": {
+        # 2013-11-27; same shape as 1724.
+        "python": str(_UV_PY39),
+        "pins": (),
+        "test_deps": ("pytest>=7,<9",),
+        "refresh_ca_bundle": True,
+    },
+    "astropy__astropy-8707": {
+        # 2019-07, astropy 3.2 era. Bundled astropy_helpers needs
+        # jinja2/numpy/Cython at build time and setuptools<81
+        # (pkg_resources); GCC 15 needs gnu99 + demoted pointer
+        # warnings for era C (cfitsio uses `nullptr` as an id).
+        "python": str(_UV_PY39),
+        "build_deps": ("setuptools<81", "wheel", "jinja2<3.1",
+                       "numpy>=1.19,<1.20", "Cython>=0.29,<0.30"),
+        "build_env": {"CFLAGS": "-std=gnu99 "
+                                "-Wno-error=incompatible-pointer-types "
+                                "-Wno-error=implicit-function-declaration"},
+        "pins": ("numpy>=1.19,<1.20",),
+        "test_deps": ("pytest>=7,<9",),
+    },
+    "astropy__astropy-14365": {
+        # 2023-04, astropy 5.3 era. setuptools==69.5.1 restores
+        # setuptools.dep_util (removed >=80); same CFLAGS as 8707.
+        "python": str(_UV_PY311),
+        "build_deps": ("setuptools==69.5.1", "wheel", "setuptools_scm>=6.2",
+                       "cython==0.29.30", "oldest-supported-numpy",
+                       "extension-helpers", "numpy>=1.23,<1.24"),
+        "build_env": {"CFLAGS": "-std=gnu99 "
+                                "-Wno-error=incompatible-pointer-types "
+                                "-Wno-error=implicit-function-declaration"},
+        "pins": ("numpy>=1.23,<1.24",),
+        "test_deps": ("pytest>=7,<9",),
+    },
+    "astropy__astropy-14598": {
+        # 2023-04-19; same shape as 14365.
+        "python": str(_UV_PY311),
+        "build_deps": ("setuptools==69.5.1", "wheel", "setuptools_scm>=6.2",
+                       "cython==0.29.30", "oldest-supported-numpy",
+                       "extension-helpers", "numpy>=1.23,<1.24"),
+        "build_env": {"CFLAGS": "-std=gnu99 "
+                                "-Wno-error=incompatible-pointer-types "
+                                "-Wno-error=implicit-function-declaration"},
+        "pins": ("numpy>=1.23,<1.24",),
+        "test_deps": ("pytest>=7,<9",),
+    },
+    "astropy__astropy-13977": {
+        # 2022-12; same shape as 14365.
+        "python": str(_UV_PY311),
+        "build_deps": ("setuptools==69.5.1", "wheel", "setuptools_scm>=6.2",
+                       "cython==0.29.30", "oldest-supported-numpy",
+                       "extension-helpers", "numpy>=1.23,<1.24"),
+        "build_env": {"CFLAGS": "-std=gnu99 "
+                                "-Wno-error=incompatible-pointer-types "
+                                "-Wno-error=implicit-function-declaration"},
+        "pins": ("numpy>=1.23,<1.24",),
+        "test_deps": ("pytest>=7,<9",),
+    },
+    "scikit-learn__scikit-learn-25931": {
+        # 2023-03, sklearn 1.3 era. Declared build-system; same
+        # setuptools==69.5.1 + CFLAGS shape as astropy-14365.
+        "python": str(_UV_PY311),
+        "build_deps": ("setuptools==69.5.1", "wheel", "cython>=0.29.33,<0.30",
+                       "oldest-supported-numpy", "numpy>=1.23,<1.24",
+                       "scipy>=1.10,<1.11"),
+        "build_env": {"CFLAGS": "-std=gnu99 "
+                                "-Wno-error=incompatible-pointer-types "
+                                "-Wno-error=implicit-function-declaration"},
+        "pins": ("numpy>=1.23,<1.24", "scipy>=1.10,<1.11"),
+        "test_deps": ("pytest>=7,<9",),
+    },
+    "scikit-learn__scikit-learn-15100": {
+        # 2019-09, sklearn 0.21 era. numpy 1.17 has no py3.9
+        # wheels, so numpy 1.19 / scipy 1.5 (nearest py3.9-wheel
+        # era); pytest 5 because pytest 8 removed warns(None).
+        "python": str(_UV_PY39),
+        "build_deps": ("setuptools==69.5.1", "wheel", "cython>=0.29,<0.30",
+                       "numpy>=1.19,<1.20", "scipy>=1.5,<1.6"),
+        "build_env": {"CFLAGS": "-std=gnu99 "
+                                "-Wno-error=incompatible-pointer-types "
+                                "-Wno-error=implicit-function-declaration"},
+        "pins": ("numpy>=1.19,<1.20", "scipy>=1.5,<1.6"),
+        "test_deps": ("pytest>=5,<6",),
+    },
+    "scikit-learn__scikit-learn-10297": {
+        # 2018-02; same shape as 15100.
+        "python": str(_UV_PY39),
+        "build_deps": ("setuptools==69.5.1", "wheel", "cython>=0.29,<0.30",
+                       "numpy>=1.19,<1.20", "scipy>=1.5,<1.6"),
+        "build_env": {"CFLAGS": "-std=gnu99 "
+                                "-Wno-error=incompatible-pointer-types "
+                                "-Wno-error=implicit-function-declaration"},
+        "pins": ("numpy>=1.19,<1.20", "scipy>=1.5,<1.6"),
+        "test_deps": ("pytest>=5,<6",),
+    },
+    "matplotlib__matplotlib-25287": {
+        # 2023-02, matplotlib 3.7 era. Declared build-system
+        # (pybind11); same setuptools==69.5.1 + CFLAGS shape as
+        # astropy-14365.
+        "python": str(_UV_PY311),
+        "build_deps": ("setuptools==69.5.1", "wheel", "certifi>=2020.06.20",
+                       "oldest-supported-numpy", "pybind11>=2.6",
+                       "setuptools_scm>=7", "numpy>=1.23,<1.24"),
+        "build_env": {"CFLAGS": "-std=gnu99 "
+                                "-Wno-error=incompatible-pointer-types "
+                                "-Wno-error=implicit-function-declaration"},
+        "pins": ("numpy>=1.23,<1.24",),
+        "test_deps": ("pytest>=7,<9",),
+    },
     "sympy__sympy-19040": {
         # 2020-03; pure Python. mpmath era pin <1.3 (1.3+ postdates
         # this base). Dataset records bare test names, resolved by
@@ -216,6 +355,9 @@ def env_preset_for(instance_id: str) -> dict:
 def setup_env(seed_dir: str | Path, *, python: str = "python3.12",
               test_deps: tuple[str, ...] = ("pytest>=7,<9",),
               pins: tuple[str, ...] = (),
+              build_deps: tuple[str, ...] = (),
+              build_env: dict | None = None,
+              refresh_ca_bundle: bool = False,
               runner: Runner | None = None, timeout_s: int = 1200) -> Path:
     """Create <seed_dir>/.venv and install the repo + test deps.
 
@@ -240,14 +382,38 @@ def setup_env(seed_dir: str | Path, *, python: str = "python3.12",
     vp = str(venv_python(seed))
     _step(runner, [vp, "-m", "pip", "install", "--upgrade", "pip"],
           cwd=str(seed), timeout_s=timeout_s, what="pip upgrade")
-    _step(runner, [vp, "-m", "pip", "install", "-e", "."],
-          cwd=str(seed), timeout_s=timeout_s, what="editable install")
+    if build_deps:
+        # Era repos whose build needs deps pip's isolated build env
+        # no longer provides (setuptools >= 82 dropped pkg_resources;
+        # bundled astropy_helpers needs jinja2 + numpy at build time).
+        # Pre-install them and build without isolation.
+        _step(runner, [vp, "-m", "pip", "install", *build_deps],
+              cwd=str(seed), timeout_s=timeout_s, what="build deps install")
+        _step(runner, [vp, "-m", "pip", "install", "--no-build-isolation",
+                       "-e", "."],
+              cwd=str(seed), timeout_s=timeout_s, what="editable install",
+              env=build_env)
+    else:
+        _step(runner, [vp, "-m", "pip", "install", "-e", "."],
+              cwd=str(seed), timeout_s=timeout_s, what="editable install",
+              env=build_env)
     if pins:
         _step(runner, [vp, "-m", "pip", "install", *pins],
               cwd=str(seed), timeout_s=timeout_s, what="era pins install")
     if test_deps:
         _step(runner, [vp, "-m", "pip", "install", *test_deps],
               cwd=str(seed), timeout_s=timeout_s, what="test deps install")
+    if refresh_ca_bundle:
+        # Era repos (requests 2013-14) ship a bundled cacert.pem
+        # whose root CAs have rotated out; their live-httpbin tests
+        # then fail CERTIFICATE_VERIFY_FAILED regardless of pins.
+        # Refresh the data bundle from the host trust store — no
+        # code change, only a stale CA file replaced.
+        bundle = Path("/etc/ssl/certs/ca-certificates.crt")
+        target = seed / "requests" / "cacert.pem"
+        if target.exists() and bundle.exists():
+            import shutil
+            shutil.copyfile(bundle, target)
     return venv_python(seed)
 
 

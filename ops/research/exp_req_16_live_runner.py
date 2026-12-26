@@ -93,7 +93,9 @@ def run_instance(instance_id: str, *, engine: Engine = _unwired_engine,
             try:
                 preset = env_preset_for(record.instance_id)
                 setup_env(seed_dir, **{k: v for k, v in preset.items()
-                                       if k in ("python", "test_deps", "pins")})
+                                       if k in ("python", "test_deps", "pins",
+                                                "build_deps", "build_env",
+                                                "refresh_ca_bundle")})
                 report = validate_env(seed_dir, record)
             except Exception as exc:  # EnvError is the contract; any
                 print(f"env setup/validation failed for "
