@@ -128,6 +128,44 @@ def test_validate_env_oracle_invariant(tmp_path):
     assert seen["argv"][0] == str(vp)  # venv python, not sys.executable
 
 
+def test_validate_env_single_p2p_miss_retries_once(tmp_path):
+    # One P2P miss that passes on re-run (live-network flake) → valid,
+    # and exactly one extra P2P call is made.
+    vp = venv_python(tmp_path)
+    vp.parent.mkdir(parents=True)
+    vp.write_text("x")
+    calls = []
+    def fake(argv, *, cwd, timeout_s):
+        calls.append(argv)
+        if len(calls) == 1:  # first P2P run: one miss
+            return _ok("tests/test_b.py::test_old FAILED\n")
+        if len(calls) == 2:  # P2P retry: passes
+            return _ok("tests/test_b.py::test_old PASSED\n")
+        return _ok("tests/test_a.py::test_new FAILED\n")  # F2P run
+    report = validate_env(tmp_path, _inst(), runner=fake)
+    assert report["valid"] is True
+    assert len(calls) == 3
+
+
+def test_validate_env_two_p2p_misses_never_retried(tmp_path):
+    vp = venv_python(tmp_path)
+    vp.parent.mkdir(parents=True)
+    vp.write_text("x")
+    from dataclasses import replace
+    inst = replace(_inst(), pass_to_pass=[
+        "tests/test_b.py::test_old", "tests/test_b.py::test_other"])
+    calls = []
+    def fake(argv, *, cwd, timeout_s):
+        calls.append(argv)
+        if len(calls) == 1:
+            return _ok("tests/test_b.py::test_old FAILED\n"
+                       "tests/test_b.py::test_other FAILED\n")
+        return _ok("tests/test_a.py::test_new FAILED\n")
+    report = validate_env(tmp_path, inst, runner=fake)
+    assert report["valid"] is False
+    assert len(calls) == 2  # P2P + F2P only, no retry
+
+
 def test_validate_env_flags_unexpected(tmp_path):
     vp = venv_python(tmp_path)
     vp.parent.mkdir(parents=True)

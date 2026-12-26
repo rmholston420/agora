@@ -445,6 +445,16 @@ def validate_env(seed_dir: str | Path, instance: Instance, *,
     p2p, p2p_present = run_tests_pytest_direct_with_presence(
         str(seed_dir), replace(instance, fail_to_pass=()), runner=runner,
         timeout_s=timeout_s, python=str(vp), pytest_flags=pytest_flags) if instance.pass_to_pass else ({}, set())
+    if p2p and len([v for v in p2p.values() if not v]) == 1:
+        # Exactly one P2P miss: re-run once. A live-network flake
+        # (era requests hit httpbin.org) can fail a single P2P test
+        # once and pass on retry; a genuine env failure reproduces.
+        # Two or more misses are never retried (requests-2317's two
+        # live-service misses stay invalid by design).
+        p2p_retry, _ = run_tests_pytest_direct_with_presence(
+            str(seed_dir), replace(instance, fail_to_pass=()), runner=runner,
+            timeout_s=timeout_s, python=str(vp), pytest_flags=pytest_flags)
+        p2p = p2p_retry
     f2p, _f2p_present = run_tests_pytest_direct_with_presence(
         str(seed_dir), replace(instance, pass_to_pass=()), runner=runner,
         timeout_s=timeout_s, python=str(vp), pytest_flags=pytest_flags) if instance.fail_to_pass else ({}, set())
