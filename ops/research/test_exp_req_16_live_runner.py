@@ -2,7 +2,6 @@ import json
 import subprocess
 
 import pytest
-
 from exp_req_16_live_runner import load_tuning_ids, main, run_instance
 
 RECORD = {"instance_id": "owner__repo-1", "repo": "owner/repo",
@@ -24,6 +23,31 @@ def dataset(tmp_path):
     path = tmp_path / "dataset.jsonl"
     path.write_text(json.dumps(RECORD) + "\n")
     return path
+
+
+def test_run_instance_clears_stale_seed_before_prepare(manifest, dataset, tmp_path):
+    """A retry must not trip materialize_seed's FileExistsError: any
+    pre-existing seed dir is removed before prepare_task runs."""
+    import exp_req_16_live_runner as lr
+    stale = tmp_path / "seeds" / "owner__repo-1"
+    stale.mkdir(parents=True)
+    (stale / "edited.py").write_text("stale attempt-1 edit")
+    seen = {}
+
+    def fake_prepare(instance, seed_root, url=None):
+        seen["stale_present_at_prepare"] = (stale / "edited.py").exists()
+        return {"task_id": instance.instance_id}
+
+    orig = lr.prepare_task
+    lr.prepare_task = fake_prepare
+    try:
+        result = run_instance("owner__repo-1", engine=lambda task: {"t_pass": True, "t_keep": True},
+                              manifest_path=manifest, dataset_path=dataset,
+                              seed_root=tmp_path / "seeds")
+    finally:
+        lr.prepare_task = orig
+    assert seen["stale_present_at_prepare"] is False
+    assert result == ("valid", True)
 
 
 def test_unknown_instance_is_infra(manifest, dataset):

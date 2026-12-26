@@ -69,5 +69,19 @@ def test_on_result_fires_for_infra_and_task_failure():
     run_tuning(lambda inst: by_id[inst["instance_id"]],
                tuning=[{"instance_id": "a__b-1"}, {"instance_id": "c__d-2"}],
                max_attempts=1, on_result=seen.append)
-    assert [(r.instance_id, r.bucket) for r in seen] == [
-        ("a__b-1", "infra"), ("c__d-2", "task-failure")]
+    assert [(r.instance_id, r.bucket) for r in seen] == \
+        [("a__b-1", "infra"), ("c__d-2", "task-failure")]
+
+
+def test_factory_maps_exit_codes(monkeypatch):
+    import exp_req_16_tuning_run as tr
+
+    class FakeProc:
+        def __init__(self, rc):
+            self.returncode, self.stdout, self.stderr = rc, "", ""
+
+    for rc, expected in ((0, ("valid", True)), (1, ("task-failure", False)),
+                         (2, ("infra", False)), (127, ("infra", False))):
+        monkeypatch.setattr(tr.subprocess, "run",
+                            lambda *a, _rc=rc, **k: FakeProc(_rc))
+        assert tr.live_runner_factory("cmd")({"instance_id": "x"}) == expected

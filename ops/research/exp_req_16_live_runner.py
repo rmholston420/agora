@@ -27,11 +27,12 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
+from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import Callable, Iterable
 
-from exp_req_16_instance_adapter import evaluate, load_instance, load_manifest_instances
+from exp_req_16_instance_adapter import evaluate, load_manifest_instances
 from exp_req_16_seed import prepare_task
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -72,12 +73,18 @@ def run_instance(instance_id: str, *, engine: Engine = _unwired_engine,
                        if i.instance_id == instance_id), None)
         if record is None:
             return "infra", False  # tuning id absent from dataset
+        # Fresh seed per attempt: a retry must re-clone at base_commit.
+        # materialize_seed refuses an existing dir, so a leftover seed
+        # from attempt 1 used to turn every retry into infra.
+        seed_dir = Path(seed_root or Path("/tmp/exp-req-16-seeds")) / \
+            instance_id.replace("/", "_")
+        if seed_dir.exists():
+            shutil.rmtree(seed_dir, ignore_errors=True)
         task = prepare_task(record, seed_root or Path("/tmp/exp-req-16-seeds"),
                             url=url)
         if live:
             from exp_req_16_configs import extra_argv_for
-            from exp_req_16_env import (EnvError, env_preset_for,
-                                        setup_env, validate_env)
+            from exp_req_16_env import env_preset_for, setup_env, validate_env
             from exp_req_16_hermes_driver import make_engine, run_tests_default
 
             try:
@@ -97,7 +104,7 @@ def run_instance(instance_id: str, *, engine: Engine = _unwired_engine,
                                                 "build_deps", "build_env",
                                                 "refresh_ca_bundle")})
                 report = validate_env(seed_dir, record)
-            except Exception as exc:  # EnvError is the contract; any
+            except Exception as exc:  # noqa: BLE001 -- fail-closed infra, diagnostic printed below
                 print(f"env setup/validation failed for "
                       f"{record.instance_id}: {exc}", file=sys.stderr)
                 return "infra", False
@@ -117,7 +124,11 @@ def run_instance(instance_id: str, *, engine: Engine = _unwired_engine,
                 extra_argv=extra_argv)
         outcomes = engine(task)
         return "valid", evaluate(record, outcomes).resolved
-    except Exception:
+    except Exception as exc:  # noqa: BLE001 -- fail-closed infra, diagnostic printed below
+        # Fail-closed, but never silently: this broad catch was the
+        # source of unexplainable attempt-1 infra rows.
+        print(f"run_instance failed for {instance_id}: "
+              f"{type(exc).__name__}: {exc}", file=sys.stderr)
         return "infra", False
 
 

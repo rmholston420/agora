@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from exp_req_16_verify import MANIFEST, SEALED, verify  # noqa: E402
+from exp_req_16_verify import MANIFEST, verify
 
 ROOT = Path(__file__).resolve().parents[2]
 MAX_ATTEMPTS = 3  # multi-attempt success window (scope §Specified)
@@ -78,6 +78,10 @@ def fixture_runner(instance: dict) -> tuple[str, bool]:
 
 
 def live_runner_factory(command: str) -> Callable[[dict], tuple[str, bool]]:
+    """Map the live runner's exit contract: 0=pass, 1=judged fail,
+    anything else=infra. Exit 1 MUST be 'task-failure' (retryable),
+    not 'valid' with passed=False — the old mapping made every
+    judged failure retry into a FileExistsError infra."""
     def run(instance: dict) -> tuple[str, bool]:
         try:
             proc = subprocess.run(
@@ -85,10 +89,20 @@ def live_runner_factory(command: str) -> Callable[[dict], tuple[str, bool]]:
                 capture_output=True, text=True, timeout=3600, check=False,
             )
         except subprocess.TimeoutExpired:
+            print(f"runner timed out: {instance['instance_id']}", flush=True)
             return "infra", False
-        if proc.returncode not in (0, 1):
-            return "infra", False
-        return "valid", proc.returncode == 0
+        # Retain diagnostics: without this the per-instance log had
+        # only summary lines and infra causes were unrecoverable.
+        for label, text in (("stdout", proc.stdout), ("stderr", proc.stderr)):
+            tail = (text or "")[-2000:]
+            if tail.strip():
+                print(f"--- {instance['instance_id']} {label} (rc={proc.returncode}) ---\n"
+                      f"{tail}", flush=True)
+        if proc.returncode == 0:
+            return "valid", True
+        if proc.returncode == 1:
+            return "task-failure", False
+        return "infra", False
 
     return run
 
