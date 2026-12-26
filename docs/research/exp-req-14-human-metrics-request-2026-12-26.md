@@ -22,14 +22,17 @@ supplied by a human — the judge never infers them
 3. For each workspace, score **metric 5 — human repair time**
    (minutes, float): time from start to a working fix for the
    seeded defect below, measured with a timer.
-4. Seed the same defect in both: in `expense_tracker.py`,
-   `monthly_report` computes
-   `converted = (amt * rate).quantize(...)`. Change it to
-   `converted = amt.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)`
-   — drops the FX conversion, breaks
-   `test_f4_report_converts_before_summing` in both arms. The
-   seeded change must be the only difference between the two
-   workspaces' starting state.
+4. Seed the same defect in both (drop the FX conversion, keep
+   the quantize shape): in `expense_tracker.py` `monthly_report`,
+   arm A (line 154): change
+   `converted = (amt * rate).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)`
+   to `converted = amt.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)`;
+   arm B (lines 188–190): change
+   `converted = (Decimal(row["amount"]) * Decimal(row["rate_snapshot"])).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)`
+   to `converted = Decimal(row["amount"]).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)`.
+   Both break `test_f4_report_converts_before_summing`. The seeded
+   change must be the only difference between the two workspaces'
+   starting state (verify with `diff -r` after blinding copies).
 5. Record both scores in `docs/research/exp-req-14-human-metrics-2026-12-26.json`
    using this template:
 
