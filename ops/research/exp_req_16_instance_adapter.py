@@ -35,6 +35,7 @@ class Instance:
     pass_to_pass: tuple[str, ...]
     patch: str = ""
     test_patch: str = ""
+    eval_script: str = ""
 
 
 def load_instance(record: dict) -> Instance:
@@ -53,6 +54,7 @@ def load_instance(record: dict) -> Instance:
         pass_to_pass=tuple(record["PASS_TO_PASS"] or ()),
         patch=str(record.get("patch", "")),
         test_patch=str(record.get("test_patch", "")),
+        eval_script=str(record.get("eval_script", "")),
     )
 
 

@@ -13,11 +13,13 @@ The frozen manifest pins only identity fields (instance_id, repo,
 base_commit, version) — problem_statement / FAIL_TO_PASS / PASS_TO_PASS
 come from the dataset at fire time. The engine is an injected callable
 (task dict -> {test_name: bool}); the default engine fails closed.
-The real engine is a Hermes Agent driver — `hermes -p coder -z`
-in the seed dir, then apply the test patch and run
-FAIL_TO_PASS / PASS_TO_PASS — not built yet, and Agora uses no
-other agent (no OpenHands, no mini-swe). Fixture engines exercise
-the full plumbing with zero model calls.
+With --live the engine is the Hermes Agent driver
+(`exp_req_16_hermes_driver.make_engine`): `hermes -p coder -z` in
+the seed dir, then the test patch applied and the instance's
+`eval_script` run for FAIL_TO_PASS / PASS_TO_PASS outcomes.
+Exit codes: 0 = passed, 1 = judged failed, 2 = infra (the
+tuning-run contract distinguishes infra from task failure).
+Fixture engines exercise the full plumbing with zero model calls.
 """
 from __future__ import annotations
 
@@ -52,6 +54,7 @@ def _unwired_engine(task: dict) -> dict:
 
 
 def run_instance(instance_id: str, *, engine: Engine = _unwired_engine,
+                 live: bool = False, hermes_runner=None,
                  seed_root: str | Path | None = None,
                  url: str | None = None,
                  manifest_path: Path = MANIFEST,
@@ -68,6 +71,12 @@ def run_instance(instance_id: str, *, engine: Engine = _unwired_engine,
             return "infra", False  # tuning id absent from dataset
         task = prepare_task(record, seed_root or Path("/tmp/exp-req-16-seeds"),
                             url=url)
+        if live:
+            from exp_req_16_hermes_driver import (
+                make_engine, run_tests_from_eval_script)
+
+            engine = make_engine(record, hermes_runner=hermes_runner,
+                                 run_tests=run_tests_from_eval_script)
         outcomes = engine(task)
         return "valid", evaluate(record, outcomes).resolved
     except Exception:
@@ -76,11 +85,16 @@ def run_instance(instance_id: str, *, engine: Engine = _unwired_engine,
 
 def main(argv: Iterable[str] = sys.argv[1:]) -> int:
     args = list(argv)
+    live = "--live" in args
+    args = [a for a in args if a != "--live"]
     if len(args) != 1:
-        print("usage: exp_req_16_live_runner <instance_id>", file=sys.stderr)
+        print("usage: exp_req_16_live_runner [--live] <instance_id>",
+              file=sys.stderr)
         return 2
-    bucket, passed = run_instance(args[0])
-    return 0 if (bucket == "valid" and passed) else 1
+    bucket, passed = run_instance(args[0], live=live)
+    if bucket == "infra":
+        return 2
+    return 0 if passed else 1
 
 
 if __name__ == "__main__":

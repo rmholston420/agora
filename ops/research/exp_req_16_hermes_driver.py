@@ -21,6 +21,7 @@ live runner buckets the instance as infra, not as a judged failure.
 """
 from __future__ import annotations
 
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -94,6 +95,44 @@ def _unwired_run_tests(seed_dir: str, instance: Instance) -> dict:
         "run_tests is unwired: per-repo FAIL_TO_PASS/PASS_TO_PASS "
         "execution must be supplied at fire time (SWE-bench eval "
         "scripts are per-repo; never guessed)")
+
+
+_PYTEST_RESULT_RE = re.compile(r"^(\S+(?:::[\w\[\]\.\-]+)+)\s+(PASSED|FAILED|ERROR|SKIPPED)\b")
+
+
+def run_tests_from_eval_script(seed_dir: str, instance: Instance, *,
+                               runner: Callable[..., "subprocess.CompletedProcess"] | None = None,
+                               timeout_s: int = 1800) -> dict:
+    """Run the instance's SWE-bench `eval_script` in `seed_dir` and
+    map pytest verbose results to the required test lists.
+
+    Fail-closed: no eval_script on the record → TestExecutionError
+    (never guess a test command); spawn failure / timeout → infra.
+    A nonzero eval-script exit is NOT infra — failing tests are the
+    measurement. A required test absent from the pytest output is
+    recorded False (absence of evidence is not a pass, matching
+    `evaluate()`'s rule).
+    """
+    if not instance.eval_script.strip():
+        raise TestExecutionError(
+            f"instance {instance.instance_id} carries no eval_script; "
+            "refusing to guess a test command")
+    try:
+        proc = (runner or _default_hermes_runner)(
+            ["bash", "-c", instance.eval_script], cwd=str(seed_dir),
+            timeout_s=timeout_s)
+    except subprocess.TimeoutExpired as exc:
+        raise TestExecutionError(
+            f"eval_script timed out after {timeout_s}s") from exc
+    except OSError as exc:
+        raise TestExecutionError(f"eval_script spawn failed: {exc}") from exc
+    parsed: dict[str, bool] = {}
+    for line in (proc.stdout or "").splitlines():
+        m = _PYTEST_RESULT_RE.match(line.strip())
+        if m:
+            parsed[m.group(1)] = m.group(2) == "PASSED"
+    return {name: parsed.get(name, False)
+            for name in (*instance.fail_to_pass, *instance.pass_to_pass)}
 
 
 def make_engine(instance: Instance, *, hermes_runner: HermesRunner | None = None,

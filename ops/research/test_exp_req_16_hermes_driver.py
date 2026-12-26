@@ -121,3 +121,51 @@ def test_make_engine_hermes_failure_propagates(seeded):
                          run_tests=lambda d, i: {"t1": True, "t0": True})
     with pytest.raises(HermesRunError):
         engine(instance_to_task(inst, seed))
+
+
+def _inst_with_eval(eval_script):
+    return load_instance({
+        "instance_id": "owner__repo-1", "repo": "owner/repo",
+        "base_commit": "abc", "problem_statement": "Fix it.",
+        "FAIL_TO_PASS": ["tests/test_x.py::test_new"], "PASS_TO_PASS": ["tests/test_x.py::test_old"],
+        "eval_script": eval_script})
+
+
+def test_run_tests_from_eval_script_parses_pytest_verbose():
+    from exp_req_16_hermes_driver import run_tests_from_eval_script
+
+    out = (
+        "tests/test_x.py::test_old PASSED [ 50%]\n"
+        "tests/test_x.py::test_new FAILED [100%]\n"
+        "=================== 1 failed, 1 passed in 0.42s ===================\n")
+    proc = subprocess.CompletedProcess(["bash"], 1, stdout=out, stderr="")
+    outcomes = run_tests_from_eval_script(
+        "/tmp", _inst_with_eval("pytest -v"), runner=lambda *a, **k: proc)
+    assert outcomes == {"tests/test_x.py::test_new": False,
+                        "tests/test_x.py::test_old": True}
+
+
+def test_run_tests_missing_eval_script_is_infra():
+    from exp_req_16_hermes_driver import run_tests_from_eval_script
+    with pytest.raises(TestExecutionError, match="no eval_script"):
+        run_tests_from_eval_script("/tmp", _inst_with_eval(""))
+
+
+def test_run_tests_absent_test_is_false_not_infra():
+    from exp_req_16_hermes_driver import run_tests_from_eval_script
+    proc = subprocess.CompletedProcess(["bash"], 0, stdout="", stderr="")
+    outcomes = run_tests_from_eval_script(
+        "/tmp", _inst_with_eval("pytest -v"), runner=lambda *a, **k: proc)
+    assert outcomes == {"tests/test_x.py::test_new": False,
+                        "tests/test_x.py::test_old": False}
+
+
+def test_run_tests_timeout_is_infra():
+    from exp_req_16_hermes_driver import run_tests_from_eval_script
+
+    def boom(*a, **k):
+        raise subprocess.TimeoutExpired(cmd="bash", timeout=1)
+
+    with pytest.raises(TestExecutionError, match="timed out"):
+        run_tests_from_eval_script("/tmp", _inst_with_eval("pytest -v"),
+                                   runner=boom, timeout_s=1)

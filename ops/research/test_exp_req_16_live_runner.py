@@ -1,4 +1,5 @@
 import json
+import subprocess
 
 import pytest
 
@@ -79,10 +80,45 @@ def test_engine_exception_is_infra(manifest, dataset, monkeypatch):
 def test_main_usage_and_unknown():
     assert main([]) == 2
     assert main(["a", "b"]) == 2
-    assert main(["definitely-not-an-instance"]) == 1
+    assert main(["definitely-not-an-instance"]) == 2  # infra, not a task fail
 
 
 def test_load_tuning_ids_real_manifest():
     ids = load_tuning_ids()
     assert len(ids) == 30
     assert "pydata__xarray-7233" in ids
+
+
+def test_main_exit_codes_distinguish_infra(monkeypatch):
+    import exp_req_16_live_runner as lr
+    monkeypatch.setattr(lr, "run_instance", lambda iid, live=False: ("infra", False))
+    assert main(["--live", "owner__repo-1"]) == 2
+    monkeypatch.setattr(lr, "run_instance", lambda iid, live=False: ("valid", False))
+    assert main(["owner__repo-1"]) == 1
+    monkeypatch.setattr(lr, "run_instance", lambda iid, live=False: ("valid", True))
+    assert main(["owner__repo-1"]) == 0
+    assert main([]) == 2
+
+
+def test_live_plumbing_uses_hermes_driver(manifest, dataset, monkeypatch):
+    import exp_req_16_hermes_driver as hd
+    monkeypatch.setattr(
+        "exp_req_16_live_runner.prepare_task",
+        lambda instance, seed_root, url=None: {
+            "task_id": instance.instance_id, "source_path": "/tmp/seed",
+            "prompt": "Fix it."})
+    monkeypatch.setattr(hd, "run_tests_from_eval_script",
+                        lambda d, i: {"t_pass": True, "t_keep": True})
+    seen = {}
+
+    def fake_hermes(argv, *, cwd, timeout_s):
+        seen["argv"] = argv
+        seen["cwd"] = cwd
+        return subprocess.CompletedProcess(argv, 0, stdout="", stderr="")
+
+    bucket, passed = run_instance(
+        "owner__repo-1", live=True, hermes_runner=fake_hermes,
+        manifest_path=manifest, dataset_path=dataset)
+    assert (bucket, passed) == ("valid", True)
+    assert seen["argv"][:3] == ["hermes", "-p", "coder"]
+    assert seen["cwd"] == "/tmp/seed"
