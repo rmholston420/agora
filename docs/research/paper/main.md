@@ -1340,9 +1340,13 @@ directional only: v7 ran on the ADR-0089 merged primary
   unresolved — fidelity failures now appear only in S0 arms on
   debate-factuality (2/0/3/0); P1/S1 over-abstention does not
   replicate uniquely.
-- **EXP REQ 13**: first live burn proved the harness path but
-  judged INCOMPLETE (2-task driver, no condition contrasts);
-  the full 2×4 variants grid is the resolving fire.
+- **EXP REQ 13**: first grid fired (rc=0, 8/8 cells,
+  localization 1.0) but judged INCOMPLETE by construction — no
+  fused arm ever induced, TTFF 0.0, no patch ground truth. The
+  resolving fire is the instrumented 24-cell grid (TTFF from trace
+  timestamps; arm induction via `INDEX.md` + 3-arm prompts).
+  Token capture (`--usage-file`) is now wired and live-verified
+  (flat `total_tokens` JSON).
 
 ---
 

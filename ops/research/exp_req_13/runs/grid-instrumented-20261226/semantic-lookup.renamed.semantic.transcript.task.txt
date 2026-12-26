@@ -1,0 +1,1 @@
+Find where single-seat validation lives, without knowing the file.
