@@ -122,6 +122,11 @@ def burn_variants(*, repo_root: Path, out_dir: Path, harness_cmd: list[str],
         red = [c.name for c in preflight() if not c.ok]
         if red:
             raise SystemExit(f"preflight RED, burn blocked: {', '.join(red)}")
+    # Absolute: prepare_workspace clones with cwd=repo_root.parent,
+    # so a relative destination would land outside the out-dir and
+    # the returned workspace would not exist at the relative path.
+    out_dir = out_dir.resolve()
+    repo_root = repo_root.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     log_path = str(out_dir / "navigation.jsonl")
     if Path(log_path).exists():
