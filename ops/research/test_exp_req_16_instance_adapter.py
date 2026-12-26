@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 from exp_req_16_instance_adapter import (
@@ -64,3 +66,23 @@ def test_evaluate_empty_fail_to_pass_never_resolved():
     inst = load_instance({**RECORD, "FAIL_TO_PASS": []})
     ev = evaluate(inst, {inst.pass_to_pass[0]: True})
     assert ev.resolved is False
+
+
+def test_load_instance_json_string_lists():
+    # datasets-server returns FAIL_TO_PASS/PASS_TO_PASS as JSON strings.
+    rec = {**RECORD,
+           "FAIL_TO_PASS": json.dumps(list(RECORD["FAIL_TO_PASS"])),
+           "PASS_TO_PASS": json.dumps(list(RECORD["PASS_TO_PASS"]))}
+    inst = load_instance(rec)
+    assert inst.fail_to_pass == tuple(RECORD["FAIL_TO_PASS"])
+    assert inst.pass_to_pass == tuple(RECORD["PASS_TO_PASS"])
+
+
+def test_load_instance_malformed_json_string_fails_closed():
+    with pytest.raises(ValueError, match="not valid JSON"):
+        load_instance({**RECORD, "FAIL_TO_PASS": '["tests/a.py::test_x",'})
+
+
+def test_load_instance_non_list_fails_closed():
+    with pytest.raises(ValueError, match="must be a list"):
+        load_instance({**RECORD, "PASS_TO_PASS": 42})

@@ -98,7 +98,7 @@ def _unwired_run_tests(seed_dir: str, instance: Instance) -> dict:
         "scripts are per-repo; never guessed)")
 
 
-_PYTEST_RESULT_RE = re.compile(r"^(\S+(?:::[\w\[\]\.\-]+)+)\s+(PASSED|FAILED|ERROR|SKIPPED)\b")
+_PYTEST_RESULT_RE = re.compile(r"^(\S*::\S+)\s+(PASSED|FAILED|ERROR|SKIPPED)\b")
 
 
 def run_tests_from_eval_script(seed_dir: str, instance: Instance, *,

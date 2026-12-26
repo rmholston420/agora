@@ -38,6 +38,23 @@ class Instance:
     eval_script: str = ""
 
 
+def _as_str_list(value, field: str, instance_id: str) -> tuple[str, ...]:
+    """SWE-bench records carry FAIL_TO_PASS/PASS_TO_PASS either as a
+    list or as a JSON-encoded string of one (datasets-server returns
+    the string form). Decode both; fail-closed on anything else."""
+    if isinstance(value, str):
+        try:
+            value = json.loads(value)
+        except json.JSONDecodeError as exc:
+            raise ValueError(
+                f"instance {instance_id}: {field} is not valid JSON: {exc}"
+            ) from exc
+    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+        raise ValueError(
+            f"instance {instance_id}: {field} must be a list of test ids")
+    return tuple(value)
+
+
 def load_instance(record: dict) -> Instance:
     """Validate a raw SWE-bench JSONL record. Fail-closed on any
     missing required field — a malformed instance must never run."""
@@ -45,13 +62,14 @@ def load_instance(record: dict) -> Instance:
     if missing:
         raise ValueError(f"instance {record.get('instance_id', '?')}: "
                          f"missing fields {missing}")
+    iid = str(record["instance_id"])
     return Instance(
-        instance_id=str(record["instance_id"]),
+        instance_id=iid,
         repo=str(record["repo"]),
         base_commit=str(record["base_commit"]),
         problem_statement=str(record["problem_statement"]),
-        fail_to_pass=tuple(record["FAIL_TO_PASS"] or ()),
-        pass_to_pass=tuple(record["PASS_TO_PASS"] or ()),
+        fail_to_pass=_as_str_list(record["FAIL_TO_PASS"], "FAIL_TO_PASS", iid),
+        pass_to_pass=_as_str_list(record["PASS_TO_PASS"], "PASS_TO_PASS", iid),
         patch=str(record.get("patch", "")),
         test_patch=str(record.get("test_patch", "")),
         eval_script=str(record.get("eval_script", "")),

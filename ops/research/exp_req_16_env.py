@@ -62,6 +62,7 @@ def _step(runner: Runner, argv: list[str], cwd: str, timeout_s: int,
 
 def setup_env(seed_dir: str | Path, *, python: str = "python3.12",
               test_deps: tuple[str, ...] = ("pytest>=7,<9",),
+              pins: tuple[str, ...] = (),
               runner: Runner | None = None, timeout_s: int = 1200) -> Path:
     """Create <seed_dir>/.venv and install the repo + test deps.
 
@@ -69,6 +70,12 @@ def setup_env(seed_dir: str | Path, *, python: str = "python3.12",
     `python -m venv` on an existing venv is a no-op-ish refresh and
     pip installs are convergent; a dirty/corrupt venv should be
     removed by the caller before re-running.
+
+    `pins` are era constraints installed AFTER the editable install
+    (e.g. Flask 2.3 needs `Werkzeug<3.0`; an unpinned editable
+    install pulls Werkzeug 3.x and the suite errors at fixture
+    setup). The editable install's own unpinned deps resolve first,
+    then pins downgrade/constrain them.
     """
     runner = runner or _default_runner
     seed = Path(seed_dir)
@@ -82,6 +89,9 @@ def setup_env(seed_dir: str | Path, *, python: str = "python3.12",
           cwd=str(seed), timeout_s=timeout_s, what="pip upgrade")
     _step(runner, [vp, "-m", "pip", "install", "-e", "."],
           cwd=str(seed), timeout_s=timeout_s, what="editable install")
+    if pins:
+        _step(runner, [vp, "-m", "pip", "install", *pins],
+              cwd=str(seed), timeout_s=timeout_s, what="era pins install")
     if test_deps:
         _step(runner, [vp, "-m", "pip", "install", *test_deps],
               cwd=str(seed), timeout_s=timeout_s, what="test deps install")
@@ -101,9 +111,20 @@ def validate_env(seed_dir: str | Path, instance: Instance, *,
     vp = venv_python(seed_dir)
     if not vp.is_file():
         raise EnvError(f"no venv interpreter at {vp}; run setup_env first")
-    outcomes = run_tests_pytest_direct(
-        str(seed_dir), instance, runner=runner, timeout_s=timeout_s,
-        python=str(vp))
+    # Run the two sets separately: FAIL_TO_PASS tests are often ADDED
+    # by the test patch, so they do not exist at base_commit and a
+    # combined run aborts collection on the missing node, poisoning
+    # the PASS_TO_PASS results too. At base_commit a F2P test is
+    # valid if it fails OR is absent (not collected); only an
+    # unexpectedly PASSING F2P test indicts the environment.
+    from dataclasses import replace
+    p2p = run_tests_pytest_direct(
+        str(seed_dir), replace(instance, fail_to_pass=()), runner=runner,
+        timeout_s=timeout_s, python=str(vp)) if instance.pass_to_pass else {}
+    f2p = run_tests_pytest_direct(
+        str(seed_dir), replace(instance, pass_to_pass=()), runner=runner,
+        timeout_s=timeout_s, python=str(vp)) if instance.fail_to_pass else {}
+    outcomes = {**f2p, **p2p}
     f2p_bad = [t for t in instance.fail_to_pass if outcomes.get(t)]
     p2p_bad = [t for t in instance.pass_to_pass if not outcomes.get(t)]
     return {
