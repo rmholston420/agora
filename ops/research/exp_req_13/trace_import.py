@@ -29,8 +29,13 @@ def _result_text(content) -> str:
     return str(content)
 
 
-def convert_trace(trace_path: str, out_path: str) -> list[dict]:
-    """Write transcript records for every tool_use in the trace; return them."""
+def convert_trace(trace_path: str, out_path: str, *, condition: str = "baseline") -> list[dict]:
+    """Write transcript records for every tool_use in the trace; return them.
+
+    ``condition`` stamps every record (the EXP REQ 13 workspace-state
+    condition: baseline / renamed / uncommitted / stale-index+generated);
+    the baseline-only burn used the default. Never inferred from the trace.
+    """
     pending: list[tuple[str, dict]] = []  # (tool_use id, record) in call order
     results: dict[str, str] = {}
     for line in Path(trace_path).read_text(encoding="utf-8").splitlines():
@@ -48,7 +53,7 @@ def convert_trace(trace_path: str, out_path: str) -> list[dict]:
                             "tool": str(block.get("name", "")),
                             "arguments": block.get("input") or {},
                             "session_id": str(obj.get("sessionId", "")),
-                            "condition": "baseline",
+                            "condition": condition,
                         },
                     )
                 )

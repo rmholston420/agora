@@ -1,0 +1,80 @@
+"""Tests for exp_req_13.variants (fake harness; real local git clones)."""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from exp_req_13.variants import CONDITIONS, prepare_workspace, run_grid  # noqa: E402
+
+
+def _git(cwd, *args):
+    subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True)
+
+
+@pytest.fixture
+def repo(tmp_path):
+    root = tmp_path / "repo"
+    (root / "ops/research/exp_req_13").mkdir(parents=True)
+    (root / "ops/research/exp_req_13/judge.py").write_text("X = 1\n", encoding="utf-8")
+    _git(root, "init", "-q", "-b", "main")
+    _git(root, "config", "user.email", "t@example.com")
+    _git(root, "config", "user.name", "Test")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "init")
+    return root
+
+
+def _trace(workspace: Path) -> str:
+    path = workspace / "fake.trace.jsonl"
+    msgs = [
+        {"sessionId": "s1", "message": {"content": [
+            {"type": "tool_use", "id": "c1", "name": "search_files",
+             "input": {"pattern": "judge"}}]}},
+        {"sessionId": "s1", "message": {"content": [
+            {"type": "tool_result", "tool_use_id": "c1", "content": "found"}]}},
+    ]
+    path.write_text("\n".join(json.dumps(m) for m in msgs) + "\n", encoding="utf-8")
+    return str(path)
+
+
+def test_prepare_workspace_mutations(repo, tmp_path):
+    base = prepare_workspace("baseline", repo, tmp_path / "b")
+    assert (base / "ops/research/exp_req_13/judge.py").exists()
+
+    ren = prepare_workspace("renamed", repo, tmp_path / "r")
+    assert not (ren / "ops/research/exp_req_13/judge.py").exists()
+    assert (ren / "ops/research/exp_req_13/judge_renamed.py").exists()
+
+    dirty = prepare_workspace("uncommitted", repo, tmp_path / "u")
+    assert "uncommitted local edit" in (dirty / "ops/research/exp_req_13/judge.py").read_text()
+
+    stale = prepare_workspace("stale-index+generated", repo, tmp_path / "s")
+    assert (stale / "ops/research/exp_req_13/.stale_index.json").exists()
+    assert (stale / "ops/research/exp_req_13/generated_module.py").exists()
+
+    with pytest.raises(ValueError, match="unknown condition"):
+        prepare_workspace("bogus", repo, tmp_path / "x")
+
+
+def test_run_grid_stamps_all_conditions(repo, tmp_path):
+    seen = {}
+
+    def fake(prompt, workspace):
+        seen.setdefault(prompt, set()).add(workspace.name)
+        return _trace(workspace)
+
+    records = run_grid(
+        [("t1", "prompt one"), ("t2", "prompt two")],
+        repo_root=repo, run_dir=tmp_path / "runs", run_harness=fake)
+    assert len(records) == 8  # 2 tasks x 4 conditions
+    assert {r["condition"] for r in records} == set(CONDITIONS)
+    assert seen == {"prompt one": set(CONDITIONS), "prompt two": set(CONDITIONS)}
+    assert all(r["tool"] == "search_files" and r["success"] for r in records)
+    # workspaces cleaned up after each condition
+    assert not (tmp_path / "runs/baseline").exists()
