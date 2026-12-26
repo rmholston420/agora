@@ -57,6 +57,7 @@ def _unwired_engine(task: dict) -> dict:
 
 def run_instance(instance_id: str, *, engine: Engine = _unwired_engine,
                  live: bool = False, hermes_runner=None,
+                 config: str | None = None,
                  seed_root: str | Path | None = None,
                  url: str | None = None,
                  manifest_path: Path = MANIFEST,
@@ -74,9 +75,16 @@ def run_instance(instance_id: str, *, engine: Engine = _unwired_engine,
         task = prepare_task(record, seed_root or Path("/tmp/exp-req-16-seeds"),
                             url=url)
         if live:
+            from exp_req_16_configs import extra_argv_for
             from exp_req_16_env import (EnvError, env_preset_for,
                                         setup_env, validate_env)
             from exp_req_16_hermes_driver import make_engine, run_tests_default
+
+            try:
+                extra_argv = extra_argv_for(config) if config else ()
+            except ValueError as exc:
+                print(f"unknown --config: {exc}", file=sys.stderr)
+                return "infra", False
 
             seed_dir = Path(task["source_path"])
             # Build + validate the per-instance env in the fresh seed
@@ -100,7 +108,8 @@ def run_instance(instance_id: str, *, engine: Engine = _unwired_engine,
             venv_python = seed_dir / ".venv" / "bin" / "python"
             engine = make_engine(
                 record, hermes_runner=hermes_runner,
-                run_tests=run_tests_default, python=str(venv_python))
+                run_tests=run_tests_default, python=str(venv_python),
+                extra_argv=extra_argv)
         outcomes = engine(task)
         return "valid", evaluate(record, outcomes).resolved
     except Exception:
@@ -111,11 +120,19 @@ def main(argv: Iterable[str] = sys.argv[1:]) -> int:
     args = list(argv)
     live = "--live" in args
     args = [a for a in args if a != "--live"]
+    config = None
+    if "--config" in args:
+        idx = args.index("--config")
+        if idx + 1 >= len(args):
+            print("usage: exp_req_16_live_runner [--live] [--config NAME] <instance_id>",
+                  file=sys.stderr)
+            return 2
+        config, args = args[idx + 1], args[:idx] + args[idx + 2:]
     if len(args) != 1:
-        print("usage: exp_req_16_live_runner [--live] <instance_id>",
+        print("usage: exp_req_16_live_runner [--live] [--config NAME] <instance_id>",
               file=sys.stderr)
         return 2
-    bucket, passed = run_instance(args[0], live=live)
+    bucket, passed = run_instance(args[0], live=live, config=config)
     if bucket == "infra":
         return 2
     return 0 if passed else 1

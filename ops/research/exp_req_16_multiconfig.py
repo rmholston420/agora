@@ -23,13 +23,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from exp_req_16_configs import CONFIGS  # noqa: E402
 from exp_req_16_rho import RhoReport, compute_rho  # noqa: E402
 from exp_req_16_tuning_run import (  # noqa: E402
     TuningRun, fixture_runner, load_tuning, live_runner_factory, run_tuning,
 )
 from exp_req_16_verify import verify  # noqa: E402
-
-CONFIGS = ("config_a", "config_b", "config_c")  # identities injected at fire
 
 
 @dataclass

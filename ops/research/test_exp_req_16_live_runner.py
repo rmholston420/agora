@@ -91,11 +91,11 @@ def test_load_tuning_ids_real_manifest():
 
 def test_main_exit_codes_distinguish_infra(monkeypatch):
     import exp_req_16_live_runner as lr
-    monkeypatch.setattr(lr, "run_instance", lambda iid, live=False: ("infra", False))
+    monkeypatch.setattr(lr, "run_instance", lambda iid, live=False, **kw: ("infra", False))
     assert main(["--live", "owner__repo-1"]) == 2
-    monkeypatch.setattr(lr, "run_instance", lambda iid, live=False: ("valid", False))
+    monkeypatch.setattr(lr, "run_instance", lambda iid, live=False, **kw: ("valid", False))
     assert main(["owner__repo-1"]) == 1
-    monkeypatch.setattr(lr, "run_instance", lambda iid, live=False: ("valid", True))
+    monkeypatch.setattr(lr, "run_instance", lambda iid, live=False, **kw: ("valid", True))
     assert main(["owner__repo-1"]) == 0
     assert main([]) == 2
 

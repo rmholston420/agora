@@ -50,11 +50,13 @@ def _default_hermes_runner(argv: list[str], *, cwd: str, timeout_s: int):
 
 def run_hermes(prompt: str, *, cwd: str, hermes: str = "hermes",
                profile: str = "coder", timeout_s: int = 3600,
-               runner: HermesRunner | None = None) -> None:
+               runner: HermesRunner | None = None,
+               extra_argv: tuple[str, ...] = ()) -> None:
     """Run one-shot Hermes in `cwd`. Raise HermesRunError on any
     nonzero exit or timeout — the instance must not be judged on a
-    session that never completed."""
-    argv = [hermes, "-p", profile, "-z", prompt]
+    session that never completed. `extra_argv` is inserted before
+    `-z` (e.g. a `--reasoning LEVEL` config axis)."""
+    argv = [hermes, "-p", profile, *extra_argv, "-z", prompt]
     try:
         proc = (runner or _default_hermes_runner)(
             argv, cwd=str(cwd), timeout_s=timeout_s)
@@ -184,7 +186,8 @@ def run_tests_default(seed_dir: str, instance: Instance, **kwargs) -> dict:
 def make_engine(instance: Instance, *, hermes_runner: HermesRunner | None = None,
                 run_tests: RunTests | None = None, hermes: str = "hermes",
                 profile: str = "coder", timeout_s: int = 3600,
-                python: str | None = None) -> Callable[[dict], dict]:
+                python: str | None = None,
+                extra_argv: tuple[str, ...] = ()) -> Callable[[dict], dict]:
     """Return the injected-engine callable for one instance. The
     closure needs the Instance (test_patch + test lists) because the
     task dict carries only task_id / source_path / prompt. `python`
@@ -194,7 +197,7 @@ def make_engine(instance: Instance, *, hermes_runner: HermesRunner | None = None
         seed_dir = task["source_path"]
         run_hermes(task["prompt"], cwd=seed_dir, hermes=hermes,
                    profile=profile, timeout_s=timeout_s,
-                   runner=hermes_runner)
+                   runner=hermes_runner, extra_argv=extra_argv)
         apply_test_patch(seed_dir, instance.test_patch)
         if python:
             return (run_tests or _unwired_run_tests)(
