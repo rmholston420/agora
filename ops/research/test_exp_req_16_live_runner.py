@@ -108,7 +108,10 @@ def test_live_plumbing_uses_hermes_driver(manifest, dataset, monkeypatch):
             "task_id": instance.instance_id, "source_path": "/tmp/seed",
             "prompt": "Fix it."})
     monkeypatch.setattr(hd, "run_tests_default",
-                        lambda d, i: {"t_pass": True, "t_keep": True})
+                        lambda d, i, **kw: {"t_pass": True, "t_keep": True})
+    import exp_req_16_env as env
+    monkeypatch.setattr(env, "setup_env", lambda seed_dir, **kw: seed_dir / ".venv" / "bin" / "python")
+    monkeypatch.setattr(env, "validate_env", lambda seed_dir, inst: {"valid": True})
     seen = {}
 
     def fake_hermes(argv, *, cwd, timeout_s):

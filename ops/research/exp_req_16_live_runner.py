@@ -15,8 +15,10 @@ come from the dataset at fire time. The engine is an injected callable
 (task dict -> {test_name: bool}); the default engine fails closed.
 With --live the engine is the Hermes Agent driver
 (`exp_req_16_hermes_driver.make_engine`): `hermes -p coder -z` in
-the seed dir, then the test patch applied and the instance's
-`eval_script` run for FAIL_TO_PASS / PASS_TO_PASS outcomes.
+the seed dir, then the test patch applied and FAIL_TO_PASS /
+PASS_TO_PASS run (eval_script if the record carries one, else
+pytest-direct in the per-instance venv, built and validated at
+`base_commit` first).
 Exit codes: 0 = passed, 1 = judged failed, 2 = infra (the
 tuning-run contract distinguishes infra from task failure).
 Fixture engines exercise the full plumbing with zero model calls.
@@ -47,10 +49,10 @@ def load_tuning_ids(manifest_path: Path = MANIFEST) -> set[str]:
 
 def _unwired_engine(task: dict) -> dict:
     raise RuntimeError(
-        "default engine is unwired: the Hermes Agent driver "
-        "(hermes -p coder -z in the seed dir + FAIL_TO_PASS/PASS_TO_PASS "
-        "test execution) is not built yet; this runner accepts an "
-        "injected engine for fixture tests")
+        "default engine is unwired: pass --live for the Hermes Agent "
+        "driver (hermes -p coder -z in the seed dir + FAIL_TO_PASS/"
+        "PASS_TO_PASS test execution), or inject an engine for fixture "
+        "tests")
 
 
 def run_instance(instance_id: str, *, engine: Engine = _unwired_engine,
@@ -72,13 +74,33 @@ def run_instance(instance_id: str, *, engine: Engine = _unwired_engine,
         task = prepare_task(record, seed_root or Path("/tmp/exp-req-16-seeds"),
                             url=url)
         if live:
+            from exp_req_16_env import (EnvError, env_preset_for,
+                                        setup_env, validate_env)
             from exp_req_16_hermes_driver import make_engine, run_tests_default
 
-            venv_python = Path(task["source_path"]) / ".venv" / "bin" / "python"
+            seed_dir = Path(task["source_path"])
+            # Build + validate the per-instance env in the fresh seed
+            # BEFORE Hermes edits anything. An invalid env is infra,
+            # never a judged failure (fail-closed).
+            try:
+                setup_env(seed_dir, **env_preset_for(record.instance_id))
+                report = validate_env(seed_dir, record)
+            except Exception as exc:  # EnvError is the contract; any
+                print(f"env setup/validation failed for "
+                      f"{record.instance_id}: {exc}", file=sys.stderr)
+                return "infra", False
+            if not report["valid"]:
+                print(f"env validation invalid for {record.instance_id}: "
+                      f"F2P {report['fail_to_pass_failed']}/"
+                      f"{report['fail_to_pass_total']} failed, "
+                      f"P2P {report['pass_to_pass_passing']}/"
+                      f"{report['pass_to_pass_total']} passing",
+                      file=sys.stderr)
+                return "infra", False
+            venv_python = seed_dir / ".venv" / "bin" / "python"
             engine = make_engine(
                 record, hermes_runner=hermes_runner,
-                run_tests=run_tests_default,
-                python=str(venv_python) if venv_python.is_file() else None)
+                run_tests=run_tests_default, python=str(venv_python))
         outcomes = engine(task)
         return "valid", evaluate(record, outcomes).resolved
     except Exception:

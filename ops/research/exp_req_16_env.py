@@ -60,6 +60,29 @@ def _step(runner: Runner, argv: list[str], cwd: str, timeout_s: int,
         raise EnvError(f"{what} exited {proc.returncode}: {tail}")
 
 
+# Era presets for the first live smokes. An unpinned `pip install -e .`
+# resolves TODAY's dependency majors, which break era-pinned code
+# (Flask 2.3 + Werkzeug 3.x errors at fixture setup). `python` is the
+# interpreter the instance's era supports; `pins` constrain the
+# editable install's deps. Unknown instances get the bare default
+# (python3.12, no pins) and validate_env is the gate that decides.
+_UV_PY311 = (Path.home() / ".local/share/uv/python"
+             / "cpython-3.11.15-linux-x86_64-gnu" / "bin" / "python3.11")
+
+ENV_PRESETS: dict[str, dict] = {
+    "pallets__flask-5014": {
+        "python": str(_UV_PY311),
+        "pins": ("Werkzeug>=2.3.3,<3.0", "Jinja2>=3.1.2,<4.0",
+                 "itsdangerous>=2.1.2,<3.0", "click>=8.1.3,<9.0",
+                 "blinker>=1.6.2,<2.0", "MarkupSafe>=2.1.1,<3.0"),
+    },
+}
+
+
+def env_preset_for(instance_id: str) -> dict:
+    return ENV_PRESETS.get(instance_id, {})
+
+
 def setup_env(seed_dir: str | Path, *, python: str = "python3.12",
               test_deps: tuple[str, ...] = ("pytest>=7,<9",),
               pins: tuple[str, ...] = (),
