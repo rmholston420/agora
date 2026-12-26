@@ -1295,6 +1295,31 @@ directional only: v7 ran on the ADR-0089 merged primary
 - **EXP REQ 10 P2-hard fire frozen**: 3×3, seed 20261225, success
   = mean overshoot < 0.418 baseline (`exp-req-10-p2-hard-fire-plan-2026-12-25.md`).
 
+### Dec 25 deltas III (preflight enforcement, EXP REQ 16 unblocked)
+
+- **EXP REQ 13 burns are now preflight-gated**: `burn(--live)` runs
+  the fail-closed 9-check preflight and refuses on any red check;
+  fixture/harness tests opt out explicitly. EXP REQ 14's `main()`
+  already refused on red — verified, not rebuilt.
+- **EXP REQ 16 Blocker 1 closed in fixture form**: SWE-bench instance
+  adapter (`exp_req_16_instance_adapter.py`: instance → engine task
+  dict, fail-closed FAIL_TO_PASS/PASS_TO_PASS evaluation) and seed
+  materializer (`exp_req_16_seed.py`: clone + exact `base_commit`
+  checkout, half-seeds removed, verified against a local bare repo).
+  Remaining fire work is the container runner + test-execution
+  harness only — no engine build needed.
+- **EXP REQ 10 P2-hard fire is executable as frozen**: `agent_overshoot
+  --live --draws 3 --agent-cmd hermes_agent_p2hard.py` under
+  `EXP_REQ_10_LIVE=1` + `:8090` health check; a new diff guard proves
+  the variant differs from the frozen adapter only by the hardening
+  sentence, only on P2.
+- **Claim-routed verification is a null result on the frozen Leg 2
+  corpus**: 171 papers, zero with conflicting single-polarity
+  passages (fixture fire over 182 claims, 0 verification calls) —
+  the mechanism is built and gated, but this corpus offers it
+  nothing to route. A live fire needs a corpus with genuine
+  same-paper polarity conflicts.
+
 ---
 
 *Drafting note: this paper is written from repository state at 2026-12-11 and
