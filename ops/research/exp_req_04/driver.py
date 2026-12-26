@@ -261,6 +261,7 @@ def main() -> None:
                 f"cited={d.record.cited_passage_ids}"
             )
     if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out).write_text(
             json.dumps(
                 {
