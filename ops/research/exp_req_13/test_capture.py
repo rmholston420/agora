@@ -44,3 +44,37 @@ def test_import_transcript(tmp_path: Path):
     events = import_transcript(str(src), log)
     assert events[0].kind is NavKind.EXACT
     assert len(load_log(log)) == 1
+
+
+def _rec(tool, args, **kw):
+    return {"tool": tool, "arguments": args, "success": True, "session_id": "s1",
+            "condition": "baseline", "duration_ms": 10.0, **kw}
+
+
+def test_fused_index_consult_then_live_reread_shallow(tmp_path):
+    records = [
+        _rec("read_file", {"path": "INDEX.md"}),
+        _rec("read_file", {"path": "backend/src/agora/contracts/lifecycle.py"}),
+    ]
+    events = capture(records, str(tmp_path / "nav.jsonl"))
+    assert events[0].kind is NavKind.FUSED
+    assert events[0].reanchor_depth is ReAnchorDepth.SHALLOW
+    assert events[1].kind is NavKind.EXACT
+
+
+def test_fused_deep_when_git_check_follows_reread(tmp_path):
+    records = [
+        _rec("search_files", {"pattern": "INDEX.md"}),
+        _rec("read_file", {"path": "backend/src/agora/services/composition.py"}),
+        _rec("terminal", {"command": "git log --oneline -3"}),
+    ]
+    events = capture(records, str(tmp_path / "nav.jsonl"))
+    assert events[0].kind is NavKind.FUSED
+    assert events[0].reanchor_depth is ReAnchorDepth.DEEP
+
+
+def test_index_consult_without_reread_stays_exact(tmp_path):
+    records = [_rec("read_file", {"path": "INDEX.md"})]
+    events = capture(records, str(tmp_path / "nav.jsonl"))
+    assert events[0].kind is NavKind.EXACT
+    assert events[0].reanchor_depth is ReAnchorDepth.NONE

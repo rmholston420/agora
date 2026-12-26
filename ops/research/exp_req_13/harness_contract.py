@@ -32,7 +32,7 @@ import sys
 from pathlib import Path
 
 REQUIRED_KEYS = {"tool", "arguments"}
-OPTIONAL_KEYS = {"duration_ms", "success", "session_id", "condition", "reanchor_depth", "stale"}
+OPTIONAL_KEYS = {"duration_ms", "success", "session_id", "condition", "reanchor_depth", "stale", "timestamp"}
 
 
 class TranscriptError(ValueError):

@@ -13,7 +13,18 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime
 from pathlib import Path
+
+
+def _parse_ts(value) -> datetime | None:
+    """Parse an ISO-8601 trace timestamp (``Z`` suffix ok); None if unusable."""
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))  # noqa: FURB162 — Z handling for py<3.11
+    except ValueError:
+        return None
 
 _NONZERO_EXIT = re.compile(r"exit(?:\s|=)\s*[1-9]\d*")
 
@@ -38,10 +49,14 @@ def convert_trace(trace_path: str, out_path: str, *, condition: str = "baseline"
     """
     pending: list[tuple[str, dict]] = []  # (tool_use id, record) in call order
     results: dict[str, str] = {}
+    first_ts: datetime | None = None
     for line in Path(trace_path).read_text(encoding="utf-8").splitlines():
         if not line.strip():
             continue
         obj = json.loads(line)
+        ts = _parse_ts(obj.get("timestamp"))
+        if first_ts is None:
+            first_ts = ts
         for block in _blocks(obj.get("message", {})):
             if block.get("type") == "tool_result":
                 results[str(block.get("tool_use_id", ""))] = _result_text(block.get("content", ""))
@@ -54,6 +69,7 @@ def convert_trace(trace_path: str, out_path: str, *, condition: str = "baseline"
                             "arguments": block.get("input") or {},
                             "session_id": str(obj.get("sessionId", "")),
                             "condition": condition,
+                            "timestamp": ts.isoformat() if ts else None,
                         },
                     )
                 )
@@ -61,6 +77,13 @@ def convert_trace(trace_path: str, out_path: str, *, condition: str = "baseline"
     for call_id, record in pending:
         text = results.get(call_id, "")
         record["success"] = not bool(_NONZERO_EXIT.search(text))
+        # duration_ms: time from the trace's first line (the prompt) to this
+        # tool_use — the first event's value is TTFF (time to first file).
+        ts = _parse_ts(record.get("timestamp"))
+        record["duration_ms"] = (
+            (ts - first_ts).total_seconds() * 1000.0
+            if ts and first_ts else 0.0
+        )
         records.append(record)
     Path(out_path).write_text(
         "".join(json.dumps(r) + "\n" for r in records), encoding="utf-8"

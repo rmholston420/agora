@@ -34,6 +34,29 @@ def test_convert_trace_pairs_tool_results_and_success(tmp_path):
     assert len(out.read_text().splitlines()) == 2
 
 
+def test_convert_trace_duration_ms_from_first_line(tmp_path):
+    lines = [
+        {"sessionId": "s1", "timestamp": "2026-12-26T20:00:00.000Z",
+         "message": {"content": [{"type": "text", "text": "prompt"}]}},
+        {"sessionId": "s1", "timestamp": "2026-12-26T20:00:12.500Z",
+         "message": {"content": [
+             {"type": "tool_use", "id": "c1", "name": "read_file", "input": {"path": "/x"}},
+         ]}},
+        {"sessionId": "s1", "timestamp": "2026-12-26T20:00:13.000Z",
+         "message": {"content": [
+             {"type": "tool_result", "tool_use_id": "c1", "content": "ok"},
+         ]}},
+        {"sessionId": "s1", "timestamp": "2026-12-26T20:00:20.000Z",
+         "message": {"content": [
+             {"type": "tool_use", "id": "c2", "name": "read_file", "input": {"path": "/y"}},
+         ]}},
+    ]
+    records = convert_trace(_trace(tmp_path, lines), str(tmp_path / "t.jsonl"))
+    assert records[0]["duration_ms"] == 12500.0  # prompt -> first tool_use (TTFF)
+    assert records[1]["duration_ms"] == 20000.0
+    assert records[0]["timestamp"] == "2026-12-26T20:00:12.500000+00:00"
+
+
 def test_real_export_probe():
     """Smoke against the verified real export (skipped if absent)."""
     import pytest

@@ -78,3 +78,18 @@ def test_run_grid_stamps_all_conditions(repo, tmp_path):
     assert all(r["tool"] == "search_files" and r["success"] for r in records)
     # workspaces cleaned up after each condition
     assert not (tmp_path / "runs/baseline").exists()
+
+
+def test_prepare_workspace_plants_index(repo, tmp_path):
+    from exp_req_13.variants import _outcomes_from_records
+    ws = prepare_workspace("baseline", repo, tmp_path / "base")
+    assert (ws / "INDEX.md").is_file()
+    assert "lifecycle.py" in (ws / "INDEX.md").read_text()
+    ws_stale = prepare_workspace("stale-index+generated", repo, tmp_path / "stale")
+    assert "stale snapshot" in (ws_stale / "INDEX.md").read_text()
+    recs = [
+        {"session_id": "s1", "tool": "read_file", "success": True},
+        {"session_id": "s1", "tool": "write_file", "success": True},
+        {"session_id": "s2", "tool": "terminal", "success": True},
+    ]
+    assert _outcomes_from_records(recs) == {"s1": (True, True), "s2": (False, False)}

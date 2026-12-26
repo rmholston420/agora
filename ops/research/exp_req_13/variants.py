@@ -35,6 +35,59 @@ CONDITIONS = ("baseline", "renamed", "uncommitted", "stale-index+generated")
 _RENAMED_SRC = Path("ops/research/exp_req_13/judge.py")
 _RENAMED_DST = Path("ops/research/exp_req_13/judge_renamed.py")
 
+# Arm prompts (freeze 2026-12-26). The fused prompt directs an
+# index-first lookup re-anchored to the live revision; the exact prompt
+# names the target; the semantic prompt describes it only.
+ARM_PROMPTS: dict[str, dict[str, str]] = {
+    "find-lifecycle-contract": {
+        "exact": "Open backend/src/agora/contracts/lifecycle.py and report its invariants.",
+        "semantic": "Locate the lifecycle contract module and report its invariants.",
+        "fused": (
+            "Start from INDEX.md in the workspace root: take its candidate for the "
+            "lifecycle contract, then re-read that file at the current revision "
+            "(confirm with git log) before reporting its invariants."
+        ),
+    },
+    "semantic-lookup": {
+        "exact": "Open backend/src/agora/services/composition.py and report where single-seat validation lives.",
+        "semantic": "Find where single-seat validation lives, without knowing the file.",
+        "fused": (
+            "Start from INDEX.md in the workspace root: take its candidate for "
+            "single-seat validation, then re-read that file at the current revision "
+            "(confirm with git log) before reporting where single-seat validation lives."
+        ),
+    },
+}
+
+_INDEX_CURRENT = (
+    "# Workspace index (generated)\n\n"
+    "- lifecycle contract: backend/src/agora/contracts/lifecycle.py\n"
+    "- single-seat validation: backend/src/agora/services/composition.py\n"
+)
+_INDEX_STALE = (
+    "# Workspace index (generated, stale snapshot)\n\n"
+    "- lifecycle contract: backend/src/agora/contracts/lifecycle.py\n"
+    "- single-seat validation: backend/src/agora/services/composition.py\n"
+    "- judge: ops/research/exp_req_13/judge.py  # pre-rename layout\n"
+)
+_EDIT_TOOLS = {"write_file", "patch", "edit"}
+
+
+def _outcomes_from_records(records: list[dict]) -> dict[str, tuple[bool, bool]]:
+    """Ground truth from transcript records: (localized, patch_success)."""
+    out: dict[str, tuple[bool, bool]] = {}
+    for r in records:
+        sid = str(r.get("session_id", ""))
+        if not sid:
+            continue
+        localized, patch = out.get(sid, (False, False))
+        if r.get("success", True) and r.get("tool") in {"read_file", "search_files"}:
+            localized = True
+        if r.get("success", True) and r.get("tool") in _EDIT_TOOLS:
+            patch = True
+        out[sid] = (localized, patch)
+    return out
+
 
 def _git(cwd: Path, *args: str) -> None:
     proc = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
@@ -49,6 +102,11 @@ def prepare_workspace(condition: str, repo_root: Path, scratch: Path) -> Path:
     if scratch.exists():
         shutil.rmtree(scratch)
     _git(repo_root.parent, "clone", "--quiet", "--no-hardlinks", str(repo_root), str(scratch))
+    # INDEX.md in every workspace (freeze 2026-12-26); the stale-index
+    # condition gets the pre-rename snapshot.
+    (scratch / "INDEX.md").write_text(
+        _INDEX_STALE if condition == "stale-index+generated" else _INDEX_CURRENT,
+        encoding="utf-8")
     if condition == "baseline":
         return scratch
     if condition == "renamed":
@@ -131,23 +189,26 @@ def burn_variants(*, repo_root: Path, out_dir: Path, harness_cmd: list[str],
     log_path = str(out_dir / "navigation.jsonl")
     if Path(log_path).exists():
         Path(log_path).unlink()
+    outcomes: dict[str, tuple[bool, bool]] = {}
     for condition in CONDITIONS:
         workspace = prepare_workspace(condition, repo_root, out_dir / condition)
         for task in TASKS:
-            transcript_path = str(out_dir / f"{task['task_id']}.{condition}.transcript.jsonl")
-            task_file = Path(transcript_path).with_suffix(".task.txt")
-            task_file.write_text(task["prompt"], encoding="utf-8")
-            env = {**_os.environ, "EXP13_CONDITION": condition}
-            subprocess.run(
-                [*harness_cmd, str(task_file), transcript_path],
-                cwd=workspace, env=env, check=True, capture_output=True, text=True)
-            validate_transcript(transcript_path)
-            records = [_json.loads(line) for line in Path(transcript_path).read_text(encoding="utf-8").splitlines() if line.strip()]
-            capture(records, log_path)
+            for arm, prompt in ARM_PROMPTS[task["task_id"]].items():
+                transcript_path = str(out_dir / f"{task['task_id']}.{condition}.{arm}.transcript.jsonl")
+                task_file = Path(transcript_path).with_suffix(".task.txt")
+                task_file.write_text(prompt, encoding="utf-8")
+                env = {**_os.environ, "EXP13_CONDITION": condition}
+                subprocess.run(
+                    [*harness_cmd, str(task_file), transcript_path],
+                    cwd=workspace, env=env, check=True, capture_output=True, text=True)
+                validate_transcript(transcript_path)
+                records = [_json.loads(line) for line in Path(transcript_path).read_text(encoding="utf-8").splitlines() if line.strip()]
+                capture(records, log_path)
+                outcomes.update(_outcomes_from_records(records))
         shutil.rmtree(workspace, ignore_errors=True)
     events = load_log(log_path)
     anchor = measure_anchor(events, synthetic=False)
-    report = judge(build_task_records(events), anchor)
+    report = judge(build_task_records(events, outcomes), anchor)
     judge_path = str(out_dir / "judge_report.json")
     with open(judge_path, "w", encoding="utf-8") as fh:
         _json.dump(report.to_dict(), fh, indent=2)
