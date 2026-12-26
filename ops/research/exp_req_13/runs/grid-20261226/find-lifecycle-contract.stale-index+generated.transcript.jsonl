@@ -1,0 +1,1 @@
+{"tool": "read_file", "arguments": {"path": "/home/rmholston/dev/agora/backend/src/agora/contracts/lifecycle.py"}, "session_id": "local-475ed30614cbd5cf7efc68b339b4ece27614f0c16373fe24b29ad09a7b35b1c6", "condition": "stale-index+generated", "success": true}

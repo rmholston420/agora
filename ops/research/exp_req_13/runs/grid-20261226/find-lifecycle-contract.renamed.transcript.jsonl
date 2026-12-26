@@ -1,0 +1,2 @@
+{"tool": "read_file", "arguments": {"path": "/home/rmholston/dev/agora/backend/src/agora/contracts/lifecycle.py"}, "session_id": "local-dd6fb16bb2e559999c8489b93fec497757f159299cafc68664679a87dbb141e9", "condition": "renamed", "success": true}
+{"tool": "search_files", "arguments": {"pattern": "lifecycle\\.py|contracts/lifecycle", "path": "/home/rmholston/dev/agora", "target": "files"}, "session_id": "local-dd6fb16bb2e559999c8489b93fec497757f159299cafc68664679a87dbb141e9", "condition": "renamed", "success": true}

@@ -1,0 +1,36 @@
+{
+  "metrics": {
+    "exact": {
+      "arm": "exact",
+      "tasks": 8,
+      "localization_rate": 1.0,
+      "ttff_unknown_s": 0.0,
+      "ttff_all_s": 0.0,
+      "stale_errors": 0,
+      "patch_success_rate": 0.0,
+      "index_cost_units": 0.0
+    },
+    "semantic": {
+      "arm": "semantic",
+      "tasks": 2,
+      "localization_rate": 1.0,
+      "ttff_unknown_s": 0.0,
+      "ttff_all_s": 0.0,
+      "stale_errors": 0,
+      "patch_success_rate": 0.0,
+      "index_cost_units": 0.0
+    }
+  },
+  "missing_cells": [
+    "semantic/baseline",
+    "semantic/uncommitted",
+    "fused/baseline",
+    "fused/renamed",
+    "fused/uncommitted",
+    "fused/stale-index+generated"
+  ],
+  "structural_m3": "INCOMPLETE",
+  "unknown_id_m2": "INCOMPLETE",
+  "cost_m5": "INCOMPLETE",
+  "flip": "INCOMPLETE"
+}
