@@ -1,8 +1,9 @@
 """EXP REQ 16 — seed-dir materializer (last Blocker 1 piece).
 
-The mini-swe-agent engine's `prepare()` requires `task["source_path"]`
-to be an existing directory holding the repo at the instance's
-`base_commit`. This module materializes that directory:
+The Hermes Agent driver runs `hermes -p coder -z <prompt>` with
+cwd at `task["source_path"]`, so that directory must be an
+existing repo checked out at the instance's `base_commit`. This
+module materializes it:
 
   git clone --no-checkout <url> <seed_dir>
   git -C <seed_dir> checkout <base_commit>
@@ -61,6 +62,6 @@ def materialize_seed(instance: Instance, seed_root: str | Path, *,
 
 def prepare_task(instance: Instance, seed_root: str | Path, *,
                  url: str | None = None) -> dict:
-    """Materialize the seed dir and return the engine task dict."""
+    """Materialize the seed dir and return the driver task dict."""
     seed_dir = materialize_seed(instance, seed_root, url=url)
     return instance_to_task(instance, seed_dir)

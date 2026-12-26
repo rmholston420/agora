@@ -1,17 +1,19 @@
 """EXP REQ 16 — SWE-bench instance adapter + evaluation core.
 
 Unblocks the tuning-run fire (Blocker 1, surveyed 2026-12-25):
-maps a SWE-bench instance (JSONL record) onto the frozen
-mini-swe-agent engine's task contract (`task_id`, `prompt`,
-`source_path`), and evaluates a finished run from per-test
-pass/fail outcomes using FAIL_TO_PASS / PASS_TO_PASS.
+maps a SWE-bench instance (JSONL record) onto the Hermes Agent
+driver's task contract (`task_id`, `prompt`, `source_path`), and
+evaluates a finished run from per-test pass/fail outcomes using
+FAIL_TO_PASS / PASS_TO_PASS.
+
+Agora's only agent is Hermes Agent — no OpenHands, no mini-swe.
+The driver runs `hermes -p coder -z <prompt>` with cwd at the seed
+dir (same harness pattern as EXP REQ 13), then applies the test
+patch and runs FAIL_TO_PASS / PASS_TO_PASS in that dir.
 
 Pure functions only: no containers, no GPU, no model calls. The
-engine itself (`mcl-lab/src/mcl/adapters/mini_swe_engine.py`)
-takes the task dict, seeds `source_path`, and writes `prompt` to
-`.mcl_task.txt`. The seed dir must contain the repo at
-`base_commit`; materializing it is the caller's job (fixture here
-uses a synthetic dir).
+seed dir must contain the repo at `base_commit`; materializing it
+is the caller's job (fixture here uses a synthetic dir).
 """
 from __future__ import annotations
 
@@ -55,9 +57,9 @@ def load_instance(record: dict) -> Instance:
 
 
 def instance_to_task(instance: Instance, seed_dir: str | Path) -> dict:
-    """Engine task dict. `source_path` is the seed dir the engine
-    `prepare()` validates; `prompt` is the problem statement with
-    the SWE-bench conventions stated explicitly."""
+    """Hermes-driver task dict. `source_path` is the seed dir the
+    driver runs `hermes -p coder -z` in; `prompt` is the problem
+    statement with the SWE-bench conventions stated explicitly."""
     return {
         "task_id": instance.instance_id,
         "source_path": str(seed_dir),

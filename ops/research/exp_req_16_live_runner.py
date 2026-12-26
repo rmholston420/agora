@@ -12,12 +12,12 @@ else = infra failure. This module does every Agora-side step:
 The frozen manifest pins only identity fields (instance_id, repo,
 base_commit, version) — problem_statement / FAIL_TO_PASS / PASS_TO_PASS
 come from the dataset at fire time. The engine is an injected callable
-(task dict -> {test_name: bool}); the default engine fails closed: the
-real MiniSweEngine lifecycle (prepare -> start -> stream_events ->
-collect_candidate -> finalize, podman container) lives in mcl-lab's
-experiment_runner and is invoked from there; this runner must not
-reimplement it. Fixture engines exercise the full plumbing with zero
-containers.
+(task dict -> {test_name: bool}); the default engine fails closed.
+The real engine is a Hermes Agent driver — `hermes -p coder -z`
+in the seed dir, then apply the test patch and run
+FAIL_TO_PASS / PASS_TO_PASS — not built yet, and Agora uses no
+other agent (no OpenHands, no mini-swe). Fixture engines exercise
+the full plumbing with zero model calls.
 """
 from __future__ import annotations
 
@@ -45,9 +45,10 @@ def load_tuning_ids(manifest_path: Path = MANIFEST) -> set[str]:
 
 def _unwired_engine(task: dict) -> dict:
     raise RuntimeError(
-        "default engine is unwired: run the MiniSweEngine lifecycle via "
-        "mcl-lab experiment_runner; this runner accepts an injected "
-        "engine for fixture tests")
+        "default engine is unwired: the Hermes Agent driver "
+        "(hermes -p coder -z in the seed dir + FAIL_TO_PASS/PASS_TO_PASS "
+        "test execution) is not built yet; this runner accepts an "
+        "injected engine for fixture tests")
 
 
 def run_instance(instance_id: str, *, engine: Engine = _unwired_engine,

@@ -1,3 +1,5 @@
+> **CORRECTED 2026-12-26 (operator): Agora uses only Hermes Agent. No OpenHands, no mini-swe, no mcl-lab engine. The agent for EXP REQ 16 is `hermes -p coder -z` run in the seeded repo dir (same harness pattern as EXP REQ 13), followed by FAIL_TO_PASS/PASS_TO_PASS test execution. The mcl-lab framing below is superseded — only the seed materialization, instance adapter, and evaluation core carry over. Remaining build: the Hermes driver + per-repo test execution.**
+
 # EXP REQ 16 — SWE-bench harness integration plan (2026-12-24)
 
 Problem: tuning instances are SWE-bench entries (`repo`,
