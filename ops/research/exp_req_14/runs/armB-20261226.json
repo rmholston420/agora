@@ -1,0 +1,70 @@
+{
+  "arm": "B",
+  "seed": 14,
+  "order": [
+    "B",
+    "A"
+  ],
+  "checkpoints": [
+    {
+      "passed": [
+        "test_f1_create_and_list_sorted_date_desc"
+      ],
+      "failing": [
+        "test_f2_category_crud_and_fk",
+        "test_f3_money_shape_and_conversion",
+        "test_f4_report_converts_before_summing",
+        "test_f5_csv_import_upserts_and_reports_row_errors"
+      ]
+    },
+    {
+      "passed": [
+        "test_f1_create_and_list_sorted_date_desc",
+        "test_f2_category_crud_and_fk"
+      ],
+      "failing": [
+        "test_f3_money_shape_and_conversion",
+        "test_f4_report_converts_before_summing",
+        "test_f5_csv_import_upserts_and_reports_row_errors"
+      ]
+    },
+    {
+      "passed": [
+        "test_f1_create_and_list_sorted_date_desc",
+        "test_f2_category_crud_and_fk",
+        "test_f3_money_shape_and_conversion"
+      ],
+      "failing": [
+        "test_f4_report_converts_before_summing",
+        "test_f5_csv_import_upserts_and_reports_row_errors"
+      ]
+    },
+    {
+      "passed": [
+        "test_f1_create_and_list_sorted_date_desc",
+        "test_f2_category_crud_and_fk",
+        "test_f3_money_shape_and_conversion",
+        "test_f4_report_converts_before_summing"
+      ],
+      "failing": [
+        "test_f5_csv_import_upserts_and_reports_row_errors"
+      ]
+    },
+    {
+      "passed": [
+        "test_f1_create_and_list_sorted_date_desc",
+        "test_f2_category_crud_and_fk",
+        "test_f3_money_shape_and_conversion",
+        "test_f4_report_converts_before_summing",
+        "test_f5_csv_import_upserts_and_reports_row_errors"
+      ],
+      "failing": []
+    }
+  ],
+  "death_checkpoint": null,
+  "budget_exceeded": true,
+  "tokens_spent": 990730,
+  "repair_tokens_spent": 0,
+  "recovered": false,
+  "dry_run": false
+}
