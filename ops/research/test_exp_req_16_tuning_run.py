@@ -5,7 +5,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from exp_req_16_tuning_run import (  # noqa: E402
+from exp_req_16_tuning_run import (
     assert_tuning_only,
     fixture_runner,
     load_tuning,
@@ -52,3 +52,22 @@ def test_infra_not_retried():
 
     run = run_tuning(broken, tuning=[{"instance_id": "x__y-1"}])
     assert run.results[0].bucket == "infra" and run.results[0].attempts == 1
+
+
+def test_on_result_fires_once_per_instance_in_order():
+    seen = []
+    run = run_tuning(lambda inst: ("valid", True),
+                     tuning=[{"instance_id": "a__b-1"}, {"instance_id": "c__d-2"}],
+                     on_result=seen.append)
+    assert [r.instance_id for r in seen] == ["a__b-1", "c__d-2"]
+    assert seen == run.results
+
+
+def test_on_result_fires_for_infra_and_task_failure():
+    by_id = {"a__b-1": ("infra", False), "c__d-2": ("task-failure", False)}
+    seen = []
+    run_tuning(lambda inst: by_id[inst["instance_id"]],
+               tuning=[{"instance_id": "a__b-1"}, {"instance_id": "c__d-2"}],
+               max_attempts=1, on_result=seen.append)
+    assert [(r.instance_id, r.bucket) for r in seen] == [
+        ("a__b-1", "infra"), ("c__d-2", "task-failure")]

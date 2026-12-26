@@ -3,10 +3,10 @@
 Runs the frozen 30-instance tuning set under each of the 3
 compute-matched configs and produces the local-30 pass rates that
 `exp_req_16_rho.compute_rho` consumes. The config identities
-themselves are mcl-lab container-arm runners (scope Blocker 1) and
-are injected as per-config runner callables; this module never
-names a method, never opens the sealed held-out file, and never
-pre-commits a rho default (scope Blocker 3).
+themselves are Hermes Agent runners (single `--reasoning` axis,
+see `exp_req_16_configs`) injected as per-config runner callables;
+this module never names a method, never opens the sealed held-out
+file, and never pre-commits a rho default (scope Blocker 3).
 
 Fixture mode (default): deterministic per-config runners derived
 from the instance hash, so the plumbing (30 instances x 3 configs,
