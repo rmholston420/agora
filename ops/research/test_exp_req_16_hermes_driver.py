@@ -1,0 +1,123 @@
+"""Hermes driver tests — fakes only, zero model calls, zero GPU."""
+import subprocess
+
+import pytest
+
+from exp_req_16_hermes_driver import (
+    HermesRunError, TestExecutionError, apply_test_patch, capture_patch,
+    make_engine, run_hermes,
+)
+from exp_req_16_instance_adapter import evaluate, instance_to_task, load_instance
+from exp_req_16_seed import materialize_seed
+
+
+def _git(*args, cwd, env_extra=None):
+    import os
+    env = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
+           "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t",
+           "PATH": "/usr/bin:/bin"}
+    if env_extra:
+        env.update(env_extra)
+    return subprocess.run(["git", *args], cwd=str(cwd), check=True,
+                          capture_output=True, text=True, env=env)
+
+
+@pytest.fixture
+def seeded(tmp_path):
+    """Materialized seed at base_commit (v1), via a local bare repo."""
+    src = tmp_path / "src"
+    src.mkdir()
+    _git("init", "-q", "-b", "main", cwd=src)
+    (src / "version.txt").write_text("v1\n")
+    _git("add", ".", cwd=src)
+    _git("commit", "-q", "-m", "v1", cwd=src)
+    base = subprocess.run(["git", "rev-parse", "HEAD"], cwd=str(src),
+                          capture_output=True, text=True).stdout.strip()
+    bare = tmp_path / "repo.git"
+    subprocess.run(["git", "clone", "-q", "--bare", str(src), str(bare)],
+                   check=True, capture_output=True, text=True)
+    inst = load_instance({
+        "instance_id": "owner__repo-1", "repo": "owner/repo",
+        "base_commit": base, "problem_statement": "Fix it.",
+        "FAIL_TO_PASS": ["t1"], "PASS_TO_PASS": ["t0"]})
+    seed = materialize_seed(inst, tmp_path / "seeds", url=str(bare))
+    return inst, seed
+
+
+def _fake_hermes_fix(argv, *, cwd, timeout_s):
+    """Pretend Hermes fixed the issue: v1 -> v2 in version.txt."""
+    assert argv[:3] == ["hermes", "-p", "coder"]
+    assert argv[3] == "-z"
+    open(f"{cwd}/version.txt", "w").write("v2\n")
+    return subprocess.CompletedProcess(argv, 0, stdout="done", stderr="")
+
+
+def _fake_hermes_fail(argv, *, cwd, timeout_s):
+    return subprocess.CompletedProcess(argv, 1, stdout="", stderr="boom")
+
+
+def test_run_hermes_nonzero_is_infra(seeded):
+    _, seed = seeded
+    with pytest.raises(HermesRunError, match="exited 1"):
+        run_hermes("Fix it.", cwd=str(seed), runner=_fake_hermes_fail)
+
+
+def test_capture_patch_shows_agent_diff(seeded):
+    _, seed = seeded
+    (seed / "version.txt").write_text("v2\n")
+    diff = capture_patch(seed)
+    assert "-v1" in diff and "+v2" in diff
+
+
+def test_apply_test_patch_real(seeded, tmp_path):
+    _, seed = seeded
+    # Build a test patch from a scratch clone: add a test file.
+    scratch = tmp_path / "scratch"
+    subprocess.run(["git", "clone", "-q", str(seed), str(scratch)],
+                   check=True, capture_output=True, text=True)
+    (scratch / "test_new.txt").write_text("test\n")
+    _git("add", ".", cwd=scratch)
+    _git("commit", "-q", "-m", "test", cwd=scratch)
+    patch = subprocess.run(["git", "format-patch", "-1", "--stdout"],
+                           cwd=str(scratch), capture_output=True,
+                           text=True).stdout
+    apply_test_patch(seed, patch)
+    assert (seed / "test_new.txt").read_text() == "test\n"
+
+
+def test_apply_test_patch_failure_is_infra(seeded):
+    _, seed = seeded
+    with pytest.raises(TestExecutionError, match="git apply"):
+        apply_test_patch(seed, "not a patch\n")
+
+
+def test_make_engine_end_to_end_with_fakes(seeded):
+    inst, seed = seeded
+    task = instance_to_task(inst, seed)
+    seen = {}
+
+    def fake_tests(seed_dir, instance):
+        seen["seed_dir"] = seed_dir
+        assert (seed / "version.txt").read_text() == "v2\n"  # agent ran first
+        return {"t1": True, "t0": True}
+
+    engine = make_engine(inst, hermes_runner=_fake_hermes_fix,
+                         run_tests=fake_tests)
+    outcomes = engine(task)
+    assert outcomes == {"t1": True, "t0": True}
+    assert evaluate(inst, outcomes).resolved
+
+
+def test_make_engine_default_run_tests_fails_closed(seeded):
+    inst, seed = seeded
+    engine = make_engine(inst, hermes_runner=_fake_hermes_fix)
+    with pytest.raises(TestExecutionError, match="run_tests is unwired"):
+        engine(instance_to_task(inst, seed))
+
+
+def test_make_engine_hermes_failure_propagates(seeded):
+    inst, seed = seeded
+    engine = make_engine(inst, hermes_runner=_fake_hermes_fail,
+                         run_tests=lambda d, i: {"t1": True, "t0": True})
+    with pytest.raises(HermesRunError):
+        engine(instance_to_task(inst, seed))

@@ -1,0 +1,112 @@
+"""EXP REQ 16 — Hermes Agent driver (the live engine).
+
+Agora's only agent is Hermes Agent. The engine contract from
+`exp_req_16_live_runner` is `task dict -> {test_name: bool}`; this
+module implements it with Hermes, not any external coding agent:
+
+  1. run `hermes -p coder -z <prompt>` with cwd at task["source_path"]
+     (the seeded repo at base_commit) — same harness pattern as
+     EXP REQ 13's hermes_harness;
+  2. apply the instance's test patch (fail-closed on apply error);
+  3. run FAIL_TO_PASS / PASS_TO_PASS tests via an injected
+     `run_tests` callable and return per-test outcomes.
+
+The default `run_tests` fails closed: per-repo test invocation is
+SWE-bench eval-script territory and must never be guessed — a wrong
+test command silently manufactures PASS/FAIL. Supply a real
+run_tests at fire time; fixture tests inject fakes.
+
+Hermes failures (nonzero exit / timeout) raise HermesRunError so the
+live runner buckets the instance as infra, not as a judged failure.
+"""
+from __future__ import annotations
+
+import subprocess
+import tempfile
+from pathlib import Path
+from typing import Callable
+
+from exp_req_16_instance_adapter import Instance
+
+HermesRunner = Callable[..., "subprocess.CompletedProcess"]
+RunTests = Callable[[str, Instance], dict]  # (seed_dir, instance) -> {test: bool}
+
+
+class HermesRunError(RuntimeError):
+    """Hermes did not complete the task (infra, not a judged fail)."""
+
+
+class TestExecutionError(RuntimeError):
+    """Test patch / test execution failed (infra)."""
+    __test__ = False  # not a pytest test class
+
+
+def _default_hermes_runner(argv: list[str], *, cwd: str, timeout_s: int):
+    return subprocess.run(argv, cwd=cwd, capture_output=True, text=True,
+                          timeout=timeout_s)
+
+
+def run_hermes(prompt: str, *, cwd: str, hermes: str = "hermes",
+               profile: str = "coder", timeout_s: int = 3600,
+               runner: HermesRunner | None = None) -> None:
+    """Run one-shot Hermes in `cwd`. Raise HermesRunError on any
+    nonzero exit or timeout — the instance must not be judged on a
+    session that never completed."""
+    argv = [hermes, "-p", profile, "-z", prompt]
+    try:
+        proc = (runner or _default_hermes_runner)(
+            argv, cwd=str(cwd), timeout_s=timeout_s)
+    except subprocess.TimeoutExpired as exc:
+        raise HermesRunError(f"hermes timed out after {timeout_s}s") from exc
+    if proc.returncode != 0:
+        raise HermesRunError(
+            f"hermes exited {proc.returncode}: {proc.stderr.strip()[-500:]}")
+
+
+def capture_patch(seed_dir: str | Path) -> str:
+    """The agent's working-tree diff vs HEAD (staged + unstaged).
+    Empty string is legitimate (no change) — tests judge it."""
+    proc = subprocess.run(["git", "diff", "HEAD"], cwd=str(seed_dir),
+                          capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise HermesRunError(f"git diff failed ({proc.returncode}): "
+                             f"{proc.stderr.strip()}")
+    return proc.stdout
+
+
+def apply_test_patch(seed_dir: str | Path, test_patch: str) -> None:
+    """Apply the instance's test patch. Fail-closed: an apply error
+    is infra, never a silently-skipped test set."""
+    if not test_patch.strip():
+        return
+    with tempfile.NamedTemporaryFile("w", suffix=".patch", delete=False) as fh:
+        fh.write(test_patch)
+        patch_file = fh.name
+    proc = subprocess.run(["git", "apply", patch_file], cwd=str(seed_dir),
+                          capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise TestExecutionError(f"git apply test_patch failed "
+                                 f"({proc.returncode}): {proc.stderr.strip()}")
+
+
+def _unwired_run_tests(seed_dir: str, instance: Instance) -> dict:
+    raise TestExecutionError(
+        "run_tests is unwired: per-repo FAIL_TO_PASS/PASS_TO_PASS "
+        "execution must be supplied at fire time (SWE-bench eval "
+        "scripts are per-repo; never guessed)")
+
+
+def make_engine(instance: Instance, *, hermes_runner: HermesRunner | None = None,
+                run_tests: RunTests | None = None, hermes: str = "hermes",
+                profile: str = "coder", timeout_s: int = 3600) -> Callable[[dict], dict]:
+    """Return the injected-engine callable for one instance. The
+    closure needs the Instance (test_patch + test lists) because the
+    task dict carries only task_id / source_path / prompt."""
+    def engine(task: dict) -> dict:
+        seed_dir = task["source_path"]
+        run_hermes(task["prompt"], cwd=seed_dir, hermes=hermes,
+                   profile=profile, timeout_s=timeout_s,
+                   runner=hermes_runner)
+        apply_test_patch(seed_dir, instance.test_patch)
+        return (run_tests or _unwired_run_tests)(seed_dir, instance)
+    return engine
