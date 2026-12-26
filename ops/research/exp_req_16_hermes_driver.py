@@ -103,7 +103,7 @@ _PYTEST_RESULT_RE = re.compile(r"^(\S+(?:::[\w\[\]\.\-]+)+)\s+(PASSED|FAILED|ERR
 
 def run_tests_from_eval_script(seed_dir: str, instance: Instance, *,
                                runner: Callable[..., "subprocess.CompletedProcess"] | None = None,
-                               timeout_s: int = 1800) -> dict:
+                               timeout_s: int = 1800, **_ignored: object) -> dict:
     """Run the instance's SWE-bench `eval_script` in `seed_dir` and
     map pytest verbose results to the required test lists.
 
@@ -138,22 +138,24 @@ def run_tests_from_eval_script(seed_dir: str, instance: Instance, *,
 
 def run_tests_pytest_direct(seed_dir: str, instance: Instance, *,
                             runner: Callable[..., "subprocess.CompletedProcess"] | None = None,
-                            timeout_s: int = 1800) -> dict:
+                            timeout_s: int = 1800,
+                            python: str | None = None) -> dict:
     """Run FAIL_TO_PASS + PASS_TO_PASS node IDs directly with pytest.
 
     This is the path for real SWE-bench records, which no longer
     carry an `eval_script` (the harness generates it at eval time).
-    Caller responsibility: `sys.executable` must be a Python with the
-    repo's dependencies installed (run inside the repo venv at fire
-    time). Fail-closed: empty required set, spawn failure, or timeout
-    are infra — never a manufactured pass.
+    `python` selects the interpreter — at fire time this is the
+    repo venv (`<seed_dir>/.venv/bin/python`, auto-detected by the
+    live runner); it defaults to `sys.executable`. Fail-closed:
+    empty required set, spawn failure, or timeout are infra — never
+    a manufactured pass.
     """
     required = (*instance.fail_to_pass, *instance.pass_to_pass)
     if not required:
         raise TestExecutionError(
             f"instance {instance.instance_id} has no FAIL_TO_PASS or "
             "PASS_TO_PASS tests; refusing to judge vacuously")
-    argv = [sys.executable, "-m", "pytest", "-v", "--no-header",
+    argv = [python or sys.executable, "-m", "pytest", "-v", "--no-header",
             *required]
     try:
         proc = (runner or _default_hermes_runner)(
@@ -181,15 +183,21 @@ def run_tests_default(seed_dir: str, instance: Instance, **kwargs) -> dict:
 
 def make_engine(instance: Instance, *, hermes_runner: HermesRunner | None = None,
                 run_tests: RunTests | None = None, hermes: str = "hermes",
-                profile: str = "coder", timeout_s: int = 3600) -> Callable[[dict], dict]:
+                profile: str = "coder", timeout_s: int = 3600,
+                python: str | None = None) -> Callable[[dict], dict]:
     """Return the injected-engine callable for one instance. The
     closure needs the Instance (test_patch + test lists) because the
-    task dict carries only task_id / source_path / prompt."""
+    task dict carries only task_id / source_path / prompt. `python`
+    (the repo venv interpreter) is forwarded to run_tests only when
+    set, so two-argument injected fakes keep working."""
     def engine(task: dict) -> dict:
         seed_dir = task["source_path"]
         run_hermes(task["prompt"], cwd=seed_dir, hermes=hermes,
                    profile=profile, timeout_s=timeout_s,
                    runner=hermes_runner)
         apply_test_patch(seed_dir, instance.test_patch)
+        if python:
+            return (run_tests or _unwired_run_tests)(
+                seed_dir, instance, python=python)
         return (run_tests or _unwired_run_tests)(seed_dir, instance)
     return engine

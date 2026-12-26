@@ -1,0 +1,93 @@
+"""EXP REQ 16 env installer/validator tests — fakes only."""
+import subprocess
+
+import pytest
+
+from exp_req_16_env import EnvError, setup_env, validate_env, venv_python
+from exp_req_16_instance_adapter import load_instance
+
+
+def _inst():
+    return load_instance({
+        "instance_id": "owner__repo-1", "repo": "owner/repo",
+        "base_commit": "abc", "problem_statement": "Fix it.",
+        "FAIL_TO_PASS": ["tests/test_a.py::test_new"],
+        "PASS_TO_PASS": ["tests/test_b.py::test_old"]})
+
+
+def _ok(stdout=""):
+    return subprocess.CompletedProcess([], 0, stdout=stdout, stderr="")
+
+
+def test_setup_env_sequence(tmp_path):
+    (tmp_path / "pyproject.toml").write_text("[project]\nname='x'\n")
+    calls = []
+
+    def fake(argv, *, cwd, timeout_s):
+        calls.append(argv)
+        return _ok()
+
+    vp = setup_env(tmp_path, runner=fake)
+    assert vp == venv_python(tmp_path)
+    assert calls[0] == ["python3.12", "-m", "venv", str(tmp_path / ".venv")]
+    assert calls[1][1:] == ["-m", "pip", "install", "--upgrade", "pip"]
+    assert calls[2][1:] == ["-m", "pip", "install", "-e", "."]
+    assert calls[3][1:] == ["-m", "pip", "install", "pytest>=7,<9"]
+    assert all(c[0] == str(tmp_path / ".venv" / "bin" / "python")
+               for c in calls[1:])
+
+
+def test_setup_env_rejects_non_seed(tmp_path):
+    def fake(argv, *, cwd, timeout_s):
+        raise AssertionError("must not run")
+    with pytest.raises(EnvError, match="no setup.py"):
+        setup_env(tmp_path, runner=fake)
+
+
+def test_setup_env_nonzero_is_infra(tmp_path):
+    (tmp_path / "setup.py").write_text("")
+    def fake(argv, *, cwd, timeout_s):
+        return subprocess.CompletedProcess(argv, 1, stdout="", stderr="boom")
+    with pytest.raises(EnvError, match="venv creation exited 1"):
+        setup_env(tmp_path, runner=fake)
+
+
+def _pytest_stdout(f2p, p2p):
+    lines = [f"{t} FAILED" for t in f2p] + [f"{t} PASSED" for t in p2p]
+    return "\n".join(lines) + "\n"
+
+
+def test_validate_env_oracle_invariant(tmp_path):
+    vp = venv_python(tmp_path)
+    vp.parent.mkdir(parents=True)
+    vp.write_text("x")  # presence check only
+    seen = {}
+    def fake(argv, *, cwd, timeout_s):
+        seen["argv"] = argv
+        return _ok(_pytest_stdout(["tests/test_a.py::test_new"],
+                                  ["tests/test_b.py::test_old"]))
+    report = validate_env(tmp_path, _inst(), runner=fake)
+    assert report["valid"] is True
+    assert report["fail_to_pass_failed"] == 1
+    assert report["pass_to_pass_passing"] == 1
+    assert seen["argv"][0] == str(vp)  # venv python, not sys.executable
+
+
+def test_validate_env_flags_unexpected(tmp_path):
+    vp = venv_python(tmp_path)
+    vp.parent.mkdir(parents=True)
+    vp.write_text("x")
+    def fake(argv, *, cwd, timeout_s):
+        # F2P unexpectedly PASSED at base_commit (bad env / wrong base).
+        return _ok("tests/test_a.py::test_new PASSED\n"
+                   "tests/test_b.py::test_old PASSED\n")
+    report = validate_env(tmp_path, _inst(), runner=fake)
+    assert report["valid"] is False
+    assert report["fail_to_pass_unexpectedly_passing"] == ["tests/test_a.py::test_new"]
+
+
+def test_validate_env_missing_venv_is_infra(tmp_path):
+    def fake(argv, *, cwd, timeout_s):
+        raise AssertionError("must not run")
+    with pytest.raises(EnvError, match="no venv interpreter"):
+        validate_env(tmp_path, _inst(), runner=fake)

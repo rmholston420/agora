@@ -74,8 +74,11 @@ def run_instance(instance_id: str, *, engine: Engine = _unwired_engine,
         if live:
             from exp_req_16_hermes_driver import make_engine, run_tests_default
 
-            engine = make_engine(record, hermes_runner=hermes_runner,
-                                 run_tests=run_tests_default)
+            venv_python = Path(task["source_path"]) / ".venv" / "bin" / "python"
+            engine = make_engine(
+                record, hermes_runner=hermes_runner,
+                run_tests=run_tests_default,
+                python=str(venv_python) if venv_python.is_file() else None)
         outcomes = engine(task)
         return "valid", evaluate(record, outcomes).resolved
     except Exception:
