@@ -185,8 +185,14 @@ def run_tests_pytest_direct_with_presence(seed_dir: str, instance: Instance, *,
     # count — the required id passes iff >=1 match exists and every
     # match passes. No match -> False (absent, as before).
     files: dict[str, list[str]] = {}
+    bare: list[str] = []
     for name in required:
-        files.setdefault(name.split("::", 1)[0], []).append(name)
+        if "::" in name:
+            files.setdefault(name.split("::", 1)[0], []).append(name)
+        else:
+            # Bare test names (sympy-19040's dataset records no
+            # file path). Resolved by a repo-wide `-k` run below.
+            bare.append(name)
     parsed: dict[str, bool] = {}
     for path in files:
         argv = [python or sys.executable, "-m", "pytest", "-v",
@@ -203,9 +209,34 @@ def run_tests_pytest_direct_with_presence(seed_dir: str, instance: Instance, *,
             m = _PYTEST_RESULT_RE.match(line.strip())
             if m:
                 parsed[m.group(1)] = m.group(2) == "PASSED"
+    if bare:
+        # One repo-wide run selecting every bare name via -k, then
+        # resolve by exact node-id suffix (`::name` or `::name[...]`).
+        argv = [python or sys.executable, "-m", "pytest", "-v",
+                *pytest_flags, "-k", " or ".join(bare)]
+        try:
+            proc = (runner or _default_hermes_runner)(
+                argv, cwd=str(seed_dir), timeout_s=timeout_s)
+        except subprocess.TimeoutExpired as exc:
+            raise TestExecutionError(
+                f"pytest run timed out after {timeout_s}s") from exc
+        except OSError as exc:
+            raise TestExecutionError(f"pytest spawn failed: {exc}") from exc
+        for line in (proc.stdout or "").splitlines():
+            m = _PYTEST_RESULT_RE.match(line.strip())
+            if m:
+                parsed[m.group(1)] = m.group(2) == "PASSED"
     out: dict[str, bool] = {}
     present: set[str] = set()
     for name in required:
+        if "::" not in name:
+            matches = [v for k, v in parsed.items()
+                       if k.endswith("::" + name)
+                       or k.endswith("::" + name + "[")]
+            if matches:
+                present.add(name)
+            out[name] = bool(matches) and all(matches)
+            continue
         if name in parsed:
             out[name] = parsed[name]
             present.add(name)

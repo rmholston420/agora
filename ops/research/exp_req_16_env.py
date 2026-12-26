@@ -198,6 +198,14 @@ ENV_PRESETS: dict[str, dict] = {
                  "statsmodels>=0.13,<0.14"),
         "test_deps": ("pytest>=7,<9",),
     },
+    "sympy__sympy-19040": {
+        # 2020-03; pure Python. mpmath era pin <1.3 (1.3+ postdates
+        # this base). Dataset records bare test names, resolved by
+        # the driver's repo-wide -k suffix path.
+        "python": str(_UV_PY39),
+        "pins": ("mpmath>=0.19,<1.3",),
+        "test_deps": ("pytest>=7,<9",),
+    },
 }
 
 

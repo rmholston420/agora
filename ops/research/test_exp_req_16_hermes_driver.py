@@ -212,6 +212,30 @@ def test_pytest_direct_resolves_space_truncated_ids_by_prefix():
     assert outcomes == {"testing/t.py::test_basic[not": True}
 
 
+def test_pytest_direct_bare_names_resolved_by_suffix():
+    # sympy-19040 records bare test names (no file path, no ::).
+    from exp_req_16_hermes_driver import run_tests_pytest_direct
+
+    seen = {}
+
+    def fake_runner(argv, *, cwd, timeout_s):
+        seen["argv"] = argv
+        out = ("sympy/polys/tests/test_polytools.py::test_Poly_mixed_operations "
+               "PASSED [ 50%]\n"
+               "sympy/core/tests/test_arit.py::test_Poly_from_dict "
+               "FAILED [100%]\n")
+        return subprocess.CompletedProcess(argv, 0, stdout=out, stderr="")
+
+    inst = _bare_inst(FAIL_TO_PASS=["test_Poly_from_dict"],
+                      PASS_TO_PASS=["test_Poly_mixed_operations"])
+    outcomes = run_tests_pytest_direct("/tmp", inst, runner=fake_runner)
+    assert outcomes == {"test_Poly_from_dict": False,
+                        "test_Poly_mixed_operations": True}
+    assert seen["argv"][1:3] == ["-m", "pytest"]
+    assert "-k" in seen["argv"]
+    assert "test_Poly_mixed_operations" in seen["argv"][-1]
+
+
 def test_pytest_direct_empty_required_set_is_infra():
     from exp_req_16_hermes_driver import run_tests_pytest_direct
     with pytest.raises(TestExecutionError, match="no FAIL_TO_PASS"):
