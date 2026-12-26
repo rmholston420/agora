@@ -52,6 +52,61 @@ def test_setup_env_nonzero_is_infra(tmp_path):
         setup_env(tmp_path, runner=fake)
 
 
+def test_setup_env_build_deps_uses_no_build_isolation(tmp_path):
+    (tmp_path / "pyproject.toml").write_text("[project]\nname='x'\n")
+    calls = []
+
+    def fake(argv, *, cwd, timeout_s, env=None):
+        calls.append((argv, env))
+        return _ok()
+
+    setup_env(tmp_path, build_deps=("setuptools==69.5.1", "wheel"),
+              build_env={"CFLAGS": "-std=gnu99"}, runner=fake)
+    assert calls[2][0][1:] == ["-m", "pip", "install", "setuptools==69.5.1", "wheel"]
+    assert calls[3][0][1:] == ["-m", "pip", "install", "--no-build-isolation", "-e", "."]
+    assert calls[3][1] == {"CFLAGS": "-std=gnu99"}  # env forwarded to build only
+    assert all(env is None for _, env in calls[:3])
+
+
+def test_setup_env_build_env_forwarded_without_build_deps(tmp_path):
+    (tmp_path / "setup.py").write_text("")
+    calls = []
+
+    def fake(argv, *, cwd, timeout_s, env=None):
+        calls.append((argv, env))
+        return _ok()
+
+    setup_env(tmp_path, build_env={"CFLAGS": "-std=gnu99"}, runner=fake)
+    assert calls[2][0][1:] == ["-m", "pip", "install", "-e", "."]
+    assert calls[2][1] == {"CFLAGS": "-std=gnu99"}
+
+
+def test_setup_env_refresh_ca_bundle_replaces_stale_bundle(tmp_path):
+    from pathlib import Path
+    host = Path("/etc/ssl/certs/ca-certificates.crt")
+    if not host.exists():
+        pytest.skip("host CA bundle absent")
+    (tmp_path / "setup.py").write_text("")
+    target = tmp_path / "requests" / "cacert.pem"
+    target.parent.mkdir()
+    target.write_text("stale")
+
+    def fake(argv, *, cwd, timeout_s, env=None):
+        return _ok()
+
+    setup_env(tmp_path, refresh_ca_bundle=True, runner=fake)
+    assert target.read_bytes() == host.read_bytes()
+
+
+def test_setup_env_refresh_ca_bundle_noop_without_target(tmp_path):
+    (tmp_path / "setup.py").write_text("")
+
+    def fake(argv, *, cwd, timeout_s, env=None):
+        return _ok()
+
+    assert setup_env(tmp_path, refresh_ca_bundle=True, runner=fake) == venv_python(tmp_path)
+
+
 def _pytest_stdout(f2p, p2p):
     lines = [f"{t} FAILED" for t in f2p] + [f"{t} PASSED" for t in p2p]
     return "\n".join(lines) + "\n"
