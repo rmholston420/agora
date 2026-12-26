@@ -94,11 +94,17 @@ def live_runner_factory(command: str) -> Callable[[dict], tuple[str, bool]]:
 
 
 def run_tuning(runner: Callable[[dict], tuple[str, bool]], *, tuning: list[dict] | None = None,
-               max_attempts: int = MAX_ATTEMPTS, limit: int | None = None) -> TuningRun:
+               max_attempts: int = MAX_ATTEMPTS, limit: int | None = None,
+               on_result: Callable[[InstanceResult], None] | None = None) -> TuningRun:
     tuning = tuning if tuning is not None else load_tuning()
     if limit is not None:
         tuning = tuning[:limit]
     out = TuningRun()
+
+    def _record(result: InstanceResult) -> None:
+        out.results.append(result)
+        if on_result is not None:
+            on_result(result)
     for instance in tuning:
         assert_tuning_only(instance["instance_id"], tuning)
         attempts = 0
@@ -108,13 +114,13 @@ def run_tuning(runner: Callable[[dict], tuple[str, bool]], *, tuning: list[dict]
             if bucket == "infra":
                 break  # infra failures are not retried as task attempts
             if passed:
-                out.results.append(InstanceResult(instance["instance_id"], "valid", True, attempts))
+                _record(InstanceResult(instance["instance_id"], "valid", True, attempts))
                 break
         else:
-            out.results.append(InstanceResult(instance["instance_id"], "task-failure", False, attempts))
+            _record(InstanceResult(instance["instance_id"], "task-failure", False, attempts))
             continue
         if not out.results or out.results[-1].instance_id != instance["instance_id"]:
-            out.results.append(InstanceResult(instance["instance_id"], bucket, passed, attempts))
+            _record(InstanceResult(instance["instance_id"], bucket, passed, attempts))
     return out
 
 
@@ -126,6 +132,10 @@ def main() -> int:
                         help="task-failure retry window (infra never retried)")
     parser.add_argument("--limit", type=int, default=None,
                         help="fire only the first N tuning instances (bounded smoke; omit for the full 30)")
+    parser.add_argument("--out", default="",
+                        help="JSON artifact path; rewritten after each instance so a killed run keeps progress")
+    parser.add_argument("--config", default="",
+                        help="config name recorded in the --out artifact")
     args = parser.parse_args()
     problems = verify()
     if problems:
@@ -138,11 +148,24 @@ def main() -> int:
         runner = live_runner_factory(args.runner)
     else:
         runner = fixture_runner
-    run = run_tuning(runner, max_attempts=args.max_attempts, limit=args.limit)
+    collected: list[InstanceResult] = []
+
+    def on_result(result: InstanceResult) -> None:
+        collected.append(result)
+        print(f"  {result.instance_id} bucket={result.bucket} "
+              f"passed={result.passed} attempts={result.attempts}", flush=True)
+        if args.out:
+            payload = {"config": args.config, "results": [
+                {"instance_id": r.instance_id, "bucket": r.bucket,
+                 "passed": r.passed, "attempts": r.attempts}
+                for r in collected]}
+            Path(args.out).write_text(json.dumps(payload, indent=2), encoding="utf-8")
+
+    run = run_tuning(runner, max_attempts=args.max_attempts, limit=args.limit,
+                     on_result=on_result)
     print(f"tuning instances: {len(run.results)} "
-          f"first-attempt={run.first_attempt_rate:.2f} multi-attempt={run.multi_attempt_rate:.2f}")
-    for r in run.results:
-        print(f"  {r.instance_id} bucket={r.bucket} passed={r.passed} attempts={r.attempts}")
+          f"first-attempt={run.first_attempt_rate:.2f} multi-attempt={run.multi_attempt_rate:.2f}",
+          flush=True)
     return 0
 
 
