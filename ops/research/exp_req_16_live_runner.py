@@ -133,11 +133,20 @@ def main(argv: Iterable[str] = sys.argv[1:]) -> int:
                   file=sys.stderr)
             return 2
         config, args = args[idx + 1], args[:idx] + args[idx + 2:]
+    seed_root = None
+    if "--seed-root" in args:
+        idx = args.index("--seed-root")
+        if idx + 1 >= len(args):
+            print("usage: exp_req_16_live_runner [--live] [--config NAME] [--seed-root DIR] <instance_id>",
+                  file=sys.stderr)
+            return 2
+        seed_root, args = args[idx + 1], args[:idx] + args[idx + 2:]
     if len(args) != 1:
-        print("usage: exp_req_16_live_runner [--live] [--config NAME] <instance_id>",
+        print("usage: exp_req_16_live_runner [--live] [--config NAME] [--seed-root DIR] <instance_id>",
               file=sys.stderr)
         return 2
-    bucket, passed = run_instance(args[0], live=live, config=config)
+    bucket, passed = run_instance(args[0], live=live, config=config,
+                                  seed_root=seed_root)
     if bucket == "infra":
         return 2
     return 0 if passed else 1
