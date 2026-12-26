@@ -71,3 +71,17 @@ Corpus snapshot build + measurement: ~1 day once the corpus is
 identified. Query-log collection: days-to-weeks depending on
 the provenance option chosen. The anchor itself is zero-GPU
 (CPU-only, read-only) — the cost is provenance, not compute.
+
+## Real-corpus k-sweep (2026-12-26, lane-safe)
+
+`python3 -m exp_req_07.graphrag_arm` against the live Agora `passages`
+corpus (9,154 passages), 2 answerable tasks, unanswerable excluded:
+
+- k=3: dense 0.75, graph 0.00
+- k=5: dense 0.75, graph 0.25
+- k=10: dense 0.75, graph 0.25
+- k=20: dense 1.00, graph 0.25
+
+Directional only (n=2), but consistent with decision (c): dense
+retrieval is not beaten by the entity-graph arm at any k. Strata 3–4
+triggers remain the only case for re-opening the comparison.
