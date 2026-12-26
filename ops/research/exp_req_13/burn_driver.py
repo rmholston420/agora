@@ -114,9 +114,18 @@ def run_live_task(task: dict, harness_cmd: list[str], transcript_path: str, log_
     return import_transcript(transcript_path, log_path)
 
 
-def burn(*, live: bool = False, harness_cmd: list[str] | None = None, out_dir: str) -> dict:
+def burn(*, live: bool = False, harness_cmd: list[str] | None = None, out_dir: str,
+         require_preflight: bool = True) -> dict:
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
+    if live:
+        if not harness_cmd:
+            raise SystemExit("--live requires --harness-cmd")
+        if require_preflight:
+            from exp_req_13.preflight import preflight
+            red = [c.name for c in preflight() if not c.ok]
+            if red:
+                raise SystemExit(f"preflight RED, burn blocked: {', '.join(red)}")
     log_path = str(out / "navigation.jsonl")
     for task in TASKS:
         if live:

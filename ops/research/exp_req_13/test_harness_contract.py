@@ -59,6 +59,7 @@ def test_live_burn_through_reference_harness(tmp_path):
         live=True,
         harness_cmd=[sys.executable, str(Path(__file__).resolve().parent / "harness_contract.py")],
         out_dir=str(tmp_path / "run"),
+        require_preflight=False,  # harness-contract test, not preflight
     )
     assert result["events"] == 4  # 2 tasks x 2 records
     assert result["anchor"]["synthetic"] is False

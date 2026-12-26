@@ -59,7 +59,8 @@ def test_live_harness_invoked(tmp_path, monkeypatch):
         return subprocess.CompletedProcess(cmd, 0)
 
     monkeypatch.setattr("exp_req_13.burn_driver.subprocess.run", fake_run)
-    result = burn(live=True, harness_cmd=["fake-harness"], out_dir=str(tmp_path))
+    result = burn(live=True, harness_cmd=["fake-harness"], out_dir=str(tmp_path),
+                  require_preflight=False)  # harness-invocation test, not preflight
     assert result["events"] == 2
     assert result["anchor"]["synthetic"] is False
 
@@ -94,6 +95,27 @@ def test_build_task_records_full_grid_judges():
     assert report.missing_cells == []
     assert report.metrics["fused"].ttff_unknown_s == 0.3
     assert report.flip != "INCOMPLETE"
+
+
+def test_live_without_harness_cmd_blocked(tmp_path):
+    with pytest.raises(SystemExit, match="requires --harness-cmd"):
+        burn(live=True, harness_cmd=None, out_dir=str(tmp_path))
+
+
+def test_live_blocked_on_preflight_red(tmp_path, monkeypatch):
+    from exp_req_13.preflight import Check
+    monkeypatch.setattr("exp_req_13.preflight.preflight",
+                        lambda: [Check(":8090 healthy", True), Check("no replication_fire running", False)])
+    with pytest.raises(SystemExit, match="preflight RED.*replication_fire"):
+        burn(live=True, harness_cmd=["python3", "harness"], out_dir=str(tmp_path))
+
+
+def test_live_preflight_green_proceeds_to_harness(tmp_path, monkeypatch):
+    from exp_req_13.preflight import Check
+    monkeypatch.setattr("exp_req_13.preflight.preflight",
+                        lambda: [Check("all", True)])
+    with pytest.raises((SystemExit, FileNotFoundError)):
+        burn(live=True, harness_cmd=["nonexistent-harness-xyz"], out_dir=str(tmp_path))
 
 
 if __name__ == "__main__":
