@@ -1,0 +1,185 @@
+{
+  "config": "config_b",
+  "results": [
+    {
+      "instance_id": "pydata__xarray-7233",
+      "bucket": "valid",
+      "passed": true,
+      "attempts": 1
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-9367",
+      "bucket": "valid",
+      "passed": true,
+      "attempts": 1
+    },
+    {
+      "instance_id": "pylint-dev__pylint-6528",
+      "bucket": "task-failure",
+      "passed": false,
+      "attempts": 3
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-7590",
+      "bucket": "valid",
+      "passed": true,
+      "attempts": 1
+    },
+    {
+      "instance_id": "pydata__xarray-3151",
+      "bucket": "valid",
+      "passed": true,
+      "attempts": 1
+    },
+    {
+      "instance_id": "matplotlib__matplotlib-25287",
+      "bucket": "task-failure",
+      "passed": false,
+      "attempts": 3
+    },
+    {
+      "instance_id": "mwaskom__seaborn-3069",
+      "bucket": "valid",
+      "passed": true,
+      "attempts": 1
+    },
+    {
+      "instance_id": "pytest-dev__pytest-5787",
+      "bucket": "valid",
+      "passed": true,
+      "attempts": 1
+    },
+    {
+      "instance_id": "pytest-dev__pytest-7490",
+      "bucket": "valid",
+      "passed": true,
+      "attempts": 1
+    },
+    {
+      "instance_id": "sympy__sympy-19040",
+      "bucket": "valid",
+      "passed": true,
+      "attempts": 1
+    },
+    {
+      "instance_id": "pydata__xarray-4629",
+      "bucket": "valid",
+      "passed": true,
+      "attempts": 1
+    },
+    {
+      "instance_id": "sphinx-doc__sphinx-8593",
+      "bucket": "valid",
+      "passed": true,
+      "attempts": 1
+    },
+    {
+      "instance_id": "astropy__astropy-8707",
+      "bucket": "valid",
+      "passed": true,
+      "attempts": 1
+    },
+    {
+      "instance_id": "pytest-dev__pytest-7324",
+      "bucket": "valid",
+      "passed": true,
+      "attempts": 1
+    },
+    {
+      "instance_id": "scikit-learn__scikit-learn-15100",
+      "bucket": "task-failure",
+      "passed": false,
+      "attempts": 3
+    },
+    {
+      "instance_id": "psf__requests-1724",
+      "bucket": "valid",
+      "passed": true,
+      "attempts": 1
+    },
+    {
+      "instance_id": "astropy__astropy-14365",
+      "bucket": "task-failure",
+      "passed": false,
+      "attempts": 3
+    },
+    {
+      "instance_id": "astropy__astropy-13977",
+      "bucket": "task-failure",
+      "passed": false,
+      "attempts": 3
+    },
+    {
+      "instance_id": "scikit-learn__scikit-learn-10297",
+      "bucket": "task-failure",
+      "passed": false,
+      "attempts": 3
+    },
+    {
+      "instance_id": "astropy__astropy-14598",
+      "bucket": "task-failure",
+      "passed": false,
+      "attempts": 3
+    },
+    {
+      "instance_id": "scikit-learn__scikit-learn-25931",
+      "bucket": "task-failure",
+      "passed": false,
+      "attempts": 3
+    },
+    {
+      "instance_id": "pylint-dev__pylint-7080",
+      "bucket": "task-failure",
+      "passed": false,
+      "attempts": 3
+    },
+    {
+      "instance_id": "pydata__xarray-6599",
+      "bucket": "valid",
+      "passed": true,
+      "attempts": 1
+    },
+    {
+      "instance_id": "pylint-dev__pylint-8898",
+      "bucket": "task-failure",
+      "passed": false,
+      "attempts": 3
+    },
+    {
+      "instance_id": "pylint-dev__pylint-4551",
+      "bucket": "valid",
+      "passed": true,
+      "attempts": 2
+    },
+    {
+      "instance_id": "psf__requests-1142",
+      "bucket": "valid",
+      "passed": true,
+      "attempts": 1
+    },
+    {
+      "instance_id": "psf__requests-1766",
+      "bucket": "task-failure",
+      "passed": false,
+      "attempts": 3
+    },
+    {
+      "instance_id": "psf__requests-2317",
+      "bucket": "infra",
+      "passed": false,
+      "attempts": 1
+    },
+    {
+      "instance_id": "mwaskom__seaborn-3187",
+      "bucket": "valid",
+      "passed": true,
+      "attempts": 1
+    },
+    {
+      "instance_id": "pallets__flask-5014",
+      "bucket": "valid",
+      "passed": true,
+      "attempts": 1
+    }
+  ]
+}
