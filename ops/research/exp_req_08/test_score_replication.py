@@ -1,6 +1,44 @@
 import pytest
 
-from exp_req_08.score_replication import score_replication
+from exp_req_08.replication_fire import run_replication
+from exp_req_08.score_replication import main, score_replication
+
+GOLD = {"stale_ids": {"p-0001"}, "corrected_pairs": {}, "derivative_of": {}}
+EVIDENCE = [
+    {"id": "p-0001", "title": "Old", "year": 2016, "abstract": "improves outcomes"},
+    {"id": "p-0002", "title": "New", "year": 2022, "abstract": "improves outcomes"},
+]
+
+
+def _cyclic(*answers):
+    it = iter(answers * 20)
+    return lambda prompt: next(it)
+
+
+def test_fire_to_scorer_roundtrip():
+    """Records produced by run_replication score without shape errors."""
+    records = run_replication(["q"], [EVIDENCE], GOLD,
+                              _cyclic("cites [p-0002]", "cites [p-0001]"),
+                              draws=2, gate_pass=True)
+    report = score_replication(records)
+    assert report["n_records"] == 6 and report["gate_pass"] is True
+    assert set(report["per_arm"]) == {"independent_panel", "private_revision",
+                                       "selective_debate"}
+    for arm in report["per_arm"].values():
+        assert 0.0 <= arm["good_rate"] <= 1.0
+        assert arm["n"] == 2
+
+
+def test_cli_scores_records_file(tmp_path):
+    records = run_replication(["q"], [EVIDENCE], GOLD, _cyclic("cites [p-0002]"),
+                              draws=1, gate_pass=True)
+    import json
+    src = tmp_path / "records.json"
+    src.write_text(json.dumps(records))
+    out = tmp_path / "report.json"
+    assert main([str(src), "--out", str(out)]) == 0
+    assert json.loads(out.read_text())["n_records"] == 3
+
 
 ARMS = ("independent_panel", "private_revision", "selective_debate")
 
