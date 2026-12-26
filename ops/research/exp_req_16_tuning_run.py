@@ -1,11 +1,13 @@
 """EXP REQ 16 — tuning-run scaffold (30 tuning instances only).
 
-Drives the tuning half of the frozen 40-task manifest against an
-external container-arm runner (mcl-lab machinery). The held-out 10
-are sealed: this module never opens the sealed file, never reads
-held-out ids, and refuses any instance_id not present in the
-manifest's ``tuning`` list. Fire is gated: without ``--live`` it runs
+Drives the tuning half of the frozen 40-task manifest against the
+Hermes Agent live runner (`exp_req_16_live_runner --live`).
+The held-out 10 are sealed: this module never opens the sealed file,
+never reads held-out ids, and refuses any instance_id not present in
+the manifest's ``tuning`` list. Fire is gated: without ``--live`` it runs
 a fixture runner (zero containers, zero GPU) and proves the plumbing.
+The runner contract is exit 0 = pass, 1 = judged fail, 2/other =
+infra (never retried as a task attempt).
 
 Per-instance failure-bucket separation (scope §Specified):
 infra (runner error/timeout) / valid (runner ran, tests judged) /
@@ -91,13 +93,16 @@ def live_runner_factory(command: str) -> Callable[[dict], tuple[str, bool]]:
     return run
 
 
-def run_tuning(runner: Callable[[dict], tuple[str, bool]], *, tuning: list[dict] | None = None) -> TuningRun:
+def run_tuning(runner: Callable[[dict], tuple[str, bool]], *, tuning: list[dict] | None = None,
+               max_attempts: int = MAX_ATTEMPTS, limit: int | None = None) -> TuningRun:
     tuning = tuning if tuning is not None else load_tuning()
+    if limit is not None:
+        tuning = tuning[:limit]
     out = TuningRun()
     for instance in tuning:
         assert_tuning_only(instance["instance_id"], tuning)
         attempts = 0
-        while attempts < MAX_ATTEMPTS:
+        while attempts < max_attempts:
             attempts += 1
             bucket, passed = runner(instance)
             if bucket == "infra":
@@ -117,6 +122,10 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--live", action="store_true")
     parser.add_argument("--runner", default="", help="external runner command; instance_id appended")
+    parser.add_argument("--max-attempts", type=int, default=MAX_ATTEMPTS,
+                        help="task-failure retry window (infra never retried)")
+    parser.add_argument("--limit", type=int, default=None,
+                        help="fire only the first N tuning instances (bounded smoke; omit for the full 30)")
     args = parser.parse_args()
     problems = verify()
     if problems:
@@ -129,7 +138,7 @@ def main() -> int:
         runner = live_runner_factory(args.runner)
     else:
         runner = fixture_runner
-    run = run_tuning(runner)
+    run = run_tuning(runner, max_attempts=args.max_attempts, limit=args.limit)
     print(f"tuning instances: {len(run.results)} "
           f"first-attempt={run.first_attempt_rate:.2f} multi-attempt={run.multi_attempt_rate:.2f}")
     for r in run.results:
