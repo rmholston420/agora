@@ -1,0 +1,88 @@
+import json
+
+import pytest
+
+from exp_req_16_live_runner import load_tuning_ids, main, run_instance
+
+RECORD = {"instance_id": "owner__repo-1", "repo": "owner/repo",
+          "base_commit": "abc123", "problem_statement": "Fix it.",
+          "FAIL_TO_PASS": ["t_pass"], "PASS_TO_PASS": ["t_keep"]}
+IDENTITY = {"instance_id": "owner__repo-1", "repo": "owner/repo",
+            "base_commit": "abc123", "version": "2022.09"}
+
+
+@pytest.fixture
+def manifest(tmp_path):
+    path = tmp_path / "manifest.json"
+    path.write_text(json.dumps({"tuning": [IDENTITY]}))
+    return path
+
+
+@pytest.fixture
+def dataset(tmp_path):
+    path = tmp_path / "dataset.jsonl"
+    path.write_text(json.dumps(RECORD) + "\n")
+    return path
+
+
+def test_unknown_instance_is_infra(manifest, dataset):
+    assert run_instance("nope", manifest_path=manifest,
+                        dataset_path=dataset) == ("infra", False)
+
+
+def test_missing_dataset_is_infra(manifest, tmp_path):
+    assert run_instance("owner__repo-1", manifest_path=manifest,
+                        dataset_path=tmp_path / "absent.jsonl") == ("infra", False)
+
+
+def test_default_engine_fails_closed(manifest, dataset):
+    # Real prepare_task would try to git-clone; stub it out, then the
+    # unwired default engine must surface as infra, never a pass.
+    import exp_req_16_live_runner as lr
+    orig = lr.prepare_task
+    lr.prepare_task = lambda instance, seed_root, url=None: {"task_id": instance.instance_id}
+    try:
+        assert run_instance("owner__repo-1", manifest_path=manifest,
+                            dataset_path=dataset) == ("infra", False)
+    finally:
+        lr.prepare_task = orig
+
+
+def test_fixture_engine_pass_and_fail(manifest, dataset, monkeypatch):
+    monkeypatch.setattr(
+        "exp_req_16_live_runner.prepare_task",
+        lambda instance, seed_root, url=None: {"task_id": instance.instance_id})
+    good = run_instance("owner__repo-1",
+                        engine=lambda t: {"t_pass": True, "t_keep": True},
+                        manifest_path=manifest, dataset_path=dataset)
+    assert good == ("valid", True)
+    bad = run_instance("owner__repo-1",
+                       engine=lambda t: {"t_pass": False, "t_keep": True},
+                       manifest_path=manifest, dataset_path=dataset)
+    assert bad == ("valid", False)
+    missing = run_instance("owner__repo-1",
+                           engine=lambda t: {"t_keep": True},
+                           manifest_path=manifest, dataset_path=dataset)
+    assert missing == ("valid", False)  # no FAIL_TO_PASS outcome = failure
+
+
+def test_engine_exception_is_infra(manifest, dataset, monkeypatch):
+    monkeypatch.setattr(
+        "exp_req_16_live_runner.prepare_task",
+        lambda instance, seed_root, url=None: {"task_id": instance.instance_id})
+    def boom(task):
+        raise RuntimeError("container died")
+    assert run_instance("owner__repo-1", engine=boom, manifest_path=manifest,
+                        dataset_path=dataset) == ("infra", False)
+
+
+def test_main_usage_and_unknown():
+    assert main([]) == 2
+    assert main(["a", "b"]) == 2
+    assert main(["definitely-not-an-instance"]) == 1
+
+
+def test_load_tuning_ids_real_manifest():
+    ids = load_tuning_ids()
+    assert len(ids) == 30
+    assert "pydata__xarray-7233" in ids
