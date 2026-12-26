@@ -94,3 +94,75 @@ def run_grid(tasks: Iterable[tuple[str, str]], *, repo_root: Path, run_dir: Path
             records.extend(convert_trace(trace_path, out_path, condition=condition))
         shutil.rmtree(workspace, ignore_errors=True)
     return records
+
+
+def burn_variants(*, repo_root: Path, out_dir: Path, harness_cmd: list[str],
+                   require_preflight: bool = True) -> dict:
+    """Full EXP REQ 13 grid burn: every task x every condition, live only.
+
+    Each condition gets a fresh mutated clone; the harness subprocess
+    runs with cwd inside the clone so `hermes` searches the mutated
+    tree, and `EXP13_CONDITION` stamps the transcript records. The
+    harness writes transcript records directly (it calls convert_trace
+    itself); we validate + capture them into one navigation log, then
+    judge. Fixture mode is not offered here — the grid is a live
+    measurement; unit tests exercise `run_grid` with a fake harness.
+    """
+    import json as _json
+    import os as _os
+
+    from exp_req_13.burn_driver import TASKS, build_task_records, validate_transcript
+    from exp_req_13.capture import capture
+    from exp_req_13.judge import judge
+    from exp_req_13.navigation_log import load_log, measure_anchor
+
+    if require_preflight:
+        from exp_req_13.preflight import preflight
+
+        red = [c.name for c in preflight() if not c.ok]
+        if red:
+            raise SystemExit(f"preflight RED, burn blocked: {', '.join(red)}")
+    out_dir.mkdir(parents=True, exist_ok=True)
+    log_path = str(out_dir / "navigation.jsonl")
+    if Path(log_path).exists():
+        Path(log_path).unlink()
+    for condition in CONDITIONS:
+        workspace = prepare_workspace(condition, repo_root, out_dir / condition)
+        for task in TASKS:
+            transcript_path = str(out_dir / f"{task['task_id']}.{condition}.transcript.jsonl")
+            task_file = Path(transcript_path).with_suffix(".task.txt")
+            task_file.write_text(task["prompt"], encoding="utf-8")
+            env = {**_os.environ, "EXP13_CONDITION": condition}
+            subprocess.run(
+                [*harness_cmd, str(task_file), transcript_path],
+                cwd=workspace, env=env, check=True, capture_output=True, text=True)
+            validate_transcript(transcript_path)
+            records = [json.loads(line) for line in Path(transcript_path).read_text(encoding="utf-8").splitlines() if line.strip()]
+            capture(records, log_path)
+        shutil.rmtree(workspace, ignore_errors=True)
+    events = load_log(log_path)
+    anchor = measure_anchor(events, synthetic=False)
+    report = judge(build_task_records(events), anchor)
+    judge_path = str(out_dir / "judge_report.json")
+    with open(judge_path, "w", encoding="utf-8") as fh:
+        _json.dump(report.to_dict(), fh, indent=2)
+    return {"events": len(events), "log_path": log_path,
+            "anchor": anchor.to_dict(), "judge": report.to_dict(),
+            "judge_report_path": judge_path}
+
+
+if __name__ == "__main__":  # pragma: no cover
+    import argparse
+    import json as _json
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--live", action="store_true", required=True)
+    parser.add_argument("--harness-cmd", nargs="*", default=None)
+    parser.add_argument("--repo-root", default=str(Path.home() / "dev/agora"))
+    parser.add_argument("--out-dir", default="ops/research/exp_req_13/runs/grid")
+    args = parser.parse_args()
+    if not args.harness_cmd:
+        raise SystemExit("--live requires --harness-cmd")
+    result = burn_variants(repo_root=Path(args.repo_root), out_dir=Path(args.out_dir),
+                           harness_cmd=args.harness_cmd)
+    print(_json.dumps({k: result[k] for k in ("events", "log_path", "anchor")}, indent=2, default=str))

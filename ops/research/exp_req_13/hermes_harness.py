@@ -67,7 +67,10 @@ def main(argv: list[str] | None = None) -> int:
         with tempfile.TemporaryDirectory(prefix="exp13-trace-") as tmp:
             trace_path = str(Path(tmp) / "trace.jsonl")
             export_trace(session_id, trace_path)
-            convert_trace(trace_path, transcript_path)
+            import os as _os
+
+            convert_trace(trace_path, transcript_path,
+                          condition=_os.environ.get("EXP13_CONDITION", "baseline"))
     except (RuntimeError, subprocess.SubprocessError, OSError, json.JSONDecodeError) as exc:
         print(f"harness failure: {exc}", file=sys.stderr)
         return 1
