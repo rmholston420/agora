@@ -142,7 +142,7 @@ def burn_variants(*, repo_root: Path, out_dir: Path, harness_cmd: list[str],
                 [*harness_cmd, str(task_file), transcript_path],
                 cwd=workspace, env=env, check=True, capture_output=True, text=True)
             validate_transcript(transcript_path)
-            records = [json.loads(line) for line in Path(transcript_path).read_text(encoding="utf-8").splitlines() if line.strip()]
+            records = [_json.loads(line) for line in Path(transcript_path).read_text(encoding="utf-8").splitlines() if line.strip()]
             capture(records, log_path)
         shutil.rmtree(workspace, ignore_errors=True)
     events = load_log(log_path)
