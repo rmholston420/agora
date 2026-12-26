@@ -86,6 +86,24 @@ def test_validate_env_flags_unexpected(tmp_path):
     assert report["fail_to_pass_unexpectedly_passing"] == ["tests/test_a.py::test_new"]
 
 
+def test_validate_env_extension_style_f2p_passing_at_base_is_ok(tmp_path):
+    # Test patch only EXTENDS an existing test's expectations, so
+    # the old version legitimately passes at base_commit (sphinx-8593).
+    from dataclasses import replace
+    inst = replace(_inst(), test_patch=(
+        "diff --git a/tests/test_a.py b/tests/test_a.py\n"
+        "@@ -1 +1 @@\n-old\n+new\n"))
+    vp = venv_python(tmp_path)
+    vp.parent.mkdir(parents=True)
+    vp.write_text("x")
+    def fake(argv, *, cwd, timeout_s):
+        return _ok("tests/test_a.py::test_new PASSED\n"
+                   "tests/test_b.py::test_old PASSED\n")
+    report = validate_env(tmp_path, inst, runner=fake)
+    assert report["valid"] is True
+    assert report["fail_to_pass_unexpectedly_passing"] == []
+
+
 def test_validate_env_missing_venv_is_infra(tmp_path):
     def fake(argv, *, cwd, timeout_s):
         raise AssertionError("must not run")

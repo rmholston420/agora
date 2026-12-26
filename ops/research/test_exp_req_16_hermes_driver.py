@@ -194,7 +194,22 @@ def test_pytest_direct_parses_and_passes_node_ids():
     assert outcomes == {"tests/test_a.py::test_new": True,
                         "tests/test_a.py::test_old": True}
     assert seen["argv"][1:3] == ["-m", "pytest"]
-    assert "tests/test_a.py::test_new" in seen["argv"]
+    # per-file invocation, not node-id selection
+    assert seen["argv"][-1] == "tests/test_a.py"
+
+
+def test_pytest_direct_resolves_space_truncated_ids_by_prefix():
+    from exp_req_16_hermes_driver import run_tests_pytest_direct
+
+    def fake_runner(argv, *, cwd, timeout_s):
+        out = ("testing/t.py::test_basic[not true-False] PASSED [ 50%]\n"
+               "testing/t.py::test_basic[not false-True] PASSED [100%]\n")
+        return subprocess.CompletedProcess(argv, 0, stdout=out, stderr="")
+
+    inst = _bare_inst(FAIL_TO_PASS=["testing/t.py::test_basic[not"],
+                      PASS_TO_PASS=[])
+    outcomes = run_tests_pytest_direct("/tmp", inst, runner=fake_runner)
+    assert outcomes == {"testing/t.py::test_basic[not": True}
 
 
 def test_pytest_direct_empty_required_set_is_infra():

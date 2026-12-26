@@ -91,7 +91,9 @@ def run_instance(instance_id: str, *, engine: Engine = _unwired_engine,
             # BEFORE Hermes edits anything. An invalid env is infra,
             # never a judged failure (fail-closed).
             try:
-                setup_env(seed_dir, **env_preset_for(record.instance_id))
+                preset = env_preset_for(record.instance_id)
+                setup_env(seed_dir, **{k: v for k, v in preset.items()
+                                       if k in ("python", "test_deps", "pins")})
                 report = validate_env(seed_dir, record)
             except Exception as exc:  # EnvError is the contract; any
                 print(f"env setup/validation failed for "
@@ -109,6 +111,7 @@ def run_instance(instance_id: str, *, engine: Engine = _unwired_engine,
             engine = make_engine(
                 record, hermes_runner=hermes_runner,
                 run_tests=run_tests_default, python=str(venv_python),
+                pytest_flags=preset.get("pytest_flags"),
                 extra_argv=extra_argv)
         outcomes = engine(task)
         return "valid", evaluate(record, outcomes).resolved

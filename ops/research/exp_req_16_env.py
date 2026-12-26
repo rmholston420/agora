@@ -69,12 +69,37 @@ def _step(runner: Runner, argv: list[str], cwd: str, timeout_s: int,
 _UV_PY311 = (Path.home() / ".local/share/uv/python"
              / "cpython-3.11.15-linux-x86_64-gnu" / "bin" / "python3.11")
 
+_UV_PY39 = (Path.home() / ".local/share/uv/python"
+            / "cpython-3.9.25-linux-x86_64-gnu/bin/python3.9")
 ENV_PRESETS: dict[str, dict] = {
     "pallets__flask-5014": {
         "python": str(_UV_PY311),
         "pins": ("Werkzeug>=2.3.3,<3.0", "Jinja2>=3.1.2,<4.0",
                  "itsdangerous>=2.1.2,<3.0", "click>=8.1.3,<9.0",
                  "blinker>=1.6.2,<2.0", "MarkupSafe>=2.1.1,<3.0"),
+    },
+    "pytest-dev__pytest-7324": {
+        # pytest 5.4: assertion-rewriter AST breaks on Python 3.10+;
+        # `--no-header` is a pytest >= 7 flag.
+        "python": str(_UV_PY39),
+        "test_deps": (),
+        "pytest_flags": (),
+    },
+    "sphinx-doc__sphinx-8593": {
+        # Sphinx 3.5 era (2021). Jinja2 3.1 removed contextfunction /
+        # environmentfilter used here; docutils 0.17 breaks the era
+        # code; sphinxcontrib 1.0.3+ (2023) gates on Sphinx >= 5.0 —
+        # pin the 2020-02-29 release set.
+        "python": str(_UV_PY39),
+        "pins": ("Jinja2>=2.11,<3.1", "docutils>=0.12,<0.17",
+                 "MarkupSafe<2.1",
+                 "sphinxcontrib-applehelp==1.0.2",
+                 "sphinxcontrib-devhelp==1.0.2",
+                 "sphinxcontrib-htmlhelp==1.0.3",
+                 "sphinxcontrib-jsmath==1.0.1",
+                 "sphinxcontrib-qthelp==1.0.3",
+                 "sphinxcontrib-serializinghtml==1.1.4"),
+        "test_deps": ("pytest>=7,<9",),
     },
 }
 
@@ -123,13 +148,15 @@ def setup_env(seed_dir: str | Path, *, python: str = "python3.12",
 
 def validate_env(seed_dir: str | Path, instance: Instance, *,
                  runner: Runner | None = None,
-                 timeout_s: int = 1800) -> dict:
+                 timeout_s: int = 1800,
+                 pytest_flags: tuple[str, ...] | None = None) -> dict:
     """Check the base_commit oracle invariant in the seed's venv.
 
     Returns a report dict; `valid` is True only when every
     PASS_TO_PASS test passes and every FAIL_TO_PASS test fails.
     Raises EnvError (infra) if the venv is missing or pytest cannot
-    run at all.
+    run at all. `pytest_flags` defaults to the instance's env
+    preset (era-dependent; `--no-header` is pytest >= 7 only).
     """
     vp = venv_python(seed_dir)
     if not vp.is_file():
@@ -140,15 +167,29 @@ def validate_env(seed_dir: str | Path, instance: Instance, *,
     # the PASS_TO_PASS results too. At base_commit a F2P test is
     # valid if it fails OR is absent (not collected); only an
     # unexpectedly PASSING F2P test indicts the environment.
+    if pytest_flags is None:
+        pytest_flags = env_preset_for(instance.instance_id).get(
+            "pytest_flags", ("--no-header",))
     from dataclasses import replace
     p2p = run_tests_pytest_direct(
         str(seed_dir), replace(instance, fail_to_pass=()), runner=runner,
-        timeout_s=timeout_s, python=str(vp)) if instance.pass_to_pass else {}
+        timeout_s=timeout_s, python=str(vp), pytest_flags=pytest_flags) if instance.pass_to_pass else {}
     f2p = run_tests_pytest_direct(
         str(seed_dir), replace(instance, pass_to_pass=()), runner=runner,
-        timeout_s=timeout_s, python=str(vp)) if instance.fail_to_pass else {}
+        timeout_s=timeout_s, python=str(vp), pytest_flags=pytest_flags) if instance.fail_to_pass else {}
     outcomes = {**f2p, **p2p}
-    f2p_bad = [t for t in instance.fail_to_pass if outcomes.get(t)]
+    # A base-passing F2P test indicts the environment ONLY when the
+    # test patch does not touch its file. Extension-style patches
+    # (e.g. sphinx-8593) only *extend* an existing test's expected
+    # output, so the old version legitimately passes at base_commit
+    # and only fails once the test patch is applied. New tests (file
+    # untouched by the patch, or absent at base) must fail/absent.
+    import re as _re
+    touched = {m.group(1) for m in
+               _re.finditer(r"^diff --git a/(\S+)", instance.test_patch or "",
+                            _re.MULTILINE)}
+    f2p_bad = [t for t in instance.fail_to_pass
+               if outcomes.get(t) and t.split("::", 1)[0] not in touched]
     p2p_bad = [t for t in instance.pass_to_pass if not outcomes.get(t)]
     return {
         "instance_id": instance.instance_id,

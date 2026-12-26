@@ -100,7 +100,7 @@ def _unwired_run_tests(seed_dir: str, instance: Instance) -> dict:
         "scripts are per-repo; never guessed)")
 
 
-_PYTEST_RESULT_RE = re.compile(r"^(\S*::\S+)\s+(PASSED|FAILED|ERROR|SKIPPED)\b")
+_PYTEST_RESULT_RE = re.compile(r"^(.+?)\s+(PASSED|FAILED|ERROR|SKIPPED)\b")
 
 
 def run_tests_from_eval_script(seed_dir: str, instance: Instance, *,
@@ -141,14 +141,17 @@ def run_tests_from_eval_script(seed_dir: str, instance: Instance, *,
 def run_tests_pytest_direct(seed_dir: str, instance: Instance, *,
                             runner: Callable[..., "subprocess.CompletedProcess"] | None = None,
                             timeout_s: int = 1800,
-                            python: str | None = None) -> dict:
+                            python: str | None = None,
+                            pytest_flags: tuple[str, ...] = ("--no-header",)) -> dict:
     """Run FAIL_TO_PASS + PASS_TO_PASS node IDs directly with pytest.
 
     This is the path for real SWE-bench records, which no longer
     carry an `eval_script` (the harness generates it at eval time).
     `python` selects the interpreter — at fire time this is the
     repo venv (`<seed_dir>/.venv/bin/python`, auto-detected by the
-    live runner); it defaults to `sys.executable`. Fail-closed:
+    live runner); it defaults to `sys.executable`. `pytest_flags`
+    is era-dependent: `--no-header` exists only in pytest >= 7, so
+    presets for pytest 5.x/6.x repos set it to (). Fail-closed:
     empty required set, spawn failure, or timeout are infra — never
     a manufactured pass.
     """
@@ -157,22 +160,42 @@ def run_tests_pytest_direct(seed_dir: str, instance: Instance, *,
         raise TestExecutionError(
             f"instance {instance.instance_id} has no FAIL_TO_PASS or "
             "PASS_TO_PASS tests; refusing to judge vacuously")
-    argv = [python or sys.executable, "-m", "pytest", "-v", "--no-header",
-            *required]
-    try:
-        proc = (runner or _default_hermes_runner)(
-            argv, cwd=str(seed_dir), timeout_s=timeout_s)
-    except subprocess.TimeoutExpired as exc:
-        raise TestExecutionError(
-            f"pytest run timed out after {timeout_s}s") from exc
-    except OSError as exc:
-        raise TestExecutionError(f"pytest spawn failed: {exc}") from exc
+    # Run per parent FILE, then resolve each required node id
+    # against the parsed results. The dataset truncates parametrized
+    # ids at the first space (e.g. `test_basic[not true-False]` is
+    # recorded as `test_basic[not`), so node-id selection aborts
+    # collection on those. Resolution: exact match wins; otherwise
+    # prefix matches (`collected.startswith(required + ' ')`) all
+    # count — the required id passes iff >=1 match exists and every
+    # match passes. No match -> False (absent, as before).
+    files: dict[str, list[str]] = {}
+    for name in required:
+        files.setdefault(name.split("::", 1)[0], []).append(name)
     parsed: dict[str, bool] = {}
-    for line in (proc.stdout or "").splitlines():
-        m = _PYTEST_RESULT_RE.match(line.strip())
-        if m:
-            parsed[m.group(1)] = m.group(2) == "PASSED"
-    return {name: parsed.get(name, False) for name in required}
+    for path in files:
+        argv = [python or sys.executable, "-m", "pytest", "-v",
+                *pytest_flags, path]
+        try:
+            proc = (runner or _default_hermes_runner)(
+                argv, cwd=str(seed_dir), timeout_s=timeout_s)
+        except subprocess.TimeoutExpired as exc:
+            raise TestExecutionError(
+                f"pytest run timed out after {timeout_s}s") from exc
+        except OSError as exc:
+            raise TestExecutionError(f"pytest spawn failed: {exc}") from exc
+        for line in (proc.stdout or "").splitlines():
+            m = _PYTEST_RESULT_RE.match(line.strip())
+            if m:
+                parsed[m.group(1)] = m.group(2) == "PASSED"
+    out: dict[str, bool] = {}
+    for name in required:
+        if name in parsed:
+            out[name] = parsed[name]
+            continue
+        matches = [parsed[k] for k in parsed
+                   if k.startswith(name + " ")]
+        out[name] = bool(matches) and all(matches)
+    return out
 
 
 def run_tests_default(seed_dir: str, instance: Instance, **kwargs) -> dict:
@@ -187,6 +210,7 @@ def make_engine(instance: Instance, *, hermes_runner: HermesRunner | None = None
                 run_tests: RunTests | None = None, hermes: str = "hermes",
                 profile: str = "coder", timeout_s: int = 3600,
                 python: str | None = None,
+                pytest_flags: tuple[str, ...] | None = None,
                 extra_argv: tuple[str, ...] = ()) -> Callable[[dict], dict]:
     """Return the injected-engine callable for one instance. The
     closure needs the Instance (test_patch + test lists) because the
@@ -199,8 +223,13 @@ def make_engine(instance: Instance, *, hermes_runner: HermesRunner | None = None
                    profile=profile, timeout_s=timeout_s,
                    runner=hermes_runner, extra_argv=extra_argv)
         apply_test_patch(seed_dir, instance.test_patch)
-        if python:
+        if python or pytest_flags is not None:
+            kwargs: dict = {}
+            if python:
+                kwargs["python"] = python
+            if pytest_flags is not None:
+                kwargs["pytest_flags"] = pytest_flags
             return (run_tests or _unwired_run_tests)(
-                seed_dir, instance, python=python)
+                seed_dir, instance, **kwargs)
         return (run_tests or _unwired_run_tests)(seed_dir, instance)
     return engine
