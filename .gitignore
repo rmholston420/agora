@@ -49,3 +49,4 @@ docs/research/exp-req-08-corpus/embeddings.npz
 
 # Agent scratch probes (ephemeral, 17MB+)
 .scratch/
+~/

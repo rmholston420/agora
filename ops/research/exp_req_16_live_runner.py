@@ -140,7 +140,7 @@ def main(argv: Iterable[str] = sys.argv[1:]) -> int:
             print("usage: exp_req_16_live_runner [--live] [--config NAME] [--seed-root DIR] <instance_id>",
                   file=sys.stderr)
             return 2
-        seed_root, args = args[idx + 1], args[:idx] + args[idx + 2:]
+        seed_root, args = Path(args[idx + 1]).expanduser(), args[:idx] + args[idx + 2:]
     if len(args) != 1:
         print("usage: exp_req_16_live_runner [--live] [--config NAME] [--seed-root DIR] <instance_id>",
               file=sys.stderr)
