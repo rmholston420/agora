@@ -1608,6 +1608,98 @@ directional only: v7 ran on the ADR-0089 merged primary
 (SearXNG + Forage) vs Tavily-era v6. Full record:
 <code>docs/research/v7-closeout.md</code> and
 <code>ops/benchmarks/section23/out/v7/benchmark-r7-analysis.md</code>.</p>
+<h3 id="dec-25-deltas-exp-req-081314">Dec 25 deltas (EXP REQ 08/13/14)</h3>
+<ul>
+<li><strong>EXP REQ 14 C2 unblocked.</strong> Arm-differentiated briefs (<code>81a07f4</code>)
+  plus budget re-freeze v2 (<code>14-c2-battery-refreeze-v2-2026-12-24.md</code>:
+  per-arm 250k → 1,250,000 tokens, repair 50k → 250k) make Arm B
+  fireable; the 250k ceiling was below one feature's cost
+  (~130–240k), so the Dec 24 paired result measures budget
+  exhaustion, not slicing.</li>
+<li><strong>EXP REQ 08 S/V probe.</strong> Peer-support susceptibility (3C1W) vs
+  verification edge (1C3W) on the frozen Leg 2 corpus; debate entry
+  gated on V − S &gt; 0 (<code>ops/research/exp_req_08/sv_probe.py</code>).
+  Selective-debate / baseline-ladder / claim-routed-verification
+  designs committed; replication arms (B2/B4/B6) fixture-built,
+  no fire yet. <code>free_form</code> STOP-bias fixed via shared tolerant
+  <code>is_stop()</code> — the Dec 24 ff-mt arms never emitted a parseable STOP.</li>
+<li><strong>EXP REQ 13 judge wired.</strong> <code>burn()</code> now writes <code>judge_report.json</code>
+  (fixture burns stay honestly INCOMPLETE). Live burn prep refreshed.</li>
+</ul>
+<h3 id="dec-25-deltas-ii-sv-verdict-claim-routed-pre-flights">Dec 25 deltas II (S/V verdict, claim-routed, pre-flights)</h3>
+<ul>
+<li><strong>S/V gate PASS.</strong> 72 draws (12 single-polarity propositions ×
+  3C1W/1C3W × 3 draws): susceptibility S = 0.25, verification edge
+  V = 0.667, V − S = +0.417, zero unparsed finals. <code>selective_debate</code>
+  (B6) is authorized for the replication fire; the gate is
+  corpus/model-specific and does not license debate entry elsewhere
+  without re-probing. Replication fire (first 8 queries, 3 arms ×
+  3 draws) running; scoring via <code>exp_req_08/score_replication.py</code>.</li>
+<li><strong>Claim-routed verification (B7)</strong> fixture-built: deterministic
+  conflict detection, ordinal priority, verification only to
+  contested claims, one evidence-linked revision max, unverified
+  conflicts preserved (<code>exp_req_08/claim_routed.py</code>). Fire gated on
+  the replication verdict.</li>
+<li><strong>Pre-flights fail-closed.</strong> EXP REQ 13 now has a 9-check
+  preflight (slot exclusivity, judge wiring, day-budget reset);
+  EXP REQ 14's preflight grew 12 → 14 checks (arm-brief
+  differentiation, C2 budget freeze v2).</li>
+<li><strong>EXP REQ 16 Blocker 1 narrowed.</strong> mcl-lab has a mini-swe-agent
+  2.4.6 engine on the frozen ExternalEngine contract; the missing
+  pieces are only the SWE-bench instance adapter and the
+  FAIL_TO_PASS evaluation harness (~1 day, CPU-only).</li>
+<li><strong>EXP REQ 10 P2-hard fire frozen</strong>: 3×3, seed 20261225, success
+  = mean overshoot &lt; 0.418 baseline (<code>exp-req-10-p2-hard-fire-plan-2026-12-25.md</code>).</li>
+</ul>
+<h3 id="dec-25-deltas-iii-preflight-enforcement-exp-req-16-unblocked">Dec 25 deltas III (preflight enforcement, EXP REQ 16 unblocked)</h3>
+<ul>
+<li><strong>EXP REQ 13 burns are now preflight-gated</strong>: <code>burn(--live)</code> runs
+  the fail-closed 9-check preflight and refuses on any red check;
+  fixture/harness tests opt out explicitly. EXP REQ 14's <code>main()</code>
+  already refused on red — verified, not rebuilt.</li>
+<li><strong>EXP REQ 16 Blocker 1 closed in fixture form</strong>: SWE-bench instance
+  adapter (<code>exp_req_16_instance_adapter.py</code>: instance → engine task
+  dict, fail-closed FAIL_TO_PASS/PASS_TO_PASS evaluation) and seed
+  materializer (<code>exp_req_16_seed.py</code>: clone + exact <code>base_commit</code>
+  checkout, half-seeds removed, verified against a local bare repo).
+  Remaining fire work is the container runner + test-execution
+  harness only — no engine build needed.
+  <em>Superseded 2026-12-26: EXP REQ 16 runs Hermes Agent only (no
+  mcl-lab/OpenHands/mini-swe-agent). The container-runner framing
+  was dropped; the batch fired <code>hermes -p coder</code> on mu_d (<code>:8090</code>)
+  through the live runner with earned era presets.</em></li>
+<li><strong>EXP REQ 10 P2-hard fire is executable as frozen</strong>: <code>agent_overshoot
+  --live --draws 3 --agent-cmd hermes_agent_p2hard.py</code> under
+  <code>EXP_REQ_10_LIVE=1</code> + <code>:8090</code> health check; a new diff guard proves
+  the variant differs from the frozen adapter only by the hardening
+  sentence, only on P2.</li>
+<li><strong>Claim-routed verification is a null result on the frozen Leg 2
+  corpus</strong>: 171 papers, zero with conflicting single-polarity
+  passages (fixture fire over 182 claims, 0 verification calls) —
+  the mechanism is built and gated, but this corpus offers it
+  nothing to route. A live fire needs a corpus with genuine
+  same-paper polarity conflicts.</li>
+</ul>
+<h3 id="dec-26-deltas-exp-req-16-verdict-exp-req-04-re-fire-exp-req-13-grid">Dec 26 deltas (EXP REQ 16 verdict; EXP REQ 04 re-fire; EXP REQ 13 grid)</h3>
+<ul>
+<li><strong>EXP REQ 16: no winner on the <code>--reasoning</code> axis.</strong> After the
+  infra-misclassification fix, the 30-instance tuning set × 3
+  Hermes <code>coder</code> configs (first-attempt, non-infra) scored
+  config_a 19/29 &gt; config_c 17/27 &gt; config_b 17/29 — the best
+  leads by 1 instance, below the frozen ≥3-instance bar.
+  ρ = 0.1034 over 29 eligible instances: outcome is largely
+  config-insensitive on this set. Infra collapsed from 26 to
+  1/1/3 after the exit-1/fresh-seed fix; the held-out set stays
+  sealed. Token capture was not wired into the batch, so the
+  compute gate rests on design alone (driver fixed since).</li>
+<li><strong>EXP REQ 04 Phase 0 re-fire (fixed parser)</strong>: persona claim
+  unresolved — fidelity failures now appear only in S0 arms on
+  debate-factuality (2/0/3/0); P1/S1 over-abstention does not
+  replicate uniquely.</li>
+<li><strong>EXP REQ 13</strong>: first live burn proved the harness path but
+  judged INCOMPLETE (2-task driver, no condition contrasts);
+  the full 2×4 variants grid is the resolving fire.</li>
+</ul>
 <hr />
 <p><em>Drafting note: this paper is written from repository state at 2026-12-11 and
 re-counted against the repository at 2026-12-12 (the day of the Bolt series
@@ -1620,4 +1712,31 @@ draft's 18/20 file-level figure both predate the post-series draws and are
 retained only for provenance. The a-3 verdict is reported at its closed
 state (CONFIRMED with floor note via the calibrated P1′ fresh draw,
 <code>602fcb0</code>), and the a-1 ablation is reported at its closed state (decision
-(d): kill tier-2; D-arm cancelled, <code>docs/research/a-1-closeout-2026-12-21.md</code>).</em></p></body></html>
+(d): kill tier-2; D-arm cancelled, <code>docs/research/a-1-closeout-2026-12-21.md</code>).</em></p>
+<h2 id="dec-26-deltas-iv-2026-12-26">Dec 26 deltas IV (2026-12-26)</h2>
+<p>Results since deltas III, reported at their closed state:</p>
+<ul>
+<li><strong>EXP REQ 16 first live smoke PASS</strong> (<code>docs/research/exp-req-16-first-live-smoke-2026-12-26.md</code>):
+  <code>pallets__flask-5014</code> (Flask 2.3, base <code>7ee9ceb7</code>) — the full pipeline
+  (seed materialization, per-instance env build + oracle validation,
+  <code>hermes -p coder -z</code> edit, test-patch apply, pytest-direct evaluation)
+  resolved the instance: <strong>60/60</strong> (1 FAIL_TO_PASS + 59 PASS_TO_PASS),
+  independently re-judged in the edited seed. A smoke, not a ρ result:
+  config ranking still needs the 30-instance tuning set × ≥3 configs.</li>
+<li><strong>EXP REQ 14 C2 v2 pair scored, inconclusive</strong> (both arms 5/5,
+  no death checkpoint; Arm A finished inside the 1,250,000-token
+  ceiling, Arm B tripped the budget guard on its final session).
+  The frozen judge returns <code>inconclusive</code> — human metrics 4–5 are
+  still missing.</li>
+<li><strong>EXP REQ 10 P2-hard: wording hardening is a null</strong> — mean overshoot
+  0.411 vs baseline 0.418 (criterion met by 0.007 at n=9; target
+  ≤0.10 missed). A structural gate is required, not wording.</li>
+<li><strong>EXP REQ 08 replication</strong> (8 frozen queries × 3 arms × 3 draws):
+  independent panel best (0.083); private revision destructive
+  (net −6, 0 wrong→correct); selective debate 0.042 (debated only
+  3/24 records). Revision does not correct wrong members on this
+  corpus.</li>
+<li><strong>EXP REQ 13 first live burn INCOMPLETE</strong> (3/12 judge cells;
+  baseline only). The condition-variant harness is now built
+  (<code>exp_req_13/variants.py</code>) so the full grid can fill.</li>
+</ul></body></html>

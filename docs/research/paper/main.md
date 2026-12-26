@@ -1308,6 +1308,10 @@ directional only: v7 ran on the ADR-0089 merged primary
   checkout, half-seeds removed, verified against a local bare repo).
   Remaining fire work is the container runner + test-execution
   harness only — no engine build needed.
+  *Superseded 2026-12-26: EXP REQ 16 runs Hermes Agent only (no
+  mcl-lab/OpenHands/mini-swe-agent). The container-runner framing
+  was dropped; the batch fired `hermes -p coder` on mu_d (`:8090`)
+  through the live runner with earned era presets.*
 - **EXP REQ 10 P2-hard fire is executable as frozen**: `agent_overshoot
   --live --draws 3 --agent-cmd hermes_agent_p2hard.py` under
   `EXP_REQ_10_LIVE=1` + `:8090` health check; a new diff guard proves
@@ -1319,6 +1323,26 @@ directional only: v7 ran on the ADR-0089 merged primary
   the mechanism is built and gated, but this corpus offers it
   nothing to route. A live fire needs a corpus with genuine
   same-paper polarity conflicts.
+
+### Dec 26 deltas (EXP REQ 16 verdict; EXP REQ 04 re-fire; EXP REQ 13 grid)
+
+- **EXP REQ 16: no winner on the `--reasoning` axis.** After the
+  infra-misclassification fix, the 30-instance tuning set × 3
+  Hermes `coder` configs (first-attempt, non-infra) scored
+  config_a 19/29 > config_c 17/27 > config_b 17/29 — the best
+  leads by 1 instance, below the frozen ≥3-instance bar.
+  ρ = 0.1034 over 29 eligible instances: outcome is largely
+  config-insensitive on this set. Infra collapsed from 26 to
+  1/1/3 after the exit-1/fresh-seed fix; the held-out set stays
+  sealed. Token capture was not wired into the batch, so the
+  compute gate rests on design alone (driver fixed since).
+- **EXP REQ 04 Phase 0 re-fire (fixed parser)**: persona claim
+  unresolved — fidelity failures now appear only in S0 arms on
+  debate-factuality (2/0/3/0); P1/S1 over-abstention does not
+  replicate uniquely.
+- **EXP REQ 13**: first live burn proved the harness path but
+  judged INCOMPLETE (2-task driver, no condition contrasts);
+  the full 2×4 variants grid is the resolving fire.
 
 ---
 
