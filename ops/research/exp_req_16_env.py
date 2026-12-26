@@ -180,6 +180,24 @@ ENV_PRESETS: dict[str, dict] = {
                  "dask>=2022.9,<2023.1", "cftime<2"),
         "test_deps": ("pytest>=7,<9",),
     },
+    "mwaskom__seaborn-3069": {
+        # 2022-10; matplotlib 3.6 / numpy 1.23 / pandas 1.4 era.
+        # scipy + statsmodels are optional [stats] deps needed by
+        # the P2P suite.
+        "python": str(_UV_PY39),
+        "pins": ("numpy>=1.23,<1.24", "pandas>=1.4,<1.5",
+                 "matplotlib>=3.6,<3.7", "scipy>=1.9,<1.11",
+                 "statsmodels>=0.13,<0.14"),
+        "test_deps": ("pytest>=7,<9",),
+    },
+    "mwaskom__seaborn-3187": {
+        # 2022-12; same pin set as 3069 validates as-is.
+        "python": str(_UV_PY39),
+        "pins": ("numpy>=1.23,<1.24", "pandas>=1.4,<1.5",
+                 "matplotlib>=3.6,<3.7", "scipy>=1.9,<1.11",
+                 "statsmodels>=0.13,<0.14"),
+        "test_deps": ("pytest>=7,<9",),
+    },
 }
 
 
