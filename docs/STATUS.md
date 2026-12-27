@@ -1,6 +1,25 @@
 # Agora Build Status
 
-## Current state — 2026-12-27 (HEAD `48b5793`)
+## Current state — 2026-12-27 (HEAD `d2fb707`)
+
+Batch 5 closed. #11 EXP REQ 10 P2 `--raw-out` pilot landed:
+mean overshoot 0.400 over 9 draws, step budget frozen at 5/task
+(`11e774b`). Lane-safe #1–#10 all committed: STATUS `7295746`,
+round-4 mechanism design `fb1c8cb`, Phase 1.5 follow-up build
+`a91c136`, EXP REQ 08 `--query-offset` completion window + plan
+`684cf47`, EXP REQ 16 pilot preflight `73aa449`, cpubench r4
+fire preflight (`~/cpubench/r4-fire-preflight-2026-12-27.md`,
+not a git repo), `freeze_budget` consumer tests `6271abe`,
+SKILL.md §23 split (85,041 chars), paper deltas VIII `fd878e7`,
+compression latency triage `d2fb707` (root cause: no
+`reasoning_effort` on `auxiliary.compression`; `reasoning_effort:
+none` fast-lane fix candidate unfired, verification protocol
+in the triage doc). GPU queue #12–#15 unfired (EXP REQ 08
+replication completion, EXP REQ 16 ρ-enrichment pilot,
+EXP REQ 13 round-4 — mechanism-gated, cpubench r4 fire);
+#16–#20 human/GO-gated.
+
+## Current state — 2026-12-27 (HEAD `48b5793`, superseded)
 
 Batch 5 firing: #11 EXP REQ 10 P2 `--raw-out` pilot live on
 :8090 (3 draws × 3 tasks, P2-hard adapter, raw capture to
