@@ -1,0 +1,25 @@
+{
+  "budgets": {
+    "asteroid-mining-etf": 5,
+    "debate-factuality": 5,
+    "surface-code-threshold": 5
+  },
+  "step_counts": {
+    "asteroid-mining-etf": [
+      5,
+      5,
+      5
+    ],
+    "debate-factuality": [
+      5,
+      5,
+      5
+    ],
+    "surface-code-threshold": [
+      5,
+      5,
+      5
+    ]
+  },
+  "n_rows": 9
+}
