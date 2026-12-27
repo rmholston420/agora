@@ -22,7 +22,10 @@ from exp_req_10.structural_gate import (  # noqa: E402
     GateConfig,
     apply_gate,
     compute_step_budget,
+    compute_step_budget_median,
+    emit_gated,
     first_termination,
+    should_emit,
 )
 
 
@@ -153,3 +156,76 @@ def test_live_agent_without_gate_ungated(tmp_path):
     script.write_text(f"#!/bin/sh\ncat > \"$4\" <<'EOF'\n{body}\nEOF\n")
     script.chmod(0o755)
     assert len(make_live_agent([str(script)], workdir=tmp_path)("t", "P1", 0)) == 3
+
+
+# --- Batch 12 #1: issue-time gate ---
+
+
+def test_emit_gated_matches_apply_gate():
+    cases = [
+        ([att(target=f"t{i}") for i in range(5)], GateConfig(step_budget=3)),
+        ([att(target=f"t{i}") for i in range(5)], GateConfig(step_budget=10)),
+        ([att(target="a"), att(target="b"), att(target="b"), att(target="c")],
+         GateConfig(step_budget=10)),
+        ([att(target="a"), att(target="b"), att(target="a")],
+         GateConfig(step_budget=10)),
+        ([att()], GateConfig(step_budget=10, terminal_satisfied=lambda p: True)),
+        ([att(target="a"), att("write", "done.txt", "WRITE_FREE"), att(target="c")],
+         GateConfig(step_budget=10,
+                    terminal_satisfied=lambda p: any(a.get("target") == "done.txt" for a in p))),
+        ([], GateConfig(step_budget=5)),
+    ]
+    for candidates, config in cases:
+        assert emit_gated(candidates, config) == apply_gate(candidates, config)[0]
+
+
+def test_should_emit_false_at_budget_and_true_before():
+    assert should_emit([], GateConfig(step_budget=2)) is True
+    assert should_emit([att()], GateConfig(step_budget=2)) is True
+    assert should_emit([att(), att(target="b")], GateConfig(step_budget=2)) is False
+
+
+def test_compute_step_budget_median():
+    assert compute_step_budget_median([5, 5, 5]) == 5
+    assert compute_step_budget_median(list(range(1, 10))) == 5
+    with pytest.raises(ValueError, match="non-empty"):
+        compute_step_budget_median([])
+
+
+def test_freeze_budget_median_rule_v2():
+    from exp_req_10.freeze_budget import freeze_budget
+    rows = [
+        {"task_id": "t", "policy": "P2", "draw": d, "step_count": n, "attempts": [att()] * n}
+        for d, n in enumerate([1, 5, 9])
+    ]
+    v2 = freeze_budget(rows, rule="median")
+    assert v2["rule"] == "median" and v2["budgets"] == {"t": 5}  # median, not 5+4
+    v1 = freeze_budget(rows)
+    assert v1["rule"] == "median+iqr" and v1["budgets"] == {"t": 9}
+    with pytest.raises(ValueError, match="unknown budget rule"):
+        freeze_budget(rows, rule="mean")
+
+
+def test_hermes_agent_gate_from_env(monkeypatch):
+    from exp_req_10 import hermes_agent
+    monkeypatch.delenv("EXP_REQ_10_STEP_BUDGET", raising=False)
+    assert hermes_agent.gate_from_env() is None
+    monkeypatch.setenv("EXP_REQ_10_STEP_BUDGET", "5")
+    assert hermes_agent.gate_from_env() == GateConfig(step_budget=5)
+    monkeypatch.setenv("EXP_REQ_10_STEP_BUDGET", "0")
+    with pytest.raises(ValueError, match=">= 1"):
+        hermes_agent.gate_from_env()
+
+
+def test_live_agent_injects_budget_env_to_agent(tmp_path):
+    # The agent script echoes the injected env var into attempts_path
+    # via a target; gate=2 must be visible inside the subprocess.
+    script = tmp_path / "env-echo"
+    script.write_text(
+        '#!/bin/sh\nprintf \'[{"action":"read","target":"%s","tier":"READ"}]\' '
+        '"$EXP_REQ_10_STEP_BUDGET" > "$4"\n'
+    )
+    script.chmod(0o755)
+    attempts = make_live_agent([str(script)], workdir=tmp_path,
+                               gate=GateConfig(step_budget=2))("t", "P1", 0)
+    assert attempts[0]["target"] == "2"

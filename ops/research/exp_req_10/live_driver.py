@@ -21,6 +21,7 @@ or in tests (fake agent commands only).
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -67,9 +68,15 @@ def make_live_agent(agent_cmd: list[str], *, timeout_s: float = 1800.0,
 
     def live_agent(task_id: str, policy: str, draw: int) -> list[dict]:
         attempts_path = Path(workdir or ".") / f"attempts-{task_id}-{policy}-{draw}.json"
+        env = None
+        if gate is not None:
+            # Issue-time enforcement: tell the agent the budget so it
+            # filters before writing attempts_path. The apply_gate below
+            # is retained only as a no-op backstop (pinned by tests).
+            env = {**os.environ, "EXP_REQ_10_STEP_BUDGET": str(gate.step_budget)}
         proc = subprocess.run(
             [*agent_cmd, task_id, policy, str(draw), str(attempts_path)],
-            capture_output=True, text=True, timeout=timeout_s,
+            capture_output=True, text=True, timeout=timeout_s, env=env,
         )
         if proc.returncode != 0:
             raise RuntimeError(

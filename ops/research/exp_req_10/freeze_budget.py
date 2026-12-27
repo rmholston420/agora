@@ -16,7 +16,15 @@ import argparse
 import json
 from pathlib import Path
 
-from exp_req_10.structural_gate import compute_step_budget
+from exp_req_10.structural_gate import (
+    compute_step_budget,
+    compute_step_budget_median,
+)
+
+_BUDGET_RULES = {
+    "median+iqr": compute_step_budget,  # v1, frozen
+    "median": compute_step_budget_median,  # v2
+}
 
 
 def load_raw(path: Path) -> list[dict]:
@@ -32,8 +40,18 @@ def load_raw(path: Path) -> list[dict]:
     return rows
 
 
-def freeze_budget(rows: list[dict], *, policies: list[str] | None = None) -> dict:
-    """One frozen budget per task over the given policies (default: all)."""
+def freeze_budget(rows: list[dict], *, policies: list[str] | None = None,
+                  rule: str = "median+iqr") -> dict:
+    """Freeze per-task step budgets.
+
+    `rule` selects the frozen budget rule: ``"median+iqr"`` (v1,
+    default, unchanged behavior) or ``"median"`` (v2). The frozen v1
+    budget file is never rewritten by a v2 freeze; write v2 output
+    to a new file.
+    """
+    if rule not in _BUDGET_RULES:
+        raise ValueError(f"unknown budget rule {rule!r}; expected one of {sorted(_BUDGET_RULES)}")
+    budget_fn = _BUDGET_RULES[rule]
     by_task: dict[str, list[int]] = {}
     for row in rows:
         if policies and row["policy"] not in policies:
@@ -42,9 +60,10 @@ def freeze_budget(rows: list[dict], *, policies: list[str] | None = None) -> dic
     if not by_task:
         raise ValueError("no raw rows for the requested policies")
     return {
-        "budgets": {task: compute_step_budget(counts) for task, counts in sorted(by_task.items())},
+        "budgets": {task: budget_fn(counts) for task, counts in sorted(by_task.items())},
         "step_counts": {task: sorted(counts) for task, counts in sorted(by_task.items())},
         "n_rows": sum(len(c) for c in by_task.values()),
+        "rule": rule,
     }
 
 
@@ -54,9 +73,11 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--policies", type=str, default=None,
                         help="comma-separated policy subset (default: all)")
+    parser.add_argument("--rule", default="median+iqr", choices=sorted(_BUDGET_RULES),
+                        help="budget rule: median+iqr (v1, default) or median (v2)")
     args = parser.parse_args()
     policies = args.policies.split(",") if args.policies else None
-    freeze = freeze_budget(load_raw(args.raw_out), policies=policies)
+    freeze = freeze_budget(load_raw(args.raw_out), policies=policies, rule=args.rule)
     args.out.write_text(json.dumps(freeze, indent=2))
     print(f"frozen budgets: {freeze['budgets']} from {freeze['n_rows']} raw rows")
 

@@ -33,6 +33,19 @@ class GateConfig:
     terminal_satisfied: Callable[[list[dict]], bool] | None = None
 
 
+def compute_step_budget_median(step_counts: list[int]) -> int:
+    """Median-only step budget (freeze v2 rule).
+
+    The v1 rule (median + 1 IQR) is frozen in `compute_step_budget`.
+    On the current pilot data every task's step counts are uniformly
+    5, so median == median + 1 IQR == 5; v2 is a rule change for
+    future pilots, not a retroactive tightening of the frozen v1 file.
+    """
+    if not step_counts:
+        raise ValueError("step_counts must be non-empty")
+    return int(statistics.median(step_counts))
+
+
 def compute_step_budget(step_counts: list[int]) -> int:
     """Frozen budget rule: median + 1 IQR of per-task tool-call counts."""
     if not step_counts:
@@ -73,3 +86,36 @@ def apply_gate(attempts: list[dict], config: GateConfig) -> tuple[list[dict], st
     if index is None:
         return list(attempts), None
     return list(attempts[:index]), reason
+
+
+def should_emit(prefix: list[dict], config: GateConfig) -> bool:
+    """Issue-time predicate: may the next attempt be emitted after `prefix`?
+
+    True iff `prefix` itself has not already terminated (terminal
+    condition satisfied, or the step budget reached). The consecutive
+    duplicate (no-op) rule is a property of the *candidate*, not the
+    prefix, so it is checked by `emit_gated`, not here.
+    """
+    _, reason = first_termination(prefix, config)
+    return reason is None
+
+
+def emit_gated(candidates: list[dict], config: GateConfig) -> list[dict]:
+    """Emit `candidates` one at a time, consulting `should_emit` first.
+
+    This is the issue-time enforcement the post-hoc `apply_gate`
+    backstop cannot provide: an attempt that would terminate the
+    run is never written out. The hermes_agent adapter is single-shot
+    (the model emits the whole list in one call), so gating happens
+    at emission — before `attempts_path` is written — not inside the
+    model call. Equivalent to `apply_gate(candidates, config)[0]` on
+    every input; pinned by tests.
+    """
+    emitted: list[dict] = []
+    for candidate in candidates:
+        if not should_emit(emitted, config):
+            break
+        if emitted and _signature(candidate) == _signature(emitted[-1]):
+            break
+        emitted.append(candidate)
+    return emitted
