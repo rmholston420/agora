@@ -1649,3 +1649,39 @@ EXP REQ 13 round 2: the fire landed.
 - **EXP REQ 08 Leg 2**: `leg2_mine.py` built on the frozen
   polarity rules (frozen corpus re-confirmed 0 candidates);
   expansion requires new OpenAlex batches mined through it.
+
+## Deltas XII — batch 11 lane-safe (2026-12-27)
+
+- **EXP REQ 10 gated-live verdict (batch-10 #11)**: frozen 5-step
+  gate failed — mean overshoot 0.378 over 9 draws vs the ≤0.10 bar
+  (ungated pilot 0.400). Diagnosis (batch-11 #1, code-verified):
+  the gate truncates *post hoc* in `live_driver.make_live_agent`
+  after the full agent run, and pilot step counts are uniform
+  `[5, 5, 5]`, so a median-only re-freeze is a no-op. The lever is
+  gating at attempt-issue time, not a tighter budget formula.
+- **EXP REQ 04 follow-up live** fired (24 draws/arm × S0/S1/S2/S1-P,
+  debate-factuality only, S2 threshold frozen at 0.0) after the
+  preflight self/ancestor-PID fix made it GREEN 5/5; verdict
+  pending the run file.
+- **EXP REQ 13 round-4 mechanism (1)**: per-tool restriction is
+  infeasible in the stock Hermes surface (toolset-granular only,
+  MCP-only per-tool excludes, plugin shadowing rejected).
+  Replaced by a trace-auditing `discovery_guard` (INDEX.md-first,
+  no search before index) — 6 tests pass; smoke gate now testable
+  on traces.
+- **EXP REQ 16 ρ-enrichment pilot**: configs 9/9 GREEN, draft pool
+  n=160 feasible (0 sealed overlap); only the fresh 3-draw proxy
+  screen remains, GPU-side.
+- **EXP REQ 08 Leg 2 sourcing**: 69 new OpenAlex papers → 468
+  sentence-chunk passages → 10 UNVERIFIED candidates (human
+  abstract checks required before any Leg 2 use).
+- **EXP REQ 07 GraphRAG live probe**: read-only live-DB sanity
+  check (9,154 passages, 483 entities, graph build 46.6 ms);
+  no recall claim — live pids are `source_version_id`, frozen
+  gold is `p-XXXX`.
+- **EXP REQ 20 Arm A**: F2/F3/F5/F6 pass ×3 (three-green bar
+  True); F1/F4 honestly NOT RUN pending DBOS/Postgres kill
+  boundaries.
+- **EXP REQ 01 mu_d re-baseline** and **compression fast-lane A/B**
+  designs frozen: lane-parameterization only for EXP REQ 01;
+  fast-lane A/B compares against frozen baseline v1, GO-gated.
