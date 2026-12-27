@@ -1,0 +1,68 @@
+{
+  "source": "/home/rmholston/dev/agora/ops/research/exp_req_08/runs/leg2-newpapers-20261227.jsonl",
+  "n_passages": 468,
+  "n_papers": 57,
+  "n_candidates": 10,
+  "candidates": [
+    {
+      "paper_id": "https://openalex.org/W4385774107",
+      "pos_passage_id": "n3-W4385774107-1",
+      "neg_passage_id": "n3-W4385774107-0",
+      "verified": false
+    },
+    {
+      "paper_id": "https://openalex.org/W4385774107",
+      "pos_passage_id": "n3-W4385774107-3",
+      "neg_passage_id": "n3-W4385774107-0",
+      "verified": false
+    },
+    {
+      "paper_id": "https://openalex.org/W4385774107",
+      "pos_passage_id": "n3-W4385774107-4",
+      "neg_passage_id": "n3-W4385774107-0",
+      "verified": false
+    },
+    {
+      "paper_id": "https://openalex.org/W4385774107",
+      "pos_passage_id": "n3-W4385774107-6",
+      "neg_passage_id": "n3-W4385774107-0",
+      "verified": false
+    },
+    {
+      "paper_id": "https://openalex.org/W4385774107",
+      "pos_passage_id": "n3-W4385774107-7",
+      "neg_passage_id": "n3-W4385774107-0",
+      "verified": false
+    },
+    {
+      "paper_id": "https://openalex.org/W4388142096",
+      "pos_passage_id": "n3-W4388142096-1",
+      "neg_passage_id": "n3-W4388142096-7",
+      "verified": false
+    },
+    {
+      "paper_id": "https://openalex.org/W4388142096",
+      "pos_passage_id": "n3-W4388142096-2",
+      "neg_passage_id": "n3-W4388142096-7",
+      "verified": false
+    },
+    {
+      "paper_id": "https://openalex.org/W4416039125",
+      "pos_passage_id": "n1-W4416039125-8",
+      "neg_passage_id": "n1-W4416039125-1",
+      "verified": false
+    },
+    {
+      "paper_id": "https://openalex.org/W4416039125",
+      "pos_passage_id": "n1-W4416039125-9",
+      "neg_passage_id": "n1-W4416039125-1",
+      "verified": false
+    },
+    {
+      "paper_id": "https://openalex.org/W7162810633",
+      "pos_passage_id": "n1-W7162810633-2",
+      "neg_passage_id": "n1-W7162810633-0",
+      "verified": false
+    }
+  ]
+}
