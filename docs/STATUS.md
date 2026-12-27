@@ -1,6 +1,16 @@
 # Agora Build Status
 
-## Batch 10 firing — 2026-12-27 (HEAD `887d3b7`)
+## Batch 12 closed — 2026-12-27 (HEAD `d25ec4b`, tree clean)
+
+#11 EXP REQ 10 issue-time gate re-fire: **FAIL/null** — 0.378 mean
+overshoot (cap enforced, denied writes within budget); see
+`docs/research/exp-req-10-issue-time-gate-result-2026-12-27.md`.
+Lane-safe: #1 issue-time gate `7a9b929`, #2 EXP REQ 13 smoke PASS,
+#4 Leg 2 packet, #6 EXP REQ 01 mu_d parameterization, #7 cpubench r4
+verify GO, #5 EXP REQ 20 hook verified. #3 EXP REQ 16 proxy screen
+blocked on missing SWE-bench runner (not run, honestly).
+
+## Batch 10 firing — 2026-12-27 (HEAD `887d3b7`, superseded by `ba0b212`)
 
 #11 EXP REQ 10 gated-live overshoot LIVE on :8090 (P2, frozen
 5-step budget, 3 draws × 3 tasks, preflight 5/5 GREEN). Lane-safe

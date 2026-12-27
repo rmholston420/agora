@@ -127,9 +127,12 @@ def summarize(results: list[ArmResult]) -> dict[str, dict[str, float | int | Non
     return out
 
 
-def sweep(ks: tuple[int, ...] = (3, 5, 10, 20)) -> dict[int, dict[str, dict[str, float | int | None]]]:
+def sweep(ks: tuple[int, ...] = (3, 5, 10, 20, 30, 50)) -> dict[int, dict[str, dict[str, float | int | None]]]:
     """Recall@k for both arms across k — the frozen protocol's
-    depth check (n=2 answerable tasks: directional only)."""
+    depth check (n=2 answerable tasks: directional only). Extended
+    2026-12-27 (batch-12 #9) past k=20 to test saturation: the graph
+    arm plateaus at 0.25 through k=100, dense saturates at 1.0 by
+    k=20. Only k=477 (full corpus) lifts graph to 1.0."""
     return {k: summarize(run_comparison(k=k)) for k in ks}
 
 

@@ -30,8 +30,8 @@ def test_comparison_deterministic_and_scored():
 
 def test_k_sweep_graph_plateaus_dense_wins_every_k():
     results = sweep()
-    assert set(results) == {3, 5, 10, 20}
+    assert set(results) == {3, 5, 10, 20, 30, 50}
     for k, summary in results.items():
         assert summary["dense"]["mean_recall"] > summary["graph"]["mean_recall"], k
-    # Graph saturates: recall@10 == recall@20 (entity-overlap ceiling).
-    assert results[10]["graph"]["mean_recall"] == results[20]["graph"]["mean_recall"]
+    # Graph saturates: recall@10 == recall@20 == recall@50 (entity-overlap ceiling).
+    assert results[10]["graph"]["mean_recall"] == results[20]["graph"]["mean_recall"] == results[50]["graph"]["mean_recall"] == 0.25

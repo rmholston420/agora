@@ -1685,3 +1685,31 @@ EXP REQ 13 round 2: the fire landed.
 - **EXP REQ 01 mu_d re-baseline** and **compression fast-lane A/B**
   designs frozen: lane-parameterization only for EXP REQ 01;
   fast-lane A/B compares against frozen baseline v1, GO-gated.
+
+## Deltas XIII — batch 12 (2026-12-27)
+
+- **EXP REQ 10 issue-time gate** built and fired (#11, rc=0, 9 draws):
+  `emit_gated` in `hermes_agent` via `EXP_REQ_10_STEP_BUDGET`,
+  injected by `live_driver`; all attempt files capped at exactly 5.
+  Verdict **FAIL/null**: mean overshoot 0.378 — identical to the
+  post-hoc gate. The gate caps *count*; all 17/45 denied attempts are
+  unapproved WRITE_APPROVE writes emitted *within* the budget. Next
+  lever must suppress denied-write emission at issue time, not
+  truncate. Median-only v2 freeze = 5/task (no-op, as predicted).
+- **EXP REQ 13 round-4 smoke** PASS: one stale-index+generated
+  semantic cell — discovery guard `pass` (first discovery = INDEX.md
+  read), 2 stale reads.
+- **EXP REQ 08 Leg 2 human-verification packet**: 10 candidates
+  rendered blinded (passages in id order, marker hits shown as
+  provenance only); verdicts pending human fill-in.
+- **EXP REQ 01 mu_d lane parameterization** landed:
+  `SECOND_OPINION_BASE_URL` / `SECOND_OPINION_MODEL` env overrides,
+  `_lane_ok` accepts `data[].id`; verified against mu_d on :8090.
+- **EXP REQ 20 F1/F4 barrier hook** verified (pre-built `5ae5a11`):
+  4/4 unit tests pass, inert when `AGORA_TEST_BARRIER_DIR` unset.
+- **cpubench r4**: verify-audit GO — dry-run lists exactly 12
+  manifest rows, no bench invocation; fire stays GPU-queue, needs
+  operator GO + fresh preflight (~13.5 h, THINK_K=0 frozen).
+- **EXP REQ 16 proxy screen** NOT run: no SWE-bench runner exists
+  in-repo, so no honest proxy draws are possible yet (runner build
+  is the next lever, not a screen).

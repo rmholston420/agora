@@ -16,9 +16,13 @@ No GPU, no model calls.
 | 5  | 0.75  | 0.25  |
 | 10 | 0.75  | 0.25  |
 | 20 | 1.00  | 0.25  |
+| 30 | 1.00  | 0.25  |
+| 50 | 1.00  | 0.25  |
 
-Dense wins at **every** k. The graph arm saturates at 0.25 from k=5:
-entity-overlap edges are dominated by boilerplate passages, so the
+Dense wins at **every** k. The graph arm saturates at 0.25 from k=5
+and stays there through k=100 (extension, 2026-12-27 batch-12 #9);
+only k=477 (full corpus) lifts it to 1.00. Dense saturates at 1.00
+by k=20. Entity-overlap edges are dominated by boilerplate passages, so the
 1-hop expansion adds noise rather than signal on this corpus.
 
 ## Strata reading
