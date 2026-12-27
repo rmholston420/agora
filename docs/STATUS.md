@@ -1,6 +1,6 @@
 # Agora Build Status
 
-## Batch 10 firing — 2026-12-27 (HEAD `3fecf7e`)
+## Batch 10 firing — 2026-12-27 (HEAD `887d3b7`)
 
 #11 EXP REQ 10 gated-live overshoot LIVE on :8090 (P2, frozen
 5-step budget, 3 draws × 3 tasks, preflight 5/5 GREEN). Lane-safe
