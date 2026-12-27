@@ -1,0 +1,13 @@
+{
+  "built_from": "docs/research/exp-req-08-corpus/passages.jsonl (frozen 2026-12-22)",
+  "candidates_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "n_candidate_conflict_pairs": 0,
+  "n_passages_scanned": 477,
+  "n_verified_conflict_papers": 0,
+  "scale_bar": {
+    "min_conflict_papers": 25,
+    "min_control_papers": 25,
+    "min_staleness_hooks": 5
+  },
+  "status": "UNVERIFIED \u2014 human double-labeling required before any fire"
+}
