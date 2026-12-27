@@ -1,6 +1,21 @@
 # Agora Build Status
 
-## Current state — 2026-12-26 late (HEAD `bf2b288`)
+## Current state — 2026-12-27 (HEAD `95b7888`)
+
+Batch 3 firing: #11 EXP REQ 04 Phase 1.5 live fire **running**
+on :8090 (preflight 11/11 GREEN after `grid-round2-*` gitignore,
+`95b7888`; 4 arms × 24 draws, `exp_req_04/runs/phase15-20261226.json`).
+Batch 2 closed at `3f4f0ce`: EXP REQ 13 round-2 live fire landed
+(32 cells, 104 events, localization 1.000; judge M3/M2 NOT
+CONFIRMED, M5 vacuous, flip `hold (a)`; verdict `7f0ce01`);
+Hermes compression `.gguf`-path fix applied to all 7 profiles
+(gateway deliberately not restarted); paper deltas VI banked.
+Batch 3 lane-safe #1–#10 in progress while #11 runs; GPU queue
+#12–#15 unfired (EXP REQ 10 P2 `--raw-out` pilot, EXP REQ 08 Leg 2,
+EXP REQ 16 ρ-enrichment pilot, cpubench r4 fire) each need ≥1 h
+pre-flight + exclusive :8090; #16–#20 human/GO-gated.
+
+## Current state — 2026-12-26 late (HEAD `bf2b288`, superseded)
 
 Batch 2 in progress: #11 EXP REQ 13 round-2 live fire **running**
 on :8090 (preflight 9/9 GREEN; transcripts landing, ~14/28
