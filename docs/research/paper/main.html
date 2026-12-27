@@ -1487,8 +1487,8 @@ finish=stop/length. <strong>Total cost ~14 min on the exclusive slot — well un
 </tr>
 </tbody>
 </table>
-<p>(*15,000-cell decode mean is depressed by a short-output draw; the
-<strong>prefill</strong> column is the load-bearing one and is stable at ~445–520 ms per
+<p>(<em>15,000-cell decode mean is depressed by a short-output draw; the
+</em><em>prefill</em>* column is the load-bearing one and is stable at ~445–520 ms per
 1k tokens, i.e. roughly linear at ~4.5 ms/1k with a super-linear penalty
 climbing to 520 ms/1k at 50k.)</p>
 <p><strong>Break-even anchor.</strong> Against the measured retrieval arm (one hybrid RRF
@@ -1710,7 +1710,7 @@ re-counted against the repository at 2026-12-12 (the day of the Bolt series
 calibration, the A-3 erratum + P1′ pre-registration, and the a-1 A/B/C
 k-map freeze). Where the repository's own documents give an aggregate that
 differs from a direct file count, the most recent direct count is reported
-with its provenance: the Bolt lane is <strong>59 draws / 31 T / 28 F</strong> (re-counted
+with its provenance: the Bolt lane is </em><em>59 draws / 31 T / 28 F</em><em> (re-counted
 2026-12-22, Bolt-only, §4.4) — the synthesis's 36-draw 18/18 rollup and the 2026-12-11
 draft's 18/20 file-level figure both predate the post-series draws and are
 retained only for provenance. The a-3 verdict is reported at its closed
@@ -1821,4 +1821,55 @@ EXP REQ 13 round 2: the fire landed.</p>
   <code>mu_d</code> / <code>131072</code> / <code>0.75</code> auxiliary-compression config as the
   default, <code>coder</code>, <code>hardcode</code>, and <code>research</code> profiles, closing
   the <code>.gguf</code>-path 400 loop everywhere it existed.</li>
+</ul>
+<h2 id="dec-27-deltas-vii-2026-12-27">Dec 27 deltas VII (2026-12-27)</h2>
+<ul>
+<li><strong>EXP REQ 04 Phase 1.5 live verdict: REPLICATED</strong>
+  (<code>docs/research/exp-req-04-phase15-verdict-2026-12-27.md</code>): 96
+  draws (4 arms × 24), S0 fidelity failures 37 vs S1 0 on the
+  frozen primary endpoint. The verdict carries an abstention
+  confound it does not bury: S1 abstained 31/48 draws vs S0 8/48,
+  and S1 pooled mean correctness 0.71 vs S0 1.63 — part of S1's
+  perfect fidelity is silence, not accuracy. A follow-up design
+  (<code>exp-req-04-phase15-followup-answer-rate-design-2026-12-27.md</code>)
+  makes abstention visible in the score (S2 distractor-filtered
+  control) before any deployment read. Compression post-fix log
+  audit confirms the mechanism: zero <code>.gguf</code> 400s since the
+  pre-fix last hit, post-fix attempts reclaim 10,059 tokens vs
+  the 1,603-token fallback worst case; residual is latency only.</li>
+<li><strong>EXP REQ 13 round 3 built, fire in flight</strong> (<code>0ff2070</code>): an
+  <code>exact-unknown</code> arm (identifier never supplied; measured by the
+  <code>identifier_known</code> stamp, not the prompt), M2/flip/cost
+  re-anchored to it, and a stale-generating index-directed
+  semantic condition with planted pre-rename candidates. 61/61
+  tests, preflight 9/9 GREEN. The first launch hit the wrong
+  entry point (<code>burn_driver.burn()</code>, a 2-task smoke) and was
+  discarded; the grid itself is <code>exp_req_13.variants</code>.
+  Unscored at this writing.</li>
+<li><strong>EXP REQ 10 step budget, freezable at last</strong>
+  (<code>ops/research/exp_req_10/freeze_budget.py</code>, <code>167c991</code>): the
+  only sanctioned path from <code>--raw-out</code> JSONL to a frozen
+  per-task budget — hard-errors on <code>step_count != len(attempts)</code>,
+  applies the frozen median + 1 IQR rule. Still unfrozen; needs
+  the P2 <code>--raw-out</code> pilot fire.</li>
+<li><strong>EXP REQ 08 replication preflight</strong> (<code>9741ebc</code>): read-only,
+  fail-closed offline checks — corpus, gold, query prefix,
+  retrieval for all 25 queries, S/V gate pass: 5/5 GREEN. The
+  2026-12-25 fire covered only the first 8 of 25 queries.</li>
+<li><strong>EXP REQ 16 rho-enrichment selection layer</strong> (<code>985090e</code>):
+  tuning-only, seal-disjoint, deterministic 60% enriched /
+  40% control selection from frozen proxy evidence (Proxy A
+  ≥2× reasoning-token spread, Proxy B success-vs-≥2/3-fail).
+  8/8 tests. The proxies themselves are GPU-side; unfired.</li>
+<li><strong>cpubench r4 verify-mode audit</strong>
+  (<code>~/cpubench/r4-verify-audit-2026-12-27.md</code>): plan mode OK,
+  12/12 rows present, <code>ONLY</code> regex covers all 9 families.
+  Finding: <code>THINK_K=0</code> means an r4 fire re-verifies only the 12
+  fast rows, not the 2 think-mode records. Unfired.</li>
+<li><strong>Backend suite triage</strong> (<code>a05025e</code>): full run 3,406 passed,
+  1 failed — a dev-DB-only <code>restore</code> test that <code>make
+  test-backend</code>'s <code>-m</code> had pulled in by dropping <code>not restore</code>
+  from the default <code>addopts</code>. Selection fixed to match
+  <code>addopts</code> (3,395 collected, 24 deselected); the restore suite
+  belongs to <code>make test-restore</code> with the dev worker down.</li>
 </ul></body></html>

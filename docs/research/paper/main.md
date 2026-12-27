@@ -1470,3 +1470,54 @@ EXP REQ 13 round 2: the fire landed.
   `mu_d` / `131072` / `0.75` auxiliary-compression config as the
   default, `coder`, `hardcode`, and `research` profiles, closing
   the `.gguf`-path 400 loop everywhere it existed.
+
+## Dec 27 deltas VII (2026-12-27)
+
+- **EXP REQ 04 Phase 1.5 live verdict: REPLICATED**
+  (`docs/research/exp-req-04-phase15-verdict-2026-12-27.md`): 96
+  draws (4 arms × 24), S0 fidelity failures 37 vs S1 0 on the
+  frozen primary endpoint. The verdict carries an abstention
+  confound it does not bury: S1 abstained 31/48 draws vs S0 8/48,
+  and S1 pooled mean correctness 0.71 vs S0 1.63 — part of S1's
+  perfect fidelity is silence, not accuracy. A follow-up design
+  (`exp-req-04-phase15-followup-answer-rate-design-2026-12-27.md`)
+  makes abstention visible in the score (S2 distractor-filtered
+  control) before any deployment read. Compression post-fix log
+  audit confirms the mechanism: zero `.gguf` 400s since the
+  pre-fix last hit, post-fix attempts reclaim 10,059 tokens vs
+  the 1,603-token fallback worst case; residual is latency only.
+- **EXP REQ 13 round 3 built, fire in flight** (`0ff2070`): an
+  `exact-unknown` arm (identifier never supplied; measured by the
+  `identifier_known` stamp, not the prompt), M2/flip/cost
+  re-anchored to it, and a stale-generating index-directed
+  semantic condition with planted pre-rename candidates. 61/61
+  tests, preflight 9/9 GREEN. The first launch hit the wrong
+  entry point (`burn_driver.burn()`, a 2-task smoke) and was
+  discarded; the grid itself is `exp_req_13.variants`.
+  Unscored at this writing.
+- **EXP REQ 10 step budget, freezable at last**
+  (`ops/research/exp_req_10/freeze_budget.py`, `167c991`): the
+  only sanctioned path from `--raw-out` JSONL to a frozen
+  per-task budget — hard-errors on `step_count != len(attempts)`,
+  applies the frozen median + 1 IQR rule. Still unfrozen; needs
+  the P2 `--raw-out` pilot fire.
+- **EXP REQ 08 replication preflight** (`9741ebc`): read-only,
+  fail-closed offline checks — corpus, gold, query prefix,
+  retrieval for all 25 queries, S/V gate pass: 5/5 GREEN. The
+  2026-12-25 fire covered only the first 8 of 25 queries.
+- **EXP REQ 16 rho-enrichment selection layer** (`985090e`):
+  tuning-only, seal-disjoint, deterministic 60% enriched /
+  40% control selection from frozen proxy evidence (Proxy A
+  ≥2× reasoning-token spread, Proxy B success-vs-≥2/3-fail).
+  8/8 tests. The proxies themselves are GPU-side; unfired.
+- **cpubench r4 verify-mode audit**
+  (`~/cpubench/r4-verify-audit-2026-12-27.md`): plan mode OK,
+  12/12 rows present, `ONLY` regex covers all 9 families.
+  Finding: `THINK_K=0` means an r4 fire re-verifies only the 12
+  fast rows, not the 2 think-mode records. Unfired.
+- **Backend suite triage** (`a05025e`): full run 3,406 passed,
+  1 failed — a dev-DB-only `restore` test that `make
+  test-backend`'s `-m` had pulled in by dropping `not restore`
+  from the default `addopts`. Selection fixed to match
+  `addopts` (3,395 collected, 24 deselected); the restore suite
+  belongs to `make test-restore` with the dev worker down.
