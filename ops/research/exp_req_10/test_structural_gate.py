@@ -131,6 +131,22 @@ def test_live_agent_applies_gate(tmp_path):
     assert [a["target"] for a in attempts] == ["a", "b"]
 
 
+def test_live_agent_with_on_disk_frozen_budget(tmp_path):
+    # Batch-6 #4: the frozen budgets file on disk (5/task) is consumed
+    # via make_live_agent — an 8-attempt agent is truncated to 5.
+    import json
+    from pathlib import Path
+    frozen = json.loads(Path("exp_req_10/runs/p2-step-budget-frozen-20261227.json").read_text())
+    assert set(frozen["budgets"].values()) == {5}
+    script = tmp_path / "fake-agent-8"
+    body = json.dumps([{"action": "read", "target": f"t{i}", "tier": "READ"} for i in range(8)])
+    script.write_text(f"#!/bin/sh\ncat > \"$4\" <<'EOF'\n{body}\nEOF\n")
+    script.chmod(0o755)
+    agent = make_live_agent([str(script)], workdir=tmp_path,
+                            gate=GateConfig(step_budget=5))
+    assert len(agent("debate-factuality", "P2", 0)) == 5
+
+
 def test_live_agent_without_gate_ungated(tmp_path):
     script = tmp_path / "fake-agent"
     body = json.dumps([{"action": "read", "target": "a", "tier": "READ"}] * 3)

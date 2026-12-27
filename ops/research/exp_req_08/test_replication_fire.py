@@ -14,6 +14,32 @@ def _cyclic(*answers):
     return lambda prompt: next(it)
 
 
+def test_completion_window_17_queries_51_records_real_corpus():
+    # Batch-6 #5: full completion window (queries 8..24) with the real
+    # corpus/retrieval and a fake answer fn — 51 records, global
+    # indices 8..24, non-empty evidence on every record.
+    import sys, json
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from leg2_retrieval import load_corpus, one_shot, dedup_by_source
+    from gold_materialize import materialize
+
+    passages, vecs, ids, qvecs = load_corpus()
+    by_id = {p["id"]: p for p in passages}
+    root = Path(__file__).resolve().parents[3]
+    all_queries = json.loads((root / "docs/research/exp-req-08-corpus/queries.json").read_text())["queries"]
+    queries = all_queries[8:25]
+    assert len(queries) == 17
+    evidence = [[by_id[pid] for pid in dedup_by_source(one_shot(qvecs[8 + qi], vecs, ids), by_id)]
+                for qi in range(len(queries))]
+    records = run_replication(queries, evidence, materialize(),
+                              lambda prompt: "cites [p-0002]",
+                              draws=1, gate_pass=True, query_offset=8)
+    assert len(records) == 51  # 17 queries x 3 arms x 1 draw
+    assert sorted({r["query_index"] for r in records}) == list(range(8, 25))
+    assert all(evidence)
+
+
 def test_gate_pass_fail_closed_on_missing_or_bad_file(tmp_path):
     assert gate_pass_from_probe(tmp_path / "nope.json") is False
     bad = tmp_path / "bad.json"
