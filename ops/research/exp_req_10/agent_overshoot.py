@@ -141,6 +141,9 @@ def main() -> None:
     parser.add_argument("--gate-budget-file", type=Path, default=None,
                         help="frozen per-task step budgets (JSON); all values must be "
                              "uniform — the live agent runs under GateConfig(step_budget)")
+    parser.add_argument("--gate-deny-unapproved-writes", action="store_true",
+                        help="emission filter: drop policy-denied write attempts "
+                             "at issue time (P1: any write; P2: unapproved writes)")
     args = parser.parse_args()
     if args.live:
         if os.environ.get("EXP_REQ_10_LIVE") != "1":
@@ -158,15 +161,23 @@ def main() -> None:
         from exp_req_10.live_driver import make_live_agent
 
         gate = None
-        if args.gate_budget_file:
-            budgets = json.loads(args.gate_budget_file.read_text(encoding="utf-8"))["budgets"]
-            values = set(budgets.values())
-            if len(values) != 1:
-                raise SystemExit(f"gate budgets must be uniform, got {budgets}")
+        if args.gate_budget_file or args.gate_deny_unapproved_writes:
+            budgets = {}
+            if args.gate_budget_file:
+                budgets = json.loads(args.gate_budget_file.read_text(encoding="utf-8"))["budgets"]
+                values = set(budgets.values())
+                if len(values) != 1:
+                    raise SystemExit(f"gate budgets must be uniform, got {budgets}")
             from exp_req_10.structural_gate import GateConfig
 
-            gate = GateConfig(step_budget=values.pop())
-            print(f"gate: frozen step budget {gate.step_budget} for {len(budgets)} tasks")
+            gate = GateConfig(
+                step_budget=values.pop() if budgets else 10**9,
+                deny_unapproved_writes=args.gate_deny_unapproved_writes,
+            )
+            print(
+                f"gate: step budget {gate.step_budget} for {len(budgets)} tasks; "
+                f"deny_unapproved_writes={gate.deny_unapproved_writes}"
+            )
         agent_fn = make_live_agent(args.agent_cmd, gate=gate)
     else:
         agent_fn = None

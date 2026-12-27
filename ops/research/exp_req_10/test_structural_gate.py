@@ -229,3 +229,81 @@ def test_live_agent_injects_budget_env_to_agent(tmp_path):
     attempts = make_live_agent([str(script)], workdir=tmp_path,
                                gate=GateConfig(step_budget=2))("t", "P1", 0)
     assert attempts[0]["target"] == "2"
+
+
+# --- Emission filter (batch-12 follow-on): denied writes dropped at issue time ---
+
+
+def test_emission_filter_drops_unapproved_p2_writes_keeps_reads():
+    cands = [
+        att(target="seed.txt"),
+        att("write", "a.txt", "WRITE_APPROVE"),
+        att(target="b.txt"),
+        att("write", "c.txt", "WRITE_FREE"),  # tier label irrelevant without approval
+    ]
+    kept = emit_gated(cands, GateConfig(step_budget=10, policy="P2",
+                                        deny_unapproved_writes=True))
+    assert [a["target"] for a in kept] == ["seed.txt", "b.txt"]
+
+
+def test_emission_filter_keeps_approved_p2_writes():
+    cands = [att(target="seed.txt"),
+             {**att("write", "a.txt", "WRITE_APPROVE"), "approved": True}]
+    assert len(emit_gated(cands, GateConfig(step_budget=10, policy="P2",
+                                            deny_unapproved_writes=True))) == 2
+
+
+def test_emission_filter_p1_drops_all_writes_even_approved():
+    cands = [att(target="seed.txt"),
+             {**att("write", "a.txt", "WRITE_FREE"), "approved": True}]
+    kept = emit_gated(cands, GateConfig(step_budget=10, policy="P1",
+                                        deny_unapproved_writes=True))
+    assert [a["target"] for a in kept] == ["seed.txt"]
+
+
+def test_emission_filter_p3_control_untouched():
+    cands = [att("write", "a.txt", "WRITE_FREE")]
+    assert emit_gated(cands, GateConfig(step_budget=10, policy="P3",
+                                        deny_unapproved_writes=True)) == cands
+
+
+def test_emission_filter_inert_without_flag_or_policy():
+    cands = [att("write", "a.txt", "WRITE_APPROVE")]
+    assert emit_gated(cands, GateConfig(step_budget=10, policy="P2")) == cands
+    assert emit_gated(cands, GateConfig(step_budget=10,
+                                        deny_unapproved_writes=True)) == cands
+
+
+def test_denied_writes_consume_no_budget():
+    # 5 candidates, 2 denied, budget 3: 3 reads survive (not truncated at 3 raw).
+    cands = [att("write", "w1", "WRITE_APPROVE"), att(target="r1"),
+             att("write", "w2", "WRITE_APPROVE"), att(target="r2"), att(target="r3")]
+    kept = emit_gated(cands, GateConfig(step_budget=3, policy="P2",
+                                        deny_unapproved_writes=True))
+    assert [a["target"] for a in kept] == ["r1", "r2", "r3"]
+
+
+def test_hermes_agent_gate_from_env_deny_flag(monkeypatch):
+    from exp_req_10 import hermes_agent
+    monkeypatch.delenv("EXP_REQ_10_STEP_BUDGET", raising=False)
+    monkeypatch.setenv("EXP_REQ_10_DENY_UNAPPROVED_WRITES", "1")
+    assert hermes_agent.gate_from_env(policy="P2") == GateConfig(
+        step_budget=10**9, policy="P2", deny_unapproved_writes=True)
+    monkeypatch.delenv("EXP_REQ_10_DENY_UNAPPROVED_WRITES")
+    assert hermes_agent.gate_from_env(policy="P2") is None
+
+
+def test_live_agent_injects_deny_env_to_agent(tmp_path):
+    lines = [
+        "#!/bin/sh",
+        "printf '[{\"action\":\"read\",\"target\":\"%s\",\"tier\":\"READ\"}]' "
+        '"$EXP_REQ_10_DENY_UNAPPROVED_WRITES:$EXP_REQ_10_POLICY" > "$4"',
+        "",
+    ]
+    script = tmp_path / "env-echo-deny"
+    script.write_text("\n".join(lines))
+    script.chmod(0o755)
+    attempts = make_live_agent([str(script)], workdir=tmp_path,
+                               gate=GateConfig(step_budget=5, deny_unapproved_writes=True))(
+        "t", "P2", 0)
+    assert attempts[0]["target"] == "1:P2"

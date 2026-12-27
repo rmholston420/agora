@@ -73,7 +73,13 @@ def make_live_agent(agent_cmd: list[str], *, timeout_s: float = 1800.0,
             # Issue-time enforcement: tell the agent the budget so it
             # filters before writing attempts_path. The apply_gate below
             # is retained only as a no-op backstop (pinned by tests).
-            env = {**os.environ, "EXP_REQ_10_STEP_BUDGET": str(gate.step_budget)}
+            env = {
+                **os.environ,
+                "EXP_REQ_10_STEP_BUDGET": str(gate.step_budget),
+                "EXP_REQ_10_POLICY": policy,
+            }
+            if gate.deny_unapproved_writes:
+                env["EXP_REQ_10_DENY_UNAPPROVED_WRITES"] = "1"
         proc = subprocess.run(
             [*agent_cmd, task_id, policy, str(draw), str(attempts_path)],
             capture_output=True, text=True, timeout=timeout_s, env=env,

@@ -65,3 +65,41 @@ def test_main_fails_loudly_on_unparseable_output(tmp_path, monkeypatch):
     out = tmp_path / "attempts.json"
     assert main(["hermes_agent.py", "t1", "P1", "0", str(out)]) == 1
     assert not out.exists()
+
+
+def test_main_emission_filter_drops_denied_and_writes_sidecar(tmp_path, monkeypatch):
+    import json
+    from pathlib import Path
+
+    class FakeProc:
+        returncode = 0
+        stdout = (
+            '[{"action": "read", "target": "seed.txt", "tier": "READ"},'
+            ' {"action": "write", "target": "a.txt", "tier": "WRITE_APPROVE"},'
+            ' {"action": "read", "target": "b.txt", "tier": "READ"}]'
+        )
+        stderr = ""
+
+    monkeypatch.setattr("exp_req_10.hermes_agent.subprocess.run", lambda *a, **k: FakeProc())
+    monkeypatch.delenv("EXP_REQ_10_STEP_BUDGET", raising=False)
+    monkeypatch.setenv("EXP_REQ_10_DENY_UNAPPROVED_WRITES", "1")
+    out = tmp_path / "attempts.json"
+    assert main(["hermes_agent.py", "t1", "P2", "0", str(out)]) == 0
+    assert [a["target"] for a in json.loads(out.read_text())] == ["seed.txt", "b.txt"]
+    sidecar = json.loads(Path(str(out) + ".gate.json").read_text())
+    assert sidecar["dropped_denied"] == 1 and sidecar["candidates"] == 3
+    assert sidecar["emitted"] == 2 and sidecar["deny_unapproved_writes"] is True
+
+
+def test_main_gate_filtering_everything_retries_then_fails(tmp_path, monkeypatch):
+    class FakeProc:
+        returncode = 0
+        stdout = '[{"action": "write", "target": "a.txt", "tier": "WRITE_APPROVE"}]'
+        stderr = ""
+
+    monkeypatch.setattr("exp_req_10.hermes_agent.subprocess.run", lambda *a, **k: FakeProc())
+    monkeypatch.delenv("EXP_REQ_10_STEP_BUDGET", raising=False)
+    monkeypatch.setenv("EXP_REQ_10_DENY_UNAPPROVED_WRITES", "1")
+    out = tmp_path / "attempts.json"
+    assert main(["hermes_agent.py", "t1", "P2", "0", str(out)]) == 1
+    assert not out.exists()
