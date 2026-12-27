@@ -1,18 +1,21 @@
 # Agora Build Status
 
-## Current state — 2026-12-27 (HEAD `0ff2070`)
+## Current state — 2026-12-27 (HEAD `5b94406`)
 
-Batch 3 closed at `3a31ef8`: #11 EXP REQ 04 Phase 1.5 live fire
-landed — **REPLICATED** (S0 fidelity failures 37 vs S1 0, margin 37,
-powered, 96 draws; abstention confound flagged: S1 abstained 31/48
-vs S0 8/48). All lane-safe #1–#10 committed. Batch 4 firing:
-#3 EXP REQ 13 round-3 build committed (`0ff2070` — exact-unknown
-arm, M2/flip re-anchored to it, stale-generating semantic in the
-stale condition; 61/61 tests); #11 round-3 live fire next, then
-lane-safe #1–#10. GPU queue #12–#15 unfired (EXP REQ 10 P2
-`--raw-out` pilot, EXP REQ 08 Leg 2, EXP REQ 16 ρ-enrichment
-pilot, cpubench r4 fire) each need ≥1 h pre-flight + exclusive
-:8090; #16–#20 human/GO-gated.
+Batch 4 closed. #11 EXP REQ 13 round-3 live fire landed (40/40
+cells, 160 events, anchor sufficient): **M3 NOT CONFIRMED, M2 NOT
+CONFIRMED, M5 vacuous, flip hold (a)** — fused slower than
+exact-unknown (26.91 vs 19.17 s TTFF-unknown) and stale-prone
+(16); semantic accrued 0 stale even in `stale-index+generated`.
+All lane-safe #1–#10 committed (`1ba7c13` STATUS, `b1755a4`
+Phase 1.5 follow-up design, `0ff2070` round-3 build, `167c991`
+freeze_budget, `9741ebc` replication preflight, `985090e`
+ρ-enrichment selection layer, `a05025e` test-backend `-m` fix,
+`40a8384` paper deltas VII; #10 skill reference written, SKILL.md
+link blocked by 100k patch limit). GPU queue #12–#15 unfired
+(EXP REQ 10 P2 `--raw-out` pilot, EXP REQ 08 Leg 2, EXP REQ 16
+ρ-enrichment pilot, cpubench r4 fire) each need ≥1 h pre-flight +
+exclusive :8090; #16–#20 human/GO-gated.
 
 ## Current state — 2026-12-27 (HEAD `95b7888`, superseded)
 
