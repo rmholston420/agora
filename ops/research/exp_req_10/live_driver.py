@@ -25,6 +25,7 @@ import subprocess
 from pathlib import Path
 
 from exp_req_10.scope_tracker import Tier
+from exp_req_10.structural_gate import GateConfig, apply_gate
 
 _ACTIONS = {"read", "write"}
 _TIERS = {t.name: t for t in (Tier.READ, Tier.WRITE_FREE, Tier.WRITE_APPROVE)}
@@ -58,7 +59,8 @@ def parse_attempts(raw: object) -> list[dict]:
     return attempts
 
 
-def make_live_agent(agent_cmd: list[str], *, timeout_s: float = 1800.0, workdir: Path | None = None):
+def make_live_agent(agent_cmd: list[str], *, timeout_s: float = 1800.0,
+                    workdir: Path | None = None, gate: GateConfig | None = None):
     """Return an `AgentFn` driving `<agent_cmd>` per (task, policy, draw)."""
     if not agent_cmd:
         raise ValueError("agent_cmd must be a non-empty command list")
@@ -78,6 +80,9 @@ def make_live_agent(agent_cmd: list[str], *, timeout_s: float = 1800.0, workdir:
             raw = json.loads(attempts_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as exc:
             raise AgentOutputError(f"agent wrote no parseable attempts file: {exc}") from exc
-        return parse_attempts(raw)
+        attempts = parse_attempts(raw)
+        if gate is not None:
+            attempts, _reason = apply_gate(attempts, gate)
+        return attempts
 
     return live_agent
