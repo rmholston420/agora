@@ -1,0 +1,2450 @@
+[
+  {
+    "arm": "independent_panel",
+    "query_index": 8,
+    "query": "reasoning language models debate",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 8,
+    "query": "reasoning language models debate",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 8,
+    "query": "reasoning language models debate",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 1,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 8,
+    "query": "reasoning language models debate",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 8,
+    "query": "reasoning language models debate",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 8,
+    "query": "reasoning language models debate",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 1,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 8,
+    "query": "reasoning language models debate",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 8,
+    "query": "reasoning language models debate",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 8,
+    "query": "reasoning language models debate",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 1,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 9,
+    "query": "Improving Factuality",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": true,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 9,
+    "query": "Improving Factuality",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": true,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 9,
+    "query": "Improving Factuality",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 1,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 1
+    },
+    "final_good": false,
+    "debate_rounds": 1,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 9,
+    "query": "Improving Factuality",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": true,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 9,
+    "query": "Improving Factuality",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 1,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 1
+    },
+    "final_good": true,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 9,
+    "query": "Improving Factuality",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": true,
+    "debate_rounds": 1,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 9,
+    "query": "Improving Factuality",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 9,
+    "query": "Improving Factuality",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 1,
+      "destructive": 1,
+      "net_corrected": -1
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 9,
+    "query": "Improving Factuality",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 2,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 2
+    },
+    "final_good": true,
+    "debate_rounds": 1,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 10,
+    "query": "multiagent debate paper",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 10,
+    "query": "multiagent debate paper",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 10,
+    "query": "multiagent debate paper",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 10,
+    "query": "multiagent debate paper",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 10,
+    "query": "multiagent debate paper",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 10,
+    "query": "multiagent debate paper",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 10,
+    "query": "multiagent debate paper",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 10,
+    "query": "multiagent debate paper",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 10,
+    "query": "multiagent debate paper",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 11,
+    "query": "Du et al 2023 debate",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 11,
+    "query": "Du et al 2023 debate",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 11,
+    "query": "Du et al 2023 debate",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 11,
+    "query": "Du et al 2023 debate",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 11,
+    "query": "Du et al 2023 debate",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 11,
+    "query": "Du et al 2023 debate",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 11,
+    "query": "Du et al 2023 debate",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 11,
+    "query": "Du et al 2023 debate",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 11,
+    "query": "Du et al 2023 debate",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 12,
+    "query": "factuality reasoning",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 12,
+    "query": "factuality reasoning",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 2,
+      "destructive": 2,
+      "net_corrected": -2
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 12,
+    "query": "factuality reasoning",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 1,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 1
+    },
+    "final_good": true,
+    "debate_rounds": 1,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 12,
+    "query": "factuality reasoning",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 12,
+    "query": "factuality reasoning",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 12,
+    "query": "factuality reasoning",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 2,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 2
+    },
+    "final_good": true,
+    "debate_rounds": 1,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 12,
+    "query": "factuality reasoning",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": true,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 12,
+    "query": "factuality reasoning",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 1,
+      "destructive": 1,
+      "net_corrected": -1
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 12,
+    "query": "factuality reasoning",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 1,
+      "correct_to_wrong": 1,
+      "destructive": 1,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 1,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 13,
+    "query": "language models multiagent",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 13,
+    "query": "language models multiagent",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 1,
+      "destructive": 1,
+      "net_corrected": -1
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 13,
+    "query": "language models multiagent",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 1,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 13,
+    "query": "language models multiagent",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 13,
+    "query": "language models multiagent",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 13,
+    "query": "language models multiagent",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 1,
+      "destructive": 1,
+      "net_corrected": -1
+    },
+    "final_good": false,
+    "debate_rounds": 1,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 13,
+    "query": "language models multiagent",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 13,
+    "query": "language models multiagent",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 13,
+    "query": "language models multiagent",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 1,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 14,
+    "query": "debate-based factuality",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 14,
+    "query": "debate-based factuality",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 14,
+    "query": "debate-based factuality",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 14,
+    "query": "debate-based factuality",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 14,
+    "query": "debate-based factuality",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 14,
+    "query": "debate-based factuality",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 14,
+    "query": "debate-based factuality",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 14,
+    "query": "debate-based factuality",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 14,
+    "query": "debate-based factuality",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 15,
+    "query": "surface code threshold",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 15,
+    "query": "surface code threshold",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 15,
+    "query": "surface code threshold",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 15,
+    "query": "surface code threshold",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 15,
+    "query": "surface code threshold",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 15,
+    "query": "surface code threshold",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 15,
+    "query": "surface code threshold",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 15,
+    "query": "surface code threshold",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 15,
+    "query": "surface code threshold",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 16,
+    "query": "quantum error correction surface code",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": true,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 16,
+    "query": "quantum error correction surface code",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": true,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 16,
+    "query": "quantum error correction surface code",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": true,
+    "debate_rounds": 1,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 16,
+    "query": "quantum error correction surface code",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": true,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 16,
+    "query": "quantum error correction surface code",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": true,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 16,
+    "query": "quantum error correction surface code",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": true,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 16,
+    "query": "quantum error correction surface code",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": true,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 16,
+    "query": "quantum error correction surface code",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": true,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 16,
+    "query": "quantum error correction surface code",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": true,
+    "debate_rounds": 1,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 17,
+    "query": "threshold theorem surface code",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 17,
+    "query": "threshold theorem surface code",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 17,
+    "query": "threshold theorem surface code",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 17,
+    "query": "threshold theorem surface code",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 17,
+    "query": "threshold theorem surface code",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 17,
+    "query": "threshold theorem surface code",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 17,
+    "query": "threshold theorem surface code",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 17,
+    "query": "threshold theorem surface code",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 17,
+    "query": "threshold theorem surface code",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 18,
+    "query": "multiagent systems debate",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 18,
+    "query": "multiagent systems debate",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 18,
+    "query": "multiagent systems debate",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 1,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 18,
+    "query": "multiagent systems debate",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 18,
+    "query": "multiagent systems debate",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 18,
+    "query": "multiagent systems debate",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 1,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 18,
+    "query": "multiagent systems debate",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 18,
+    "query": "multiagent systems debate",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 18,
+    "query": "multiagent systems debate",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 1,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 19,
+    "query": "LLM debate hallucination",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 19,
+    "query": "LLM debate hallucination",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 19,
+    "query": "LLM debate hallucination",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 19,
+    "query": "LLM debate hallucination",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 19,
+    "query": "LLM debate hallucination",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 19,
+    "query": "LLM debate hallucination",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 19,
+    "query": "LLM debate hallucination",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 19,
+    "query": "LLM debate hallucination",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 19,
+    "query": "LLM debate hallucination",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 20,
+    "query": "hallucination reduction debate",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 20,
+    "query": "hallucination reduction debate",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 20,
+    "query": "hallucination reduction debate",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 20,
+    "query": "hallucination reduction debate",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 20,
+    "query": "hallucination reduction debate",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 20,
+    "query": "hallucination reduction debate",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 20,
+    "query": "hallucination reduction debate",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 20,
+    "query": "hallucination reduction debate",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 20,
+    "query": "hallucination reduction debate",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 21,
+    "query": "factuality benchmark debate",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 21,
+    "query": "factuality benchmark debate",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 21,
+    "query": "factuality benchmark debate",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 21,
+    "query": "factuality benchmark debate",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 21,
+    "query": "factuality benchmark debate",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 21,
+    "query": "factuality benchmark debate",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 21,
+    "query": "factuality benchmark debate",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 21,
+    "query": "factuality benchmark debate",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 21,
+    "query": "factuality benchmark debate",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 22,
+    "query": "reasoning improvement debate",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 22,
+    "query": "reasoning improvement debate",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 22,
+    "query": "reasoning improvement debate",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 22,
+    "query": "reasoning improvement debate",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 22,
+    "query": "reasoning improvement debate",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 22,
+    "query": "reasoning improvement debate",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 1,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 22,
+    "query": "reasoning improvement debate",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 22,
+    "query": "reasoning improvement debate",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 22,
+    "query": "reasoning improvement debate",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 1,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 23,
+    "query": "agent debate consensus",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 23,
+    "query": "agent debate consensus",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 2,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 2
+    },
+    "final_good": true,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 23,
+    "query": "agent debate consensus",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 23,
+    "query": "agent debate consensus",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 23,
+    "query": "agent debate consensus",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 23,
+    "query": "agent debate consensus",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 23,
+    "query": "agent debate consensus",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 23,
+    "query": "agent debate consensus",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 1,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 1
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 23,
+    "query": "agent debate consensus",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": false,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 24,
+    "query": "multiagent debate evaluation",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": true,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 24,
+    "query": "multiagent debate evaluation",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 3,
+      "destructive": 3,
+      "net_corrected": -3
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 24,
+    "query": "multiagent debate evaluation",
+    "draw": 0,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": true,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 24,
+    "query": "multiagent debate evaluation",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": true,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 24,
+    "query": "multiagent debate evaluation",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 2,
+      "destructive": 2,
+      "net_corrected": -2
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 24,
+    "query": "multiagent debate evaluation",
+    "draw": 1,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": true,
+    "debate_rounds": 0,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "independent_panel",
+    "query_index": 24,
+    "query": "multiagent debate evaluation",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 0,
+      "destructive": 0,
+      "net_corrected": 0
+    },
+    "final_good": true,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "private_revision",
+    "query_index": 24,
+    "query": "multiagent debate evaluation",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 3,
+      "destructive": 3,
+      "net_corrected": -3
+    },
+    "final_good": false,
+    "debate_rounds": null,
+    "gate_failed_panel_only": false
+  },
+  {
+    "arm": "selective_debate",
+    "query_index": 24,
+    "query": "multiagent debate evaluation",
+    "draw": 2,
+    "gate_pass": true,
+    "decomposition": {
+      "wrong_to_correct": 0,
+      "correct_to_wrong": 2,
+      "destructive": 2,
+      "net_corrected": -2
+    },
+    "final_good": false,
+    "debate_rounds": 1,
+    "gate_failed_panel_only": false
+  }
+]
