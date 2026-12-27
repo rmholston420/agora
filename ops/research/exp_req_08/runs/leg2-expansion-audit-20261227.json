@@ -1,0 +1,12 @@
+{
+  "n_passages": 477,
+  "n_papers": 457,
+  "n_multi_passage_papers": 20,
+  "pos_only_passages": 150,
+  "neg_passages": 71,
+  "both_marker_passages": 40,
+  "papers_with_both_posonly_and_neg": 0,
+  "both_paper_ids": [],
+  "n_same_paper_conflicts": 0,
+  "conclusion": "corpus lacks same-paper polarity pairs \u2014 expansion needs NEW papers, not a looser same_paper_conflicts definition"
+}
