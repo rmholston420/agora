@@ -1597,3 +1597,30 @@ EXP REQ 13 round 2: the fire landed.
   Config/seal checks GREEN; screen RED until real pilot data.
 - **cpubench r4 dry-run** now lists the 12-row plan
   (family/quant/path); still fire-gated, unfired.
+
+## Deltas X — batches 7–9 lane-safe (2026-12-27)
+
+- **Compression baseline v2** (`compression-baseline-v2-2026-12-27.json`,
+  diff in `docs/research/compression-baseline-v2-diff.md`): 50
+  committed `llm_summary` attempts (was 37 in the frozen v1). Median
+  total 419,609 ms (+48% vs v1), summary-generation 402,434 ms
+  (+29%), tokens reclaimed 14,140 (−12%). Latency is drifting up
+  under the thinking-model regime; the fast-lane A/B still compares
+  against the frozen v1 baseline.
+- **EXP REQ 16 tuning-pool expansion built** (`collect_tuning_pool.py`):
+  draft-only merger refusing sealed ids, frozen-pool overlap and
+  duplicates; floor-120/preferred-160 feasibility reported, never
+  auto-promoted into the frozen manifest.
+- **EXP REQ 08 Leg 2 candidate-expansion audit**
+  (`leg2-expansion-audit-20261227.json`): the frozen 477-passage
+  corpus has **0 same-paper POS/NEG pairs** — the Leg 2 expansion
+  must come from new papers, not re-labeling the frozen corpus.
+- **EXP REQ 04 follow-up live-driver preflight**
+  (`followup_preflight.py`): shape 24×4 GREEN, dry-run verdict
+  wiring GREEN, `:8090` health GREEN; fail-closed RED while another
+  fire holds the slot. Live fire remains operator-GO-gated.
+- **EXP REQ 10 gated-live result template** pre-written with the
+  pre-registered ≤0.10 overshoot bar vs the 0.400 ungated pilot.
+- **Batch 6 #11 (EXP REQ 08 replication completion, queries 8–24)**
+  still firing on the exclusive `:8090` slot at the time of writing;
+  scoring, verdict, and batch-6/8 closeout pending its exit.
