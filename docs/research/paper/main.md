@@ -1390,3 +1390,36 @@ Results since deltas III, reported at their closed state:
 - **EXP REQ 13 first live burn INCOMPLETE** (3/12 judge cells;
   baseline only). The condition-variant harness is now built
   (`exp_req_13/variants.py`) so the full grid can fill.
+
+## Dec 26 deltas V (2026-12-26, evening)
+
+Builds and fires since deltas IV, reported at their closed state:
+
+- **EXP REQ 13 instrumented grid fired** (`docs/research/exp-req-13-instrumented-grid-result-2026-12-26.md`):
+  24/24 cells (2 tasks × 4 conditions × 3 arms), 79 events, 24
+  sessions, rc=0. The fused arm now fires (10 sessions produced a
+  fused index-consult → live re-read event; reanchor 7 shallow /
+  3 deep) and the semantic arm produces semantic events. TTFF,
+  patch success, and stale errors remain unmeasurable *by
+  construction* (single session-stamped trace timestamps; no edit
+  tasks; no `stale` flag path) — the resolving lever is
+  instrumentation, not another burn.
+- **EXP REQ 13 round-2 frozen, patch arm wired** (`docs/research/exp-req-13-round2-freeze-2026-12-26.md`):
+  workspace-grounded stale flagging + frozen patch-task prompts;
+  the patch arm is wired into `burn_variants`, freezing the grid
+  at 2 tasks × 4 conditions × 4 arms (32 cells). Dry-run verified
+  end to end; the live fire is still unfired.
+- **EXP REQ 10 structural gate built** (`ops/research/exp_req_10/structural_gate.py`):
+  terminal > budget > no-op, checked at every step boundary, wired
+  into `make_live_agent` (25 tests green). The frozen step budget
+  still needs raw P2 attempt lists — the shipped artifact holds
+  aggregates only — so the live fire is unfired.
+- **EXP REQ 04 Phase 1.5 built** (`ops/research/exp_req_04/`):
+  S-axis fidelity-failure endpoint pooled over P with the frozen
+  decision rule (≥2-failure margin at n=24/arm), `--phase15`
+  driver mode restricting to debate-factuality. Dry-run verified;
+  the live fire is still unfired.
+- **EXP REQ 08 staleness-aware stopping rule built** (`ops/research/exp_req_08/staleness_stopping.py`):
+  pure decision function (staleness flag > round cap > new signal >
+  no-new-signal), 80/80 exp_req_08 tests green. Unfired: the
+  trigger fix and a conflict-bearing corpus remain gates.
