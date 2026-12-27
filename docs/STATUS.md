@@ -1,5 +1,12 @@
 # Agora Build Status
 
+## Batch 6 firing — 2026-12-27 (HEAD `83928af`, tree clean)
+
+#11 EXP REQ 08 replication completion LIVE on :8090 (queries 8–24,
+draws 0–2, `--query-offset 8 --query-count 17`, S/V probe gate,
+preflight 5/5 GREEN). Lane-safe #2–#7, #9, #10 done (see Deltas IX);
+#8 backend suite running. #11 score pending exit.
+
 ## Current state — 2026-12-27 (HEAD `d2fb707`)
 
 Batch 5 closed. #11 EXP REQ 10 P2 `--raw-out` pilot landed:

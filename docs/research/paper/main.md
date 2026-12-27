@@ -1569,3 +1569,31 @@ EXP REQ 13 round 2: the fire landed.
   extracted verbatim to `references/section23-baseline-benchmark.md`;
   SKILL.md is now 86,094 chars and the batch-4 #10
   abstention/compression reference is linked from it.
+
+## Deltas IX — batch 6 (2026-12-27)
+
+- **EXP REQ 08 replication completion fired** (#11): queries 8–24,
+  draws 0–2, S/V probe gate fail-closed, preflight 5/5 GREEN.
+  Result to be scored on exit; the 17-query window completes the
+  25-query replication begun 2026-12-25.
+- **Compression baseline frozen before the fast-lane A/B**
+  (`ops/research/compression_baseline.py`): last-5 committed
+  `llm_summary` attempts — median total 283,559 ms,
+  summary-generation 312,544 ms, tokens reclaimed 16,038.
+  The `reasoning_effort: none` trial now compares against a
+  frozen baseline, not memory.
+- **EXP REQ 04 follow-up dry-run** (`followup_dry_run.py`):
+  96 triples (24 draws × 4 arms S0/S1/S2/S1-P), powered,
+  verdict replicated on synthetic fixture; live fire stays
+  GO-gated.
+- **EXP REQ 10 frozen budget consumed by the live agent**
+  (test): on-disk `p2-step-budget-frozen-20261227.json`
+  (5/task) truncates an 8-attempt `make_live_agent` run to 5.
+- **EXP REQ 08 completion dry-run** (test): real corpus,
+  queries 8–24, 51 records, global indices 8–24.
+- **EXP REQ 16 pilot screen built** (`proxy_screen.py`):
+  fresh 3-draw pilot records → proxy-evidence JSONL for
+  `pilot_preflight --proxy`; sealed/non-tuning ids refused.
+  Config/seal checks GREEN; screen RED until real pilot data.
+- **cpubench r4 dry-run** now lists the 12-row plan
+  (family/quant/path); still fire-gated, unfired.
