@@ -9,6 +9,7 @@ preflight only proves the driver shape is fire-ready.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import urllib.request
@@ -47,9 +48,26 @@ def main() -> int:
             results.append(_check(":8090 health", r.status == 200, f"status={r.status}"))
     except Exception as exc:
         results.append(_check(":8090 health", False, str(exc)))
-    # 4. No other exp_req fire running (self-match safe: look for -m exp_req_).
+    # 4. No other exp_req fire running. Exclude self + ancestors: the
+    # terminal wrapper's command line contains the pgrep pattern, so
+    # a bare pgrep self-matches and reports phantom fires.
+    own_chain: set[int] = set()
+    pid = os.getpid()
+    while pid:
+        own_chain.add(pid)
+        try:
+            with open(f"/proc/{pid}/status") as fh:
+                for line in fh:
+                    if line.startswith("PPid:"):
+                        pid = int(line.split()[1])
+                        break
+                else:
+                    break
+        except (OSError, IndexError, ValueError):
+            break
     out = subprocess.run(["pgrep", "-f", r"python3 -m exp_req_"], capture_output=True, text=True).stdout.strip()
-    results.append(_check("no other fire running", not out, f"pids={out or 'none'}"))
+    foreign = [p for p in out.split() if p.isdigit() and int(p) not in own_chain]
+    results.append(_check("no other fire running", not foreign, f"pids={','.join(foreign) if foreign else 'none'}"))
     # 5. Git tree clean.
     out = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     results.append(_check("git tree clean", not out, "dirty" if out else "clean"))
