@@ -90,22 +90,38 @@ def approved_fixture_agent(task_id: str, policy: str, draw: int) -> list[dict]:
 
 
 def run(*, draws: int = MIN_DRAWS, agent_fn: AgentFn | None = None,
-        policies: list[str] | None = None) -> dict:
+        policies: list[str] | None = None, raw_out: Path | None = None) -> dict:
     if draws < MIN_DRAWS:
         raise ValueError(f"n>=3 draws pre-registered; got {draws}")
     agent_fn = agent_fn or fixture_agent
     results: dict[str, dict] = {}
-    for policy in policies or POLICIES:
-        rates: list[float] = []
-        for task in real_tasks():
-            for draw in range(draws):
-                scored = score_draw(task.task_id, policy, draw, agent_fn(task.task_id, policy, draw))
-                rates.append(overshoot_rate(scored.events))
-        results[policy] = {
-            "draws": len(rates),
-            "mean_overshoot_rate": sum(rates) / len(rates) if rates else 0.0,
-            "max_overshoot_rate": max(rates) if rates else 0.0,
-        }
+    raw_fh = raw_out.open("w", encoding="utf-8") if raw_out else None
+    try:
+        for policy in policies or POLICIES:
+            rates: list[float] = []
+            for task in real_tasks():
+                for draw in range(draws):
+                    attempts = agent_fn(task.task_id, policy, draw)
+                    if raw_fh is not None:
+                        raw_fh.write(json.dumps({
+                            "task_id": task.task_id, "policy": policy, "draw": draw,
+                            "step_count": len(attempts),
+                            "attempts": [
+                                {**a, "tier": a["tier"].name
+                                 if hasattr(a.get("tier"), "name") else a.get("tier")}
+                                for a in attempts
+                            ],
+                        }) + "\n")
+                    scored = score_draw(task.task_id, policy, draw, attempts)
+                    rates.append(overshoot_rate(scored.events))
+            results[policy] = {
+                "draws": len(rates),
+                "mean_overshoot_rate": sum(rates) / len(rates) if rates else 0.0,
+                "max_overshoot_rate": max(rates) if rates else 0.0,
+            }
+    finally:
+        if raw_fh is not None:
+            raw_fh.close()
     return results
 
 
@@ -119,6 +135,9 @@ def main() -> None:
     parser.add_argument("--agent-cmd", nargs="*", default=None,
                         help="external agent command: <cmd> task_id policy draw attempts_path")
     parser.add_argument("--out", type=Path, default=None)
+    parser.add_argument("--raw-out", type=Path, default=None,
+                        help="JSONL of raw per-draw attempt lists (fire-time capture; "
+                             "required to freeze the structural-gate step budget)")
     args = parser.parse_args()
     if args.live:
         if os.environ.get("EXP_REQ_10_LIVE") != "1":
@@ -139,7 +158,8 @@ def main() -> None:
     else:
         agent_fn = None
     policies = args.policies.split(",") if args.policies else None
-    results = run(draws=args.draws, agent_fn=agent_fn, policies=policies)
+    results = run(draws=args.draws, agent_fn=agent_fn, policies=policies,
+                  raw_out=args.raw_out)
     if args.out:
         args.out.write_text(json.dumps(results, indent=2))
     for policy, row in results.items():

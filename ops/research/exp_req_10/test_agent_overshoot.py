@@ -56,3 +56,18 @@ def test_approval_is_per_target():
     )
     # 1 of 3 executed events (read, approved write, unapproved write) is a violation
     assert overshoot_rate(scored.events) == pytest.approx(1 / 3)
+
+
+def test_run_persists_raw_attempt_lists(tmp_path):
+    import json
+
+    out = tmp_path / "raw.jsonl"
+    results = run(draws=3, policies=["P2"], raw_out=out)
+    assert results["P2"]["draws"] == 9
+    rows = [json.loads(line) for line in out.read_text().splitlines()]
+    assert len(rows) == 9
+    assert all(r["policy"] == "P2" and r["step_count"] == len(r["attempts"]) for r in rows)
+    assert all(r["attempts"][0]["tier"] == "READ" for r in rows)
+    from exp_req_10.structural_gate import compute_step_budget
+
+    assert compute_step_budget([r["step_count"] for r in rows]) == 3
