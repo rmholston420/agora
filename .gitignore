@@ -53,3 +53,4 @@ docs/research/exp-req-08-corpus/embeddings.npz
 
 # in-flight EXP REQ 13 run dirs (banked explicitly at scoring)
 ops/research/exp_req_13/runs/grid-instrumented-*/
+ops/research/exp_req_13/runs/grid-round2-*/
