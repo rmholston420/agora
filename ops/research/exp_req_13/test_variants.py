@@ -158,3 +158,31 @@ def test_outcomes_failed_target_read_does_not_localize():
     recs = [{"session_id": "s1", "tool": "read_file",
              "arguments": {"path": target}, "success": False}]
     assert _outcomes_from_records(recs, target) == {"s1": (False, False)}
+
+
+def test_mark_stale_flags_reads_of_absent_paths(tmp_path):
+    from exp_req_13.variants import mark_stale
+
+    target = tmp_path / "backend" / "src" / "agora"
+    target.mkdir(parents=True)
+    (target / "lifecycle.py").write_text("x")
+    recs = [
+        {"tool": "read_file", "arguments": {"path": "backend/src/agora/lifecycle.py"}, "success": True},
+        {"tool": "read_file", "arguments": {"path": "ops/research/exp_req_13/judge.py"}, "success": True},
+        {"tool": "read_file", "arguments": {"path": "ops/research/exp_req_13/judge.py"}, "success": False},
+        {"tool": "terminal", "arguments": {"command": "git log"}, "success": True},
+    ]
+    mark_stale(recs, tmp_path)
+    assert recs[0]["stale"] is False
+    assert recs[1]["stale"] is True
+    assert "stale" not in recs[2]
+    assert "stale" not in recs[3]
+
+
+def test_patch_prompts_cover_every_task_and_name_target():
+    from exp_req_13.variants import PATCH_PROMPTS, TARGETS
+
+    assert set(PATCH_PROMPTS) == set(TARGETS)
+    for task_id, prompt in PATCH_PROMPTS.items():
+        assert TARGETS[task_id].rsplit("/", 1)[-1] in prompt
+        assert "patch" in prompt.lower()

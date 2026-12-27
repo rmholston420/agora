@@ -81,6 +81,51 @@ TARGETS: dict[str, str] = {
 }
 
 
+# Patch-task prompts for round 2 (frozen 2026-12-26, not yet in the grid):
+# one edit task per target file. patch_success is measured by a successful
+# edit-tool record whose path touches the task target (see _outcomes_from_records
+# edit rule + TARGETS), not by any edit anywhere in the tree.
+PATCH_PROMPTS: dict[str, str] = {
+    "find-lifecycle-contract": (
+        "Add a one-line docstring to is_allowed in "
+        "backend/src/agora/contracts/lifecycle.py stating that terminal "
+        "states have no outgoing transitions. Use patch, then report the diff."
+    ),
+    "semantic-lookup": (
+        "Find the single-seat validation in backend/src/agora/services/"
+        "composition.py and add a one-line comment above validate_composition "
+        "noting that single_seat permits exactly one member. Use patch, then "
+        "report the diff."
+    ),
+}
+
+
+def mark_stale(records: list[dict], workspace: Path) -> None:
+    """Flag successful reads of paths absent from the workspace as stale.
+
+    A stale read = the agent acted on an index candidate that no longer
+    exists at the current revision (e.g. judge.py after the rename, or
+    the pre-rename layout in the stale-index snapshot). Computed while
+    the workspace still exists; failed reads are never flagged.
+    """
+    files = {
+        str(f.relative_to(workspace))
+        for f in workspace.rglob("*")
+        if f.is_file() and ".git" not in f.parts
+    }
+
+    def _exists(p: str) -> bool:
+        normalized = p.replace("\\", "/").lstrip("./")
+        return normalized in files or any(f.endswith("/" + normalized) for f in files)
+
+    for record in records:
+        if record.get("tool") != "read_file" or not record.get("success", True):
+            continue
+        path = (record.get("arguments") or {}).get("path")
+        if isinstance(path, str) and path:
+            record["stale"] = not _exists(path)
+
+
 def _path_matches(path: object, target: str) -> bool:
     if not isinstance(path, str) or not path:
         return False
@@ -232,6 +277,7 @@ def burn_variants(*, repo_root: Path, out_dir: Path, harness_cmd: list[str],
                     continue
                 validate_transcript(transcript_path)
                 records = [_json.loads(line) for line in Path(transcript_path).read_text(encoding="utf-8").splitlines() if line.strip()]
+                mark_stale(records, workspace)
                 capture(records, log_path)
                 outcomes.update(_outcomes_from_records(records, TARGETS.get(task["task_id"])))
         shutil.rmtree(workspace, ignore_errors=True)
