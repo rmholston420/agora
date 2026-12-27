@@ -1,0 +1,39 @@
+{
+  "metrics": {
+    "exact": {
+      "arm": "exact",
+      "tasks": 24,
+      "localization_rate": 1.0,
+      "ttff_unknown_s": 0.0,
+      "ttff_all_s": 0.0,
+      "stale_errors": 0,
+      "patch_success_rate": 0.0,
+      "index_cost_units": 0.0
+    },
+    "semantic": {
+      "arm": "semantic",
+      "tasks": 13,
+      "localization_rate": 1.0,
+      "ttff_unknown_s": 0.0,
+      "ttff_all_s": 0.0,
+      "stale_errors": 0,
+      "patch_success_rate": 0.0,
+      "index_cost_units": 0.0
+    },
+    "fused": {
+      "arm": "fused",
+      "tasks": 10,
+      "localization_rate": 1.0,
+      "ttff_unknown_s": 0.0,
+      "ttff_all_s": 0.0,
+      "stale_errors": 0,
+      "patch_success_rate": 0.0,
+      "index_cost_units": 0.0
+    }
+  },
+  "missing_cells": [],
+  "structural_m3": "NOT CONFIRMED",
+  "unknown_id_m2": "NOT CONFIRMED",
+  "cost_m5": "WITHIN SAVINGS",
+  "flip": "hold (a) for known-id; routing rule unresolved"
+}

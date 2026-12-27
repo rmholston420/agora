@@ -1,0 +1,1 @@
+Open backend/src/agora/contracts/lifecycle.py and report its invariants.
