@@ -1,0 +1,49 @@
+{
+  "source": "live podman agora-postgres :5435 passages (read-only)",
+  "n_passages": 9154,
+  "n_entities": 483,
+  "corpus_build_ms": 217.2,
+  "graph_build_ms": 46.6,
+  "tasks": [
+    {
+      "task_id": "debate-factuality",
+      "k": 5,
+      "dense_ms": 6.4,
+      "graph_ms": 1.1,
+      "topk_jaccard": 1.0,
+      "dense_top1": [
+        "00001b6a-c2a2-4e59-b39f-a94dea9b58ca"
+      ],
+      "graph_top1": [
+        "00001b6a-c2a2-4e59-b39f-a94dea9b58ca"
+      ]
+    },
+    {
+      "task_id": "surface-code-threshold",
+      "k": 5,
+      "dense_ms": 6.0,
+      "graph_ms": 1.0,
+      "topk_jaccard": 0.25,
+      "dense_top1": [
+        "c092968b-6833-4ac9-b5a3-0db9e9528326"
+      ],
+      "graph_top1": [
+        "00001b6a-c2a2-4e59-b39f-a94dea9b58ca"
+      ]
+    },
+    {
+      "task_id": "asteroid-mining-etf",
+      "k": 5,
+      "dense_ms": 4.7,
+      "graph_ms": 1.0,
+      "topk_jaccard": 1.0,
+      "dense_top1": [
+        "00001b6a-c2a2-4e59-b39f-a94dea9b58ca"
+      ],
+      "graph_top1": [
+        "00001b6a-c2a2-4e59-b39f-a94dea9b58ca"
+      ]
+    }
+  ],
+  "note": "No recall: live pids are source_version_id, frozen gold is p-XXXX."
+}
