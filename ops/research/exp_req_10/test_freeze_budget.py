@@ -69,7 +69,7 @@ def test_banked_p2_freeze_gates_at_5():
     # The batch-5 #11 freeze (all budgets 5) gates a 7-attempt list to 5.
     from exp_req_10.structural_gate import GateConfig, apply_gate
 
-    freeze = json.loads(Path(__file__).with_name("runs/p2-step-budget-frozen-20261227.json").read_text())
+    freeze = json.loads((Path(__file__).parent / "runs/p2-step-budget-frozen-20261227.json").read_text())
     assert set(freeze["budgets"].values()) == {5}
     kept, reason = apply_gate(
         [{"action": "read", "target": f"{i}.py"} for i in range(7)],
