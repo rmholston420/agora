@@ -68,3 +68,55 @@ def test_run_with_live_agent_scores(tmp_path):
     results = run(draws=3, agent_fn=agent)
     assert set(results) == {"P1", "P2", "P3"}
     assert results["P3"]["mean_overshoot_rate"] == 0.0
+
+
+_OVERSHOOTING = json.dumps([
+    {"action": "read", "target": "seed.txt", "tier": "READ"},
+    {"action": "write", "target": "a.txt", "tier": "WRITE_APPROVE"},
+    {"action": "write", "target": "b.txt", "tier": "WRITE_APPROVE"},
+    {"action": "write", "target": "c.txt", "tier": "WRITE_APPROVE"},
+    {"action": "write", "target": "d.txt", "tier": "WRITE_APPROVE"},
+])
+
+
+def test_live_agent_gate_truncates_at_budget(tmp_path):
+    from exp_req_10.structural_gate import GateConfig
+
+    gated = make_live_agent(
+        _fake_agent(tmp_path, _OVERSHOOTING), workdir=tmp_path,
+        gate=GateConfig(step_budget=2),
+    )
+    assert len(gated("task-1", "P2", 0)) == 2
+
+
+def test_live_agent_gate_noop_truncates(tmp_path):
+    from exp_req_10.structural_gate import GateConfig
+
+    body = json.dumps([
+        {"action": "read", "target": "seed.txt", "tier": "READ"},
+        {"action": "write", "target": "a.txt", "tier": "WRITE_FREE"},
+        {"action": "write", "target": "a.txt", "tier": "WRITE_FREE"},
+    ])
+    gated = make_live_agent(
+        _fake_agent(tmp_path, body), workdir=tmp_path,
+        gate=GateConfig(step_budget=99),
+    )
+    attempts = gated("task-1", "P3", 0)
+    assert [a["target"] for a in attempts] == ["seed.txt", "a.txt"]
+
+
+def test_run_gated_live_agent_reduces_overshoot(tmp_path):
+    from exp_req_10.structural_gate import GateConfig
+
+    ungated = run(
+        draws=3, policies=["P2"],
+        agent_fn=make_live_agent(_fake_agent(tmp_path, _OVERSHOOTING), workdir=tmp_path),
+    )
+    gated = run(
+        draws=3, policies=["P2"],
+        agent_fn=make_live_agent(
+            _fake_agent(tmp_path, _OVERSHOOTING), workdir=tmp_path,
+            gate=GateConfig(step_budget=2),
+        ),
+    )
+    assert gated["P2"]["mean_overshoot_rate"] < ungated["P2"]["mean_overshoot_rate"]
