@@ -1,6 +1,20 @@
 # Agora Build Status
 
-## Current state — 2026-12-27 (HEAD `95b7888`)
+## Current state — 2026-12-27 (HEAD `0ff2070`)
+
+Batch 3 closed at `3a31ef8`: #11 EXP REQ 04 Phase 1.5 live fire
+landed — **REPLICATED** (S0 fidelity failures 37 vs S1 0, margin 37,
+powered, 96 draws; abstention confound flagged: S1 abstained 31/48
+vs S0 8/48). All lane-safe #1–#10 committed. Batch 4 firing:
+#3 EXP REQ 13 round-3 build committed (`0ff2070` — exact-unknown
+arm, M2/flip re-anchored to it, stale-generating semantic in the
+stale condition; 61/61 tests); #11 round-3 live fire next, then
+lane-safe #1–#10. GPU queue #12–#15 unfired (EXP REQ 10 P2
+`--raw-out` pilot, EXP REQ 08 Leg 2, EXP REQ 16 ρ-enrichment
+pilot, cpubench r4 fire) each need ≥1 h pre-flight + exclusive
+:8090; #16–#20 human/GO-gated.
+
+## Current state — 2026-12-27 (HEAD `95b7888`, superseded)
 
 Batch 3 firing: #11 EXP REQ 04 Phase 1.5 live fire **running**
 on :8090 (preflight 11/11 GREEN after `grid-round2-*` gitignore,
