@@ -1,0 +1,7 @@
+{
+  "source": "../../docs/research/exp-req-08-corpus/passages.jsonl",
+  "n_passages": 477,
+  "n_papers": 457,
+  "n_candidates": 0,
+  "candidates": []
+}

@@ -1,5 +1,17 @@
 # Agora Build Status
 
+## Batch 10 firing — 2026-12-27 (HEAD `3fecf7e`)
+
+#11 EXP REQ 10 gated-live overshoot LIVE on :8090 (P2, frozen
+5-step budget, 3 draws × 3 tasks, preflight 5/5 GREEN). Lane-safe
+#1–#10 done: #1 EXP REQ 08 full 25-query replication verdict
+(`3fecf7e`, no debate advantage, ceiling 0.147), #3 gated preflight
+GREEN, #4 Leg 2 `leg2_mine.py`, #5 follow-up preflight GREEN 5/5,
+#6 EXP REQ 16 draft pool n=160, #7 round-4 gate audit (NOT
+fire-ready), #8 human-metrics packet verified, #9 paper deltas XI,
+#10 replication-scoring skill ref (pre-existing, used for #1).
+#11 result pending exit.
+
 ## Batch 6 firing — 2026-12-27 (HEAD `83928af`, tree clean)
 
 #11 EXP REQ 08 replication completion LIVE on :8090 (queries 8–24,

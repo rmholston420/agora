@@ -1624,3 +1624,28 @@ EXP REQ 13 round 2: the fire landed.
 - **Batch 6 #11 (EXP REQ 08 replication completion, queries 8–24)**
   still firing on the exclusive `:8090` slot at the time of writing;
   scoring, verdict, and batch-6/8 closeout pending its exit.
+
+## Deltas XI — batch 10 lane-safe (2026-12-27)
+
+- **EXP REQ 08 full 25-query replication closed**: merged 72 prefix
+  + 153 completion records (count assertions all passed, zero
+  overlap). Pooled `final_good`: independent_panel 0.1467,
+  private_revision 0.0800, selective_debate 0.1333 — **no
+  selective-debate advantage** over the independent panel; the
+  panel itself is at a quality ceiling (best arm 0.147).
+- **EXP REQ 16 tuning pool expanded deterministically**: continued
+  the frozen round-robin/hash selection for 130 more SWE-bench
+  Verified ids → draft pool n=160 (floor-120 and preferred-160
+  both feasible); frozen manifest untouched, sealed ids refused.
+- **EXP REQ 10 gated-live fire** preflight GREEN 5/5 and fired
+  (P2, frozen 5-step budget, 3 draws × 3 tasks); result pending.
+- **EXP REQ 04 follow-up** preflight GREEN 5/5 (24×4 shape,
+  dry-run verdict wiring, :8090, clean tree) — fire still
+  operator-GO-gated.
+- **EXP REQ 13 round-4 gate audit**: mechanism (1) discovery-
+  restricted profile is unbuilt — round 4 is NOT fire-ready.
+- **EXP REQ 14 human metrics 4–5**: blinded packet verified
+  ready; metrics remain human-only.
+- **EXP REQ 08 Leg 2**: `leg2_mine.py` built on the frozen
+  polarity rules (frozen corpus re-confirmed 0 candidates);
+  expansion requires new OpenAlex batches mined through it.
