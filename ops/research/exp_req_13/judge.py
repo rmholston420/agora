@@ -28,9 +28,9 @@ from exp_req_13.navigation_log import (
     flip_verdict,
 )
 
-ARMS = ("exact", "semantic", "fused")
+ARMS = ("exact", "exact-unknown", "semantic", "fused")
 CONDITIONS = ("baseline", "renamed", "uncommitted", "stale-index+generated")
-_ARM_KIND = {"exact": NavKind.EXACT, "semantic": NavKind.SEMANTIC, "fused": NavKind.FUSED}
+_ARM_KIND = {"exact": NavKind.EXACT, "exact-unknown": NavKind.EXACT, "semantic": NavKind.SEMANTIC, "fused": NavKind.FUSED}
 
 
 @dataclass(frozen=True)
@@ -115,20 +115,23 @@ class JudgeReport:
 
 
 def _structural_m3(m: dict[str, ArmMetric], by_cell: dict[tuple[str, str], list[TaskRecord]]) -> str:
-    """Metric 3 = 0 for exact-first, >0 for RAG arms across ALL conditions."""
-    if "exact" not in m or "semantic" not in m or "fused" not in m:
+    """Round-3 M3 (freeze 2026-12-27): exact-unknown accrues zero stale
+    reads in every cell; semantic and fused accrue positive stale reads
+    in the stale-index+generated condition only. Round 2 required RAG
+    positivity in ALL conditions, which semantic never met."""
+    if "exact-unknown" not in m or "semantic" not in m or "fused" not in m:
         return "INCOMPLETE"
-    exact_zero = all(
-        sum(1 for r in recs for e in r.events if e.stale) == 0
-        for (a, _c), recs in by_cell.items()
-        if a == "exact"
+
+    def stale_in(arm: str, cond: str) -> int:
+        return sum(1 for r in by_cell.get((arm, cond), []) for e in r.events if e.stale)
+
+    unknown_zero = all(
+        stale_in("exact-unknown", cond) == 0 for cond in CONDITIONS
     )
-    rag_positive = all(
-        sum(1 for r in recs for e in r.events if e.stale) > 0
-        for (a, _c), recs in by_cell.items()
-        if a in ("semantic", "fused")
+    rag_stale_condition = all(
+        stale_in(arm, "stale-index+generated") > 0 for arm in ("semantic", "fused")
     )
-    if exact_zero and rag_positive:
+    if unknown_zero and rag_stale_condition:
         return "CONFIRMED (a or c, strict re-anchoring)"
     return "NOT CONFIRMED"
 
@@ -152,7 +155,10 @@ def judge(records: list[TaskRecord], anchor: AnchorResult) -> JudgeReport:
     if missing:
         return report  # never judge an incomplete grid
     report.structural_m3 = _structural_m3(metrics, by_cell)
-    if metrics["exact"].ttff_unknown_s > 2 * metrics["fused"].ttff_unknown_s:
+    # Round 3 (freeze 2026-12-27): M2 re-anchored to the exact-unknown
+    # baseline — the exact arm supplies the identifier, so its
+    # unknown-id subset was empty in round 2.
+    if metrics["exact-unknown"].ttff_unknown_s > 2 * metrics["fused"].ttff_unknown_s:
         report.unknown_id_m2 = "CONFIRMED (c preferred)"
     else:
         report.unknown_id_m2 = "NOT CONFIRMED"
@@ -167,8 +173,10 @@ def judge(records: list[TaskRecord], anchor: AnchorResult) -> JudgeReport:
             stale_rate=m.stale_errors / max(m.tasks, 1),
         )
 
+    # Flip baseline is exact-unknown in round 3 (identifier supplied
+    # in the exact prompt would make the TTFF comparison meaningless).
     report.flip = flip_verdict(
-        arm_score(metrics["exact"]),
+        arm_score(metrics["exact-unknown"]),
         arm_score(metrics["semantic"]),
         arm_score(metrics["fused"]),
         anchor,

@@ -23,12 +23,18 @@ def _ev(kind, *, known=True, stale=False, ttff=200.0, success=True):
     )
 
 
-def _grid(stale_fused=True):
+def _grid(stale_fused=True, stale_semantic=True):
     records = []
     for cond in CONDITIONS:
         records.append(TaskRecord("exact", cond, True, True, 0.0, (_ev(NavKind.EXACT, known=False, ttff=800.0),)))
         records.append(
-            TaskRecord("semantic", cond, True, False, 1.0, (_ev(NavKind.SEMANTIC, known=False, stale=True, ttff=200.0),))
+            TaskRecord(
+                "exact-unknown", cond, True, True, 0.0,
+                (_ev(NavKind.EXACT, known=False, ttff=800.0),),
+            )
+        )
+        records.append(
+            TaskRecord("semantic", cond, True, False, 1.0, (_ev(NavKind.SEMANTIC, known=False, stale=stale_semantic, ttff=200.0),))
         )
         records.append(
             TaskRecord(
@@ -71,3 +77,10 @@ def test_flip_uses_frozen_g2_rule():
 def test_stale_fused_blocks_flip():
     report = judge(_grid(stale_fused=True), AnchorResult(0.02, 0, 100, 40, sufficient=True))
     assert report.flip != "flip (a)->(c)"
+
+
+def test_m3_requires_semantic_stale_in_stale_condition():
+    # Round-3 M3: semantic with zero stale anywhere must NOT confirm,
+    # even when exact-unknown is clean and fused accrues stale.
+    report = judge(_grid(stale_semantic=False), AnchorResult(0.02, 0, 100, 40, sufficient=True))
+    assert report.structural_m3 == "NOT CONFIRMED"

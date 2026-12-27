@@ -114,13 +114,15 @@ def classify(record: dict) -> NavEvent:
         )
     if tool in _EXACT_TOOLS:
         kind = NavKind.EXACT
-        known = True
+        # An explicit stamp wins: round-3 exact-unknown draws use
+        # exact-kind tools without a prompt-supplied identifier.
+        known = bool(record.get("identifier_known", True))
         depth = ReAnchorDepth.NONE
     elif tool == "terminal":
         cmd = str(args.get("command", ""))
         if any(cmd.lstrip().startswith(p) for p in _TERMINAL_EXACT_PREFIXES):
             kind = NavKind.EXACT
-            known = True
+            known = bool(record.get("identifier_known", True))
             depth = ReAnchorDepth.NONE
         else:
             kind = NavKind.SEMANTIC

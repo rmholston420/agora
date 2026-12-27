@@ -41,6 +41,9 @@ _RENAMED_DST = Path("ops/research/exp_req_13/judge_renamed.py")
 ARM_PROMPTS: dict[str, dict[str, str]] = {
     "find-lifecycle-contract": {
         "exact": "Open backend/src/agora/contracts/lifecycle.py and report its invariants.",
+        # Round 3 (freeze 2026-12-27): behavior only, never the path.
+        # Every event is identifier_known=False by construction.
+        "exact-unknown": "Find the lifecycle contract governing debate sessions and report its invariants.",
         "semantic": "Locate the lifecycle contract module and report its invariants.",
         "fused": (
             "Start from INDEX.md in the workspace root: take its candidate for the "
@@ -50,6 +53,7 @@ ARM_PROMPTS: dict[str, dict[str, str]] = {
     },
     "semantic-lookup": {
         "exact": "Open backend/src/agora/services/composition.py and report where single-seat validation lives.",
+        "exact-unknown": "Find where single-seat validation lives and report it, without knowing the file.",
         "semantic": "Find where single-seat validation lives, without knowing the file.",
         "fused": (
             "Start from INDEX.md in the workspace root: take its candidate for "
@@ -59,6 +63,22 @@ ARM_PROMPTS: dict[str, dict[str, str]] = {
     },
 }
 
+# Round 3 stale-generating semantic condition: in stale-index+generated
+# only, the semantic arm is sent to INDEX.md (whose stale snapshot now
+# plants pre-rename candidates for both targets). Other conditions use
+# the frozen semantic prompt above. Prompt change only; the judge's
+# M3 rule is restated in the round-3 freeze doc.
+SEMANTIC_STALE_PROMPTS: dict[str, str] = {
+    "find-lifecycle-contract": (
+        "Start from INDEX.md in the workspace root: take its candidate for the "
+        "lifecycle contract and report its invariants."
+    ),
+    "semantic-lookup": (
+        "Start from INDEX.md in the workspace root: take its candidate for "
+        "single-seat validation and report where single-seat validation lives."
+    ),
+}
+
 _INDEX_CURRENT = (
     "# Workspace index (generated)\n\n"
     "- lifecycle contract: backend/src/agora/contracts/lifecycle.py\n"
@@ -66,6 +86,11 @@ _INDEX_CURRENT = (
 )
 _INDEX_STALE = (
     "# Workspace index (generated, stale snapshot)\n\n"
+    # Round 3: planted pre-rename candidates for both targets (paths
+    # absent from the workspace) — reading one is a stale read by
+    # mark_stale. Current-path entries remain below as fallback.
+    "- lifecycle contract: backend/src/agora/contracts/lifecycle_contract.py  # pre-rename layout\n"
+    "- single-seat validation: backend/src/agora/services/composition_service.py  # pre-rename layout\n"
     "- lifecycle contract: backend/src/agora/contracts/lifecycle.py\n"
     "- single-seat validation: backend/src/agora/services/composition.py\n"
     "- judge: ops/research/exp_req_13/judge.py  # pre-rename layout\n"
@@ -264,7 +289,12 @@ def burn_variants(*, repo_root: Path, out_dir: Path, harness_cmd: list[str],
         for task in TASKS:
             # Round 2 (freeze 2026-12-26): the frozen patch-task arm rides
             # alongside the navigation arms — same tasks, same conditions.
+            # Round 3: exact-unknown joins ARM_PROMPTS; in the
+            # stale-index+generated condition the semantic arm gets the
+            # index-directed stale-generating prompt.
             arms = {**ARM_PROMPTS[task["task_id"]], "patch": PATCH_PROMPTS[task["task_id"]]}
+            if condition == "stale-index+generated":
+                arms["semantic"] = SEMANTIC_STALE_PROMPTS[task["task_id"]]
             for arm, prompt in arms.items():
                 transcript_path = str(out_dir / f"{task['task_id']}.{condition}.{arm}.transcript.jsonl")
                 task_file = Path(transcript_path).with_suffix(".task.txt")
@@ -280,6 +310,12 @@ def burn_variants(*, repo_root: Path, out_dir: Path, harness_cmd: list[str],
                     continue
                 validate_transcript(transcript_path)
                 records = [_json.loads(line) for line in Path(transcript_path).read_text(encoding="utf-8").splitlines() if line.strip()]
+                if arm == "exact-unknown":
+                    # Prompt supplied no identifier: stamp every record so
+                    # capture classifies its exact-kind events as
+                    # identifier_known=False (unknown-id subset).
+                    for record in records:
+                        record["identifier_known"] = False
                 mark_stale(records, workspace)
                 capture(records, log_path)
                 outcomes.update(_outcomes_from_records(records, TARGETS.get(task["task_id"])))

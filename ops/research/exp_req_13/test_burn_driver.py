@@ -88,6 +88,19 @@ def test_build_task_records_full_grid_judges():
     events = []
     for cond in CONDITIONS:
         events.append(ev(NavKind.EXACT, cond=cond, stale=False, ttff=800.0))
+        # Round 3: identifier_known=True EXACT event populates the
+        # exact arm; the known=False one populates exact-unknown.
+        events.append(
+            NavEvent(
+                kind=NavKind.EXACT,
+                identifier_known=True,
+                stale=False,
+                reanchor_depth=ReAnchorDepth.NONE,
+                ttff_ms=800.0,
+                condition=cond,
+                session_id=f"exact-known-{cond}",
+            )
+        )
         events.append(ev(NavKind.SEMANTIC, cond=cond, stale=True, ttff=200.0))
         events.append(ev(NavKind.FUSED, cond=cond, stale=True, ttff=300.0))
     anchor = measure_anchor(events, synthetic=True)

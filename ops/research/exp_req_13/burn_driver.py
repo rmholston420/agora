@@ -42,6 +42,10 @@ def build_task_records(
 ) -> list[TaskRecord]:
     """Group NavEvents into TaskRecords keyed by (arm, condition, session_id).
 
+    Arm is measured from the event kind (navigation_log contract).
+    Round-3 refinement: an EXACT-kind event with
+    ``identifier_known=False`` belongs to the ``exact-unknown``
+    arm (prompt gave no identifier); one with it True is ``exact``.
     `outcomes` maps session_id -> (localized, patch_success). When a session
     has no recorded outcome, `localized` defaults to "any successful event"
     and `patch_success` defaults to False — callers with ground truth must
@@ -51,7 +55,10 @@ def build_task_records(
     outcomes = outcomes or {}
     sessions: dict[tuple[str, str, str], list[NavEvent]] = {}
     for e in events:
-        arm = _ARM_BY_KIND.get(e.kind)
+        if e.kind is NavKind.EXACT:
+            arm = "exact-unknown" if not e.identifier_known else "exact"
+        else:
+            arm = _ARM_BY_KIND.get(e.kind)
         if arm is None:
             continue
         sessions.setdefault((arm, e.condition, e.session_id), []).append(e)

@@ -119,10 +119,13 @@ def test_burn_variants_empty_transcript_is_miss_and_resume_skips(repo, tmp_path)
                            harness_cmd=[sys.executable, str(script)],
                            require_preflight=False)
     assert (out_dir / "judge_report.json").is_file()
-    # 2 tasks x 4 conditions x 4 arms (exact/semantic/fused/patch) = 32 cells;
-    # the semantic-lookup semantic prompt ("without knowing the file") misses
-    # in all 4 conditions.
-    assert result["events"] == 32 - 4
+    # 2 tasks x 4 conditions x 5 arms (exact/exact-unknown/semantic/
+    # fused/patch) = 40 cells; prompts containing "without knowing"
+    # miss (agent answers from memory): semantic-lookup exact-unknown
+    # in all 4 conditions + semantic-lookup semantic in the 3
+    # non-stale conditions (the stale condition uses the index-directed
+    # prompt) = 7 misses.
+    assert result["events"] == 40 - 7
     # Patch arm ran: one transcript per task x condition.
     for task_id in ("find-lifecycle-contract", "semantic-lookup"):
         for condition in CONDITIONS:
@@ -132,8 +135,8 @@ def test_burn_variants_empty_transcript_is_miss_and_resume_skips(repo, tmp_path)
                             harness_cmd=[sys.executable, str(script)],
                             require_preflight=False)
     assert result2["events"] == result["events"]
-    # resume: only the 4 empty cells re-run (they stay empty -> miss)
-    assert len(counter.read_text().splitlines()) == calls_after_first + 4
+    # resume: only the 7 empty cells re-run (they stay empty -> miss)
+    assert len(counter.read_text().splitlines()) == calls_after_first + 7
 
 
 def test_outcomes_target_read_localizes():
