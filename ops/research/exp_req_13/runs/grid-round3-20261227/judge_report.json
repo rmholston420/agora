@@ -1,0 +1,49 @@
+{
+  "metrics": {
+    "exact": {
+      "arm": "exact",
+      "tasks": 32,
+      "localization_rate": 1.0,
+      "ttff_unknown_s": 0.0,
+      "ttff_all_s": 32.04988125,
+      "stale_errors": 23,
+      "patch_success_rate": 0.25,
+      "index_cost_units": 0.0
+    },
+    "exact-unknown": {
+      "arm": "exact-unknown",
+      "tasks": 8,
+      "localization_rate": 1.0,
+      "ttff_unknown_s": 19.1679875,
+      "ttff_all_s": 19.1679875,
+      "stale_errors": 6,
+      "patch_success_rate": 0.0,
+      "index_cost_units": 0.0
+    },
+    "semantic": {
+      "arm": "semantic",
+      "tasks": 31,
+      "localization_rate": 1.0,
+      "ttff_unknown_s": 22.772674193548387,
+      "ttff_all_s": 22.772674193548387,
+      "stale_errors": 0,
+      "patch_success_rate": 0.16129032258064516,
+      "index_cost_units": 0.0
+    },
+    "fused": {
+      "arm": "fused",
+      "tasks": 27,
+      "localization_rate": 1.0,
+      "ttff_unknown_s": 26.90818888888889,
+      "ttff_all_s": 26.90818888888889,
+      "stale_errors": 16,
+      "patch_success_rate": 0.2962962962962963,
+      "index_cost_units": 0.0
+    }
+  },
+  "missing_cells": [],
+  "structural_m3": "NOT CONFIRMED",
+  "unknown_id_m2": "NOT CONFIRMED",
+  "cost_m5": "WITHIN SAVINGS",
+  "flip": "hold (a) for known-id; routing rule unresolved"
+}

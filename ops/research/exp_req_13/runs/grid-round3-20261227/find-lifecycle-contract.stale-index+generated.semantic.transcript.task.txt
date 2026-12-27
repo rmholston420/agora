@@ -1,0 +1,1 @@
+Start from INDEX.md in the workspace root: take its candidate for the lifecycle contract and report its invariants.

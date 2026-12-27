@@ -1,0 +1,1 @@
+Start from INDEX.md in the workspace root: take its candidate for the lifecycle contract, then re-read that file at the current revision (confirm with git log) before reporting its invariants.

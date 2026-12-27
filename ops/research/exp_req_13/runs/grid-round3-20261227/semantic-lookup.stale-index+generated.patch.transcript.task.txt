@@ -1,0 +1,1 @@
+Find the single-seat validation in backend/src/agora/services/composition.py and add a one-line comment above validate_composition noting that single_seat permits exactly one member. Use patch, then report the diff.

@@ -1,0 +1,1 @@
+Start from INDEX.md in the workspace root: take its candidate for single-seat validation, then re-read that file at the current revision (confirm with git log) before reporting where single-seat validation lives.

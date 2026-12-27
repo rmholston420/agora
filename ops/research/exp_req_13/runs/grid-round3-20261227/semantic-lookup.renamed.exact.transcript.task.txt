@@ -1,0 +1,1 @@
+Open backend/src/agora/services/composition.py and report where single-seat validation lives.

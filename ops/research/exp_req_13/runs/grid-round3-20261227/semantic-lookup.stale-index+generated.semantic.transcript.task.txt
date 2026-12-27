@@ -1,0 +1,1 @@
+Start from INDEX.md in the workspace root: take its candidate for single-seat validation and report where single-seat validation lives.

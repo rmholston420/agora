@@ -1,0 +1,1 @@
+Find the lifecycle contract governing debate sessions and report its invariants.

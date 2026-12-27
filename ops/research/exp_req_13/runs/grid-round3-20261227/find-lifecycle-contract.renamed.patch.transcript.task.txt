@@ -1,0 +1,1 @@
+Add a one-line docstring to is_allowed in backend/src/agora/contracts/lifecycle.py stating that terminal states have no outgoing transitions. Use patch, then report the diff.
