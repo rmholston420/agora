@@ -1,6 +1,6 @@
 # Agora Build Status
 
-## Current state — 2026-12-26 evening (HEAD `a1d81d0`)
+## Current state — 2026-12-26 late (HEAD `d5c66e2`)
 
 EXP REQ 16 batch **complete and scored** (re-fire after the
 infra-misclassification fix `cee43b7`): config_a first-attempt
@@ -10,25 +10,31 @@ leads by 1 instance, below the frozen ≥3-instance bar.
 ρ = 0.1034 over 29 eligible instances (low config sensitivity).
 Infra clean: `requests-2317` in all three (no preset by design);
 1724/1766 only in config_c at P2P 78/79 (live-httpbin flake).
-`--usage-file` token capture now wired driver→runner→tuning
-(`--usage-dir` per-attempt); live smoke pending. EXP REQ 13
-first grid fired (rc=0, 8/8 cells, localization 1.0) but judged
-INCOMPLETE by construction (no fused arm, TTFF 0.0, no patch
-ground truth). Instrumentation landed (`a1d81d0`): TTFF from
-trace timestamps, arm induction (INDEX.md, fused two-pass,
-3-arm prompts, transcript ground truth); instrumented re-fire
-24 cells **firing** (`proc_bf9196e764dd`, preflight 9/9 GREEN).
-EXP REQ 04 Phase 0 re-fire verdict banked — persona claim
-unresolved; S0-only fidelity failures. EXP REQ 14 C2 v2 pair
-scored — both arms 5/5, verdict **inconclusive** pending human
-metrics 4–5. EXP REQ 10 P2-hard: overshoot 0.411 vs 0.418
-baseline (criterion met by 0.007, target ≤0.10 missed).
-EXP REQ 08 replication: independent panel best (0.083), private
-revision destructive (0/24), selective debate 0.042. Agora uses
-**Hermes Agent only** — no OpenHands, no mini-swe. Human-gated:
-EXP REQ 09/11/12 panel, EXP REQ 02 GO, EXP REQ 14 human
-metrics. Held: EXP REQ 20 live DBOS fire, a-1 D-arm / Motion 18
-30-trial (both >8h, explicit GO only).
+`--usage-file` token capture wired driver→runner→tuning
+(`--usage-dir` per-attempt) and live-smoked (flat `total_tokens`).
+EXP REQ 13 instrumented grid **complete** (`GRID2-RESUME rc=0`,
+24/24 cells, 79 events; first attempt crashed on a zero-tool-call
+empty transcript — fixed `a703f50`, resume-safe burn): fused arm
+now fires (10 sessions, 7 shallow / 3 deep), `missing_cells: []`,
+but TTFF is structurally 0.0 (trace export stamps one timestamp
+per session), patch_success 0.0 (navigation-only prompts) and
+stale unmeasured — verdict in
+`docs/research/exp-req-13-instrumented-grid-result-2026-12-26.md`.
+Next lever: harness-side wall-clock timing + edit-task ground
+truth, not a re-fire. EXP REQ 04 Phase 0 re-fire verdict banked —
+persona claim unresolved; S0-only fidelity failures. EXP REQ 14
+C2 v2 pair scored — both arms 5/5, verdict **inconclusive**
+pending human metrics 4–5; blinded copies built+seeded in /tmp.
+EXP REQ 10 P2-hard: overshoot 0.411 vs 0.418 baseline
+(criterion met by 0.007, target ≤0.10 missed); structural-gate
+spec frozen, unfired. EXP REQ 08 replication: independent panel
+best (0.083), private revision destructive (0/24), selective
+debate 0.042; staleness-aware stopping design frozen, unfired.
+cpubench r4 manifest finalized (9 families, JSON-bank gated).
+Agora uses **Hermes Agent only** — no OpenHands, no mini-swe.
+Human-gated: EXP REQ 09/11/12 panel, EXP REQ 02 GO, EXP REQ 14
+human metrics. Held: EXP REQ 20 live DBOS fire, a-1 D-arm /
+Motion 18 30-trial (both >8h, explicit GO only).
 
 ## Current state — 2026-12-26 (HEAD `6319468`, batch running; superseded)
 
