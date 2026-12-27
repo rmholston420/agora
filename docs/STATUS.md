@@ -1,6 +1,22 @@
 # Agora Build Status
 
-## Current state — 2026-12-26 late (HEAD `d5c66e2`)
+## Current state — 2026-12-26 evening (HEAD `50ed707`)
+
+Lane-safe top-10 batch executed (all committed, tree clean):
+EXP REQ 13 round-2 patch arm wired into `burn_variants`, grid
+frozen at 2 tasks × 4 conditions × 4 arms (32 cells, dry-run
+verified, `cb81527`); EXP REQ 04 Phase 1.5 built — S-axis
+fidelity-failure endpoint + `--phase15` driver mode (dry-run
+verified, `dedc79c`); EXP REQ 10 structural overshoot gate built
+and wired into `make_live_agent` (25 tests, `0caf67e` — frozen
+step budget still needs raw P2 attempt lists); EXP REQ 08
+staleness-aware stopping rule built as a pure decision function
+(80/80 exp_req_08, `db53b03`); paper Dec 26 deltas V banked
+(`50ed707`). All five are **unfired**; GPU queue (#11–#15)
+requires ≥1 h pre-flight each and an exclusive :8090 slot.
+Prior state (HEAD `d5c66e2`) below.
+
+## Current state — 2026-12-26 late (HEAD `d5c66e2`, superseded by evening batch)
 
 EXP REQ 16 batch **complete and scored** (re-fire after the
 infra-misclassification fix `cee43b7`): config_a first-attempt
