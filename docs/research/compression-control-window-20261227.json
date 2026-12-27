@@ -1,0 +1,19 @@
+{
+  "source": "/home/rmholston/.hermes/logs/agent.log",
+  "selection": "method=llm_summary and commit_status=committed, last N",
+  "n_total_llm_summary_committed": 21,
+  "n_window": 5,
+  "window_attempt_ids": [
+    "65964a6b7a95481d8f255c973d85d322",
+    "0f281687e02341bdb53775b88cf8ebcb",
+    "b991ec33bc1e442a94fab218007e0ca6",
+    "ecdb5919d5424aacafe32a134ccd9bec",
+    "8eeaf862882f4b6ca71158acb62f49a3"
+  ],
+  "median_total_duration_ms": 76444.0,
+  "median_summary_generation_ms": 82716.0,
+  "median_aux_call_duration_ms": 82716.0,
+  "median_tokens_reclaimed": 35779.0,
+  "median_tokens_before": 70225.0,
+  "median_tokens_after": 34446.0
+}

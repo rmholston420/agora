@@ -1,6 +1,15 @@
 # Agora Build Status
 
-## Batch 12 closed — 2026-12-27 (HEAD `d25ec4b`, tree clean)
+## Batch 12 closed — 2026-12-27 (HEAD `f591e61`, tree clean)
+
+21–30 dispositions: `docs/research/batch-12-items-21-30-dispositions-2026-12-27.md`
+(#21 done/FAIL-null; #22 GO-ready, preflight archived, awaiting
+operator GO; #23/#24/#27/#28 prep-complete human-gated; #25 HOLD
+seal verified; #26 superseded — a-1 D-arm cancelled, Motion 18 done;
+#29 compression sweep design; #30 `next-top-30-2026-12-27.md`).
+Frozen compression baseline v1 (37 attempts) untouched by the #22
+preflight snapshot (archived separately as
+`compression-control-window-20261227.json`).
 
 #11 EXP REQ 10 issue-time gate re-fire: **FAIL/null** — 0.378 mean
 overshoot (cap enforced, denied writes within budget); see
