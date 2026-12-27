@@ -138,6 +138,9 @@ def main() -> None:
     parser.add_argument("--raw-out", type=Path, default=None,
                         help="JSONL of raw per-draw attempt lists (fire-time capture; "
                              "required to freeze the structural-gate step budget)")
+    parser.add_argument("--gate-budget-file", type=Path, default=None,
+                        help="frozen per-task step budgets (JSON); all values must be "
+                             "uniform — the live agent runs under GateConfig(step_budget)")
     args = parser.parse_args()
     if args.live:
         if os.environ.get("EXP_REQ_10_LIVE") != "1":
@@ -154,7 +157,17 @@ def main() -> None:
             raise SystemExit(f":8090 unreachable: {exc}") from exc
         from exp_req_10.live_driver import make_live_agent
 
-        agent_fn = make_live_agent(args.agent_cmd)
+        gate = None
+        if args.gate_budget_file:
+            budgets = json.loads(args.gate_budget_file.read_text(encoding="utf-8"))["budgets"]
+            values = set(budgets.values())
+            if len(values) != 1:
+                raise SystemExit(f"gate budgets must be uniform, got {budgets}")
+            from exp_req_10.structural_gate import GateConfig
+
+            gate = GateConfig(step_budget=values.pop())
+            print(f"gate: frozen step budget {gate.step_budget} for {len(budgets)} tasks")
+        agent_fn = make_live_agent(args.agent_cmd, gate=gate)
     else:
         agent_fn = None
     policies = args.policies.split(",") if args.policies else None

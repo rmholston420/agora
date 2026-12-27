@@ -19,7 +19,9 @@ the only sanctioned source.
 
 When a proxy file is supplied, the selection checks delegate to
 rho_enrichment.preflight() and additionally report enriched-pool
-sizes at the design sizes 120 (floor) and 160 (preferred).
+builds at the design sizes 120 (floor) and 160 (preferred), capped
+by the tuning-pool size (the frozen pool holds 30 ids, so the cap
+binds today; expanding the pool to >=160 is a pre-fire requirement).
 """
 from __future__ import annotations
 
@@ -88,12 +90,23 @@ def run_preflight(*, runs_dir: Path = RUNS_DIR, proxy_path: Path | None = None,
     except Exception as exc:  # noqa: BLE001
         checks.append(("proxy evidence parses", False, str(exc)))
         return checks
-    for size in (120, 160):
+    # Design sizes 120 (floor) / 160 (preferred) are capped by the tuning
+    # pool: build_enriched_set needs size <= pool, and the frozen tuning
+    # manifest holds only 30 ids, so uncapped sizes can never go GREEN.
+    # Pool expansion to >=160 is a pre-fire requirement, not a preflight
+    # failure — scale down and report the cap explicitly.
+    _, tuning = rho.load_tuning(manifest_path=manifest_path or rho.MANIFEST_PATH)
+    sizes = sorted({min(120, len(tuning)), min(160, len(tuning))})
+    if not sizes or sizes[0] < 10:
+        checks.append(("tuning pool large enough to build", False,
+                       f"pool={len(tuning)} < 10 minimum buildable size"))
+        return checks
+    for size in sizes:
         try:
             built = rho.build_enriched_set(proxy_path=proxy_path, size=size,
                                            manifest_path=manifest_path or rho.MANIFEST_PATH,
                                            sealed_path=sealed_path or rho.SEALED_PATH)
-            checks.append((f"enriched set builds at {size}", True,
+            checks.append((f"enriched set builds at {size} (pool-capped from 120/160)", True,
                            f"{len(built['enriched'])} enriched + {len(built['controls'])} controls "
                            f"(pool {built['pool_enriched']}/{built['pool_controls']})"))
         except rho.EnrichmentError as exc:

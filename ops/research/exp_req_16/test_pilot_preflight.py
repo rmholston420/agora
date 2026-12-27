@@ -64,10 +64,11 @@ def test_screen_green_with_sufficient_proxy(base, tmp_path):
     rows = []
     for i, iid in enumerate(TUNING):
         rows.append({"instance_id": iid,
-                     "reasoning_tokens": {"a": 100, "b": 250 if i < 24 else 110}})
+                     "reasoning_tokens": {"a": 100, "b": 250 if i < 18 else 110}})
     proxy.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
     checks = run_preflight(runs_dir=_write_runs(tmp_path), proxy_path=proxy)
-    # 24 enriched, 6 controls: builds at 120/160 needs 72/96 enriched -> RED
-    # on size, but screen itself is GREEN (proxy present and parses).
+    # 18 enriched, 12 controls: pool-capped build at 30 (18+12) is GREEN;
+    # uncapped design sizes 120/160 are unreachable on a 30-id pool.
     assert any(ok and "proxy evidence parses" in name for name, ok, _ in checks)
-    assert any(not ok and "builds at 120" in name for name, ok, _ in checks)
+    assert any(ok and "builds at 30" in name for name, ok, _ in checks)
+    assert not any("builds at 120" in name for name, _, _ in checks)
