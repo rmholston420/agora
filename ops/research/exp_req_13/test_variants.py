@@ -119,9 +119,14 @@ def test_burn_variants_empty_transcript_is_miss_and_resume_skips(repo, tmp_path)
                            harness_cmd=[sys.executable, str(script)],
                            require_preflight=False)
     assert (out_dir / "judge_report.json").is_file()
-    # 2 tasks x 4 conditions x 3 arms = 24 cells; the semantic-lookup
-    # semantic prompt ("without knowing the file") misses in all 4 conditions.
-    assert result["events"] == 24 - 4
+    # 2 tasks x 4 conditions x 4 arms (exact/semantic/fused/patch) = 32 cells;
+    # the semantic-lookup semantic prompt ("without knowing the file") misses
+    # in all 4 conditions.
+    assert result["events"] == 32 - 4
+    # Patch arm ran: one transcript per task x condition.
+    for task_id in ("find-lifecycle-contract", "semantic-lookup"):
+        for condition in CONDITIONS:
+            assert (out_dir / f"{task_id}.{condition}.patch.transcript.jsonl").is_file()
     calls_after_first = len(counter.read_text().splitlines())
     result2 = burn_variants(repo_root=repo, out_dir=out_dir,
                             harness_cmd=[sys.executable, str(script)],

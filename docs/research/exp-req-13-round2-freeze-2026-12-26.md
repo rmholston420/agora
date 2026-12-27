@@ -50,3 +50,12 @@ do not edit them without a new freeze note.
 per-message timestamps (`hermes_harness.fetch_event_durations`),
 with `session_wall_ms` stamped on every record. The trace export's
 single session-stamped timestamp is retained only as a fallback.
+
+## Addendum (2026-12-26 evening): patch arm wired
+
+The patch arm is now wired into `burn_variants` (merged into the
+per-task arm dict, prompts unchanged). Round-2 grid shape is frozen
+as **2 tasks × 4 conditions × 4 arms** (exact / semantic / fused /
+patch) = 32 cells. Verified: full `exp_req_13` suite 60 passed and
+the fixture dry-run produces a judge report end to end. The live
+fire (#11 in the top-20 queue) still requires the ≥1 h pre-flight.

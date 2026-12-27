@@ -262,7 +262,10 @@ def burn_variants(*, repo_root: Path, out_dir: Path, harness_cmd: list[str],
     for condition in CONDITIONS:
         workspace = prepare_workspace(condition, repo_root, out_dir / condition)
         for task in TASKS:
-            for arm, prompt in ARM_PROMPTS[task["task_id"]].items():
+            # Round 2 (freeze 2026-12-26): the frozen patch-task arm rides
+            # alongside the navigation arms — same tasks, same conditions.
+            arms = {**ARM_PROMPTS[task["task_id"]], "patch": PATCH_PROMPTS[task["task_id"]]}
+            for arm, prompt in arms.items():
                 transcript_path = str(out_dir / f"{task['task_id']}.{condition}.{arm}.transcript.jsonl")
                 task_file = Path(transcript_path).with_suffix(".task.txt")
                 task_file.write_text(prompt, encoding="utf-8")
