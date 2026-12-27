@@ -129,3 +129,32 @@ def test_burn_variants_empty_transcript_is_miss_and_resume_skips(repo, tmp_path)
     assert result2["events"] == result["events"]
     # resume: only the 4 empty cells re-run (they stay empty -> miss)
     assert len(counter.read_text().splitlines()) == calls_after_first + 4
+
+
+def test_outcomes_target_read_localizes():
+    from exp_req_13.variants import TARGETS, _outcomes_from_records
+
+    target = TARGETS["find-lifecycle-contract"]
+    recs = [{"session_id": "s1", "tool": "read_file",
+             "arguments": {"path": f"/clone/{target}"}, "success": True}]
+    assert _outcomes_from_records(recs, target) == {"s1": (True, False)}
+
+
+def test_outcomes_other_read_does_not_localize():
+    from exp_req_13.variants import TARGETS, _outcomes_from_records
+
+    target = TARGETS["find-lifecycle-contract"]
+    recs = [{"session_id": "s1", "tool": "read_file",
+             "arguments": {"path": "backend/src/agora/other.py"}, "success": True},
+            {"session_id": "s1", "tool": "search_files",
+             "arguments": {"pattern": "LifecycleState"}, "success": True}]
+    assert _outcomes_from_records(recs, target) == {"s1": (False, False)}
+
+
+def test_outcomes_failed_target_read_does_not_localize():
+    from exp_req_13.variants import TARGETS, _outcomes_from_records
+
+    target = TARGETS["semantic-lookup"]
+    recs = [{"session_id": "s1", "tool": "read_file",
+             "arguments": {"path": target}, "success": False}]
+    assert _outcomes_from_records(recs, target) == {"s1": (False, False)}

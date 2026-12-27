@@ -73,18 +73,42 @@ _INDEX_STALE = (
 _EDIT_TOOLS = {"write_file", "patch", "edit"}
 
 
-def _outcomes_from_records(records: list[dict]) -> dict[str, tuple[bool, bool]]:
-    """Ground truth from transcript records: (localized, patch_success)."""
+# Canonical target per task (the file the exact prompt names). Localization
+# is target-grounded: a successful read_file of THIS path, not any read.
+TARGETS: dict[str, str] = {
+    "find-lifecycle-contract": "backend/src/agora/contracts/lifecycle.py",
+    "semantic-lookup": "backend/src/agora/services/composition.py",
+}
+
+
+def _path_matches(path: object, target: str) -> bool:
+    if not isinstance(path, str) or not path:
+        return False
+    normalized = path.replace("\\", "/").lstrip("./")
+    return normalized == target or normalized.endswith("/" + target)
+
+
+def _outcomes_from_records(records: list[dict], target_path: str | None = None) -> dict[str, tuple[bool, bool]]:
+    """Ground truth from transcript records: (localized, patch_success).
+
+    With `target_path`, localized means a successful read_file of that
+    file — any-read success is no longer enough. Without one, falls back
+    to the legacy any-successful-read/search rule (fixture-only calls).
+    patch_success = any successful edit-tool record.
+    """
     out: dict[str, tuple[bool, bool]] = {}
     for r in records:
         sid = str(r.get("session_id", ""))
         if not sid:
             continue
         localized, patch = out.get(sid, (False, False))
-        if r.get("success", True) and r.get("tool") in {"read_file", "search_files"}:
-            localized = True
         if r.get("success", True) and r.get("tool") in _EDIT_TOOLS:
             patch = True
+        if r.get("success", True) and r.get("tool") == "read_file":
+            if target_path is None or _path_matches(r.get("arguments", {}).get("path"), target_path):
+                localized = True
+        elif target_path is None and r.get("success", True) and r.get("tool") == "search_files":
+            localized = True
         out[sid] = (localized, patch)
     return out
 
@@ -209,7 +233,7 @@ def burn_variants(*, repo_root: Path, out_dir: Path, harness_cmd: list[str],
                 validate_transcript(transcript_path)
                 records = [_json.loads(line) for line in Path(transcript_path).read_text(encoding="utf-8").splitlines() if line.strip()]
                 capture(records, log_path)
-                outcomes.update(_outcomes_from_records(records))
+                outcomes.update(_outcomes_from_records(records, TARGETS.get(task["task_id"])))
         shutil.rmtree(workspace, ignore_errors=True)
     events = load_log(log_path)
     anchor = measure_anchor(events, synthetic=False)
