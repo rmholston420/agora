@@ -1521,3 +1521,51 @@ EXP REQ 13 round 2: the fire landed.
   from the default `addopts`. Selection fixed to match
   `addopts` (3,395 collected, 24 deselected); the restore suite
   belongs to `make test-restore` with the dev worker down.
+
+## Dec 27 deltas VIII (2026-12-27)
+
+- **EXP REQ 13 round 3 scored: negative, and cleanly so**
+  (`docs/research/exp-req-13-round3-verdict-2026-12-27.md`):
+  40/40 cells, 160 events, anchor sufficient. M3 NOT CONFIRMED
+  on both freeze prongs (exact-unknown accrued 6 stale reads;
+  semantic accrued 0 stale even in the stale-index condition);
+  M2 NOT CONFIRMED (fused 26.91 s vs exact-unknown 19.17 s);
+  flip holds at (a). The failure mode is the harness, not the
+  prompt: full-tool agents `grep` the clone and never need
+  INDEX.md. A round-4 mechanism design
+  (`docs/research/exp-req-13-round4-mechanism-design-2026-12-27.md`)
+  restricts discovery by tool, not wording — unfired, GO-gated.
+- **EXP REQ 10 P2 `--raw-out` pilot landed**
+  (`docs/research/exp-req-10-p2-raw-out-pilot-result-2026-12-27.md`):
+  9 draws, mean overshoot 0.400 — prompt hardening still moves
+  it by ~0.01–0.02, far from the ≤0.10 target. The raw capture
+  froze a step budget of 5 per task, but every draw had
+  `step_count` 5 (zero variance): the freeze is valid and
+  uninformative, and the structural gate is the lever that
+  remains. A consumer test now proves a frozen budget actually
+  truncates via `GateConfig`/`apply_gate` (`6271abe`).
+- **EXP REQ 04 Phase 1.5 follow-up built, unfired**
+  (`ops/research/exp_req_04/followup.py`, `a91c136`): S2
+  BM25 distractor filter plus an answered-fidelity endpoint
+  that counts abstention on an answerable task as a failure,
+  so the S1 confound is scored rather than explained away.
+  27/27 tests; the frozen driver is untouched.
+- **EXP REQ 08 replication completion window**
+  (`684cf47`): `--query-offset`/`--query-count` fire the 17
+  queries the 2026-12-25 fire missed, with global
+  `query_index` stamps. Preflight 5/5 GREEN; the completion
+  fire itself is GPU-queue, unfired.
+- **EXP REQ 16 pilot preflight** (`73aa449`): config/seal
+  checks GREEN offline (30/30 tuning, no sealed ids); the
+  sensitivity screen stays RED until a fresh 3-draw pilot
+  produces proxy evidence — fired-batch outcomes are outcome
+  data, not a proxy source. 13/13 tests.
+- **cpubench r4 fire preflight** (`~/cpubench/r4-fire-preflight-2026-12-27.md`):
+  plan mode OK (12 rows, rc=0), host idle, `THINK_K=0`
+  frozen — a fast-only re-verification; think-mode records
+  remain single-measurement. Unfired.
+- **Skill split**: `SKILL.md` was 100,749 chars, over the
+  100,000-char patch limit. The §23 baseline section was
+  extracted verbatim to `references/section23-baseline-benchmark.md`;
+  SKILL.md is now 86,094 chars and the batch-4 #10
+  abstention/compression reference is linked from it.
