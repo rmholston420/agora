@@ -1,0 +1,290 @@
+{
+  "packet": "EXP REQ 08 Leg 2 human verification",
+  "source_candidates": "/home/rmholston/dev/agora/ops/research/exp_req_08/runs/leg2-newpapers-candidates-20261227.json",
+  "source_passages": "/home/rmholston/dev/agora/ops/research/exp_req_08/runs/leg2-newpapers-20261227.jsonl",
+  "n_candidates": 10,
+  "instructions": "For each candidate, read both passages from the same paper. Mark true_conflict if the two passages genuinely assert opposite claims about the same effect; not_a_conflict if they are compatible (different measures, populations, or one is not actually a claim); unclear if you cannot tell. Do not use the marker lists as the verdict \u2014 markers only explain why the candidate was selected.",
+  "items": [
+    {
+      "candidate": 1,
+      "paper_id": "https://openalex.org/W4385774107",
+      "title": "Cumulative Reasoning with Large Language Models",
+      "year": 2025,
+      "venue": "Transactions on machine learning research",
+      "url": "https://doi.org/10.48550/arxiv.2308.04371",
+      "passages": [
+        {
+          "passage_id": "n3-W4385774107-0",
+          "text": "Recent advancements in large language models (LLMs) have shown remarkable progress, yet their ability to solve complex problems remains limited.",
+          "pos_markers": [],
+          "neg_markers": [
+            "limited"
+          ]
+        },
+        {
+          "passage_id": "n3-W4385774107-1",
+          "text": "In this work, we introduce Cumulative Reasoning (CR), a structured framework that enhances LLM problem-solving by emulating human-like iterative and cumulative thought processes.",
+          "pos_markers": [
+            "enhances"
+          ],
+          "neg_markers": []
+        }
+      ],
+      "verdict": "",
+      "rationale": ""
+    },
+    {
+      "candidate": 2,
+      "paper_id": "https://openalex.org/W4385774107",
+      "title": "Cumulative Reasoning with Large Language Models",
+      "year": 2025,
+      "venue": "Transactions on machine learning research",
+      "url": "https://doi.org/10.48550/arxiv.2308.04371",
+      "passages": [
+        {
+          "passage_id": "n3-W4385774107-0",
+          "text": "Recent advancements in large language models (LLMs) have shown remarkable progress, yet their ability to solve complex problems remains limited.",
+          "pos_markers": [],
+          "neg_markers": [
+            "limited"
+          ]
+        },
+        {
+          "passage_id": "n3-W4385774107-3",
+          "text": "This approach substantially enhances problem-solving capabilities.",
+          "pos_markers": [
+            "enhances"
+          ],
+          "neg_markers": []
+        }
+      ],
+      "verdict": "",
+      "rationale": ""
+    },
+    {
+      "candidate": 3,
+      "paper_id": "https://openalex.org/W4385774107",
+      "title": "Cumulative Reasoning with Large Language Models",
+      "year": 2025,
+      "venue": "Transactions on machine learning research",
+      "url": "https://doi.org/10.48550/arxiv.2308.04371",
+      "passages": [
+        {
+          "passage_id": "n3-W4385774107-0",
+          "text": "Recent advancements in large language models (LLMs) have shown remarkable progress, yet their ability to solve complex problems remains limited.",
+          "pos_markers": [],
+          "neg_markers": [
+            "limited"
+          ]
+        },
+        {
+          "passage_id": "n3-W4385774107-4",
+          "text": "We demonstrate CR's advantage through several complex reasoning tasks: it outperforms existing methods in logical inference tasks with up to a 9.3% improvement, achieving 98.04% accuracy on the curated FOLIO wiki dataset.",
+          "pos_markers": [
+            "outperforms"
+          ],
+          "neg_markers": []
+        }
+      ],
+      "verdict": "",
+      "rationale": ""
+    },
+    {
+      "candidate": 4,
+      "paper_id": "https://openalex.org/W4385774107",
+      "title": "Cumulative Reasoning with Large Language Models",
+      "year": 2025,
+      "venue": "Transactions on machine learning research",
+      "url": "https://doi.org/10.48550/arxiv.2308.04371",
+      "passages": [
+        {
+          "passage_id": "n3-W4385774107-0",
+          "text": "Recent advancements in large language models (LLMs) have shown remarkable progress, yet their ability to solve complex problems remains limited.",
+          "pos_markers": [],
+          "neg_markers": [
+            "limited"
+          ]
+        },
+        {
+          "passage_id": "n3-W4385774107-6",
+          "text": "In solving MATH problems, CR achieves a 4.2% increase from previous methods and a 43% relative improvement in the most challenging level 5 problems.",
+          "pos_markers": [
+            "increase"
+          ],
+          "neg_markers": []
+        }
+      ],
+      "verdict": "",
+      "rationale": ""
+    },
+    {
+      "candidate": 5,
+      "paper_id": "https://openalex.org/W4385774107",
+      "title": "Cumulative Reasoning with Large Language Models",
+      "year": 2025,
+      "venue": "Transactions on machine learning research",
+      "url": "https://doi.org/10.48550/arxiv.2308.04371",
+      "passages": [
+        {
+          "passage_id": "n3-W4385774107-0",
+          "text": "Recent advancements in large language models (LLMs) have shown remarkable progress, yet their ability to solve complex problems remains limited.",
+          "pos_markers": [],
+          "neg_markers": [
+            "limited"
+          ]
+        },
+        {
+          "passage_id": "n3-W4385774107-7",
+          "text": "When incorporating a code environment with CR, we further harness LLMs' reasoning capabilities and outperform the Program of Thought (PoT) method by 38.8%.",
+          "pos_markers": [
+            "outperform"
+          ],
+          "neg_markers": []
+        }
+      ],
+      "verdict": "",
+      "rationale": ""
+    },
+    {
+      "candidate": 6,
+      "paper_id": "https://openalex.org/W4388142096",
+      "title": "Hallucination or Confabulation? Neuroanatomy as metaphor in Large Language Models",
+      "year": 2023,
+      "venue": "PLOS Digital Health",
+      "url": "https://doi.org/10.1371/journal.pdig.0000388",
+      "passages": [
+        {
+          "passage_id": "n3-W4388142096-1",
+          "text": "We think that conveying the complex functions (and malfunctions) of LLMs using metaphorical language that is precise and accurate can lead to a better understanding of these powerful tools among both the academic community and the public.",
+          "pos_markers": [
+            "better"
+          ],
+          "neg_markers": []
+        },
+        {
+          "passage_id": "n3-W4388142096-7",
+          "text": "While this is a subject of some ongoing debate, there is currently no evidence that AI has gained conscious awareness [2].LLMs do not have sensory experiences, and thus cannot mistakenly perceive them as real.",
+          "pos_markers": [],
+          "neg_markers": [
+            "do not"
+          ]
+        }
+      ],
+      "verdict": "",
+      "rationale": ""
+    },
+    {
+      "candidate": 7,
+      "paper_id": "https://openalex.org/W4388142096",
+      "title": "Hallucination or Confabulation? Neuroanatomy as metaphor in Large Language Models",
+      "year": 2023,
+      "venue": "PLOS Digital Health",
+      "url": "https://doi.org/10.1371/journal.pdig.0000388",
+      "passages": [
+        {
+          "passage_id": "n3-W4388142096-2",
+          "text": "If we are meticulous in our choice of metaphors, we open ourselves up to the possibility of achieving a better shared understanding of the complex concepts in this exciting new field.",
+          "pos_markers": [
+            "better"
+          ],
+          "neg_markers": []
+        },
+        {
+          "passage_id": "n3-W4388142096-7",
+          "text": "While this is a subject of some ongoing debate, there is currently no evidence that AI has gained conscious awareness [2].LLMs do not have sensory experiences, and thus cannot mistakenly perceive them as real.",
+          "pos_markers": [],
+          "neg_markers": [
+            "do not"
+          ]
+        }
+      ],
+      "verdict": "",
+      "rationale": ""
+    },
+    {
+      "candidate": 8,
+      "paper_id": "https://openalex.org/W4416039125",
+      "title": "SurgRAW: Multi-Agent Workflow With Chain of Thought Reasoning for Robotic Surgical Video Analysis",
+      "year": 2026,
+      "venue": "IEEE Robotics and Automation Letters",
+      "url": "https://doi.org/10.1109/lra.2026.3665443",
+      "passages": [
+        {
+          "passage_id": "n1-W4416039125-1",
+          "text": "Most existing surgical AI methods rely on isolated, task-specific models, leading to fragmented pipelines with limited interpretability and no unified understanding of RAS scene.",
+          "pos_markers": [],
+          "neg_markers": [
+            "limited"
+          ]
+        },
+        {
+          "passage_id": "n1-W4416039125-8",
+          "text": "We design task-specific CoT prompts grounded in surgical domain to ensure clinically aligned reasoning, reduce hallucinations and enhance interpretability.",
+          "pos_markers": [
+            "enhance",
+            "reduce"
+          ],
+          "neg_markers": []
+        }
+      ],
+      "verdict": "",
+      "rationale": ""
+    },
+    {
+      "candidate": 9,
+      "paper_id": "https://openalex.org/W4416039125",
+      "title": "SurgRAW: Multi-Agent Workflow With Chain of Thought Reasoning for Robotic Surgical Video Analysis",
+      "year": 2026,
+      "venue": "IEEE Robotics and Automation Letters",
+      "url": "https://doi.org/10.1109/lra.2026.3665443",
+      "passages": [
+        {
+          "passage_id": "n1-W4416039125-1",
+          "text": "Most existing surgical AI methods rely on isolated, task-specific models, leading to fragmented pipelines with limited interpretability and no unified understanding of RAS scene.",
+          "pos_markers": [],
+          "neg_markers": [
+            "limited"
+          ]
+        },
+        {
+          "passage_id": "n1-W4416039125-9",
+          "text": "Extensive experiments show that SurgRAW surpasses mainstream VLMs and agentic systems and outperforms a supervised model by 14.61% accuracy.",
+          "pos_markers": [
+            "outperforms"
+          ],
+          "neg_markers": []
+        }
+      ],
+      "verdict": "",
+      "rationale": ""
+    },
+    {
+      "candidate": 10,
+      "paper_id": "https://openalex.org/W7162810633",
+      "title": "Debating to verify: A robust and explainable multi-agent LLM system for fact-checking",
+      "year": 2026,
+      "venue": "ICT Express",
+      "url": "https://doi.org/10.1016/j.icte.2026.05.017",
+      "passages": [
+        {
+          "passage_id": "n1-W7162810633-0",
+          "text": "Large language models have advanced automated fact verification, yet single-agent prompting remains prone to hallucination, while fine-tuned models suffer from limited scalability and cross-domain generalization.",
+          "pos_markers": [],
+          "neg_markers": [
+            "limited"
+          ]
+        },
+        {
+          "passage_id": "n1-W7162810633-2",
+          "text": "Extensive experiments on Vietnamese (ViFactCheck), multilingual (X-Fact), and English (FEVER) benchmarks show that FC-MAD consistently outperforms strong fine-tuned and prompting-based baselines, achieving state-of-the-art performance on ViFactCheck and FEVER, while delivering robust gains across X-Fact languages.",
+          "pos_markers": [
+            "outperforms"
+          ],
+          "neg_markers": []
+        }
+      ],
+      "verdict": "",
+      "rationale": ""
+    }
+  ]
+}

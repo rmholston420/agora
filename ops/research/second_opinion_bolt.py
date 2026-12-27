@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 import time
@@ -45,8 +46,10 @@ from typing import NoReturn
 REPO = Path(__file__).resolve().parents[2]
 OUT_DIR = REPO / "docs" / "research" / "second-opinion"
 
-BASE_URL = "http://127.0.0.1:8092/v1"
-MODEL = "nemotron-bolt-e4b"
+# Lane parameterization (EXP REQ 01 mu_d re-baseline design 2026-12-27):
+# env overrides, defaults unchanged (Bolt CPU lane).
+BASE_URL = os.environ.get("SECOND_OPINION_BASE_URL", "http://127.0.0.1:8092/v1")
+MODEL = os.environ.get("SECOND_OPINION_MODEL", "nemotron-bolt-e4b")
 MAX_INPUT_CHARS = 120_000  # ~25k tokens at the 21.6%-undercount factor, well under 65k slot
 MAX_OUTPUT_TOKENS = 2048
 
@@ -89,7 +92,12 @@ def _lane_ok() -> None:
     try:
         with urllib.request.urlopen(f"{BASE_URL}/models", timeout=10) as r:
             data = json.loads(r.read())
-        names = [m.get("name") or m.get("model") for m in data.get("models", [])]
+        # OpenAI/llama.cpp router shape: data[].id. Legacy lane shape:
+        # models[] with name/model fields.
+        names = [m.get("id") for m in data.get("data", [])]
+        if not names:
+            names = [m.get("name") or m.get("model") for m in data.get("models", [])]
+        names = [n for n in names if n]
         if MODEL not in names:
             _die(f"lane {BASE_URL} does not serve {MODEL} (serves: {names})")
     except Exception as e:
@@ -186,7 +194,7 @@ def main() -> int:
     grades = {}
     for c in audit["claims"]:
         grades[c.get("grade", "?")] = grades.get(c.get("grade", "?"), 0) + 1
-    print(f"=== {args.motion} second opinion ({MODEL} @ :8092) ===")
+    print(f"=== {args.motion} second opinion ({MODEL} @ {BASE_URL}) ===")
     print(f"  agrees_with_primary={audit['agrees_with_primary_verdict']}")
     print(f"  claims graded: {grades}")
     for d in audit.get("dissent_points", [])[:5]:

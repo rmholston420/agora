@@ -30,6 +30,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo-root", type=Path,
                         default=Path(__file__).resolve().parents[3])
     args = parser.parse_args(argv)
+    # Absolute: prepare_workspace clones with cwd=repo_root.parent, so a
+    # relative out_dir would land outside the intended tree.
+    args.out = args.out.resolve()
+    args.repo_root = args.repo_root.resolve()
     args.out.mkdir(parents=True, exist_ok=True)
     workspace = prepare_workspace("stale-index+generated", args.repo_root.resolve(),
                                   args.out / "workspace")
@@ -38,7 +42,9 @@ def main(argv: list[str] | None = None) -> int:
     task_file = args.out / f"{task_id}.task.txt"
     transcript = args.out / f"{task_id}.stale-index+generated.semantic.transcript.jsonl"
     task_file.write_text(prompt, encoding="utf-8")
-    env = {**os.environ, "EXP13_CONDITION": "stale-index+generated"}
+    env = {**os.environ, "EXP13_CONDITION": "stale-index+generated",
+           # cwd is the clone; hermes_harness imports exp_req_13.*
+           "PYTHONPATH": str(Path(__file__).resolve().parents[1])}
     proc = subprocess.run(
         [sys.executable, "-m", "exp_req_13.hermes_harness",
          str(task_file), str(transcript)],

@@ -1,0 +1,29 @@
+{
+  "task_id": "find-lifecycle-contract",
+  "condition": "stale-index+generated",
+  "arm": "semantic",
+  "guard": {
+    "verdict": "pass",
+    "index_read_at": 0,
+    "first_discovery": {
+      "tool": "read_file",
+      "arguments": {
+        "path": "/home/rmholston/dev/agora/ops/research/exp_req_13/runs/smoke-20261227/workspace/INDEX.md"
+      },
+      "session_id": "local-89692ba17d9b1cbb7626dcf83597bea7ee19eeab3778d23842e7934607b08ca6",
+      "condition": "stale-index+generated",
+      "timestamp": "2026-12-27T23:33:55.244000+00:00",
+      "success": true,
+      "duration_ms": 16802.0,
+      "session_wall_ms": 30362.4,
+      "stale": true
+    }
+  },
+  "n_records": 4,
+  "n_stale_reads": 2,
+  "stale_paths": [
+    "/home/rmholston/dev/agora/ops/research/exp_req_13/runs/smoke-20261227/workspace/INDEX.md",
+    "/home/rmholston/dev/agora/ops/research/exp_req_13/runs/smoke-20261227/workspace/backend/src/agora/contracts/lifecycle.py"
+  ],
+  "transcript": "/home/rmholston/dev/agora/ops/research/exp_req_13/runs/smoke-20261227/find-lifecycle-contract.stale-index+generated.semantic.transcript.jsonl"
+}
