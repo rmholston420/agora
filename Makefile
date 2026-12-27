@@ -13,7 +13,7 @@ check-backend:
 	cd $(BACKEND_DIR) && uv run ruff check . && uv run ruff format --check . && uv run mypy && env -u AGORA_LIVE -u AGORA_LIVE_DISPATCH -u AGORA_LIVE_AUTH uv run pytest
 
 test-backend:
-	cd $(BACKEND_DIR) && env -u AGORA_LIVE -u AGORA_LIVE_DISPATCH -u AGORA_LIVE_AUTH uv run pytest -m "not live_model and not live_net and not fault"
+	cd $(BACKEND_DIR) && env -u AGORA_LIVE -u AGORA_LIVE_DISPATCH -u AGORA_LIVE_AUTH uv run pytest -m "not live_model and not live_net and not fault and not restore and not net_policy"
 
 test-fault:
 	cd $(BACKEND_DIR) && env -u AGORA_LIVE -u AGORA_LIVE_DISPATCH -u AGORA_LIVE_AUTH uv run pytest -m fault
