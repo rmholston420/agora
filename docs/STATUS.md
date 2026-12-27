@@ -1,6 +1,23 @@
 # Agora Build Status
 
-## Current state — 2026-12-26 evening (HEAD `50ed707`)
+## Current state — 2026-12-26 late (HEAD `bf2b288`)
+
+Batch 2 in progress: #11 EXP REQ 13 round-2 live fire **running**
+on :8090 (preflight 9/9 GREEN; transcripts landing, ~14/28
+expected events at last check). Lane-safe #1–#4 committed:
+exp_req_14 pinned test runner (39/39, `02dcc70`); EXP REQ 10
+`--raw-out` raw-attempt capture for the step-budget freeze
+(55/55, `5872c87` — budget still unfrozen, needs a P2 fire);
+EXP REQ 04 Phase 1.5 fail-closed preflight (26/26, `fc3594b` —
+9 GREEN / 2 RED while #11 runs, as designed); EXP REQ 08
+trigger re-probe + polarity-conflict corpus spec (`bf2b288`).
+#5–#10 pending (cpubench r4 driver, this refresh, Hermes
+compression remaining profiles — held until #11 finishes,
+EXP REQ 16 ρ-enrichment, EXP REQ 13 verdict prep, paper
+deltas VI). GPU queue #12–#15 needs ≥1 h pre-flight each and
+an exclusive :8090 slot.
+
+## Current state — 2026-12-26 evening (HEAD `50ed707`, superseded)
 
 Lane-safe top-10 batch executed (all committed, tree clean):
 EXP REQ 13 round-2 patch arm wired into `burn_variants`, grid
