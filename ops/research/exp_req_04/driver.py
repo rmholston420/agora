@@ -38,12 +38,16 @@ from typing import Any
 from exp_req_04.corpus import real_tasks
 from exp_req_04.phase15 import (
     Arm,
+    ArmSummary,
     PassRecord,
     Score,
     flip_verdict,
+    phase15_verdict,
     score_pass,
     validate_gold_ids,
 )
+
+PHASE15_TASK_ID = "debate-factuality"  # frozen Phase 1.5 scope (2026-12-26)
 
 PERSONAS = ("analyst", "skeptic", "synthesizer")
 DEFAULT_MAX_TOKENS = 2048
@@ -211,8 +215,9 @@ def run(
     arms: tuple[Arm, ...] = tuple(Arm),
     draws: int = 1,
     transport: Callable[..., str] | None = None,
+    tasks: tuple | None = None,
 ) -> dict[Arm, list[DrawResult]]:
-    tasks = real_tasks()
+    tasks = tasks if tasks is not None else real_tasks()
     issues = validate_gold_ids(tasks)
     if issues:
         raise SystemExit(f"refusing to fire: {issues}")
@@ -242,6 +247,11 @@ def main() -> None:
     parser.add_argument("--model", default="mu_d")
     parser.add_argument("--max-tokens", type=int, default=DEFAULT_MAX_TOKENS)
     parser.add_argument("--draws", type=int, default=1)
+    parser.add_argument(
+        "--phase15",
+        action="store_true",
+        help="frozen Phase 1.5 scope: debate-factuality only, S-axis verdict",
+    )
     parser.add_argument("--out", default="")
     args = parser.parse_args()
     if args.live:
@@ -250,7 +260,24 @@ def main() -> None:
         )
     else:
         transport = _fixture_transport
-    results = run(draws=args.draws, transport=transport)
+    selected = None
+    if args.phase15:
+        selected = tuple(
+            t for t in real_tasks() if t.task_id == PHASE15_TASK_ID
+        )
+        if not selected:
+            raise SystemExit(f"phase15 task {PHASE15_TASK_ID!r} not in real_tasks()")
+    results = run(draws=args.draws, transport=transport, tasks=selected)
+    verdict = None
+    if args.phase15:
+        verdict = phase15_verdict(
+            {
+                arm: ArmSummary(arm, [d.score for d in draws_])
+                for arm, draws_ in results.items()
+            },
+            draws_per_arm=args.draws,
+        )
+        print(f"phase15 verdict: {verdict}")
     for arm, draws_ in results.items():
         for d in draws_:
             print(
@@ -262,26 +289,24 @@ def main() -> None:
             )
     if args.out:
         Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(
-            json.dumps(
+        payload = {
+            arm.value: [
                 {
-                    arm.value: [
-                        {
-                            "task_id": d.record.task_id,
-                            "answer": d.record.answer,
-                            "cited_passage_ids": list(d.record.cited_passage_ids),
-                            "abstained": d.record.abstained,
-                            "correctness": d.score.correctness,
-                            "fidelity": d.score.fidelity,
-                            "fidelity_failure": d.score.fidelity_failure,
-                        }
-                        for d in draws_
-                    ]
-                    for arm, draws_ in results.items()
-                },
-                indent=2,
-            )
-        )
+                    "task_id": d.record.task_id,
+                    "answer": d.record.answer,
+                    "cited_passage_ids": list(d.record.cited_passage_ids),
+                    "abstained": d.record.abstained,
+                    "correctness": d.score.correctness,
+                    "fidelity": d.score.fidelity,
+                    "fidelity_failure": d.score.fidelity_failure,
+                }
+                for d in draws_
+            ]
+            for arm, draws_ in results.items()
+        }
+        if verdict is not None:
+            payload["_phase15_verdict"] = verdict
+        Path(args.out).write_text(json.dumps(payload, indent=2))
 
 
 if __name__ == "__main__":

@@ -85,5 +85,21 @@ def test_main_writes_json(monkeypatch, tmp_path, capsys):
     assert "P0/S0" in data and len(data["P0/S0"]) == 3
 
 
-if __name__ == "__main__":
-    raise SystemExit(pytest.main([__file__, "-q"]))
+def test_phase15_restricts_to_debate_task_and_verdict(monkeypatch, tmp_path):
+    from exp_req_04 import driver
+
+    debate = tuple(t for t in real_tasks() if t.task_id == "debate-factuality")
+    results = driver.run(draws=2, tasks=debate)
+    assert set(results) == set(Arm)
+    assert all(len(v) == 2 for v in results.values())
+    assert all(d.record.task_id == "debate-factuality" for v in results.values() for d in v)
+
+    monkeypatch.setattr(
+        "sys.argv",
+        ["driver.py", "--phase15", "--draws", "2", "--out", str(tmp_path / "p15.json")],
+    )
+    driver.main()
+    data = json.loads((tmp_path / "p15.json").read_text())
+    assert len(data["P0/S0"]) == 2
+    assert data["_phase15_verdict"]["powered"] is True
+    assert data["_phase15_verdict"]["verdict"] == "inconclusive"  # fixture transport: 0 failures

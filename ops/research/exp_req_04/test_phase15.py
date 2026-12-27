@@ -5,8 +5,10 @@ from exp_req_04.phase15 import (
     Arm,
     ArmSummary,
     PassRecord,
+    Score,
     Task,
     flip_verdict,
+    phase15_verdict,
     score_pass,
     validate_gold_ids,
 )
@@ -64,3 +66,35 @@ def test_flip_verdict_structural_wins():
         Arm.P1_S1: ArmSummary(Arm.P1_S1, [type("S", (), {"correctness": 2, "fidelity_failure": False})()]),
     }
     assert flip_verdict(summaries) == "structural-axis-wins"
+
+
+def _summaries(failures: dict[Arm, int], n: int = 24) -> dict[Arm, ArmSummary]:
+    return {
+        arm: ArmSummary(
+            arm,
+            [Score(2, 0.0 if i < failures[arm] else 1.0, i < failures[arm]) for i in range(n)],
+        )
+        for arm in Arm
+    }
+
+
+def test_phase15_verdict_replicates_at_margin_two():
+    v = phase15_verdict(
+        _summaries({Arm.P0_S0: 3, Arm.P1_S0: 2, Arm.P0_S1: 1, Arm.P1_S1: 1})
+    )
+    assert v["s0_fidelity_failures"] == 5 and v["s1_fidelity_failures"] == 2
+    assert v["verdict"] == "replicated" and v["powered"]
+
+
+def test_phase15_verdict_inconclusive_below_margin():
+    v = phase15_verdict(
+        _summaries({Arm.P0_S0: 2, Arm.P1_S0: 1, Arm.P0_S1: 1, Arm.P1_S1: 1})
+    )
+    assert v["margin"] == 1 and v["verdict"] == "inconclusive"
+
+
+def test_phase15_verdict_underpowered_is_inconclusive():
+    v = phase15_verdict(
+        _summaries({Arm.P0_S0: 3, Arm.P1_S0: 2, Arm.P0_S1: 0, Arm.P1_S1: 0}, n=12)
+    )
+    assert not v["powered"] and v["verdict"] == "inconclusive"

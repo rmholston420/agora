@@ -130,6 +130,38 @@ def flip_verdict(summaries: dict[Arm, ArmSummary]) -> str:
     return "no-axis-wins"
 
 
+def phase15_verdict(summaries: dict[Arm, ArmSummary], *, draws_per_arm: int = 24) -> dict:
+    """Phase 1.5 primary endpoint (freeze 2026-12-26).
+
+    Debate-factuality only. Fidelity-failure rate by S axis, pooled
+    over P. Replicates the S0-only pattern iff every arm ran
+    ``draws_per_arm`` draws and pooled S0 fidelity failures exceed
+    pooled S1 by >= 2; anything smaller (or underpowered) is
+    inconclusive. Persona axis is reported descriptively only.
+    """
+    s0_failures = (
+        summaries[Arm.P0_S0].fidelity_failures + summaries[Arm.P1_S0].fidelity_failures
+    )
+    s1_failures = (
+        summaries[Arm.P0_S1].fidelity_failures + summaries[Arm.P1_S1].fidelity_failures
+    )
+    powered = all(len(summaries[arm].scores) == draws_per_arm for arm in Arm)
+    verdict = "replicated" if powered and (s0_failures - s1_failures) >= 2 else "inconclusive"
+    return {
+        "s0_fidelity_failures": s0_failures,
+        "s1_fidelity_failures": s1_failures,
+        "margin": s0_failures - s1_failures,
+        "powered": powered,
+        "verdict": verdict,
+        "persona_descriptive": {
+            "p0_fidelity_failures": summaries[Arm.P0_S0].fidelity_failures
+            + summaries[Arm.P0_S1].fidelity_failures,
+            "p1_fidelity_failures": summaries[Arm.P1_S0].fidelity_failures
+            + summaries[Arm.P1_S1].fidelity_failures,
+        },
+    }
+
+
 def _answerable(self, task: Task) -> bool:  # type: ignore[no-untyped-def]
     return task.answerable
 
