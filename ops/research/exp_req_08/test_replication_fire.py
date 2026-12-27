@@ -34,6 +34,17 @@ def test_run_replication_three_arms_per_query_draw():
     assert all(r["gate_pass"] is True for r in records)
 
 
+def test_run_replication_query_offset_stamps_global_index():
+    # Completion fires (queries 8..24 after the 2026-12-25 prefix fire) must
+    # record global query_index, not window-local 0..n-1.
+    records = run_replication(["q8", "q9"], [EVIDENCE, EVIDENCE], GOLD,
+                              (lambda prompt: "cites [p-0002]"), draws=1, gate_pass=True,
+                              query_offset=8)
+    assert len(records) == 6  # 2 queries x 3 arms x 1 draw
+    assert {r["query_index"] for r in records} == {8, 9}
+    assert {r["query"] for r in records if r["query_index"] == 9} == {"q9"}
+
+
 def test_run_replication_gate_failed_flags_selective_debate():
     records = run_replication(["q"], [EVIDENCE], GOLD,
                               _cyclic("cites [p-0002]"), draws=1, gate_pass=False)

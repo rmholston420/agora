@@ -39,7 +39,7 @@ def gate_pass_from_probe(path: str | Path) -> bool:
 
 
 def run_replication(queries, evidence_by_query, gold, answer_fn, *, draws: int = 1,
-                    draw_offset: int = 0, gate_pass: bool) -> list[dict]:
+                    draw_offset: int = 0, query_offset: int = 0, gate_pass: bool) -> list[dict]:
     records = []
     for qi, query in enumerate(queries):
         evidence = evidence_by_query[qi]
@@ -51,7 +51,7 @@ def run_replication(queries, evidence_by_query, gold, answer_fn, *, draws: int =
                                                       gate_pass=gate_pass)),
             ):
                 records.append({
-                    "arm": name, "query_index": qi, "query": query, "draw": draw,
+                    "arm": name, "query_index": qi + query_offset, "query": query, "draw": draw,
                     "gate_pass": gate_pass,
                     "decomposition": decompose(outcome),
                     "final_good": outcome["final"].get("cited") is not None and
@@ -72,6 +72,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--max-queries", type=int, default=25,
                         help="deterministic prefix subset (first N queries); "
                              "fire uses 8 to bound the burn while keeping >=3 draws/cell")
+    parser.add_argument("--query-offset", type=int, default=0,
+                        help="start at this global query index (completion fires use 8 "
+                             "to fire only the 17 queries the 2026-12-25 fire missed)")
+    parser.add_argument("--query-count", type=int, default=None,
+                        help="number of queries from --query-offset (default: --max-queries "
+                             "minus --query-offset, preserving the prefix behaviour)")
     parser.add_argument("--probe-result", required=True)
     parser.add_argument("--out", required=True)
     args = parser.parse_args(argv)
@@ -79,11 +85,16 @@ def main(argv: list[str] | None = None) -> int:
     by_id = {p["id"]: p for p in passages}
     gold = materialize()
     queries = json.loads((ROOT / "docs/research/exp-req-08-corpus/queries.json").read_text())["queries"]
-    queries = queries[: args.max_queries]
-    evidence_by_query = [[by_id[pid] for pid in dedup_by_source(one_shot(qvecs[qi], vecs, ids), by_id)]
+    count = args.query_count if args.query_count is not None else args.max_queries - args.query_offset
+    if args.query_offset < 0 or count < 0 or args.query_offset + count > len(queries):
+        raise SystemExit(f"query window [{args.query_offset}, {args.query_offset + count}) "
+                         f"out of range for {len(queries)} queries")
+    queries = queries[args.query_offset: args.query_offset + count]
+    evidence_by_query = [[by_id[pid] for pid in dedup_by_source(one_shot(qvecs[qi + args.query_offset], vecs, ids), by_id)]
                          for qi in range(len(queries))]
     records = run_replication(queries, evidence_by_query, gold, live_answer,
                               draws=args.draws, draw_offset=args.draw_offset,
+                              query_offset=args.query_offset,
                               gate_pass=gate_pass_from_probe(args.probe_result))
     Path(args.out).write_text(json.dumps(records, indent=2), encoding="utf-8")
     print(f"wrote {len(records)} records to {args.out} "
