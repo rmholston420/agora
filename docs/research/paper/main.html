@@ -1775,4 +1775,50 @@ state (CONFIRMED with floor note via the calibrated P1′ fresh draw,
   pure decision function (staleness flag &gt; round cap &gt; new signal &gt;
   no-new-signal), 80/80 exp_req_08 tests green. Unfired: the
   trigger fix and a conflict-bearing corpus remain gates.</li>
+</ul>
+<h2 id="dec-26-deltas-vi-2026-12-26-late">Dec 26 deltas VI (2026-12-26, late)</h2>
+<p>Supersedes the "live fire is still unfired" line in deltas V for
+EXP REQ 13 round 2: the fire landed.</p>
+<ul>
+<li><strong>EXP REQ 13 round-2 live fire landed</strong> (<code>docs/research/exp-req-13-round2-verdict-2026-12-26.md</code>):
+  32 cells, 104 events, all events successful, localization 1.000
+  for every arm. Judge: structural M3 and unknown-ID M2
+  NOT CONFIRMED, cost M5 vacuous (index cost 0.0 everywhere),
+  flip <code>hold (a) for known-id; routing rule unresolved</code>. Stale
+  flagging is now measurable (31/104 events, workspace-grounded),
+  but exact accrued 22 stale reads and semantic 0, so the stale
+  signal does not separate by arm as frozen. The patch arm —
+  censused separately from the judge — edited successfully in
+  8/8 cells. Next lever is design (an unknown-id exact baseline),
+  not another burn of the same grid.</li>
+<li><strong>EXP REQ 14 test deps pinned</strong> (<code>ops/research/exp_req_14/run_tests.sh</code>):
+  the two pre-existing <code>acceptance_meta</code> failures were a missing
+  <code>fastapi</code>/<code>httpx</code> dependency in the ephemeral test env, not
+  code. The pinned runner makes the full suite green (39 passed).</li>
+<li><strong>EXP REQ 10 raw attempt persistence</strong> (<code>agent_overshoot.py --raw-out</code>):
+  <code>run()</code> now persists per-draw attempt lists, so a future P2 run
+  can feed the frozen <code>compute_step_budget</code> rule. The freeze
+  attempt is recorded as NOT frozen — no surviving artifact
+  holds per-draw step counts (55 tests green).</li>
+<li><strong>EXP REQ 04 Phase 1.5 preflight</strong> (<code>ops/research/exp_req_04/preflight.py</code>):
+  fail-closed, read-only mirror of EXP REQ 13's preflight; the
+  gold-ID gate passes, and the live run correctly reports the
+  slot busy while another fire runs (26 tests green). Unfired.</li>
+<li><strong>EXP REQ 08 trigger + polarity-conflict corpus spec</strong>
+  (<code>docs/research/exp-req-08-trigger-reprobe-and-conflict-corpus-2026-12-26.md</code>):
+  the 12.5% debate rate is an agreement shortcut (<code>gate_pass</code>
+  24/24, 21/24 rounds at 0), not a gate failure; the re-probe
+  must select disagreement-inducing cells. Design only, unfired.</li>
+<li><strong>cpubench r4 driver + manifest</strong> (<code>~/cpubench/r4_driver.sh</code>,
+  <code>manifest-r4.tsv</code>): 12 admitted rows derived from the JSON
+  bank; plan mode verified, fire gated behind <code>R4_FIRE=1</code>.</li>
+<li><strong>EXP REQ 16 rho-enrichment design</strong>
+  (<code>docs/research/exp-req-16-rho-enrichment-design-2026-12-26.md</code>):
+  attacks the ρ = 0.1034 reasoning sensitivity instead of only
+  the n (348–774/arm). Design only, unfired.</li>
+<li><strong>Hermes compression, remaining profiles</strong>: <code>karl-coder</code>,
+  <code>tourney-ablated</code>, and <code>wtf-charles</code> now use the same
+  <code>mu_d</code> / <code>131072</code> / <code>0.75</code> auxiliary-compression config as the
+  default, <code>coder</code>, <code>hardcode</code>, and <code>research</code> profiles, closing
+  the <code>.gguf</code>-path 400 loop everywhere it existed.</li>
 </ul></body></html>
