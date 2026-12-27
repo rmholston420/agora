@@ -1,21 +1,16 @@
 # Agora Build Status
 
-## Current state — 2026-12-27 (HEAD `5b94406`)
+## Current state — 2026-12-27 (HEAD `48b5793`)
 
-Batch 4 closed. #11 EXP REQ 13 round-3 live fire landed (40/40
-cells, 160 events, anchor sufficient): **M3 NOT CONFIRMED, M2 NOT
-CONFIRMED, M5 vacuous, flip hold (a)** — fused slower than
-exact-unknown (26.91 vs 19.17 s TTFF-unknown) and stale-prone
-(16); semantic accrued 0 stale even in `stale-index+generated`.
-All lane-safe #1–#10 committed (`1ba7c13` STATUS, `b1755a4`
-Phase 1.5 follow-up design, `0ff2070` round-3 build, `167c991`
-freeze_budget, `9741ebc` replication preflight, `985090e`
-ρ-enrichment selection layer, `a05025e` test-backend `-m` fix,
-`40a8384` paper deltas VII; #10 skill reference written, SKILL.md
-link blocked by 100k patch limit). GPU queue #12–#15 unfired
-(EXP REQ 10 P2 `--raw-out` pilot, EXP REQ 08 Leg 2, EXP REQ 16
-ρ-enrichment pilot, cpubench r4 fire) each need ≥1 h pre-flight +
-exclusive :8090; #16–#20 human/GO-gated.
+Batch 5 firing: #11 EXP REQ 10 P2 `--raw-out` pilot live on
+:8090 (3 draws × 3 tasks, P2-hard adapter, raw capture to
+`runs/p2-raw-20261227.jsonl` → `freeze_budget.py` freeze on
+landing). Lane-safe #1–#10 executing alongside. Batch 4 closed
+at `48b5793`: round-3 live verdict M3/M2 NOT CONFIRMED, M5
+vacuous, flip hold (a) (`5b94406`). GPU queue #12–#15 unfired
+(EXP REQ 08 replication completion, EXP REQ 16 ρ-enrichment
+pilot, EXP REQ 13 round-4 — mechanism-gated, cpubench r4 fire);
+#16–#20 human/GO-gated.
 
 ## Current state — 2026-12-27 (HEAD `95b7888`, superseded)
 
