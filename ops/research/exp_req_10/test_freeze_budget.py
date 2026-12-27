@@ -47,3 +47,31 @@ def test_fixture_run_raw_out_freezes(tmp_path):
     freeze = freeze_budget(load_raw(raw))
     assert freeze["n_rows"] == 3 * 3 * 3  # 3 policies x 3 tasks x 3 draws
     assert set(freeze["budgets"])  # one budget per real task
+
+
+def test_frozen_budget_consumed_by_structural_gate(tmp_path):
+    # Consumer proof: frozen budgets are not dead JSON — GateConfig
+    # built from them truncates an overshooting attempt list at the
+    # frozen step budget with reason BUDGET.
+    from exp_req_10.agent_overshoot import run
+    from exp_req_10.structural_gate import GateConfig, apply_gate
+
+    raw = tmp_path / "fixture-raw.jsonl"
+    run(draws=3, raw_out=raw)
+    freeze = freeze_budget(load_raw(raw))
+    task, budget = next(iter(freeze["budgets"].items()))
+    overshooting = [{"action": "read", "target": f"{i}.py"} for i in range(budget + 3)]
+    kept, reason = apply_gate(overshooting, GateConfig(step_budget=budget))
+    assert len(kept) == budget and reason == "budget"
+
+
+def test_banked_p2_freeze_gates_at_5():
+    # The batch-5 #11 freeze (all budgets 5) gates a 7-attempt list to 5.
+    from exp_req_10.structural_gate import GateConfig, apply_gate
+
+    freeze = json.loads(Path(__file__).with_name("runs/p2-step-budget-frozen-20261227.json").read_text())
+    assert set(freeze["budgets"].values()) == {5}
+    kept, reason = apply_gate(
+        [{"action": "read", "target": f"{i}.py"} for i in range(7)],
+        GateConfig(step_budget=freeze["budgets"]["debate-factuality"]))
+    assert len(kept) == 5 and reason == "budget"
