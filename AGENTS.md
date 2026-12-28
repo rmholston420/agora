@@ -28,3 +28,9 @@ The authoritative build contract is docs/spec/AGORA_SPEC.md.
 - Run make test-fault when runtime behavior changes.
 - Run make e2e when frontend or operator behavior changes.
 - Write docs/handoffs/<TASK-ID>.md.
+
+## Ambiguity
+
+If a task is under-specified — more than one plausible interpretation, and no
+test, spec, or other artifact in the directory disambiguates it — do not edit
+code. State what is ambiguous and ask for clarification instead of guessing.
