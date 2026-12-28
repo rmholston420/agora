@@ -265,6 +265,7 @@ def burn_variants(*, repo_root: Path, out_dir: Path, harness_cmd: list[str],
 
     from exp_req_13.burn_driver import TASKS, build_task_records, validate_transcript
     from exp_req_13.capture import capture
+    from exp_req_13.discovery_guard import audit_discovery
     from exp_req_13.judge import judge
     from exp_req_13.navigation_log import load_log, measure_anchor
 
@@ -284,6 +285,7 @@ def burn_variants(*, repo_root: Path, out_dir: Path, harness_cmd: list[str],
     if Path(log_path).exists():
         Path(log_path).unlink()
     outcomes: dict[str, tuple[bool, bool]] = {}
+    guard_reports: list[dict] = []
     for condition in CONDITIONS:
         workspace = prepare_workspace(condition, repo_root, out_dir / condition)
         for task in TASKS:
@@ -317,6 +319,16 @@ def burn_variants(*, repo_root: Path, out_dir: Path, harness_cmd: list[str],
                     for record in records:
                         record["identifier_known"] = False
                 mark_stale(records, workspace)
+                # Round 4 (mechanism-gate audit 2026-12-27): tool restriction
+                # is unworkable on the stock Hermes surface, so enforcement
+                # is audit-only. Record the guard verdict per cell; do NOT
+                # discard — the judge freeze is unchanged.
+                audit = audit_discovery(records)
+                guard_reports.append({
+                    "task_id": task["task_id"], "condition": condition,
+                    "arm": arm, "verdict": audit.get("verdict"),
+                    "stale_reads": sum(1 for r in records if r.get("stale")),
+                })
                 capture(records, log_path)
                 outcomes.update(_outcomes_from_records(records, TARGETS.get(task["task_id"])))
         shutil.rmtree(workspace, ignore_errors=True)
@@ -326,9 +338,15 @@ def burn_variants(*, repo_root: Path, out_dir: Path, harness_cmd: list[str],
     judge_path = str(out_dir / "judge_report.json")
     with open(judge_path, "w", encoding="utf-8") as fh:
         _json.dump(report.to_dict(), fh, indent=2)
+    guard_path = str(out_dir / "guard_report.json")
+    guard_failures = sum(1 for g in guard_reports if g["verdict"] != "pass")
+    with open(guard_path, "w", encoding="utf-8") as fh:
+        _json.dump({"cells": guard_reports,
+                    "guard_failures": guard_failures}, fh, indent=2)
     return {"events": len(events), "log_path": log_path,
             "anchor": anchor.to_dict(), "judge": report.to_dict(),
-            "judge_report_path": judge_path}
+            "judge_report_path": judge_path,
+            "guard_report_path": guard_path, "guard_failures": guard_failures}
 
 
 if __name__ == "__main__":  # pragma: no cover

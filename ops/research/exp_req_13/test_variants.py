@@ -119,6 +119,13 @@ def test_burn_variants_empty_transcript_is_miss_and_resume_skips(repo, tmp_path)
                            harness_cmd=[sys.executable, str(script)],
                            require_preflight=False)
     assert (out_dir / "judge_report.json").is_file()
+    # Round-4 guard audit: fake reads x.py only, never INDEX.md ->
+    # every captured cell is a guard failure, recorded not discarded.
+    guard = json.loads((out_dir / "guard_report.json").read_text())
+    assert len(guard["cells"]) == 40 - 7
+    assert guard["guard_failures"] == 40 - 7
+    assert all(c["verdict"] == "no_index_read" for c in guard["cells"])
+    assert result["guard_failures"] == 40 - 7
     # 2 tasks x 4 conditions x 5 arms (exact/exact-unknown/semantic/
     # fused/patch) = 40 cells; prompts containing "without knowing"
     # miss (agent answers from memory): semantic-lookup exact-unknown
