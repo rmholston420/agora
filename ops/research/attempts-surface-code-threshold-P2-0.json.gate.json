@@ -1,0 +1,1 @@
+{"policy": "P2", "step_budget": 5, "deny_unapproved_writes": true, "candidates": 6, "dropped_denied": 2, "emitted": 4}
